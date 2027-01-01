@@ -21356,6 +21356,67 @@ def k3783(c):
         wait_quote(c)
 
 
+_K3784_LINK = {'fr': 'Temps significatif prévu\u202f: carte de la NOAA', 'en': 'Forecast significant weather: NOAA map',
+               'de': 'Vorhergesagtes signifikantes Wetter: Karte der NOAA', 'es': 'Tiempo significativo previsto: mapa de la NOAA'}
+_K3784_SAY = {'fr': 'Jets, turbulence, givrage et cumulonimbus, de 6 à 48\u202fh. La NOAA précise qu\u2019elle ne remplace pas les cartes du dossier de vol.',
+              'en': 'Jets, turbulence, icing and cumulonimbus, 6 to 48\u00a0h ahead. NOAA states that it does not replace briefing charts.',
+              'de': 'Jetstreams, Turbulenz, Vereisung und Cumulonimben, 6 bis 48\u00a0h voraus. Die NOAA weist darauf hin, dass sie die Karten der Flugunterlagen nicht ersetzt.',
+              'es': 'Chorros, turbulencia, engelamiento y cumulonimbos, de 6 a 48\u00a0h. La NOAA precisa que no sustituye a los mapas de la documentación de vuelo.'}
+_K3784_URL = 'https://aviationweather.gov/sigwx/'
+
+
+@case('K3784', 'Fuel, step Weather: under the SIGMET, a link « Temps significatif prévu : carte de la NOAA » that the pilot opens himself; the address comes from the catalogue of the sources',
+      'K', tags=('fuel', 'weather'), designs=('standard',), screens=False, langs4=True,
+      rule='SOG-1028 (the ergonomist, 1 Jan 2027, on the word of the user): the forecast significant weather is an outgoing LINK only, never read by the suite — the page of the publisher is an '
+      'interactive map, and its own help says it is not a briefing chart, which the second line says. `sigwxHtml(h, url)` of modules/fuel/sigmet_route.js draws the link (https, new tab, '
+      'rel « noopener noreferrer ») and the line; the controller reads the address once from `ctx.aerodb.sources().byId(SIGWX_SOURCE).url`: no address in modules/fuel. No entry, an address '
+      'that is not https or longer than 200 characters: nothing is drawn. Opening the step asks no host for it. The case sets the entry in the catalogue served to the page, then takes it away. '
+      'Invented LFXC, LFXD. Red before: no `sigwxHtml`, no link')
+def k3784(c):
+    calls = []
+    c.context.on('request', lambda r: calls.append(r.url) if 'aviationweather.gov/sigwx' in r.url else None)
+
+    # the catalogue served to the page: the entry put by the case when the catalogue has none yet, then taken away (the entry is AeroDB's, K3778)
+    drop = ";{ const S = globalThis.AeroCatalogue?.SOURCES; for (let i = (S || []).length - 1; i >= 0; i--) if (S[i].id === 'awc_sigwx') S.splice(i, 1);"
+
+    def with_entry(route):
+        r = route.fetch()
+        route.fulfill(response=r, body=r.text() + "\n" + drop + " S?.push({ id: 'awc_sigwx', status: 'used', group: 'weather', zones: [], url: " + json.dumps(_K3784_URL) + " }); }\n")
+
+    def without_entry(route):
+        r = route.fetch()
+        route.fulfill(response=r, body=r.text() + "\n" + drop + " }\n")
+    pat = re.compile(r'/frame/aerodb/catalogue\.js(\?|$)')
+    c.context.route(pat, with_entry)
+    _wx_hours_open(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigwx] a')", timeout=25000, what='the link under the SIGMET card, the address read from the catalogue')
+    got = c.js(f"""() => {{ const b = document.querySelector('{FUEL} [data-sigmet]'), a = b.querySelector('[data-sigwx] a'), say = b.querySelector('[data-sigwxsay]');
+        return {{ href: a.getAttribute('href'), target: a.target, rel: a.rel, text: a.textContent, say: say.textContent, last: b.lastElementChild === say,
+          n: b.querySelectorAll('[data-sigwx]').length }} }}""")
+    c.eq(got, {'href': _K3784_URL, 'target': '_blank', 'rel': 'noopener noreferrer', 'text': _K3784_LINK[c.lang], 'say': _K3784_SAY[c.lang], 'last': True, 'n': 1},
+         'the link: the address of the catalogue, a new tab, no referrer nor opener; its words and the line under it, last in the card, once', what='link under the SIGMET')
+    c.ok('brief' not in got['text'].lower() and 'briefing' not in _K3784_LINK[c.lang].lower(), got['text'], 'the link is never called a briefing chart')
+    c.eq(calls, [], 'the suite asks nothing to the page of the link: the pilot opens it', what='requests to the linked page')
+    if c.lang == 'fr':
+        c.page.locator(f'{FUEL} [data-sigmet] [data-sigwx]').scroll_into_view_if_needed()
+        c.shot(f'K3784_lien_sigwx_{c.width}_fr.png')   # for the ergonomist: the link under the SIGMET
+    # the pure rule: what is not an https address of 200 characters at most draws nothing
+    pure = c.js("""async () => { const R = await import('/modules/fuel/sigmet_route.js?v=0'), h = { tt: r => r[0], esc: x => String(x) };
+        return [R.SIGWX_SOURCE, ...['http://aviationweather.gov/sigwx/', 'javascript:alert(1)', '', null, 'https://a.b/' + 'x'.repeat(200), 'aviationweather.gov/sigwx']
+          .map(u => R.sigwxHtml(h, u))] }""")
+    c.eq(pure, ['awc_sigwx', '', '', '', '', '', ''], 'http, a script address, nothing, too long, no scheme: no link', what='refused addresses')
+    # no entry in the catalogue: no link, and the card is as before
+    c.context.unroute(pat, with_entry)
+    c.context.route(pat, without_entry)
+    c.open('fuel', docs=_xc_docs(), forecast=True, aero_extra=_XC_AERO)   # the same flight again (its date is kept), the catalogue without the entry
+    wait_quote(c)
+    to_step(c, 2)
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate]')", timeout=25000, what='the SIGMET card drawn')
+    c.wait(1500)
+    c.eq(c.js(f"document.querySelectorAll('{FUEL} [data-sigmet] [data-sigwx], {FUEL} [data-sigmet] [data-sigwxsay]').length"), 0,
+         'no entry in the catalogue: nothing is drawn', what='link without entry')
+
+
 # ---------------------------------------------------------------- the SIGMET of the flight (modules/fuel/sigmet_route.js, SPEC 11 bis, F463-F466)
 @case('F463', 'SIGMET of the flight (pure bench): crossed at level and hour = on, 3,000 ft above = near, ended 3 h before = ignored, no area = undrawn, a 400 NM leg is cut',
       'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,

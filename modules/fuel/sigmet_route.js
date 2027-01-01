@@ -625,6 +625,31 @@ export function firsOf(tt, list) {
 /** SOG-1003 lot 3 : le contenu du pli « {o} que votre vol ne rencontre pas » (res : classify), écrit au dessin ou à l'ouverture du pli. */
 export const offHtml = (h, res) => (res?.off || []).map(x => itemHtml(h, x, 'off')).join('');
 
+// SOG-1028 (l'ergonome, 01/01/2027, sur le mot de l'utilisateur) : le temps significatif prévu est un LIEN que le pilote ouvre lui-même, jamais une lecture de la suite.
+// La seconde ligne dit ce que la page montre et ce que son éditeur en dit lui-même (« not designed for, and should not be used as, briefing charts ») : le lien ne s'appelle jamais « carte de briefing ».
+/** L'entrée du catalogue des sources (frame/aerodb/catalogue.js) qui porte l'adresse du lien : aucune adresse dans ce module. */
+export const SIGWX_SOURCE = 'awc_sigwx';
+export const SIGWX_TX = {
+  link: [`Temps significatif prévu${NN}: carte de la NOAA`, 'Forecast significant weather: NOAA map', 'Vorhergesagtes signifikantes Wetter: Karte der NOAA',
+    'Tiempo significativo previsto: mapa de la NOAA'
+  ],
+  say: [
+    'Jets, turbulence, givrage et cumulonimbus, de 6 à 48\u202fh. La NOAA précise qu\u2019elle ne remplace pas les cartes du dossier de vol.',
+    'Jets, turbulence, icing and cumulonimbus, 6 to 48\u00a0h ahead. NOAA states that it does not replace briefing charts.',
+    'Jetstreams, Turbulenz, Vereisung und Cumulonimben, 6 bis 48\u00a0h voraus. Die NOAA weist darauf hin, dass sie die Karten der Flugunterlagen nicht ersetzt.',
+    'Chorros, turbulencia, engelamiento y cumulonimbos, de 6 a 48\u00a0h. La NOAA precisa que no sustituye a los mapas de la documentación de vuelo.'
+  ]
+};
+/** Le lien « temps significatif prévu » sous la carte des SIGMET : url vient de l'appelant, qui la lit au catalogue des sources (SIGWX_SOURCE) ; une adresse https de 200 caractères au plus, sinon rien n'est dessiné ; nouvel onglet, sans référent ni ouvreur. */
+export function sigwxHtml(h, url) {
+  try {
+    if (typeof url !== 'string' || url.length > 200 || new URL(url).protocol !== 'https:') return '';
+  } catch {
+    return '';
+  }
+  return `<p data-sigwx><a href="${h.esc(url)}" target="_blank" rel="noopener noreferrer">${h.esc(h.tt(SIGWX_TX.link))}</a></p><p class="f-muted" data-sigwxsay>${h.esc(h.tt(SIGWX_TX.say))}</p>`;
+}
+
 /** La carte « SIGMET » (voir l'en-tête). */
 export function cardHtml(h, st) {
   const {

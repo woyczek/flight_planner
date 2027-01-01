@@ -384,6 +384,19 @@ export function createSigmetCtl(api) {
     const r = S().flight.route || {};
     return SR.touchesUs([r.dep, r.arr, r.altn], firs);
   }
+  /** SOG-1028 : l'adresse du lien « temps significatif prévu », lue UNE fois au catalogue des sources (ctx.aerodb.sources(), données seules, aucune requête) ; tant qu'elle n'est
+   *  pas lue, ou si l'entrée ou le catalogue manque : null, le lien n'est pas dessiné. La carte se redessine quand la lecture rend une adresse. */
+  let sigwx; // undefined : pas demandée ; null : en cours ou absente ; chaîne : l'adresse
+  function sigwxUrl() {
+    if (sigwx !== undefined) return sigwx;
+    sigwx = null;
+    const s = S();
+    Promise.resolve().then(() => s.ctx.aerodb?.sources?.()).then(src => {
+      const u = src?.byId?.(SR.SIGWX_SOURCE)?.url;
+      if (typeof u === 'string' && u && !gone(s)) sigwx = u, sigRender();
+    }).catch(() => {});
+    return sigwx;
+  }
   /** La carte « SIGMET » de l'étape Météo. */
   function sigRender() {
     sigAutoSoon(); // la route, le niveau ou l'heure ont changé : la lecture d'office y pense (à la sortie du champ s'il y en a un)
@@ -406,7 +419,7 @@ export function createSigmetCtl(api) {
     box.innerHTML = SR.cardHtml(h, {
       ...st,
       nowMs: Date.now()
-    });
+    }) + (st.state === 'absent' ? '' : SR.sigwxHtml(h, sigwxUrl()));
     const off = box.querySelector('details[data-sigoff]');
     if (off && !off.open) off.addEventListener('toggle', () => {
       if (off.open && !off.dataset.filled) off.dataset.filled = '1', off.insertAdjacentHTML('beforeend', SR.offHtml(h, st.res));
