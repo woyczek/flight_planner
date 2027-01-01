@@ -11,6 +11,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- Fuel, weather: the SIGMET are judged at the altitude of the flight profile between the points of the route; on a direct flight, a SIGMET crossed in cruise was only counted, and the card said none touched the route (K3712).
+
 ## [6.0.0-beta.1] — 2027-01-01
 
 First beta of the **Pilot** and **Company** applications (V3), after the alpha.8 of 25 December: installers for Windows and

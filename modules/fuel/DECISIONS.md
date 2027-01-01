@@ -3439,3 +3439,16 @@ The ergonomist, step 1: the state `stale` raises no block in Fuel; one floating 
 ## The end of a reading of procedures says its records to check (31 Dec 2026, SOG-1002)
 
 - The notification says the reading that just ended (« 11 procédures lues sur 5 pages, 1 autre à vérifier »); the sheet says the aerodrome, merged with what was held before: the two numbers may differ, accepted by the ergonomist.
+
+## SIGMET judged at the altitude of the profile (1 Jan 2027, before the beta 1's tag)
+
+The ergonomist, from the code and a replay: `sigPoints` gave `classify` the altitude at the route points only, drawn straight between them; on a direct
+flight a SIGMET crossed in cruise was only counted, the green OK shown, the brief silent.
+
+- One mechanism, her words: `sigPoints(true)` adds the breaks of the vertical path (flown NM brought back on the route by inverting `routeNmToFlown`),
+  each computed by the same `at()` as the route points (`CF.altitudeAt`, `clock.at`). Between two judged points the profile is straight: no step needed.
+  `classify`, `judge` and `NEAR_FT` are unchanged.
+- The FIRs (`sigFirs`, its key) and the horizon keep the route points alone: a level change does not ask the base for the FIRs again.
+- Same screens: the card and the flight brief (one `sigmetOf`). The Map's sections are not concerned: they judge on up to 240 samples of their own profile
+  (`sigmet_coupe.js` `pointsOf`, `P.plan.alt`).
+- Case K3712: LFXC → LFXD direct, invented SIGMET and FIR; red on 7ce0f5f4fc (« aucun ne touche la route », the OK).

@@ -21336,6 +21336,55 @@ def k3667(c):
     c.eq(got['short']['src'], 'aviationweather.gov · lus à 08:00Z', 'n + m + the discarded do not make the total read: the source line drops it', what='total')
 
 
+@case('K3712', 'SIGMET judged at the altitude of the PROFILE between the points of the route: on a direct flight LFXC → LFXD (two points), a SIGMET crossed in '
+      'cruise within its levels is « on » (it was only counted: the altitude was drawn straight from the departure to the arrival, on the ground); one over the '
+      'first third of the climb is not « on » (the profile is low there); one without an area at the cruise levels, in the route\'s FIR, is listed',
+      'K', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='The ergonomist, 1 Jan 2027, before the tag of the beta 1: sigPoints gave classify the altitude at the points of the route only, classify drew it straight '
+           'between them: the climb, the cruise and the descent between two points were lost; « un seul mécanisme » — the breaks of the vertical path, brought back '
+           'on the route, with the same altitude of the profile and the same hour. Invented SIGMET and FIR')
+def k3712(c):
+    docs = _xc_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            r = d[1]['route']
+            r['points'] = [r['points'][0], r['points'][-1]]
+            r['text'] = 'LFXC LFXD'
+            r.pop('distanceNm', None)
+    _sig_stub(c, 'ok')
+    c.page.add_init_script("""(() => { const o0 = window.__sigmetStub;
+      window.__firStub = async () => ({ ok: true, firs: [{ code: 'ZZZF' }], uncovered: 0 });
+      window.__sigmetStub = async o => { const r = await o0(o);
+        if (!r.items?.length) return r;
+        const S = await import('/frame/lib/sigmet.js'), now = Math.floor(Date.now() / 1000),
+          box = (la, lo, h) => [{ lat: la - h, lon: lo - h }, { lat: la - h, lon: lo + h }, { lat: la + h, lon: lo + h }, { lat: la + h, lon: lo - h }],
+          sg = (id, hazard, qualifier, coords) => ({ icaoId: 'ZZZF', firId: 'ZZZF', firName: 'ZZZF ESSAI', seriesId: id, hazard, qualifier, validTimeFrom: now - 3600,
+            validTimeTo: now + 86400, base: 20000, top: 35000, coords, rawSigmet: 'WSZZ3' + id + ' ZZZF ESSAI' });
+        // (1) au milieu de la route, en croisière ; (2) sur le premier tiers de la montée (12 NM du départ sur 366) ; (3) sans zone, aux niveaux de la croisière
+        r.items = S.readIsigmets([sg('1', 'ICE', 'SEV', box(45.3, 1.8, 0.4)), sg('2', 'TURB', 'SEV', box(47.035, -1.383, 0.08)), sg('3', 'TS', 'EMBD', [])]);
+        return r; }; })()""")
+    route_metar(c, {'LFXC': (270, 10), 'LFXD': (300, 12)})
+    c.open('fuel', docs=docs, forecast=True, aero_extra=_XC_AERO)
+    wait_quote(c)
+    local = c.js("(h) => { const d = new Date(Date.now() + h * 3600e3); d.setSeconds(0, 0); "
+                 "return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }", 3)
+    c.page.fill(f'{FUEL} [data-k="wxdate"]', local)
+    c.page.locator(f'{FUEL} [data-k="wxdate"]').blur()
+    cf_doc(c, lambda d: bool(d.get('planned_at')) and len(((d.get('quote') or {}).get('legs')) or []) >= 1, 'the date and the legs of the quote written')
+    to_step(c, 2)
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sighead]')", timeout=25000, what='the verdict of the SIGMET card')
+    c.page.wait_for_timeout(600)
+    got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]'), T = e => e ? e.textContent.replace(/[\\s\\u202f]+/g, ' ').trim() : null;
+      return {{ head: T(b.querySelector('[data-sighead]')),
+        items: [...b.querySelectorAll('[data-sigitem]')].map(i => [i.dataset.cls, T(i.querySelector('b')).split(' · ')[0]]), zl: T(b.querySelector('[data-sigzoneless]')) }} }})()""")
+    c.eq(got['head'], '2 SIGMET avec une zone : 1 sur la route.', 'two with an area, one on the route (red before: « aucun ne touche la route », the green OK)', what='head')
+    c.eq([x for x in got['items'] if x[0] != 'undrawn'], [['on', 'Givrage fort']], 'the icing crossed in cruise within its levels: « on »; the turbulence over the '
+         'first third of the climb: neither on nor near (the profile is at about 5 000 ft there)', what='judged')
+    c.eq([got['zl'], [x for x in got['items'] if x[0] == 'undrawn']], ['1 SIGMET sans zone, non comparé à la route : ZZZF ESSAI', [['undrawn', 'Orages noyés dans la masse']]],
+         'without an area, at the cruise levels, in the route\'s FIR: listed (red before: the highest altitude of the flight was the ground)', what='zoneless')
+
+
 @case('F468', 'SIGMET without a drawn area are sorted by the FIRs the route crosses when the caller gives them; an unknown or EMPTY list sorts nothing, so no '
       'SIGMET disappears silently', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
       rule='modules/fuel SPEC 11 bis: classify(..., { firs }) keeps of the SIGMET without a drawn area those whose FIR is one of the route\'s (aerodb.firsAlong), whatever the '

@@ -14,7 +14,9 @@ import * as WH from './wx_hours.js';
 import * as WD from './winds.js';
 import * as CF from '../../frame/lib/current_flight.js';
 import {
-  rhumbNm
+  rhumbAt,
+  rhumbNm,
+  wrapLon
 } from '../../frame/lib/geo.js';
 import {
   setBriefSource
@@ -185,8 +187,13 @@ export function createSigmetCtl(api) {
     sigRender();
     api.briefSync();
   }
-  /** Les points du vol pour les SIGMET : position, altitude du profil (comme la lecture en altitude) et heure de passage (wx_hours.js). */
-  function sigPoints() {
+  /** Les points du vol pour les SIGMET : position, altitude du profil (comme la lecture en altitude) et heure de passage (wx_hours.js).
+   *  Sans argument, les points de la route seuls (les FIR de la route, l'horizon). withProfile (le jugement, classify) : en plus, les ruptures
+   *  du chemin vertical (montée, croisière, paliers, descente : profile.path, sinon flightVertical) ramenées sur la route, chacune à sa
+   *  position, avec la même altitude du profil et la même heure ; classify interpole en ligne droite entre deux points : sans elles, un vol
+   *  direct n'avait d'altitude qu'au départ et à l'arrivée, et un SIGMET traversé en croisière n'était que compté (ergonome, 1er janv. 2027 ;
+   *  K3712). Entre deux de ces points, l'altitude du profil est droite : rien d'autre n'est ajouté. */
+  function sigPoints(withProfile = false) {
     const pts = (S().flight.route?.points || []).filter(p => Number.isFinite(+p.lat) && Number.isFinite(+p.lon)),
       plan = +S().flight.level?.ft || 0,
       nm = [0];
@@ -194,20 +201,62 @@ export function createSigmetCtl(api) {
     const fp = fpNow(),
       toF = CF.routeNmToFlown(S().flight, fp),
       clock = flightClock(wxWhen() ?? Math.round(Date.now() / 1000)),
-      total = nm.at(-1) || 0;
-    return pts.map((p, i) => {
-      const c = plan > 0 ? WD.levelAt(pts, nm, plan, nm[i]) : null,
-        a = c == null ? null : CF.altitudeAt(S().flight, toF(nm[i]), {
-          cruiseFt: c,
-          flown: fp
-        });
+      total = nm.at(-1) || 0,
+      // le point à d NM de la route (au compas point à point) : l'altitude du profil et l'heure de passage à cette distance
+      at = (lat, lon, d) => {
+        const c = plan > 0 ? WD.levelAt(pts, nm, plan, d) : null,
+          a = c == null ? null : CF.altitudeAt(S().flight, toF(d), {
+            cruiseFt: c,
+            flown: fp
+          });
+        return {
+          lat,
+          lon,
+          altFt: c == null ? null : a == null ? c : Math.round(a / 100) * 100,
+          when: clock.at(total > 0 ? d / total : 0)
+        };
+      },
+      out = pts.map((p, i) => at(+p.lat, +p.lon, nm[i]));
+    if (!withProfile || !(plan > 0) || !(total > 0)) return out;
+    // les ruptures du chemin vertical sont en NM du chemin volé : ramenées en NM de la route (toF ne fait que croître : par dichotomie)
+    const f = S().flight,
+      vp = (Array.isArray(f.profile?.path) && f.profile.path.length >= 2 ? f.profile.path : CF.flightVertical(f, {
+        cruiseFt: plan,
+        flown: fp
+      })?.path) || [],
+      back = x => {
+        let lo = 0,
+          hi = total;
+        for (let k = 0; k < 40; k++) {
+          const m = (lo + hi) / 2;
+          if (toF(m) < x) lo = m;
+          else hi = m;
+        }
+        return (lo + hi) / 2;
+      },
+      extra = [...new Set(vp.map(v => +v?.nm).filter(Number.isFinite))].map(back).filter(d => d > 0.05 && d < total - 0.05 && !nm.some(x =>
+        Math.abs(x - d) < 0.05));
+    if (!extra.length) return out;
+    return [...nm.map((d, i) => ({
+      d,
+      p: out[i]
+    })), ...extra.map(d => {
+      let i = 1;
+      while (i < nm.length - 1 && nm[i] < d) i++;
+      const a = pts[i - 1],
+        z = pts[i],
+        g = rhumbAt({
+          lat: +a.lat,
+          lon: +a.lon
+        }, {
+          lat: +z.lat,
+          lon: +z.lon
+        }, nm[i] > nm[i - 1] ? (d - nm[i - 1]) / (nm[i] - nm[i - 1]) : 0);
       return {
-        lat: +p.lat,
-        lon: +p.lon,
-        altFt: c == null ? null : a == null ? c : Math.round(a / 100) * 100,
-        when: clock.at(total > 0 ? nm[i] / total : 0)
+        d,
+        p: at(g.lat, wrapLon(g.lon), d)
       };
-    });
+    })].sort((x, y) => x.d - y.d).map(x => x.p);
   }
   /** L'état des SIGMET du vol, pour la carte et pour le brief du vol : { state ('absent' | 'early' | 'past' | 'reading' | 'unread' | 'failed' | 'ok'), fail, res (les SIGMET qui
    *  concernent le vol : items { s, cls, reason, fromNm, toNm, whenS }, undrawn), n, at (ms), cached } ; le classement est gardé tant que
@@ -234,7 +283,8 @@ export function createSigmetCtl(api) {
       state: 'unread'
     };
     const pts = sigPoints(),
-      key = JSON.stringify(pts);
+      judged = sigPoints(true), // le jugement lit le profil entre les points de la route (K3712) ; les FIR, la route seule
+      key = JSON.stringify(judged);
     if (pts.length < 2) return {
       state: 'noroute'
     };
@@ -252,7 +302,7 @@ export function createSigmetCtl(api) {
       A,
       key,
       firs,
-      res: SR.classify(A.items, pts, {
+      res: SR.classify(A.items, judged, {
         firs
       })
     };
