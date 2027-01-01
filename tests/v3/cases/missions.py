@@ -24751,3 +24751,40 @@ def n458(c):
       return out }""")
     c.eq(r, [], 'every date written can be read, nothing throws', what='edges')
     c.check_errors()
+
+
+@case('N456', 'Missions › « Affecter cette mission »: the take-off of an assignment opened again is changed while its rendezvous is at a fixed hour — the sheet says, before saving, that it will be '
+      'taken out of the order; back to its hour, the sentence goes; « H-30 » says nothing', 'N', tags=('missions',), designs=('standard',), screens=True, langs4=True,
+      rule='the ergonomist, 1 Jan 2027, by Coordination: « Le rendez-vous de {t} sera retiré de l’ordre de {p}. », the words of « déplacer un vol »; on leaving the field, never while typing')
+def n456(c):
+    said = lambda: norm(c.text(f'{_AS_BOX} [data-as-rdv]')) if c.count(f'{_AS_BOX} [data-as-rdv]') else ''
+    want = norm(tx(ASV, 'rdvLost', c.lang).replace('{t}', '19:15Z').replace('{p}', 'JKL'))
+    row = {**_RO_BASE, 'rendezvous_at': '2026-12-23T19:15:00.000Z'}
+    try:
+        _ro_save(c, [row])
+        c.eq(said(), '', 'nothing changed, nothing to say', what='opened')
+        _as_fill(c, 'time', '21:00')
+        c.until(f"!!document.querySelector('{_AS_BOX} [data-as-rdv]')", timeout=3000, what='the sentence on leaving the field')
+        c.eq(said(), want, 'the rendezvous that will be lost, and whose', what='said')
+        c.js(f"document.querySelector('{_AS_BOX} [data-as-rdv]').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'N456_{c.design}_{c.width}_{c.lang}.png')
+        _as_fill(c, 'time', '20:00')
+        c.eq(said(), '', 'back to its hour', what='back')
+        _as_fill(c, 'time', '21:00')
+        c.ok('rendezvous_at' not in _ro_go(c)[0], '', 'what was said is what is written', what='written')
+        for meet in ('H-30', 'H-5'):  # Date.parse reads « H-5 » as a date
+            _ro_save(c, [{**row, 'rendezvous_at': meet}], time='21:00')
+            c.eq(said(), '', f'« {meet} » follows the take-off: it stays', what=meet)
+            c.eq(_ro_go(c)[0]['rendezvous_at'], meet, 'and it is still there', what=f'{meet}, written')
+        bare = {k: v for k, v in row.items() if k != 'takeoff'}  # a standby whose line has no take-off: what is said is what is written
+        _ro_save(c, [{**bare, 'alert': {'ready_at_utc': row['takeoff'], 'aerodrome': 'XTST', 'notice_min': 15, 'window_end_utc': '2026-12-23T23:00:00.000Z'}}], time='21:00')
+        c.eq(said(), want, 'a standby without a take-off', what='standby')
+        c.ok('rendezvous_at' not in _ro_go(c)[0], '', 'taken out, as said', what='standby, written')
+        for meet in _RO_BAD:  # Sécurisation (1 Jan 2027, on 3688ee2fe4): read raw by Date.parse, it threw and the sheet was not drawn
+            _ro_save(c, [{**row, 'rendezvous_at': meet}], time='21:00')
+            read = isinstance(meet, str)
+            c.eq(bool(said()), read, 'said only when its hour can be read', what=f'said: {json.dumps(meet)}')
+            c.eq('rendezvous_at' in _ro_go(c)[0], not read, 'taken out only when it is said', what=f'written: {json.dumps(meet)}')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)

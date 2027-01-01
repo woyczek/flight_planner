@@ -11,6 +11,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 - Fuel, result bar: the tile of the top of descent says « TOD → LFML », the code of the arrival, in the four languages. « TOD avant l’arrivée » was cut on a phone (« TOD avant l’arri… »), most in Spanish; the whole sentence stays in the title of the tile.
+- Missions, « Assign »: when the take-off of an assignment is changed, the sheet says before saving that its rendezvous at a fixed hour will be taken out of the order (case N456).
 - Missions, « Assign »: an assignment opened again and saved without a change stays exactly as it was, and it is said (« nothing changed »); a field that is changed changes only itself. A ferry flight leaving more than a day before the mission, a standby of more than 24 hours, one ready before the take-off and what the sheet does not know were lost; the day that is written is now shown next to the hour (SOG-1038; cases N452 to N455, N457, N458).
 - **Coordination, « Semaine »: the flight orders can be copied as text** (SOG-1035): « Copier l’ordre du jour » on a day open hour by hour, « Copier l’ordre de la semaine » beside the week. One line per mission, standby, ferry flight or flight to assign, UTC hours, in the language of the screen, ready to paste into a message. Cases N442 to N444.
 - Report: a short label beside one on two lines (« Base de départ », « Base de retour » at 390) now stands against its field, not at the top of the row

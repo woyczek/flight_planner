@@ -118,6 +118,10 @@ export const TX = {
     '{p} está asignado a {m}, despegue {t}.'
   ],
   updated: ['{p} : affectation mise à jour', '{p}: assignment updated', '{p}: Zuweisung aktualisiert', '{p}: asignación actualizada'],
+  // les mots de « déplacer un vol » (Coordination, l'ergonome, 1er janv. 2027)
+  rdvLost: ['Le rendez-vous de {t} sera retiré de l’ordre de {p}.', 'The {t} rendezvous will be removed from the order of {p}.',
+    'Das Treffen um {t} wird aus dem Auftrag von {p} entfernt.', 'El encuentro de las {t} se retirará de la orden de {p}.'
+  ],
   same: ['{p} : rien n’a changé.', '{p}: nothing changed.', '{p}: nichts hat sich geändert.', '{p}: nada ha cambiado.'],
   removed: ['{p} n’est plus affecté à {m}.', '{p} is no longer assigned to {m}.', '{p} ist {m} nicht mehr zugewiesen.',
     '{p} ya no está asignado a {m}.'
@@ -847,6 +851,15 @@ function draftSaid(w, v, k, ferry) {
 }
 const NOBODY = 'ZZZ'; // personne encore à Pilote : l'aéronef et le convoyeur se jugent quand même
 
+/** Sous le décollage d'une affectation rouverte : un rendez-vous à heure fixe tombe quand le décollage change (assign.js edited), dit avant. */
+function rdvHtml(w, v) {
+  const at = w.edit ? A.fixedMeet(w.edit.was) : null,
+    f = w.edit?.form;
+  return at !== null && Number.isFinite(whenOf(v).at) && (v.date !== f.date || v.time !== f.time) ?
+    `<div class="ms-astaken" data-as-rdv><p data-as-state="rdv">${esc(w.tt(TX.rdvLost, { t: fmtZ(new Date(at).toISOString()), p: w.edit.ref.tri }))}</p></div>` :
+    '';
+}
+
 /** La ligne d'état sous le champ Pilote. */
 const takenHtml = (w, v) => stateHtml(w, {
   pilot: v.pilot
@@ -880,6 +893,7 @@ function updateTaken(w) {
   if (nobody) nobody.hidden = !!v.ferryPilot.trim();
   for (const [attr, html, field] of [
       ['data-as-taken', takenHtml(w, v), 'pilot'],
+      ['data-as-rdv', rdvHtml(w, v), 'time'],
       ['data-as-ftaken', ferryTakenHtml(w, v), 'ferryPilot'],
       ['data-as-rtaken', aircraftTakenHtml(w, v), 'registration']
     ]) {
@@ -1077,7 +1091,7 @@ function formHtml(w) {
     ${w.edit ? `<input type="hidden" data-as="pilot" value="${esc(v.pilot)}">` : `<label class="f-field"><span>${esc(tt(TX.pilot))}</span><input data-as="pilot" list="asPilots" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.pilot)}"></label>`}${takenHtml(w, v)}
     <label class="f-field"><span>${esc(tt(TX.callsign))}</span><input data-as="callsign" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.callsign)}"></label>
     <label class="f-check ms-ascheck"><input type="checkbox" data-as="standby"${sb ? ' checked' : ''}> ${esc(tt(TX.standby))}</label>
-    <div class="f-field" role="group" aria-label="${esc(tt(when))}"><span>${esc(tt(when))}</span><div class="ms-asrow"><input type="date" data-as="date" aria-label="${esc(tt(TX.date))}" value="${esc(v.date)}"><input type="time" data-as="time" aria-label="${esc(tt(TX.time))}" value="${esc(v.time)}"></div></div>
+    <div class="f-field" role="group" aria-label="${esc(tt(when))}"><span>${esc(tt(when))}</span><div class="ms-asrow"><input type="date" data-as="date" aria-label="${esc(tt(TX.date))}" value="${esc(v.date)}"><input type="time" data-as="time" aria-label="${esc(tt(TX.time))}" value="${esc(v.time)}"></div></div>${rdvHtml(w, v)}
     ${sb ? standbyHtml(w, v) : ''}
     ${letters.length >= 2 || w.edit?.form.team ? `<label class="f-field"><span>${esc(tt(TX.team))}</span><select data-as="team"><option value="">${esc(tt(TX.teamNone))}</option>${teams.map(([k, n]) => `<option value="${k}"${k === v.team ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
     <div class="f-field" data-as-aircraft role="group" aria-label="${esc(tt(TX.aircraft))}"><span>${esc(tt(TX.aircraft))}</span><div class="ms-asrow"><select data-as="type" aria-label="${esc(tt(TX.type))}">${types}</select><input data-as="registration" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(tt(TX.registration))}" aria-label="${esc(tt(TX.registration))}" value="${esc(v.registration)}"></div></div>${aircraftTakenHtml(w, v)}${FL.html(w, v.registration)}

@@ -579,4 +579,6 @@
   - The line of the ferry pilot changes only in what changed; it is made or withdrawn only when the ferry pilot changes, or the box. One that names another pilot is left to that pilot.
   - Any pilot writes the file: an hour is read by `msOf`, never by `Date.parse` on a raw field, which throws on an object; a date moved past what a date can hold takes the hour of
     the sheet (Sécurisation; N457, N458).
-  - A rendezvous at a fixed hour still goes with the take-off it was made for (SOG-1016); « H-30 » stays.
+  - A rendezvous at a fixed hour still goes with the take-off it was made for (SOG-1016); « H-30 » stays. The sheet says it before saving, in the words of « déplacer
+    un vol » (N456). One rule, `fixedMeet`, for the rendezvous the sheet announces and the one that is taken out: `Date.parse` threw on an object and read « H-5 » as a date. One that
+    cannot be read stays in the file. In German it is « Treffen {t} », an hour; « Treffpunkt » stays the word of a place (the ergonomist, 1 Jan 2027).

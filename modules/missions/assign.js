@@ -32,13 +32,14 @@
 //   convoyLineOf(mission, value, { by, now }) → la ligne `role: 'convoyage'` du convoyeur quand ce n'est pas le pilote de la mission
 //     (pilot = convoyeur, for_pilot, departure, destination, takeoff), null sinon.
 //   nextCallsign(cs) → l'indicatif de l'ailier (« SOG901 » → « SOG902 », « SOG09 » → « SOG10 »), '' quand cs ne finit pas par un nombre.
-//   edited(doc, was, rules, form, { by, now }) → { line, convoy, hold } ou { why } : une affectation rouverte puis enregistrée (SOG-1038). On part
+//   edited(doc, was, rules, form, { by, now }) → { line, convoy, hold, full } ou { why } : une affectation rouverte puis enregistrée (SOG-1038). On part
 //     de SA ligne (was) ; seuls les champs de `form` qui ne sont plus ceux d'editOf y sont posés, et eux seuls se jugent (rules : ce que check
 //     demande ; why : ses raisons, et 'team'). Le décollage déplacé, « prêt », la fin et le convoyage suivent, chacun à sa distance en jours.
-//     hold : le convoyeur reste le même, aucune ligne de convoyage n'est à annuler.
+//     hold : le convoyeur reste le même, aucune ligne de convoyage n'est à annuler. full : la ligne est entière, rien de l'ancienne n'y revient.
 //   hourOf(e, form, 'end' | 'ferryTime') → { at, shifted, odd? } | null : l'instant de cette heure ; e : l'affectation rouverte ({ was, form }), ou
 //     null (shiftOf). odd : un jour que l'heure seule ne dirait pas (un convoyage deux jours avant) ; c'est celui du fichier qui vaut.
-//   affected(doc, { line, convoy, hold }, { by, now }) → { doc, updated, steps } : « Affecter » — la ligne, la ligne du convoyeur, et les
+//   fixedMeet(line) → l'instant du rendez-vous à heure fixe, celui qui tombe quand le décollage change ; null sinon (« H-30 », illisible).
+//   affected(doc, { line, convoy, hold, full }, { by, now }) → { doc, updated, steps } : « Affecter » — la ligne, la ligne du convoyeur, et les
 //     anciennes lignes de convoyage du pilote dans cette mission qui ne valent plus (annulées) ; une affectation modifiée garde `by` et
 //     `assigned_at`, et gagne `changed_by` et `changed_at` (le Journal de Coordination) ; steps : [{ wrote, before }] pour
 //     « Annuler » ; ou { error }.
@@ -617,7 +618,7 @@ function ferryKeysFor(doc, missionId, pilot, keepPilot = '') {
  *  ligne du fichier dit déjà tout ce qu'on écrirait ; c'est elle qui est rendue, rien n'est « modifié »). `told` : une ligne de convoyage dit
  *  déjà le changement de convoyeur ; si rien d'autre ne change, l'affectation est réécrite sans être « modifiée » (le Journal le dirait deux
  *  fois) : `changed_by` et `changed_at` restent ceux qu'elle avait. */
-function replacing(doc, line, told = false) {
+function replacing(doc, line, told = false, full = false) {
   const r = readIndex(doc),
     at = r.ok ? rankOf(r.lines, keyOf(line)) : -1,
     old = at >= 0 ? r.lines[at] : null;
@@ -628,7 +629,8 @@ function replacing(doc, line, told = false) {
     };
     const first = triOf(own(old, 'by'));
     // ce que la feuille ne règle pas (le rendez-vous de l'équipage, écrit ailleurs) reste ; un rendez-vous à l'heure dite tombe avec l'heure
-    const rest = Object.fromEntries(Object.entries(old).filter(([k, v]) => !SHEET_KEYS.includes(k) && !STAMPS.includes(k) && !(k ===
+    const rest = full ? {} : Object.fromEntries(Object.entries(old).filter(([k, v]) => !SHEET_KEYS.includes(k) && !STAMPS.includes(k) && !(
+      k ===
       'rendezvous_at' && !/^H[+-]/.test(word(v)) && old.takeoff !== line.takeoff)));
     line = {
       ...rest,
@@ -680,14 +682,15 @@ const STAMPS = ['updated_at', 'by', 'assigned_at', 'assigned_by', 'changed_by', 
 export function affected(doc, {
   line,
   convoy = null,
-  hold = false
+  hold = false,
+  full = false
 } = {}, {
   by,
   now = Date.now()
 } = {}) {
   const off = d => hold ? [] : ferryKeysFor(d, line.mission, line.pilot, convoy?.pilot || ''), // les convoyages qui ne valent plus
     told = (!!convoy && !replacing(doc, convoy).same) || off(doc).length > 0,
-    main = replacing(doc, line, told).line,
+    main = replacing(doc, line, told, full).line,
     first = withLine(doc, main, now);
   if (first.error) return first;
 
@@ -959,6 +962,11 @@ const sub = (o, k) => {
   return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
 };
 const LAST = 864e13; // le dernier instant qu'une date JavaScript tient
+/** Le rendez-vous d'une ligne quand il est à heure fixe : son instant, ou null (« H-30 », absent, illisible). */
+export function fixedMeet(l) {
+  const v = own(l, 'rendezvous_at');
+  return /^H[+-]/.test(word(v)) ? null : msOf(v);
+}
 const offOf = f => Date.parse(`${f?.date}T${f?.time}:00Z`);
 
 /** L'instant d'une heure du formulaire (voir l'en-tête). */
@@ -1055,7 +1063,7 @@ export function edited(doc, was, rules, form, {
   if (inAircraft) line.aircraft = flown(was);
   if (later) {
     if (msOf(own(was, 'takeoff')) !== null) line.takeoff = v.takeoff; // une astreinte sans décollage n'en gagne pas un
-    if (!/^H[+-]/.test(word(own(was, 'rendezvous_at')))) delete line.rendezvous_at; // à heure fixe : il tombe avec l'heure
+    if (fixedMeet(was) !== null) delete line.rendezvous_at; // à heure fixe : il tombe avec l'heure
   }
 
   if (f.standby !== 'on') {
@@ -1101,7 +1109,8 @@ export function edited(doc, was, rules, form, {
       flown: inAircraft ? flown : null,
       stamp
     }),
-    hold: !newPilot
+    hold: !newPilot,
+    full: true
   };
 }
 

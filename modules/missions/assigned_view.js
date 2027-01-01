@@ -12,7 +12,7 @@ export const TX = {
   assignedHead: ['Mes missions affectées', 'My assigned missions', 'Meine zugewiesenen Missionen', 'Mis misiones asignadas'],
   assignedOff: ['décollage {ad} {t}', 'take-off {ad} {t}', 'Start {ad} {t}', 'despegue {ad} {t}'],
   assignedFerry: ['convoyage', 'ferry', 'Überführung', 'traslado'],
-  assignedRdv: ['rendez-vous {t}', 'rendezvous {t}', 'Treffpunkt {t}', 'encuentro {t}'],
+  assignedRdv: ['rendez-vous {t}', 'rendezvous {t}', 'Treffen {t}', 'encuentro {t}'],
   // SOG-0442 (maquette v3 d'Affectation, validée par l'ergonome le 04/12) : l'astreinte, le convoyage que je vole avant ma mission, l'ordre
   // de convoyage, la marque de lecture — courte, jamais coupée ; la phrase entière « Ordre modifié depuis votre lecture. » est dans la fiche
   assignedStandby: ['Astreinte : {v}', 'Stand-by: {v}', 'Bereitschaft: {v}', 'Alerta: {v}'],
