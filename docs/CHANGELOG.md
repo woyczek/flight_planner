@@ -11,6 +11,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- Build farm: a new workflow, `route_core_cases.yml`, builds the Rust core of the route engine with the developers' script on a Windows machine of GitHub and plays K2653 and K2654 whole there; their last part needs a compiled module beside them, and both stop on « skip » where there is none. A trial: nothing is uploaded or published, and a « skip » is a failure of the job.
+
 ## [6.0.0-beta.1] — 2027-01-01
 
 First beta of the **Pilot** and **Company** applications (V3), after the alpha.8 of 25 December: installers for Windows and
