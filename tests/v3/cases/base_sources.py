@@ -10617,7 +10617,7 @@ def k2804(c):
     c.eq(sorted(set(COMPANY_SITE_MIGRATION) - found), [], 'every entry of the migration list is still a writer (one that has migrated leaves the list: the list only shrinks)', what='stale entries')
 
 
-_LAUNCHER_WHAT = {'base', 'nat', 'eaip', 'procedures', 'charts', 'aircraft', 'weather', 'bookings', 'ead', 'pypi', 'rad', 'sectors', 'ground'}      # the closed list of the reasons, said here so that a code added to the code is a decision (and a line of words)
+_LAUNCHER_WHAT = {'base', 'nat', 'eaip', 'procedures', 'charts', 'aircraft', 'weather', 'bookings', 'ead', 'pypi', 'rad', 'fra', 'sectors', 'ground'}      # the closed list of the reasons, said here so that a code added to the code is a decision (and a line of words)
 _LAUNCHER_BOUNDS = {None, 'every-6h', 'per-cycle', 'per-terrain-retry'}
 _LAUNCHER_WHEN = ('auto', 'need', 'page-open', 'gesture')      # what STARTS the read, said by the code: the keeper alone (auto), a need (need), the opening of a screen (page-open), the pilot (gesture)
 
@@ -10628,7 +10628,7 @@ def _launcher_tables(c):
     N = importlib.import_module('net_hosts')
     S = importlib.import_module('aip.sources')
     return {'base': {h for s, hs in N.BASE_SOURCES.items() if s != 'nat' for h in hs}, 'nat': set(N.BASE_SOURCES['nat']), 'eaip': set(N.publishers()), 'aircraft': set(N.AIRCRAFT_DB), 'weather': set(N.WORLD_WEATHER), 'bookings': set(N.VATSIM_BOOKINGS),
-            'ead': set(N.EAD_ACCOUNT), 'pypi': set(N.PYTHON_LIBS), 'rad': set(N.RAD_HOST), 'ground': set(N.GROUND_FETCH), 'charts': set(importlib.import_module('chart_cache').HOSTS), 'procedures': set(importlib.import_module('proc_sia').SIA_HOSTS),
+            'ead': set(N.EAD_ACCOUNT), 'pypi': set(N.PYTHON_LIBS), 'rad': set(N.RAD_HOST), 'fra': set(N.FRA_HOST), 'ground': set(N.GROUND_FETCH), 'charts': set(importlib.import_module('chart_cache').HOSTS), 'procedures': set(importlib.import_module('proc_sia').SIA_HOSTS),
             'sectors': set(importlib.import_module('vatspy').HOSTS)}, S
 
 
