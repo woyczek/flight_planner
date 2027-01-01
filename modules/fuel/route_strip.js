@@ -22,9 +22,9 @@ const MAX_DOTS = 700;
 const STYLE = `[data-rstrip] .fu-rsbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
 [data-rstrip] .fu-rsbar button{min-height:var(--sog-touch,44px)}
 [data-rstrip] [data-tpl][data-off]{visibility:hidden}
-[data-block="route"] .fu-rhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-6px 0 6px}
-[data-block="route"] .fu-rhead h2{margin:0}
-[data-block="route"] .fu-rhead button{min-height:var(--sog-touch,44px)}
+[data-block="route"] .fu-rstitle{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-6px 0 6px}
+[data-block="route"] .fu-rstitle h2{margin:0}
+[data-block="route"] .fu-rstitle button{min-height:var(--sog-touch,44px)}
 [data-rstrip] .fu-rsbody{border:1px solid var(--sog-border);border-radius:var(--sog-radius);background:var(--sog-surface);margin-bottom:8px;overflow:hidden}
 [data-rstrip] .fu-rsbody[hidden]{display:none}
 [data-rstrip] .fu-rschart{position:relative}

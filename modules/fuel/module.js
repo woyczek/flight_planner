@@ -2008,7 +2008,7 @@ function renderPlanBody() {
       <div class="fu-load" data-load hidden></div>
       <div class="f-grid fu-themes" data-themes></div>
     </div>`)}
-  ${sec(1, `<div class="f-card" data-block="route"><div class="fu-rhead"><h2>${esc(tt(TX.route))}</h2><button type="button" data-do="rstrip" aria-expanded="true"></button></div>
+  ${sec(1, `<div class="f-card" data-block="route"><div class="fu-rstitle"><h2>${esc(tt(TX.route))}</h2><button type="button" data-do="rstrip" aria-expanded="true"></button></div>
       <div data-rstrip></div><div class="fu-rrow"><label class="f-field">${esc(tt(TX.routeText))}<textarea data-k="rtext" rows="3" autocapitalize="characters" spellcheck="false" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-rtsug">${esc(r.text || '')}</textarea><div class="fu-sug" id="fu-rtsug" data-rtsug role="listbox" aria-label="${esc(tt(S.RC.texts.listLabel))}" hidden></div></label><button type="button" data-do="rauto" title="${esc(tt(TX.rautoHint))}" aria-label="${esc(tt(TX.rautoHint))}">${esc(tt(TX.rauto))}</button></div>
       <p class="f-msg" data-kind="warn" data-rholes hidden></p><p class="f-muted" data-nobaseline hidden></p><p class="f-muted" data-autowait id="fu-autowait" hidden></p>
       <div class="f-row fu-reng" data-reng${S.routeEngine ? '' : ' hidden'}><button type="button" data-do="rcompute">${esc(tt(TX.rCompute))}</button><button type="button" data-do="rcheck">${esc(tt(TX.rCheck))}</button></div><p class="f-muted" data-rengnone${S.routeEngine === false ? '' : ' hidden'}>${esc(tt(TX.rNeedLauncher))}</p><div class="fu-rbound" data-rbound hidden></div><div class="fu-rnoproc" data-rnoproc hidden></div>
