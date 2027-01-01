@@ -11680,6 +11680,7 @@ def k3230(c):
         os.chdir(here)
         ss.disarm()
         ss.DONE.set()
+        sj.data_sync.STOPPING.clear()      # the stops above set it: left set, every later synchronisation of the same process is refused
         shutil.rmtree(tmp, ignore_errors=True)
     c.eq(seen, {'settled, main stays': (True, True), 'sync, after DONE': (True, []), 'sync, disarmed': (True, []), 'never settled': True, 'empty root': (False, False, True)},
          'the forced exit stays armed after DONE (main() may not return), a case disarms what it armed, a settlement that never returns is forced out, an empty root writes and removes nothing', what='forced exit kept')
