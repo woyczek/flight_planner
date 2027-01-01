@@ -5156,7 +5156,7 @@ console.log(JSON.stringify(o));
     c.eq(got['twins'], [False, False, False], 'Cartes has no words of its own for the page or the drawing', what='twins')
 
 
-@case('K2384', 'Cartes: the two pages of one VAC carry two titles in the list and on the open chart (« Approche à vue inventée · page 1 », « … · page 2 »), a VAC of one page says no number — the rule of the sheet names on the screen, in four languages',
+@case('K2384', 'Cartes: the two pages of one VAC carry two titles in the list and on the open chart (« Approche à vue inventée · page 1 », « … · page 2 », and the plan printed on page 2 « … · page 2 · plan du terrain »), a VAC of one page says no number — the rule of the sheet names on the screen, in four languages',
       'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
       rule='the ergonomist, 23 Dec 2026: two things with the same name, no; the page is the page of the PDF')
 def k2384(c):
@@ -5164,10 +5164,13 @@ def k2384(c):
     two = card('vac', 'LFXC', 'VAC', 'pending', 'grid', name='Approche à vue inventée', controlled=True, residualPt=1.3)
     second = {**two, 'page': 2}
     one = card('vacb', 'LFXD', 'VAC', 'pending', 'grid', name='Vue du terrain', controlled=True, residualPt=.8)
-    _open(c, cards=[two, second, one])
-    c.eq(c.js(_LIST)['rows'], [f'Approche à vue inventée · {page} 1', f'Approche à vue inventée · {page} 2', 'Vue du terrain'],
-         'the two pages of one document say their page, the document of one page says nothing more')
-    c.eq(len(set(c.js(_LIST)['rows'])), 3, 'no two lines carry the same name')
+    plan = {**second, 'method': 'runway', 'drawing': 'plan', 'box': PLAN_BOX}
+    _open(c, cards=[two, second, plan, one])
+    c.eq(c.js(_LIST)['rows'], [f'Approche à vue inventée · {page} 1', f'Approche à vue inventée · {page} 2', f'Approche à vue inventée · {page} 2 · {PLAN_WORD[c.lang]}', 'Vue du terrain'],
+         'the two pages of one document say their page, the plan of page 2 says its page then its drawing, the document of one page says nothing more')
+    c.eq(len(set(c.js(_LIST)['rows'])), 4, 'no two lines carry the same name')
+    c.js("document.querySelector('[data-planches] [data-groups]').scrollIntoView({ block: 'center' })")  # on a phone the list may start under the fold
+    c.shot(f'K2384_queue_390_{c.lang}.png')  # the capture the ergonomist looks at: the names of two sheets of one document, at 390
     c.page.locator('[data-planches] [data-groups] [data-key]').nth(1).click()
     c.until("!!document.querySelector('[data-planches] [data-head] h2')", timeout=15000, what='the open chart has its title')
     c.eq(c.text('[data-planches] [data-head] h2'), f'LFXC · Approche à vue inventée · {page} 2', 'the open chart carries the same name as its line')
