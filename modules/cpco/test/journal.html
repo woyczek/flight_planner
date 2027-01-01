@@ -140,6 +140,42 @@
     'readyAt'
   ]), Object.keys(L[0] || {}));
 
+  // ---- SOG-1020 : retirer le convoyeur réécrit la ligne de la mission (updated_at neuf) ; assigned_at garde l'heure de son affectation
+  const ferry = (more = {}, main = {}) => J.journalOf({
+    assignments: [as('X-901A', 'GHI', '2026-12-23T16:00:00Z', {
+      assigned_at: '2026-12-23T14:05:00Z',
+      ...main
+    }), as('X-901A', 'DEF', '2026-12-23T16:00:00Z', {
+      role: 'convoyage',
+      for_pilot: 'GHI',
+      status: 'annulée',
+      by: 'QRS',
+      assigned_by: 'ABC',
+      ...more
+    })]
+  });
+  const said = l => l.map(e => [e.by, e.action, e.pilot, e.role, e.at && new Date(e.at).toISOString().slice(11, 16)].join(' '));
+  ck('QRS retire DEF du convoyage à 16:00Z ; ABC a toujours affecté GHI à 14:05Z', JSON.stringify(said(ferry())) === JSON.stringify([
+    'QRS withdrawn DEF convoyage 16:00', 'ABC assigned GHI mission 14:05'
+  ]), said(ferry()));
+  ck('une ligne annulée garde updated_at, même si elle porte assigned_at', ferry({
+    assigned_at: '2026-12-23T14:05:00Z'
+  })[0]?.at === T('2026-12-23T16:00:00Z'), ferry());
+  for (const v of ['', 'hier', null, 42, 1e300, ['2026-12-23T14:05:00Z'], {
+      toString: () => '2026-12-23T14:05:00Z'
+    }, '<b>2026</b>', '9'.repeat(5000)]) {
+    const r = safe(() => ferry({}, {
+      assigned_at: v
+    }).find(e => e.pilot === 'GHI'));
+    ck(`assigned_at illisible (${String(JSON.stringify(v)).slice(0, 30)}) : sans date, jamais l'heure du retrait ni le texte du fichier`, r.ok && r.v?.at === null &&
+      (!v || typeof v === 'number' || !JSON.stringify(r.v).includes(String(v))), r);
+  }
+  ck('assigned_at hérité de __proto__ : pas lu', J.journalOf({
+    assignments: [JSON.parse(
+      '{"__proto__": {"assigned_at": "2026-12-23T14:05:00Z"}, "mission": "X-901A", "pilot": "GHI", "updated_at": "2026-12-23T16:00:00Z"}'
+    )]
+  })[0]?.at === T('2026-12-23T16:00:00Z'));
+
   // ---- les entrées hostiles
   for (const [name, v] of [
       ['null', null],
