@@ -334,8 +334,10 @@ def d33(c):
 def d34(c):
     c.context.route(re.compile(r'^https://tiles\.openfreemap\.org/'), lambda route: route.abort('blockedbyclient'))
     c.open('maps', flight=True)
-    c.until("(document.querySelector('.mp-notes')?.textContent || '').length > 0 && !document.querySelector('.maplibregl-canvas')", timeout=12000,
-            what='the plain background within 10 s (no MapLibre canvas, a note)')
+    # the wait is on the note « fond uni » ITSELF: the notes « Accès aux données… » and « Relief indisponible » are there before the map's library answers,
+    # and « a note, no canvas » held before the plain background was decided (red under load: maplibre*.js 3 s late)
+    c.until("(w) => (document.querySelector('.mp-notes')?.textContent || '').replace(/\\s+/g, ' ').includes(w) && !document.querySelector('.maplibregl-canvas')", arg=norm(row(c, 'plain')),
+            timeout=12000, what='the plain background within 10 s (no MapLibre canvas, its note)')
     c.ok(norm(row(c, 'plain')) in norm(c.text('.mp-notes') or ''), f'notes {c.text(".mp-notes")!r}', 'the note "plain background" in the sheet\'s notes')
     c.ok(c.js("() => { const k = document.querySelector('canvas.mp-over'); return k.width > 0 && k.height > 0 }"), 'empty overlay canvas', 'the aeronautical layer drawn')
     c.ok(c.shown('.mp-prof'), 'no profile', 'the profile works on the plain background')
