@@ -21574,16 +21574,33 @@ def k3734(c):
            'that had `transparent` as fallback never showed a rule: they keep none, written as such, the screens having been judged without it')
 def k3785(c):
     from lib import ROOT
-    c.context.route(re.compile(r'^https://tiles\.openfreemap\.org/'), lambda r: r.fulfill(status=200, content_type='application/json', body=_ZSTYLE))
+    # the bench replaces the style of the base by one with nothing but a ground; it answers by the style ASKED, as the real base does: the night asks « dark » (near black), the day « positron » (light). It was a light ground for both,
+    # which made the map of the States a white slab at night (the ergonomist, 2 Jan 2027): the page was right, the bench was not
+    DARK, asked = '#14181d', []
+
+    def style_route(r):
+        asked.append(r.request.url.rsplit('/', 1)[-1])
+        r.fulfill(status=200, content_type='application/json', body=json.dumps({'version': 8, 'sources': {}, 'layers': [{'id': 'bg', 'type': 'background', 'paint': {'background-color': DARK if asked[-1] == 'dark' else '#eeeeee'}}]}))
+    c.context.route(re.compile(r'^https://tiles\.openfreemap\.org/'), style_route)
+    c.page.add_init_script(_ZHOOK_JS)
     cfg, _ = _fixture()
     cfg['outlines'] = _outlines()
     _open(c, cfg)
     _all_open(c)
     c.eq(c.js("document.documentElement.dataset.tone || ''"), 'night', 'the page is in the night tone', what='tone')
-    _zmap_ready(c, 'proc', hook=False)
+    _zmap_ready(c, 'proc')
     c.js("document.querySelector('[data-zone-map=proc] .d-map-host').scrollIntoView({ block: 'center' })")
     c.wait(300)
     c.shot(f'K3785_{c.width}.png')
+    # the ground: the base asked the dark style by night (never the light one), the map draws the ground it was given, and the colours of the zones stay readable on it (3 : 1, the limit of WCAG for a drawing)
+    g = c.js("""(dark => {
+      const px = v => { const p = document.createElement('i'); p.style.cssText = 'display:none;color:var(' + v + ')'; document.body.append(p); const m = getComputedStyle(p).color.match(/[\\d.]+/g).slice(0, 3).map(Number); p.remove(); return m };
+      const lum = ([r, g, b]) => { const f = x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4 }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b) };
+      const bg = [1, 3, 5].map(i => parseInt(dark.slice(i, i + 2), 16)), L = lum(bg), ratio = v => { const l = lum(px(v)); return Math.round((Math.max(l, L) + .05) / (Math.min(l, L) + .05) * 100) / 100 };
+      return { ground: window.__zm.proc.getStyle().layers[0].paint['background-color'], ratios: Object.fromEntries(['--sog-ok', '--sog-warn', '--sog-err', '--sog-muted', '--sog-accent'].map(v => [v, ratio(v)])) } })""", DARK)
+    c.ok(asked and asked[-1] == 'dark', str(asked), 'at night the base asks the dark style of the map, the last style asked is « dark »')
+    c.eq(g['ground'], DARK, 'the map of the States draws the dark ground it was given', what='ground')
+    c.ok(all(v >= 3 for v in g['ratios'].values()), str(g['ratios']), 'the five colours of the zones (ok, warn, err, muted, accent) keep 3 : 1 at least on the dark ground')
     # the real frame of the map, and the three other lines drawn by hand in the root of the module (the rectangle and its count only exist during a drag; the rows and the table are 
     # drawn by panels that need their own set-up): the style is the one of the module, the colours are read as computed
     r = c.js("""(() => {
