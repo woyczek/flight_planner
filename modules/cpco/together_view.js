@@ -65,12 +65,14 @@ export const STYLE = `
 /** L'adresse d'une vue de Coordination, la plage dedans. */
 export const slotHref = (view, s) => `#cpco?view=${view}&slot=${encodeURIComponent(T.slotText(s))}`;
 
-/** Les morceaux, dans la langue de l'écran : t(rangée, valeurs), li() l'indice de la langue, dayText(ms) « mer. 23 », cats() les catégories. */
+/** Les morceaux, dans la langue de l'écran : t(rangée, valeurs), li() l'indice de la langue, dayText(ms) « mer. 23 », cats() les catégories,
+ *  below(plage) ce que la vue pose sous « Affecter sur cette plage… ». */
 export function createTogether({
   t,
   li,
   dayText,
-  cats
+  cats,
+  below = () => ''
 }) {
   const hours = x => x.whole ? t(DTX.dayWord) : hoursOf(x),
     tris = s => s.pilots.map(p => p.p).join(', '),
@@ -96,7 +98,7 @@ export function createTogether({
       const c = D.catById(cats(), m.cat);
       return `<p class="ce-p" data-${kind}="${esc(m.p)}"><b>${esc(m.p)}</b><span class="cw-rg" style="--cp-c:${D.groupById(c?.group)?.color || 'var(--sog-muted)'}" title="${esc(c ? c.label[li()] || c.label[0] : m.cat)}"><span class="cw-w">${esc(catWord(m.cat))}</span> <span class="cw-h">${esc(hours(m))}</span></span></p>`;
     };
-    return `<div class="ce-d" data-slot-det>${s.pilots.map(m => row(m, 'crew')).join('')}${s.controllers.map(m => row(m, 'ctl')).join('')}<a class="f-btn ce-go" data-slot-go href="${esc(slotHref('todo', s))}">${esc(t(TX.assign))}</a></div>`;
+    return `<div class="ce-d" data-slot-det>${s.pilots.map(m => row(m, 'crew')).join('')}${s.controllers.map(m => row(m, 'ctl')).join('')}<a class="f-btn ce-go" data-slot-go href="${esc(slotHref('todo', s))}">${esc(t(TX.assign))}</a>${below(s)}</div>`;
   }
 
   return {

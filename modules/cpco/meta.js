@@ -10,17 +10,19 @@ export const meta = {
   // fichiers que ce module importe, relatifs à module.js, toute la chaîne (I26) : gardés hors ligne dès la première visite
   files: ['meta.js', 'dispos.js', 'dispos_view.js', 'gesture.js', 'free.js', 'week.js', 'week_view.js', 'journal.js', 'journal_view.js',
     'register.js', 'week_read.js', 'together.js', 'together_view.js',
-    'todo.js', 'todo_view.js',
-    '../missions/assigned.js',
+    'todo.js', 'todo_view.js', 'drafts.js', 'drafts_view.js',
+    // SOG-1016 : les affectations en brouillon s'écrivent par Missions (assign_drafts.js et ce qu'il importe)
+    '../missions/assigned.js', '../missions/assigned_view.js', '../missions/pilot_state.js', '../missions/assign.js',
+    '../missions/assign_drafts.js', '../missions/sure_read.js', '../missions/drawers.js', '../../frame/lib/crossing.js',
+    '../../frame/lib/precision.js',
     '../../frame/lib/untrusted.js', '../../frame/lib/mission.js', '../../frame/lib/adnames.js', '../../frame/lib/mission_events.js',
     '../../frame/lib/geo.js', '../../frame/lib/time.js', '../../frame/lib/esc.js', '../../frame/lib/dom.js',
     '../../frame/lib/js-yaml.min.js'
   ],
   // les déclarations de chaque pilote (un fichier par pilote et par semaine), les catégories de la compagnie (lues, jamais écrites) et
-  // l'index des affectations de Missions (la « Semaine », lot L2, « À affecter », E4, et le « Journal », lot L5 : LECTURE SEULE, écrit par
-  // Missions, « Affecter… »), et son registre des missions (lecture seule aussi)
-  reads: ['disponibilites/', 'device/availability/', 'config/disponibilites.json', 'missions/affectations.json',
-    'missions/mission_registry.yaml'
+  // le dossier des missions : l'index des affectations, le registre, et chaque mission relue avant d'enregistrer ses brouillons (SOG-1016)
+  reads: ['disponibilites/', 'device/availability/', 'config/disponibilites.json', 'missions/',
+    'device/missions/'
   ],
   // un fichier par pilote et par semaine, un seul écrivain (son pilote) : la fusion fiche à fiche n'a rien à faire de plus
   writes: [{
@@ -30,6 +32,13 @@ export const meta = {
     // le motif de MES indisponibilités : cet appareil seulement, jamais synchronisé, hors de la sauvegarde (dispos.js splitReasons) ;
     // together.json : le seuil de « Libres ensemble » choisi sur cet appareil (week_view.js)
     prefix: 'device/availability/',
+    policy: 'cache'
+  }, {
+    // « Enregistrer » les brouillons (SOG-1016) : la même règle de fusion, ligne par ligne, que le module Missions
+    prefix: 'missions/affectations.json',
+    merge: 'keyed:assignments:mission+pilot+role'
+  }, {
+    prefix: 'device/missions/assign_drafts.json', // les brouillons : cet appareil seulement
     policy: 'cache'
   }],
   // titre lisible d'un document en attente de synchronisation (la carte Synchronisation des Réglages) : [fr, en, de, es], ou null ; pur

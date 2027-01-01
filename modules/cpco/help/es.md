@@ -12,7 +12,7 @@ La disponibilidad de los pilotos y las asignaciones de la compañía, en la apli
 
 <a id="cpco-assign"></a>**Asignar desde la semana.** En el detalle de un piloto, «Asignar a una misión…» propone las misiones del registro, con una búsqueda: primero las que no tienen piloto, luego las demás, con el piloto que ya las tiene. La misión elegida se abre en Misiones, con el formulario «Asignar esta misión» ya rellenado con el piloto, el día y, si una franja la da, la hora. No se escribe nada hasta que toque «Asignar».
 
-<a id="cpco-todo"></a>**Por asignar.** Las misiones del registro sin ningún piloto asignado. Una misión cuyo piloto fue retirado aparece primero, con quién lo retiró y el despegue previsto. «Asignar…» abre la ficha de la misión en el formulario «Asignar esta misión», con ese despegue si aún está por venir; en cuanto se asigna un piloto, la misión sale de la lista. Una misión asignada cuyo despegue ya ha pasado no vuelve a ella.
+<a id="cpco-todo"></a>**Por asignar.** Las misiones del registro sin ningún piloto asignado. Una misión cuyo piloto fue retirado aparece primero, con quién lo retiró y el despegue previsto. «Asignar…» abre la ficha de la misión en el formulario «Asignar esta misión», con ese despegue si aún está por venir; en cuanto se asigna un piloto, la misión sale de la lista. Una misión asignada cuyo despegue ya ha pasado no vuelve a ella. Las asignaciones dejadas en borrador («Dejar en borrador», en la ficha de la misión) van en cabeza: «Borradores (4)». Se quedan en este dispositivo, nadie más las ve. Cada una dice lo que falla antes de guardarse: un piloto o una aeronave tomados dos veces, un piloto que no ha declarado estar libre, un traslado sin piloto; nada impide continuar. Toque una para modificarla, «Retirar» la quita, «Guardar (4)» las escribe todas de una vez y un solo «Deshacer» las recupera. La que no se pudo guardar sigue en la lista, con el motivo.
 
 <a id="cpco-journal"></a>**Diario.** Quién asignó o retiró a qué piloto, en qué misión y a qué hora, lo más reciente primero. Solo aparece la última acción de cada asignación: el archivo guarda el estado actual, no su historia. El identificador de la misión abre su ficha.
 
@@ -23,4 +23,4 @@ La disponibilidad de los pilotos y las asignaciones de la compañía, en la apli
 - Un piloto declarado no disponible puede ser asignado de todos modos: el formulario lo dice, no impide nada.
 - Una acción se firma con el trigrama que declara el dispositivo (Ajustes, Mi perfil): nada lo comprueba. Lo mismo ocurre con «Mi disponibilidad».
 
-<!-- fr: 6d003b9c34d7 -->
+<!-- fr: 493266bc53af -->

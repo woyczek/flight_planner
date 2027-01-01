@@ -18,6 +18,8 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `week_read.js` | `loadWeek(data, week)` → `{ cats, models, index }`: the files of one week of the airline, for the « Semaine » and for « À affecter » when it comes from a slot |
 | `together.js` | the pure part of « Libres ensemble »: `slotsOfWeek`, `crewOf`, the slot in an address (`slotText`, `slotOf`, `slotAt`), the threshold (`minOf`) |
 | `together_view.js` | its pieces of page, laid by `week_view.js` and `todo_view.js` |
+| `drafts.js` | the pure part of « Brouillons » (SOG-1016): `judgeOf` (what is said of a draft before it is saved), `weeksOf`, `inOrder` |
+| `drafts_view.js` | the list of « À affecter » (`createDrafts`) and the line of an opened slot (`lineHtml`) |
 | `register.js` | the register of the missions read once for the « Semaine » and « À affecter »: `REGISTRY`, `loadRegister(data)` |
 | `todo.js` | the pure part of « À affecter »: `unassignedOf(register, index, now)`, null when the index cannot be read; `assignFormHref(m, now)`; `orderedMissions(register, index, now)`, the whole register in the order of the list of the « Semaine » |
 | `todo_view.js` | the view « À affecter » (read only) |
@@ -29,6 +31,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `test/free.html` | the bench of `free.js`, the contract (case N320) |
 | `test/week.html` | the bench of `week.js` (case N318); the screen is case N319 |
 | `test/together.html` | the bench of `together.js` (case N420); the screen is case N418 (390 and 1280, four languages), the gestures N419 |
+| `test/drafts.html` | the bench of `drafts.js` (case N421); the list is case N422 (390 and 1280, four languages), its gestures N423, the line of the Semaine N424 |
 | `test/week_assign.html` | the bench of « Affecter depuis la Semaine » (L4b, case N370); the screen is cases N371 and N372 |
 | `test/todo.html` | the bench of `todo.js` (case N369); the screen is cases N373 (390 and 1280, four languages) and N376 (live, the form, unreadable files) |
 | `test/journal.html` | the bench of `journal.js` (case N360); the screen is cases N361 (390 and 1280) and N362 (four languages, a hostile file, the pages) |
@@ -52,6 +55,12 @@ How the other modules and the frame meet the Coordination module. The rules are 
 - Reads and writes `device/availability/<TRI>/<week>.json`, policy `cache`: the reasons of this pilot's unavailabilities (SPEC § 3). The
   frame leaves the prefix out of the device backup. No other module reads it.
 - Reads and writes `device/availability/together.json`, `{ min }`, same policy: the threshold of « Libres ensemble » on this device.
+- The drafts of assignments (SOG-1016): `device/missions/assign_drafts.json`, owned by Missions (`modules/missions/assign_drafts.js`), this
+  device only. Coordination reads, removes and saves them through that file alone. `meta.js` therefore declares the WRITE of
+  `missions/affectations.json` with the very merge rule of Missions (`keyed:assignments:mission+pilot+role`; another rule would lose a line between two
+  devices), the write of the drafts, and the reading of `missions/`: each mission is read again before its drafts are saved.
+- `drafts.js` `judgeOf` is a contract with Missions: its sheet calls it for the entry being typed, at the EXIT of a field, so that one rule and one
+  text say a conflict in both places. `weekOf(tri, week)` gives null for « no file » and undefined for « not read ».
 - Writes `device/availability/<TRI>/<week>.unreadable.json`, same policy: the unreadable text of a week, kept before « Recommencer cette
   semaine à vide » (SPEC § 3).
 - `titleOf`: « Disponibilités ABC, semaine 2026-W52 » for a write waiting for the synchronisation.

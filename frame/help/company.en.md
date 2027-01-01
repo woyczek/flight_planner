@@ -116,7 +116,7 @@ The pilots’ availability and the airline’s assignments, in the Company appli
 
 <a id="cpco-assign"></a>**Assigning from the week.** In the detail of a pilot, “Assign to a mission…” offers the missions of the register, with a search: first those without a pilot, then the others, with the pilot who already has them. The chosen mission opens in Missions, the form “Assign this mission” already filled with the pilot, the day and, if a slot gives it, the time. Nothing is written until you touch “Assign”.
 
-<a id="cpco-todo"></a>**To assign.** The missions of the register no pilot is assigned to. A mission whose pilot was withdrawn comes first, with who withdrew them and the planned take-off. “Assign…” opens the sheet of the mission on the form “Assign this mission”, at that take-off if it is still to come; as soon as a pilot is assigned, the mission leaves the list. An assigned mission whose take-off has passed does not come back.
+<a id="cpco-todo"></a>**To assign.** The missions of the register no pilot is assigned to. A mission whose pilot was withdrawn comes first, with who withdrew them and the planned take-off. “Assign…” opens the sheet of the mission on the form “Assign this mission”, at that take-off if it is still to come; as soon as a pilot is assigned, the mission leaves the list. An assigned mission whose take-off has passed does not come back. The assignments kept as drafts (“Keep as draft”, in the sheet of the mission) come first: “Drafts (4)”. They stay on this device, nobody else sees them. Each one says what is wrong before it is saved: a pilot or an aircraft taken twice, a pilot who has not declared being free, a ferry flight without a ferry pilot; nothing prevents you from going on. Touch one to change it, “Remove” takes it off, “Save (4)” writes them all at once, and a single “Undo” takes them back. One that could not be saved stays in the list, with the reason.
 
 <a id="cpco-journal"></a>**Journal.** Who assigned or withdrew which pilot, on which mission and at what time, the most recent first. Only the latest action of each assignment is shown: the file keeps the current state, not its history. The identifier of the mission opens its sheet.
 
@@ -127,7 +127,7 @@ The pilots’ availability and the airline’s assignments, in the Company appli
 - A pilot declared unavailable can still be assigned: the form says so, it prevents nothing.
 - The device that signs an action is the trigram it declares (Settings, My profile): nothing checks it. The same goes for “My availability”.
 
-<!-- fr: 6d003b9c34d7 -->
+<!-- fr: 493266bc53af -->
 
 <!-- chapter: settings -->
 # Settings

@@ -12,7 +12,7 @@ Die Verfügbarkeit der Piloten und die Zuweisungen der Gesellschaft, in der Anwe
 
 <a id="cpco-assign"></a>**Aus der Woche zuweisen.** In den Einzelheiten eines Piloten bietet „Einer Mission zuweisen…“ die Missionen des Registers mit einer Suche an: zuerst die ohne Piloten, dann die anderen mit dem Piloten, dem sie bereits zugewiesen sind. Die gewählte Mission öffnet sich in Missionen, das Formular „Diese Mission zuweisen“ schon mit dem Piloten, dem Tag und, wenn ein Zeitfenster sie angibt, der Uhrzeit ausgefüllt. Geschrieben wird erst, wenn Sie auf „Zuweisen“ tippen.
 
-<a id="cpco-todo"></a>**Zuzuweisen.** Die Missionen des Registers, denen kein Pilot zugewiesen ist. Eine Mission, deren Pilot entfernt wurde, steht zuerst, mit dem, der ihn entfernt hat, und dem geplanten Start. „Zuweisen…“ öffnet das Blatt der Mission mit dem Formular „Diese Mission zuweisen“, zu diesem Start, wenn er noch bevorsteht; sobald ein Pilot zugewiesen ist, verlässt die Mission die Liste. Eine zugewiesene Mission, deren Start vorbei ist, kommt nicht zurück.
+<a id="cpco-todo"></a>**Zuzuweisen.** Die Missionen des Registers, denen kein Pilot zugewiesen ist. Eine Mission, deren Pilot entfernt wurde, steht zuerst, mit dem, der ihn entfernt hat, und dem geplanten Start. „Zuweisen…“ öffnet das Blatt der Mission mit dem Formular „Diese Mission zuweisen“, zu diesem Start, wenn er noch bevorsteht; sobald ein Pilot zugewiesen ist, verlässt die Mission die Liste. Eine zugewiesene Mission, deren Start vorbei ist, kommt nicht zurück. Die als Entwurf behaltenen Zuweisungen („Als Entwurf behalten“, im Blatt der Mission) stehen ganz oben: „Entwürfe (4)“. Sie bleiben auf diesem Gerät, niemand sonst sieht sie. Jede sagt vor dem Speichern, was nicht stimmt: ein doppelt vergebener Pilot oder ein doppelt vergebenes Luftfahrzeug, ein Pilot, der sich nicht als frei gemeldet hat, eine Überführung ohne Überführungspilot; nichts hindert Sie daran, fortzufahren. Tippen Sie auf einen Entwurf, um ihn zu ändern, „Entfernen“ nimmt ihn weg, „Speichern (4)“ schreibt alle auf einmal, und ein einziges „Rückgängig“ nimmt sie zurück. Was nicht gespeichert werden konnte, bleibt mit dem Grund in der Liste.
 
 <a id="cpco-journal"></a>**Protokoll.** Wer welchen Piloten welcher Mission zugewiesen oder daraus entfernt hat und zu welcher Uhrzeit, das Neueste zuerst. Nur die letzte Aktion jeder Zuweisung erscheint: Die Datei behält den aktuellen Stand, nicht ihre Geschichte. Die Kennung der Mission öffnet ihr Blatt.
 
@@ -23,4 +23,4 @@ Die Verfügbarkeit der Piloten und die Zuweisungen der Gesellschaft, in der Anwe
 - Ein als nicht verfügbar angegebener Pilot kann trotzdem zugewiesen werden: Das Formular sagt es, es verhindert nichts.
 - Eine Aktion wird mit dem Trigramm unterzeichnet, das das Gerät angibt (Einstellungen, Mein Profil): Nichts prüft es. Dasselbe gilt für „Meine Verfügbarkeit“.
 
-<!-- fr: 6d003b9c34d7 -->
+<!-- fr: 493266bc53af -->

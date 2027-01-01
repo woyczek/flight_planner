@@ -88,7 +88,7 @@ written but the threshold, on the device. No second rule of « libre »: the unc
 
 ## 2c. « À affecter » (`#cpco?view=todo`, the third tab)
 
-The mock-up E4 validated by the ergonomist on 23 Dec 2026, with its eight answers; READ ONLY.
+The mock-up E4 validated by the ergonomist on 23 Dec 2026, with its eight answers. It writes the drafts only (below).
 
 - Under the tabs: « Les missions du registre auxquelles aucun pilote n’est affecté. ». One line per mission: the chip (to its sheet), the
   title, the types and the route of the register, « Affecter… ».
@@ -99,6 +99,21 @@ The mock-up E4 validated by the ergonomist on 23 Dec 2026, with its eight answer
 - « Affecter… » opens THE form of Missions on that mission: `#missions?open=<id>&assign=`, an empty pilot, its usual fields; a withdrawn
   mission whose take-off is still to come keeps it (`&at=`): tonight's flight is assigned again without typing its hour.
 - An assignment made here or on another device changes the list at once.
+- **« Brouillons ({n}) » (SOG-1016, lot P2; mock-up validated on 1 Jan 2027)**: the assignments prepared one by one in the sheet of Missions
+  (« Garder en brouillon »), read together, saved together. On this device only. The ONLY list of them and the only « Enregistrer ({n}) »
+  of the application, above the sentence of the tab; an opened slot of the Semaine has one line, « Brouillons ({n}) », that leads here with
+  the slot kept. The line of a mission says « En brouillon : ABC, GHI » and stays: a draft is not an assignment.
+- A draft: the mission, the pilot, the callsign, the day, the take-off, the type and the registration, the ferry flight. Touched, it opens in
+  the sheet; « Retirer » takes it off, with « Annuler ». By take-off.
+- What is said under it before saving, never an obstacle (`drafts.js`): the pilot, or the ferry pilot, taken by another mission at these hours;
+  the same registration less than two hours apart, **the same mission at the same hour included** (the wingman who keeps the leader's);
+  « n’a pas déclaré être libre à »; « cette ligne remplacera son affectation »; the hour passed; « Convoyage sans convoyeur. ». Another
+  draft says « est aussi en brouillon »; a saved assignment has the words of Missions.
+- **The rule of two hours**: « {p} n’est libre que jusqu’à {t}. » is said when the pilot is free at the take-off and his free time ends less
+  than two hours after it (`OCCUPY_MS`, what a mission occupies everywhere). Exactly two hours: nothing. His hours are those he declared,
+  Sunday to Monday included; a file that cannot be read says nothing, never « n’a pas déclaré ».
+- « Enregistrer ({n}) » goes through Missions (`assign_drafts.js` saveDrafts): one reading, one write, one « Annuler » for the whole. A draft
+  the mission of today refuses stays with « Pas enregistrée : … »; the note says both counts.
 - Nothing left: « Aucune mission à affecter. »; no register: « Aucune mission dans le registre. »; both with « Registre des missions ».
 - An index or a register that cannot be read (or an index longer than the lines read): a floating notification, a neutral line that stays
   (« Affectations illisibles : la liste ne peut pas être établie. ») and no list, never « nobody is assigned ».

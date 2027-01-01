@@ -1,0 +1,263 @@
+<!doctype html>
+<!-- Banc des affectations en brouillon (modules/cpco/drafts.js, SOG-1016) : ce qui est dit de chacune avant de l'enregistrer — le pilote ou
+     son convoyeur pris (par un brouillon, par une affectation enregistrée), l'aéronef (la même mission et la même heure comprises), ses heures
+     déclarées (pas libre, libre moins de deux heures, un fichier qui ne se lit pas), le remplacement, l'heure passée, le convoyage sans
+     convoyeur, la semaine qui change. Trigrammes, missions, immatriculation et heures inventés. Fonctions pures ; page nue ;
+     window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>drafts — bench</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">drafts.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  import * as Q from '../drafts.js?v=0';
+  import * as DR from '../../missions/assign_drafts.js?v=0';
+  import {
+    TX as VTX
+  } from '../drafts_view.js?v=0';
+  const out = document.getElementById('out'),
+    rows = [];
+  /** Une vérification : le texte obtenu, le texte attendu. */
+  function is(name, got, want) {
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    rows.push({
+      name,
+      ok,
+      detail: ok ? '' : JSON.stringify(got)
+    });
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows[rows.length - 1].detail}`;
+    out.append(l);
+  }
+  const LANGS = ['fr', 'en', 'de', 'es'],
+    W = '2026-W52', // lundi 21 décembre 2026
+    NOW = Date.UTC(2026, 11, 22, 12),
+    tr = li => (row, v = {}) => String(row[li]).replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
+  /** Un brouillon tel que Missions le relit ; f : sa saisie ('2026-12-23' par défaut). */
+  const dr = (id, mission, pilot, time, f = {}) => ({
+    id: `draft${id}`,
+    at: '2026-12-22T10:00:00.000Z',
+    mission: {
+      id: mission,
+      title: 'Essai',
+      departure: 'LFXC',
+      types: ['C172', 'AS50'],
+      teams: 0
+    },
+    form: {
+      pilot,
+      callsign: `TEST${id}`,
+      date: '2026-12-23',
+      time,
+      type: 'C172',
+      ...f
+    }
+  });
+  const read = list => DR.draftsOf({
+      drafts: list
+    }),
+    ferry = (time, pilot = '') => ({
+      ferry: 'on',
+      ferryFrom: 'LFXD',
+      ferryTime: time,
+      ferryPilot: pilot
+    }),
+    /** Un index où ces saisies sont enregistrées. */
+    index = (...list) => DR.withDrafts(null, read(list)),
+    /** Un fichier de disponibilités : { TRI: [[jour, début, fin]] }, heures entières ; 24 : minuit. */
+    hh = (d, h) => new Date(Date.UTC(2026, 11, d, h)).toISOString().slice(0, 16),
+    week = (tri, wk, ranges) => ({
+      schema: 3,
+      pilot: tri,
+      week: wk,
+      tz: 'UTC',
+      ranges: ranges.map(([d, a, b, cat = 'tout']) => ({
+        start: hh(d, a),
+        end: hh(d, b),
+        cat
+      }))
+    }),
+    ALL = tri => week(tri, W, [
+      [21, 0, 24 * 7]
+    ]),
+    free = tri => tri ? ALL(tri) : null;
+  /** Ce qui est dit de chaque brouillon : « clé : texte ». */
+  function said(list, o = {}) {
+    const drafts = read(list),
+      judge = Q.judgeOf({
+        index: null,
+        drafts,
+        weekOf: free,
+        now: NOW,
+        t: tr(o.li || 0),
+        lang: LANGS[o.li || 0],
+        ...o
+      });
+    return drafts.map(x => judge(x).map(s => o.keys ? s.k : `${s.k} : ${s.text}`));
+  }
+  const one = (x, o) => said([x], o)[0];
+
+  is('rien à dire : libre, seul, à venir', one(dr(1, 'X-901A', 'ABC', '19:00')), []);
+
+  // ---- le pilote
+  const A1 = dr(1, 'X-901A', 'ABC', '19:00'),
+    A2 = dr(2, 'X-902A', 'ABC', '20:00');
+  is('pris deux fois, entre brouillons : chacun dit l’autre', said([A1, A2]), [
+    ['pilot : ABC est aussi en brouillon sur X-902A à 20:00Z.'],
+    ['pilot : ABC est aussi en brouillon sur X-901A à 19:00Z.']
+  ]);
+  is('deux heures après : plus rien', said([A1, dr(2, 'X-902A', 'ABC', '21:00')]), [
+    [],
+    []
+  ]);
+  is('pris par une affectation enregistrée : les mots de Missions', one(A1, {
+    index: index(A2)
+  }), ['pilot : ABC est déjà affecté à X-902A à 20:00Z.']);
+  is('l’enregistrée que l’autre brouillon remplacera n’est plus à son ancienne heure', said([A1, dr(2, 'X-902A', 'ABC', '23:00')], {
+    index: index(A2)
+  }), [
+    [],
+    ['change : ABC est déjà affecté à X-902A : cette ligne remplacera son affectation.']
+  ]);
+  is('déjà affecté à CETTE mission, même heure : il remplace, il n’est pas « pris »', one(A1, {
+    index: index(dr(9, 'X-901A', 'ABC', '19:30'))
+  }), ['change : ABC est déjà affecté à X-901A : cette ligne remplacera son affectation.']);
+  is('l’heure d’un autre jour porte sa date', said([dr(1, 'X-901A', 'ABC', '23:30'), dr(2, 'X-902A', 'ABC', '00:30', {
+    date: '2026-12-24'
+  })]), [
+    ['pilot : ABC est aussi en brouillon sur X-902A à 00:30Z le 24/12.'],
+    ['pilot : ABC est aussi en brouillon sur X-901A à 23:30Z le 23/12.']
+  ]);
+
+  // ---- le convoyage
+  is('le convoyeur d’un brouillon est pris par un autre, et l’autre le dit', said([dr(1, 'X-901A', 'ABC', '19:00', ferry('15:00',
+    'JKL')), dr(2, 'X-902A', 'JKL', '16:00')]), [
+    ['pilot : JKL est aussi en brouillon sur X-902A à 16:00Z.'],
+    ['pilot : JKL est aussi en brouillon sur X-901A à 15:00Z.']
+  ]);
+  is('sans convoyeur : dit, jamais muet', one(dr(1, 'X-901A', 'ABC', '19:00', ferry('15:00'))), [
+    'ferry : Convoyage sans convoyeur.'
+  ]);
+
+  // ---- l'aéronef
+  const R = {
+      registration: 'F-ZXCA'
+    },
+    lead = dr(1, 'X-901A', 'ABC', '19:00', R);
+  is('même aéronef, autre mission', said([lead, dr(2, 'X-902A', 'GHI', '20:30', R)]), [
+    ['aircraft : F-ZXCA est aussi en brouillon sur X-902A à 20:30Z, avec GHI.'],
+    ['aircraft : F-ZXCA est aussi en brouillon sur X-901A à 19:00Z, avec ABC.']
+  ]);
+  is('même aéronef, MÊME mission, même heure : toujours dit', said([lead, dr(2, 'X-901A', 'GHI', '19:00', R)]), [
+    ['aircraft : F-ZXCA est aussi en brouillon sur X-901A à 19:00Z, avec GHI.'],
+    ['aircraft : F-ZXCA est aussi en brouillon sur X-901A à 19:00Z, avec ABC.']
+  ]);
+  is('même aéronef, déjà enregistré', one(lead, {
+    index: index(dr(2, 'X-902A', 'GHI', '20:30', R))
+  }), ['aircraft : F-ZXCA est déjà prévu sur X-902A à 20:30Z.']);
+  is('deux heures après : plus rien', said([lead, dr(2, 'X-902A', 'GHI', '21:00', R)]), [
+    [],
+    []
+  ]);
+
+  // ---- ses heures
+  const hours = (...ranges) => ({
+    weekOf: tri => week(tri, W, ranges)
+  });
+  is('libre deux heures justes : rien', one(A1, hours([23, 18, 21])), []);
+  is('libre moins de deux heures après le décollage', one(A1, hours([23, 18, 20])), ['until : ABC n’est libre que jusqu’à 20:00Z.']);
+  is('pas libre au décollage', one(A1, hours([23, 8, 12])), ['notFree : ABC n’a pas déclaré être libre à 19:00Z.']);
+  is('aucun fichier : rien de déclaré', one(A1, {
+    weekOf: () => null
+  }), ['notFree : ABC n’a pas déclaré être libre à 19:00Z.']);
+  is('fichier pas lu : rien n’est affirmé', one(A1, {
+    weekOf: () => undefined
+  }), []);
+  const SUN = dr(1, 'X-901A', 'ABC', '23:00', {
+      date: '2026-12-27'
+    }),
+    sunday = next => ({
+      weekOf: (tri, w) => w === W ? week(tri, W, [
+        [27, 20, 24]
+      ]) : next
+    });
+  is('dimanche 23:00Z : la suite est dans la semaine suivante', one(SUN, sunday(week('ABC', '2026-W53', [
+    [28, 0, 3]
+  ]))), []);
+  is('dimanche 23:00Z, rien la semaine suivante', one(SUN, sunday(null)), ['until : ABC n’est libre que jusqu’à 00:00Z.']);
+  is('dimanche 23:00Z, la semaine suivante ne se lit pas : rien n’est affirmé', one(SUN, sunday(undefined)), []);
+  is('les fichiers demandés : la semaine, et la suivante quand il le faut', Q.weeksOf(read([SUN])).map(x => `${x.tri} ${x.week}`), [
+    'ABC 2026-W52', 'ABC 2026-W53'
+  ]);
+  is('décollage passé : dit, sans rien de ses heures', one(A1, {
+    now: Date.UTC(2026, 11, 24),
+    weekOf: () => null
+  }), ['past : L’heure du décollage est passée.']);
+
+  // ---- la feuille
+  const judge = Q.judgeOf({
+    drafts: read([A1, A2]),
+    except: 'draft1',
+    weekOf: free,
+    now: NOW,
+    t: tr(0)
+  });
+  is('rouvert dans la feuille : il ne se compare pas à lui-même', judge({
+    id: '',
+    mission: {
+      id: 'X-903A',
+      departure: 'LFXC'
+    },
+    value: read([A1])[0].value
+  }).map(s => s.text), ['ABC est aussi en brouillon sur X-902A à 20:00Z.']);
+
+  // ---- les quatre langues, l'ordre, les entrées hostiles
+  const MANY = [dr(1, 'X-901A', 'ABC', '19:00', {
+    ...R,
+    ...ferry('15:00')
+  }), dr(2, 'X-902A', 'ABC', '20:00', R)];
+  is('les mêmes états dans les quatre langues', [0, 1, 2, 3].map(li => said(MANY, {
+    li,
+    keys: true,
+    weekOf: () => null
+  })[0].join()), Array(4).fill('pilot,aircraft,notFree,ferry'));
+  for (const [what, table] of [
+      ['états', Q.TX],
+      ['liste', VTX]
+    ]) is(`quatre langues, les mêmes valeurs : ${what}`, Object.entries(table).filter(([, r]) => r.length !== 4 || r.some(x => !x) ||
+    new Set(r.map(x => (x.match(/\{\w+\}/g) || []).sort().join())).size !== 1).map(([k]) => k), []);
+  is('par décollage, puis mission, puis pilote', Q.inOrder(read([dr(1, 'X-902A', 'JKL', '20:00'), dr(2, 'X-901A', 'GHI', '20:00'), dr(3,
+    'X-903A', 'ABC', '18:00')])).map(x => x.value.pilot), ['ABC', 'GHI', 'JKL']);
+  is('un index illisible : rien n’est inventé', one(A1, {
+    index: {
+      assignments: 'x'
+    }
+  }), []);
+
+  const n = rows.filter(r => !r.ok).length;
+  window.__bench = {
+    done: true,
+    pass: rows.length - n,
+    fail: n,
+    rows: rows.filter(r => !r.ok)
+  };
+</script>
+</body>
+</html>

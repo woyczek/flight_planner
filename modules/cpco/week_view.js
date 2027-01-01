@@ -52,8 +52,17 @@ import {
 import * as G from './together.js'; // « Libres ensemble » : les plages où plusieurs pilotes sont libres (SOG-1015)
 import {
   STYLE as GSTYLE,
-  createTogether
+  createTogether,
+  slotHref
 } from './together_view.js'; // ses morceaux de page
+import {
+  DRAFTS,
+  readDrafts
+} from '../missions/assign_drafts.js'; // les affectations en brouillon (SOG-1016)
+import {
+  STYLE as QSTYLE,
+  lineHtml as draftsLine
+} from './drafts_view.js'; // « Brouillons ({n}) », la ligne qui mène à leur liste
 import {
   REGISTRY,
   ASSIGNMENTS,
@@ -283,7 +292,7 @@ ${PILL_STYLE}
 .cw-asp>span{flex-basis:100%}
 .cw-asp button{min-height:44px;min-width:44px;font-size:1.15em}
 .cw-asp button[aria-pressed=true]{background:var(--sog-accent);border-color:var(--sog-accent);color:var(--sog-accent-ink,#fff);font-weight:700}
-${GSTYLE}`;
+${GSTYLE}${QSTYLE}`;
 
 /** La vue « Semaine » montée dans el : { start(), stop() } ; start lit puis dessine, stop arrête les observateurs et les écouteurs.
  *  title : le titre du module ([fr, en, de, es], celui de meta.js), le h1 de la page. */
@@ -301,6 +310,7 @@ export function createWeekView(el, ctx, {
       slot: null, // la plage commune ouverte : { a, b } ; jamais en même temps qu'un pilote
       slots: [], // les plages communes de la semaine (together.js slotsOfWeek), toutes ; la vue garde celles du seuil
       min: G.MIN_PILOTS, // « Au moins 2 pilotes »
+      drafts: 0, // les affectations en brouillon
       cats: D.DEFAULT_CATEGORIES,
       rows: [], // les lignes de la semaine (week.js weekRows)
       missions: [], // les affectations de la semaine (week.js missionsOfWeek)
@@ -361,9 +371,15 @@ export function createWeekView(el, ctx, {
     return true;
   }
 
+  /** Les affectations en brouillon (SOG-1016) ; un fichier qui ne se lit pas est dit par « À affecter ». */
+  async function countDrafts() {
+    s.drafts = (await readDrafts(ctx.data)).drafts.length;
+  }
+
   /** Relit puis redessine. */
   async function reload() {
-    if (await load()) draw();
+    const [ok] = await Promise.all([load(), countDrafts()]);
+    if (ok) draw();
   }
 
   /** L4b : lit le registre des missions (une fois ; de nouveau après une écriture), puis redessine ; illisible : une notification, la
@@ -424,7 +440,9 @@ export function createWeekView(el, ctx, {
       t,
       li,
       dayText,
-      cats: () => s.cats
+      cats: () => s.cats,
+      // la seule liste des brouillons est dans « À affecter » : ici, la ligne qui y mène, la plage gardée
+      below: slot => draftsLine(t, s.drafts, slotHref('todo', slot))
     }),
     slotsShown = () => s.slots.filter(x => x.pilots.length >= s.min),
     openSlot = () => s.slot && slotsShown().find(x => x.a === s.slot.a && x.b === s.slot.b) || null;
@@ -798,10 +816,10 @@ export function createWeekView(el, ctx, {
       }
       s.min = G.minOf((await Promise.resolve().then(() => ctx.data.get(KEEP)).catch(() => null))?.min);
       if (!s.alive) return;
-      await load();
+      await Promise.all([load(), countDrafts()]);
       if (!s.alive) return;
       draw();
-      for (const p of [PREFIX, ASSIGNMENTS, CONFIG]) {
+      for (const p of [PREFIX, ASSIGNMENTS, CONFIG, DRAFTS]) {
         const stop = ctx.data.watch(p, () => void reload());
         if (typeof stop === 'function') s.stops.push(stop);
       }

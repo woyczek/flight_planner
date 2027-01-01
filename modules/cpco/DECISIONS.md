@@ -140,3 +140,10 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   fonctionnel. »; SOG-1019 dropped). What the code does with the field `simulateurs`, written by the V2 only and shown nowhere here: a week that has
   it keeps it; a week without a file, or « Recommencer cette semaine à vide », writes none; « Comme la semaine dernière » puts the one of the
   week before over the one of the week. `appareils` follows the same path. Left as it is, without effect on a screen of the V3.
+- **1 Jan 2027 — « Brouillons » (SOG-1016, P2)** (the ergonomist, mock-up validated with two changes). The word: « brouillon », not « en
+  attente », which the frame already says of what it will send by itself. One list and one « Enregistrer », in « À affecter »; the Semaine
+  has a line. The same aircraft on the same mission is always said, at the same hour too: the likely mistake is the wingman who keeps the
+  registration of the leader.
+- **1 Jan 2027 — how a draft is compared with the others** (Création and Coordination). All of them are laid on a COPY of the index by the function
+  that writes an assignment, then the readings of Missions say who is taken: no second rule of a conflict. Mine: the ferry pilot of a draft
+  is compared too; by take-off rather than in the order they were kept, since a conflict is read between neighbours.

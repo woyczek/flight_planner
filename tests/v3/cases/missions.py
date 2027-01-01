@@ -23431,3 +23431,160 @@ def n425(c):
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', path) from None
     r = c.js('window.__bench')
     c.ok(r['fail'] == 0 and r['pass'] >= 23, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:4]}", 'every check of the bench passes (23 at least)')
+
+
+# ---- Coordination › « Brouillons » (modules/cpco/drafts.js, drafts_view.js, SOG-1016 lot P2): several assignments prepared, read together, saved together.
+_CQ_DRAFTS = 'device/missions/assign_drafts.json'
+
+
+def _cq_draft(key, mission, pilot, time, types=('ZZZC',), **form):
+    """One draft as the sheet « Affecter cette mission » keeps it: the entry of its fields, and what the check asks of the mission."""
+    return {'id': key, 'at': '2026-12-23T10:00:00.000Z', 'mission': {'id': mission, 'title': 'Essai', 'departure': 'LFXC', 'types': list(types), 'teams': 0},
+            'form': {'pilot': pilot, 'callsign': 'TEST31', 'date': '2026-12-23', 'time': time, 'type': types[0], **form}}
+
+
+def _cq_list():
+    """Four drafts of Wednesday 23: ABC twice at an hour's distance, the same aircraft for ABC and GHI on the same mission, a ferry without a ferry
+    pilot, STU who declared nothing that day on a type the mission no longer has (the repository says ZZZC)."""
+    return [_cq_draft('draft1', 'X-902A', 'ABC', '18:00', registration='F-ZXCA', ferry='on', ferryFrom='LFXD', ferryTime='17:00', ferryPilot=''),
+            _cq_draft('draft2', 'X-902A', 'GHI', '18:00', registration='F-ZXCA'),
+            _cq_draft('draft3', 'X-904A', 'ABC', '19:00'),
+            _cq_draft('draft4', 'X-906A', 'STU', '18:30', types=('ZZZD',))]
+
+
+def _cq_open(c, drafts, target='cpco?view=todo', broken=False):
+    """Coordination with the week of « Libres ensemble » and these drafts kept on the device; the index cut short when broken."""
+    c.page.clock.set_fixed_time('2026-12-23T16:00:00Z')
+    _cpco_entry(c)
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_DW_CLEAR)
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _CT_REGISTRY], ['missions/X_CO/X-906A/missionX-906A.yaml', _CT_MISSION]] +
+         ([[_CT_INDEX, _broken(_ce_index())]] if broken else []))
+    c.open(target, wait=False, app='company', docs=[[f'disponibilites/{t}/2026-W52.json', _cw_week(t, r), 'document'] for t, r in _CE_WEEKS.items()] +
+           [['device/level.json', {'level': 2}, 'cache']] + ([] if broken else [[_CT_INDEX, _ce_index(), 'document']]) +
+           ([[_CQ_DRAFTS, {'drafts': drafts}, 'cache']] if drafts else []))
+    view = 'todo' if 'todo' in target else 'week'
+    c.until(f"!!document.querySelector('{CP} [data-view={view}][data-loaded]')", timeout=30000, what=f'the view {view} read')
+    c.settle()
+
+
+_CQ_ROWS = """() => [...document.querySelectorAll('[data-module="cpco"] [data-drafts] [data-draft]')].map(r => {
+  const n = s => (s || '').replace(/[\\s\\u00a0\\u202f\\u2011]+/g, m => m === '\\u2011' ? '-' : ' ').trim();
+  return [n(r.querySelector('a b').textContent) + ' ' + n(r.querySelectorAll('a b')[1].textContent), ...[...r.querySelectorAll('.cq-s')].map(s => n(s.textContent))];
+})"""
+_CQ = f'{CP} [data-drafts]'
+
+
+@case('N421', 'Coordination bench: what is said of an assignment kept as a draft BEFORE it is saved (modules/cpco/drafts.js, SOG-1016): the pilot or the ferry pilot taken by '
+      'another draft or by a saved assignment, the same aircraft (the same mission at the same hour too), not declared free, free less than two hours after the take-off, a file '
+      'that cannot be read says nothing, the assignment it replaces, the hour that has passed, the ferry without a ferry pilot, Sunday to Monday, four languages',
+      'N', tags=('missions',), designs=('standard',), screens=False,
+      rule='SOG-1016 lot P2 (the ergonomist, 1 Jan 2027): every state is said before saving and prevents nothing; the same aircraft on the same mission is ALWAYS said; one rule of '
+           '« libre », the one of free.js')
+def n421(c):
+    c.page.goto(f'{c.base}/modules/cpco/test/drafts.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/drafts.html') from None
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 29, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (29 at least)')
+
+
+@case('N422', 'Coordination › À affecter, « Brouillons (4) » at the head of the list: one line per draft by take-off, its states under it, « Enregistrer (4) »; the line of a mission '
+      'names its pilots in draft and stays in the list; a draft touched opens the sheet of Missions on it; in the FOUR languages nothing sticks out; no draft, no block',
+      'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='SOG-1016 lot P2, mock-up validated by the ergonomist on 1 Jan 2027, with the word « Brouillon » (« en attente » is what the frame sends by itself): the visual contract')
+def n422(c):
+    words = {'fr': ['Brouillons (4)', 'Enregistrer (4)', 'En brouillon : ABC, GHI', 'À affecter'], 'en': ['Drafts (4)', 'Save (4)', 'Draft: ABC, GHI', 'To assign'],
+             'de': ['Entwürfe (4)', 'Speichern (4)', 'Entwurf: ABC, GHI', 'Zuzuweisen'], 'es': ['Borradores (4)', 'Guardar (4)', 'Borrador: ABC, GHI', 'Por asignar']}
+    out = f"[...document.querySelectorAll('{CP} .cj *')].filter(e => {{ const r = e.getBoundingClientRect(); return r.width > 1 && (r.left < -1 || r.right > innerWidth + 1) }}).map(e => e.className).slice(0, 5)"
+    try:
+        _cq_open(c, _cq_list())
+        c.eq(c.js(_CQ_ROWS), [
+            ['X-902A ABC', 'ABC est aussi en brouillon sur X-904A à 19:00Z.', 'F-ZXCA est aussi en brouillon sur X-902A à 18:00Z, avec GHI.', 'Convoyage sans convoyeur.'],
+            ['X-902A GHI', 'F-ZXCA est aussi en brouillon sur X-902A à 18:00Z, avec ABC.'],
+            ['X-906A STU', 'STU n’a pas déclaré être libre à 18:30Z.'],
+            ['X-904A ABC', 'ABC est aussi en brouillon sur X-902A à 18:00Z.']], 'by take-off, each with its states', what='lines')
+        for lang, (title, save, held, tab) in words.items():
+            if lang != 'fr':
+                c.page.add_init_script(f"try {{ localStorage.setItem('sogFrame:lang', '{lang}') }} catch (e) {{}}")
+                c.page.reload(wait_until='load')
+                c.until(f"t => document.querySelector('{CP} .cp-tabs [data-tab=todo]')?.textContent.trim() === t", arg=tab, timeout=30000, what=f'À affecter in {lang}')
+                c.until(f"!!document.querySelector('{_CQ}')", timeout=15000, what=f'the drafts ({lang})')
+                c.settle()
+            c.eq([norm(c.text(f'{_CQ} h3')), norm(c.text(f'{_CQ} [data-do=draft-save]')), norm(c.text(f'{CP} [data-mission="X-902A"] [data-held]'))], [title, save, held],
+                 f'the words of the list ({lang})', what=f'{lang} words')
+            c.eq(c.js(out), [], f'nothing sticks out of the screen ({lang})', what=f'{lang} bounds')
+            small = c.js(f"[...document.querySelectorAll('{_CQ} button, {_CQ} li > a')].filter(e => e.getBoundingClientRect().height < 44).length")
+            c.eq(small, 0, 'every target is 44 px high', what=f'{lang} targets')
+            c.shot(f'N422_{c.design}_{c.width}_{lang}_brouillons.png')
+        c.eq(c.js(f"document.querySelector('{_CQ} [data-draft=draft2] a').getAttribute('href')"), '#missions?open=X-902A&assign=&draft=draft2', 'a draft touched opens the sheet of Missions on it', what='address')
+        c.check_errors()
+        _cq_open(c, [])
+        c.eq(c.count(_CQ), 0, 'no draft: no block', what='none')
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N423', 'Coordination › À affecter, the gestures of the drafts: « Retirer » then « Annuler » gives it back; « Enregistrer (4) » writes three assignments at once and keeps the '
+      'refused one with its reason, both said in the same note; « Annuler » gives the three drafts back and takes the three assignments off; an index that cannot be read: nothing written, '
+      'the drafts stay', 'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-1016 lot P2 (the ergonomist, 1 Jan 2027): what could not be saved stays with its reason; one « Annuler » for the whole; nothing is lost')
+def n423(c):
+    ids = lambda: sorted(x['id'] for x in (c.doc(_CQ_DRAFTS) or {}).get('drafts', []))
+    live = lambda: sorted(f"{a['mission']} {a['pilot']}" for a in (c.doc(_CT_INDEX) or {}).get('assignments', []) if a['status'] != 'annulée')
+    undo = "#fNotes .f-note button:not([aria-label])"
+    count = lambda n: c.until(f"document.querySelectorAll('{_CQ} [data-draft]').length === {n}", timeout=8000, what=f'{n} drafts in the list')
+    try:
+        _cq_open(c, _cq_list())
+        c.tap(f'{_CQ} [data-draft=draft3] [data-do=draft-drop]')
+        count(3)
+        c.eq(ids(), ['draft1', 'draft2', 'draft4'], 'removed from the device', what='removed')
+        c.ok('Brouillon retiré : ABC sur X-904A.' in norm(' '.join(c.notes()).replace('\u2011', '-')), c.notes(), 'the note says which one')
+        c.wait(500)
+        c.tap(undo)
+        count(4)
+        c.eq(ids(), ['draft1', 'draft2', 'draft3', 'draft4'], '« Annuler »: it is back', what='back')
+
+        c.tap(f'{_CQ} [data-do=draft-save]')
+        count(1)
+        c.ok('3 affectations enregistrées. Pas enregistrées : 1.' in norm(' '.join(c.notes())), c.notes(), 'one note: what is saved, what is not')
+        c.eq(c.js(_CQ_ROWS)[0][:2], ['X-906A STU', 'Pas enregistrée : la mission n’a plus le type ZZZD.'], 'the refused one stays, with its reason', what='refused')
+        c.eq([live(), ids()], [['X-901A GHI', 'X-902A ABC', 'X-902A GHI', 'X-904A ABC'], ['draft4']], 'three assignments in the file, one draft left', what='saved')
+        c.shot(f'N423_{c.design}_{c.width}_fr_refusee.png')
+        c.wait(500)
+        c.tap(undo)
+        count(4)
+        c.eq([live(), ids()], [['X-901A GHI'], ['draft1', 'draft2', 'draft3', 'draft4']], 'one « Annuler »: nothing assigned, the drafts are back', what='undone')
+
+        _cq_open(c, _cq_list(), broken=True)
+        c.tap(f'{_CQ} [data-do=draft-save]')
+        c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('rien n') && n.textContent.includes('illisible'))", timeout=8000, what='« … est illisible : rien n’a été écrit. »')
+        c.eq(ids(), ['draft1', 'draft2', 'draft3', 'draft4'], 'an index that cannot be read: nothing written, the drafts stay', what='unreadable')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N424', 'Coordination › Semaine: a slot opened says « Brouillons (2) » in ONE line under « Affecter sur cette plage… », leading to « À affecter » with the slot kept in the address; '
+      'no list and no « Enregistrer » in the Week; no draft, no line', 'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-1016 lot P2 (the ergonomist, 1 Jan 2027, change 2): one list, one button, in « À affecter » only')
+def n424(c):
+    root = f"{CP} {'.cw-phone' if c.width < 760 else '.cw-desk'}"
+    line = f'{root} [data-slot-det] [data-drafts-go]'
+    target = 'cpco?view=week&slot=' + _CE_FIRST.replace(':', '%3A').replace('/', '%2F')
+    try:
+        _cq_open(c, _cq_list()[:2], target)
+        c.until(f"!!document.querySelector('{root} [data-slot-det]')", what='18–20Z opened')
+        c.eq([norm(c.text(line)), c.count(_CQ), c.count(f'{CP} [data-do=draft-save]')], ['Brouillons (2)', 0, 0], 'one line, no second list', what='line')
+        c.shot(f'N424_{c.design}_{c.width}_fr_plage.png')
+        c.tap(line)
+        c.until(f"!!document.querySelector('{_CQ}')", timeout=15000, what='« À affecter » and its drafts')
+        c.eq([c.count(f'{CP} [data-for-slot]'), c.count(f'{_CQ} [data-draft]')], [1, 2], 'the slot is kept, the list is there', what='todo')
+        c.check_errors()
+        _cq_open(c, [], target)
+        c.until(f"!!document.querySelector('{root} [data-slot-det]')", what='18–20Z opened')
+        c.eq(c.count(line), 0, 'no draft: no line', what='none')
+    finally:
+        c.js(_DW_CLEAR)

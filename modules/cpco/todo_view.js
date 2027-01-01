@@ -1,5 +1,5 @@
-// V3 cpco — la vue « À affecter » (#cpco?view=todo ; SOG-0826, E4 des écarts V2 → V3, maquette validée par l'ergonome le 23/12), en
-// LECTURE SEULE : les missions du registre auxquelles aucun pilote n'est affecté.
+// V3 cpco — la vue « À affecter » (#cpco?view=todo ; SOG-0826, E4 des écarts V2 → V3, maquette validée par l'ergonome le 23/12) :
+// les missions du registre auxquelles aucun pilote n'est affecté.
 //
 // L'écran, le même au téléphone et en large (760 px au plus, la liste du Journal) : une ligne qui dit ce qui paraît, puis une ligne par
 // mission — sa pastille (celle de la Semaine, qui mène à sa fiche), son titre, son type et sa route au registre, et « Affecter… », qui
@@ -10,8 +10,11 @@
 // Venu d'une plage de « Libres ensemble » (&slot= dans l'adresse, SOG-1015) : en tête, « Pour mer. 23, 18–20Z », les pilotes libres sur
 // toute la plage, lus à l'instant, et « ‹ Semaine », qui la rouvre. Il ne filtre rien ; « Affecter… » donne alors l'heure de la plage.
 //
-// Lit : missions/mission_registry.yaml (register.js) et missions/affectations.json (journal.js). N'écrit rien : l'affectation s'écrit
-// dans Missions. Avec une plage, aussi les disponibilités de sa semaine (week_read.js). Un fichier illisible : une notification, une ligne discrète qui reste, et rien n'est listé (on ne sait pas qui est
+// Les affectations préparées sans être enregistrées (SOG-1016) sont en tête, « Brouillons ({n}) », avec leurs états et « Enregistrer ({n}) » :
+// la seule liste de l'application (drafts_view.js) ; la ligne d'une mission nomme ses pilotes en brouillon, et reste dans la liste.
+//
+// Lit : missions/mission_registry.yaml (register.js) et missions/affectations.json (journal.js). Les affectations s'écrivent par Missions
+// (assign_drafts.js). Avec une plage, aussi les disponibilités de sa semaine (week_read.js). Un fichier illisible : une notification, une ligne discrète qui reste, et rien n'est listé (on ne sait pas qui est
 // affecté). Tout texte passe par esc.
 import * as O from './todo.js'; // les missions à affecter et leur ordre
 import {
@@ -48,6 +51,12 @@ import {
   STYLE as GSTYLE,
   createTogether
 } from './together_view.js'; // le bandeau « Pour mer. 23, 18–20Z »
+import {
+  DRAFTS,
+  STYLE as QSTYLE,
+  TX as QTX,
+  createDrafts
+} from './drafts_view.js'; // les affectations en brouillon et « Enregistrer »
 import * as D from './dispos.js'; // la semaine d'un jour
 import {
   fmtZ
@@ -72,7 +81,7 @@ export const TX = {
 };
 
 /** Le style propre à cette vue ; la liste est celle du Journal, la pastille celle de la Semaine. */
-const STYLE = `${LIST_STYLE}${PILL_STYLE}${GSTYLE}
+const STYLE = `${LIST_STYLE}${PILL_STYLE}${GSTYLE}${QSTYLE}
 .ct-row{display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:44px;box-sizing:border-box;border-left:4px solid var(--sog-border)}
 .ct-row+.ct-row{border-top:1px solid var(--sog-border)}
 .ct-row[data-act=withdrawn]{border-left-color:var(--sog-muted)}
@@ -110,6 +119,11 @@ export function createTodoView(el, ctx, {
       li,
       dayText: short,
       cats: () => D.DEFAULT_CATEGORIES // le bandeau n'écrit aucune catégorie
+    }),
+    drafts = createDrafts(ctx, {
+      t,
+      dayText: short,
+      changed: () => void reload()
     }),
     // « lun. 21 déc. 19:00Z » : à 390, seule l'heure peut passer à la ligne
     when = ms => `${day(ms).replace(/ /g, '\u00a0')} ${fmtZ(ms)}`;
@@ -158,7 +172,7 @@ export function createTodoView(el, ctx, {
 
   /** Relit puis redessine. */
   async function reload() {
-    const [ok] = await Promise.all([load(), loadCrew()]);
+    const [ok] = await Promise.all([load(), loadCrew(), drafts.load()]);
     if (ok) draw();
   }
 
@@ -185,8 +199,9 @@ export function createTodoView(el, ctx, {
         at: null
       }),
       d = [m.types.join(', '), m.to ? `${m.from}\u00a0→\u00a0${m.to}` : m.from].filter(Boolean).join(' · '),
-      go = t(TX.assign);
-    return `<li class="ct-row" data-mission="${esc(m.id)}" data-act="${m.withdrawn ? 'withdrawn' : 'todo'}"><a class="cw-m" href="${esc(c.href)}" title="${esc(t(WTX.openMission, { m: m.id }))}">${esc(m.id)}</a><div class="cj-b"><p class="cj-s">${esc(m.title)}</p>${d ? `<p class="cj-d">${esc(d)}</p>` : ''}${m.withdrawn ? `<p class="cj-d" data-gone>${esc(goneText(m.withdrawn)).replace(m.id, `<span class="ct-id">${m.id}</span>`)}</p>` : ''}</div><a class="f-btn" data-assign href="${esc(O.assignFormHref(m, Date.now(), s.slot ? G.slotAt(s.slot) : ''))}" aria-label="${esc(`${go} ${m.id}`)}">${esc(go)}</a></li>`;
+      go = t(TX.assign),
+      held = drafts.of(m.id);
+    return `<li class="ct-row" data-mission="${esc(m.id)}" data-act="${m.withdrawn ? 'withdrawn' : 'todo'}"><a class="cw-m" href="${esc(c.href)}" title="${esc(t(WTX.openMission, { m: m.id }))}">${esc(m.id)}</a><div class="cj-b"><p class="cj-s">${esc(m.title)}</p>${d ? `<p class="cj-d">${esc(d)}</p>` : ''}${m.withdrawn ? `<p class="cj-d" data-gone>${esc(goneText(m.withdrawn)).replace(m.id, `<span class="ct-id">${m.id}</span>`)}</p>` : ''}${held.length ? `<p class="cj-d" data-held>${esc(t(QTX.onRow, { p: held.join(', ') }))}</p>` : ''}</div><a class="f-btn" data-assign href="${esc(O.assignFormHref(m, Date.now(), s.slot ? G.slotAt(s.slot) : ''))}" aria-label="${esc(`${go} ${m.id}`)}">${esc(go)}</a></li>`;
   }
 
   /** Ce que la vue dit sous ses onglets : la liste, ou une phrase et la sortie vers le registre ; rien d'affirmé sans les deux fichiers. */
@@ -203,16 +218,16 @@ export function createTodoView(el, ctx, {
     if (!s.alive) return;
     keepScroll(el, () => {
       el.innerHTML = `<style>${STYLE}</style><h1${ctx.titled ? ' class="f-sr"' : ''}>${esc(t(title))}</h1>
-      <section class="cj" data-view="todo"${s.loaded ? ' data-loaded' : ''}><h2 class="f-sr">${esc(t(TX.tab))}</h2>${s.slot && s.loaded ? together.banner(s.slot, s.crew, t(WTX.tab)) : ''}${bodyHtml()}</section>`;
+      <section class="cj" data-view="todo"${s.loaded ? ' data-loaded' : ''}><h2 class="f-sr">${esc(t(TX.tab))}</h2>${s.slot && s.loaded ? together.banner(s.slot, s.crew, t(WTX.tab)) : ''}${s.loaded ? drafts.html() : ''}${bodyHtml()}</section>`;
     });
   }
 
   // ---------------------------------------------------------------- les gestes
 
-  /** « Voir les {n} suivantes » ; les liens suivent leur adresse. */
+  /** « Voir les {n} suivantes », les gestes des brouillons ; les liens suivent leur adresse. */
   function onClick(e) {
-    const b = e.target.closest('[data-do=more]');
-    if (!b || !el.contains(b)) return;
+    const b = e.target.closest('[data-do]');
+    if (!b || !el.contains(b) || drafts.act(b) || b.dataset.do !== 'more') return;
     s.shown += PAGE;
     draw();
   }
@@ -230,6 +245,7 @@ export function createTodoView(el, ctx, {
       if (!s.alive) return;
       for (const [p, f] of [
           [ASSIGNMENTS, () => {}],
+          [DRAFTS, () => {}],
           [REGISTRY, () => {
             s.reg = null;
           }],

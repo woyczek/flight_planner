@@ -10,6 +10,7 @@
 //   loadIndex(data) → { doc } (doc : l'index lu ; null, pas de fichier ou un fichier vide : personne n'a encore été affecté), ou null
 //                        quand on ne sait pas : un texte qui n'est pas du JSON (tronqué, marqueurs de fusion — data.get le rend null,
 //                        comme un fichier absent), un fichier que l'appareil n'a jamais pu lire (hors ligne, refusé). Ne lève jamais.
+//   readSure(data, path) → la même lecture pour un autre .json : { doc } ou null. Ne lève jamais.
 //   isBroken(env) → vrai pour l'enveloppe (data.read) d'un .json qui a un texte et pas de valeur : à ne jamais réécrire
 //                   (seule exception : gesture.js restartWeek, demandé et confirmé par le pilote pour sa propre semaine).
 import {
@@ -42,13 +43,13 @@ export const TX = {
 /** Un .json dont le texte est là et ne se lit pas (voir l'en-tête). */
 export const isBroken = env => !!env && (env.value ?? null) === null && typeof env.text === 'string' && !!env.text.trim();
 
-/** Lit l'index des affectations (voir l'en-tête). */
-export async function loadIndex(data) {
+/** Lit un .json sans prendre un fichier illisible pour un fichier absent (voir l'en-tête). */
+export async function readSure(data, path) {
   try {
     // une lecture qui échoue rend null, comme un fichier absent : la seconde, avec le détail, dit lequel des deux
-    const env = await data.read(ASSIGNMENTS, {
+    const env = await data.read(path, {
       wait: true
-    }) || await data.read(ASSIGNMENTS, {
+    }) || await data.read(path, {
       wait: true,
       detail: true
     });
@@ -59,6 +60,9 @@ export async function loadIndex(data) {
     return null;
   }
 }
+
+/** Lit l'index des affectations (voir l'en-tête). */
+export const loadIndex = data => readSure(data, ASSIGNMENTS);
 
 /** Lit le registre (voir l'en-tête) ; un registre absent de l'appareil est attendu. */
 export async function loadRegister(data) {
