@@ -1,0 +1,761 @@
+{
+  "schema": 1,
+  "sourceReading": {
+    "schema": 1,
+    "reader": {
+      "name": "indsub_package",
+      "version": 6
+    },
+    "state": "author-readable-candidate-not-installed",
+    "issue": {
+      "date": "2026-08-06",
+      "amdt": "1/2026"
+    },
+    "routeMembers": 11,
+    "datumChapters": 1,
+    "points": 37,
+    "segments": 36,
+    "joinedRoutes": 10,
+    "directions": {
+      "FB": 36
+    },
+    "readLower": 36,
+    "readUpper": 16,
+    "minimumAltitude": 0,
+    "navSpecs": 18,
+    "stats": {
+      "rows": 191,
+      "cells": 1137,
+      "headers": 2,
+      "routes": 11,
+      "unread": 0,
+      "deleted": 0,
+      "distance_rejected": 7,
+      "published_gaps": 0,
+      "unsupported_tables": 0,
+      "datum_chapters": 1,
+      "conflicting_points": 1,
+      "precision_reconciled": 0,
+      "unjoined": 13
+    },
+    "repeatIdentical": true,
+    "convertedSha256": "28f5e9297aadeb087db0b7e04ab0af92703c8629dcdd0c128cc24af57b74d682",
+    "sources": [
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/default.html",
+        "sha256": "31e31f0bf0cc13269bfa4855f12940eea2717e0e4181d647c063451b247fe37f",
+        "bytes": 3597
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/HR-Cover%20Page-en-GB.html",
+        "sha256": "15de6e41e4383c747cf319c00baed8c7f9880813080793df7fc5e9274602d5c7",
+        "bytes": 3193
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/menu.html",
+        "sha256": "21e69e653a2d44e6247123b3a388aed28a4e07af01bcca4932646ed895ed09f3",
+        "bytes": 296556
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-GEN%200.1-en-GB.html",
+        "sha256": "1670ea631f7723a58152e8b304299b753538a6acc199ba9a8cdfcd1d5ebf83a3",
+        "bytes": 25323
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-GEN%202.1-en-GB.html",
+        "sha256": "0c87cc36f708cbe898ec2079e0baa790781aebc67f0575204f30366602afebbc",
+        "bytes": 32323
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-ENR%203.1%20B527-en-GB.html",
+        "sha256": "177a2fcf9c8bd41d0c7322c5d8aa95a4e873f87d00c7950ab82d9edcfe5d2ded",
+        "bytes": 59375
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-ENR%203.1%20B531-en-GB.html",
+        "sha256": "b77a7f96785a995fa40c7ddc5f38d2de4580b9d5cc01639aed0bbaaaa8f20b39",
+        "bytes": 86833
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-ENR%203.1%20B607-en-GB.html",
+        "sha256": "4179ef7dd4050dd8081f9444aa78495fc86c17d5f2a98eee309f769c15184094",
+        "bytes": 73098
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-ENR%203.1%20UB527-en-GB.html",
+        "sha256": "d30c71458585c29c9d58415c27a9b757c2f8f391c6078d67f6cfe9cb77bb3dce",
+        "bytes": 113243
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-ENR%203.1%20UB531-en-GB.html",
+        "sha256": "3f306fe4f774d5850264c8e01f020de64fff650f285a4110639f1a43a35fa04c",
+        "bytes": 86179
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-ENR%203.1%20UB607-en-GB.html",
+        "sha256": "f5fbb625fc4b7405875c8448ed8a8171d9bd038c417afb6cd04432924e9591ef",
+        "bytes": 72575
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-ENR%203.2%20L432%20%28RNAV%2010%29-en-GB.html",
+        "sha256": "c62c47ad20f91fdd7520a9f01440fabc4d3cf24229f0e20cb43bd72ce3565bcd",
+        "bytes": 104613
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-ENR%203.2%20L442%20%28RNAV%2010%29-en-GB.html",
+        "sha256": "86d1415a7e072604554a6679847384bcdb6917b78191232e28f7e0951de2fdc8",
+        "bytes": 76198
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-ENR%203.2%20UL432%20%28RNAV10%29-en-GB.html",
+        "sha256": "56c0cfe941a387b255752bbb832a33a5415f34147f2d6cfe217dbb83e9a4b5cb",
+        "bytes": 103355
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-ENR%203.2%20UL442%20%28RNAV10%29-en-GB.html",
+        "sha256": "e7348c3175042b20598a46f0e212aa5122c0b167fef9fa6ab00e4ea7e8d49298",
+        "bytes": 75646
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-ENR%203.2%20UY198%20%28RNAV10%29-en-GB.html",
+        "sha256": "b902f853c0dfd5081bcdfb38eb967114f698af50c9a01053000c92e2edf8816e",
+        "bytes": 34507
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-ENR%204.4-en-GB.html",
+        "sha256": "93a8e3ff10fb0bae7fcceacc09f50a1b5686006547abef872e67d547427faf1c",
+        "bytes": 54158
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-AD%202%20HRYG-en-GB.html",
+        "sha256": "7a457774a1d5f892c6cfe1e43a7999cf97ae6468737753f51bc687efbddacbd6",
+        "bytes": 290836
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-AD%202%20HRYI-en-GB.html",
+        "sha256": "2ed154dc55aa5be55a4faef1dd84be79743752b8599d20783560425c615639d8",
+        "bytes": 281921
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-AD%202%20HRYN-en-GB.html",
+        "sha256": "cc243e54c35dbe6cf82582794a2401a6d5377457df40bc888e5231d1efe32843",
+        "bytes": 280687
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-AD%202%20HRYR-en-GB.html",
+        "sha256": "12a4ecd9ae1c4895d4a70e01e7c8314822c693e9f2c90d15cd6acc2c797bf26e",
+        "bytes": 379517
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-AD%202%20HRYU-en-GB.html",
+        "sha256": "4e3720c861a71320ec61a7c3105c722b99d4912b72203319d668c6906c17118a",
+        "bytes": 282059
+      },
+      {
+        "url": "https://aim.asecna.aero/eAIP_Rwanda/01-26_2026_08_06/eAIP/HR-AD%202%20HRZA-en-GB.html",
+        "sha256": "afd5e6fcff649d26cc6f45b457927bb1505308f993a9af8cd77021e6e095c6c1",
+        "bytes": 323633
+      }
+    ],
+    "singleMemberSegmentSum": 42,
+    "perRoute": [
+      {
+        "name": "eAIP/HR-ENR 3.1 B527-en-GB.html",
+        "sha256": "177a2fcf9c8bd41d0c7322c5d8aa95a4e873f87d00c7950ab82d9edcfe5d2ded",
+        "points": 37,
+        "segments": 1,
+        "routes": [
+          "B527"
+        ],
+        "stats": {
+          "rows": 49,
+          "cells": 216,
+          "headers": 2,
+          "routes": 1,
+          "unread": 0,
+          "deleted": 0,
+          "distance_rejected": 2,
+          "published_gaps": 0,
+          "unsupported_tables": 0,
+          "datum_chapters": 1,
+          "conflicting_points": 0,
+          "precision_reconciled": 0,
+          "unjoined": 2
+        }
+      },
+      {
+        "name": "eAIP/HR-ENR 3.1 B531-en-GB.html",
+        "sha256": "b77a7f96785a995fa40c7ddc5f38d2de4580b9d5cc01639aed0bbaaaa8f20b39",
+        "points": 38,
+        "segments": 5,
+        "routes": [
+          "B531"
+        ],
+        "stats": {
+          "rows": 53,
+          "cells": 244,
+          "headers": 2,
+          "routes": 1,
+          "unread": 0,
+          "deleted": 0,
+          "distance_rejected": 0,
+          "published_gaps": 0,
+          "unsupported_tables": 0,
+          "datum_chapters": 1,
+          "conflicting_points": 0,
+          "precision_reconciled": 0,
+          "unjoined": 0
+        }
+      },
+      {
+        "name": "eAIP/HR-ENR 3.1 B607-en-GB.html",
+        "sha256": "4179ef7dd4050dd8081f9444aa78495fc86c17d5f2a98eee309f769c15184094",
+        "points": 37,
+        "segments": 3,
+        "routes": [
+          "B607"
+        ],
+        "stats": {
+          "rows": 51,
+          "cells": 230,
+          "headers": 2,
+          "routes": 1,
+          "unread": 0,
+          "deleted": 0,
+          "distance_rejected": 1,
+          "published_gaps": 0,
+          "unsupported_tables": 0,
+          "datum_chapters": 1,
+          "conflicting_points": 0,
+          "precision_reconciled": 0,
+          "unjoined": 1
+        }
+      },
+      {
+        "name": "eAIP/HR-ENR 3.1 UB527-en-GB.html",
+        "sha256": "d30c71458585c29c9d58415c27a9b757c2f8f391c6078d67f6cfe9cb77bb3dce",
+        "points": 37,
+        "segments": 5,
+        "routes": [
+          "UB527"
+        ],
+        "stats": {
+          "rows": 57,
+          "cells": 272,
+          "headers": 2,
+          "routes": 1,
+          "unread": 0,
+          "deleted": 0,
+          "distance_rejected": 2,
+          "published_gaps": 0,
+          "unsupported_tables": 0,
+          "datum_chapters": 1,
+          "conflicting_points": 0,
+          "precision_reconciled": 0,
+          "unjoined": 2
+        }
+      },
+      {
+        "name": "eAIP/HR-ENR 3.1 UB531-en-GB.html",
+        "sha256": "3f306fe4f774d5850264c8e01f020de64fff650f285a4110639f1a43a35fa04c",
+        "points": 38,
+        "segments": 5,
+        "routes": [
+          "UB531"
+        ],
+        "stats": {
+          "rows": 53,
+          "cells": 244,
+          "headers": 2,
+          "routes": 1,
+          "unread": 0,
+          "deleted": 0,
+          "distance_rejected": 0,
+          "published_gaps": 0,
+          "unsupported_tables": 0,
+          "datum_chapters": 1,
+          "conflicting_points": 0,
+          "precision_reconciled": 0,
+          "unjoined": 0
+        }
+      },
+      {
+        "name": "eAIP/HR-ENR 3.1 UB607-en-GB.html",
+        "sha256": "f5fbb625fc4b7405875c8448ed8a8171d9bd038c417afb6cd04432924e9591ef",
+        "points": 37,
+        "segments": 3,
+        "routes": [
+          "UB607"
+        ],
+        "stats": {
+          "rows": 51,
+          "cells": 230,
+          "headers": 2,
+          "routes": 1,
+          "unread": 0,
+          "deleted": 0,
+          "distance_rejected": 1,
+          "published_gaps": 0,
+          "unsupported_tables": 0,
+          "datum_chapters": 1,
+          "conflicting_points": 0,
+          "precision_reconciled": 0,
+          "unjoined": 1
+        }
+      },
+      {
+        "name": "eAIP/HR-ENR 3.2 L432 (RNAV 10)-en-GB.html",
+        "sha256": "c62c47ad20f91fdd7520a9f01440fabc4d3cf24229f0e20cb43bd72ce3565bcd",
+        "points": 37,
+        "segments": 6,
+        "routes": [
+          "L432"
+        ],
+        "stats": {
+          "rows": 55,
+          "cells": 273,
+          "headers": 2,
+          "routes": 1,
+          "unread": 0,
+          "deleted": 0,
+          "distance_rejected": 0,
+          "published_gaps": 0,
+          "unsupported_tables": 0,
+          "datum_chapters": 1,
+          "conflicting_points": 0,
+          "precision_reconciled": 0,
+          "unjoined": 0
+        }
+      },
+      {
+        "name": "eAIP/HR-ENR 3.2 L442 (RNAV 10)-en-GB.html",
+        "sha256": "86d1415a7e072604554a6679847384bcdb6917b78191232e28f7e0951de2fdc8",
+        "points": 38,
+        "segments": 4,
+        "routes": [
+          "L442"
+        ],
+        "stats": {
+          "rows": 51,
+          "cells": 241,
+          "headers": 2,
+          "routes": 1,
+          "unread": 0,
+          "deleted": 0,
+          "distance_rejected": 0,
+          "published_gaps": 0,
+          "unsupported_tables": 0,
+          "datum_chapters": 1,
+          "conflicting_points": 0,
+          "precision_reconciled": 0,
+          "unjoined": 0
+        }
+      },
+      {
+        "name": "eAIP/HR-ENR 3.2 UL432 (RNAV10)-en-GB.html",
+        "sha256": "56c0cfe941a387b255752bbb832a33a5415f34147f2d6cfe217dbb83e9a4b5cb",
+        "points": 37,
+        "segments": 6,
+        "routes": [
+          "UL432"
+        ],
+        "stats": {
+          "rows": 55,
+          "cells": 273,
+          "headers": 2,
+          "routes": 1,
+          "unread": 0,
+          "deleted": 0,
+          "distance_rejected": 0,
+          "published_gaps": 0,
+          "unsupported_tables": 0,
+          "datum_chapters": 1,
+          "conflicting_points": 0,
+          "precision_reconciled": 0,
+          "unjoined": 0
+        }
+      },
+      {
+        "name": "eAIP/HR-ENR 3.2 UL442 (RNAV10)-en-GB.html",
+        "sha256": "e7348c3175042b20598a46f0e212aa5122c0b167fef9fa6ab00e4ea7e8d49298",
+        "points": 38,
+        "segments": 4,
+        "routes": [
+          "UL442"
+        ],
+        "stats": {
+          "rows": 51,
+          "cells": 241,
+          "headers": 2,
+          "routes": 1,
+          "unread": 0,
+          "deleted": 0,
+          "distance_rejected": 0,
+          "published_gaps": 0,
+          "unsupported_tables": 0,
+          "datum_chapters": 1,
+          "conflicting_points": 0,
+          "precision_reconciled": 0,
+          "unjoined": 0
+        }
+      },
+      {
+        "name": "eAIP/HR-ENR 3.2 UY198 (RNAV10)-en-GB.html",
+        "sha256": "b902f853c0dfd5081bcdfb38eb967114f698af50c9a01053000c92e2edf8816e",
+        "points": 37,
+        "segments": 0,
+        "routes": [],
+        "stats": {
+          "rows": 45,
+          "cells": 193,
+          "headers": 2,
+          "routes": 1,
+          "unread": 0,
+          "deleted": 0,
+          "distance_rejected": 1,
+          "published_gaps": 0,
+          "unsupported_tables": 0,
+          "datum_chapters": 1,
+          "conflicting_points": 0,
+          "precision_reconciled": 0,
+          "unjoined": 1
+        }
+      }
+    ],
+    "procedures": [
+      {
+        "name": "HR-AD 2 HRYG-en-GB.html",
+        "sha256": "7a457774a1d5f892c6cfe1e43a7999cf97ae6468737753f51bc687efbddacbd6",
+        "kind": "SID",
+        "tables": 0,
+        "unreadTables": 55,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRYG-en-GB.html",
+        "sha256": "7a457774a1d5f892c6cfe1e43a7999cf97ae6468737753f51bc687efbddacbd6",
+        "kind": "STAR",
+        "tables": 0,
+        "unreadTables": 55,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRYG-en-GB.html",
+        "sha256": "7a457774a1d5f892c6cfe1e43a7999cf97ae6468737753f51bc687efbddacbd6",
+        "kind": "IAC",
+        "tables": 0,
+        "unreadTables": 55,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRYI-en-GB.html",
+        "sha256": "2ed154dc55aa5be55a4faef1dd84be79743752b8599d20783560425c615639d8",
+        "kind": "SID",
+        "tables": 0,
+        "unreadTables": 54,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRYI-en-GB.html",
+        "sha256": "2ed154dc55aa5be55a4faef1dd84be79743752b8599d20783560425c615639d8",
+        "kind": "STAR",
+        "tables": 0,
+        "unreadTables": 54,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRYI-en-GB.html",
+        "sha256": "2ed154dc55aa5be55a4faef1dd84be79743752b8599d20783560425c615639d8",
+        "kind": "IAC",
+        "tables": 0,
+        "unreadTables": 54,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRYN-en-GB.html",
+        "sha256": "cc243e54c35dbe6cf82582794a2401a6d5377457df40bc888e5231d1efe32843",
+        "kind": "SID",
+        "tables": 0,
+        "unreadTables": 54,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRYN-en-GB.html",
+        "sha256": "cc243e54c35dbe6cf82582794a2401a6d5377457df40bc888e5231d1efe32843",
+        "kind": "STAR",
+        "tables": 0,
+        "unreadTables": 54,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRYN-en-GB.html",
+        "sha256": "cc243e54c35dbe6cf82582794a2401a6d5377457df40bc888e5231d1efe32843",
+        "kind": "IAC",
+        "tables": 0,
+        "unreadTables": 54,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRYR-en-GB.html",
+        "sha256": "12a4ecd9ae1c4895d4a70e01e7c8314822c693e9f2c90d15cd6acc2c797bf26e",
+        "kind": "SID",
+        "tables": 0,
+        "unreadTables": 55,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRYR-en-GB.html",
+        "sha256": "12a4ecd9ae1c4895d4a70e01e7c8314822c693e9f2c90d15cd6acc2c797bf26e",
+        "kind": "STAR",
+        "tables": 0,
+        "unreadTables": 55,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRYR-en-GB.html",
+        "sha256": "12a4ecd9ae1c4895d4a70e01e7c8314822c693e9f2c90d15cd6acc2c797bf26e",
+        "kind": "IAC",
+        "tables": 0,
+        "unreadTables": 55,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRYU-en-GB.html",
+        "sha256": "4e3720c861a71320ec61a7c3105c722b99d4912b72203319d668c6906c17118a",
+        "kind": "SID",
+        "tables": 0,
+        "unreadTables": 54,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRYU-en-GB.html",
+        "sha256": "4e3720c861a71320ec61a7c3105c722b99d4912b72203319d668c6906c17118a",
+        "kind": "STAR",
+        "tables": 0,
+        "unreadTables": 54,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRYU-en-GB.html",
+        "sha256": "4e3720c861a71320ec61a7c3105c722b99d4912b72203319d668c6906c17118a",
+        "kind": "IAC",
+        "tables": 0,
+        "unreadTables": 54,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRZA-en-GB.html",
+        "sha256": "afd5e6fcff649d26cc6f45b457927bb1505308f993a9af8cd77021e6e095c6c1",
+        "kind": "SID",
+        "tables": 0,
+        "unreadTables": 55,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRZA-en-GB.html",
+        "sha256": "afd5e6fcff649d26cc6f45b457927bb1505308f993a9af8cd77021e6e095c6c1",
+        "kind": "STAR",
+        "tables": 0,
+        "unreadTables": 55,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      },
+      {
+        "name": "HR-AD 2 HRZA-en-GB.html",
+        "sha256": "afd5e6fcff649d26cc6f45b457927bb1505308f993a9af8cd77021e6e095c6c1",
+        "kind": "IAC",
+        "tables": 0,
+        "unreadTables": 55,
+        "repeatIdentical": true,
+        "codingCandidates": []
+      }
+    ],
+    "sourceBytesUnchanged": true,
+    "installed": false
+  },
+  "verification": {
+    "tests": 153,
+    "modules": [
+      {
+        "module": "test_reference_track_reuse.py",
+        "tests": 18,
+        "returncode": 0
+      },
+      {
+        "module": "test_rwanda_reference_declaration.py",
+        "tests": 9,
+        "returncode": 0
+      },
+      {
+        "module": "test_indexed_inline.py",
+        "tests": 31,
+        "returncode": 0
+      },
+      {
+        "module": "test_indsub_sections.py",
+        "tests": 27,
+        "returncode": 0
+      },
+      {
+        "module": "test_banded_inline_reuse.py",
+        "tests": 31,
+        "returncode": 0
+      },
+      {
+        "module": "test_poland_indsub_candidate.py",
+        "tests": 4,
+        "returncode": 0
+      },
+      {
+        "module": "test_package_byte_provenance.py",
+        "tests": 5,
+        "returncode": 0
+      },
+      {
+        "module": "test_reader_reuse_usage.py",
+        "tests": 8,
+        "returncode": 0
+      },
+      {
+        "module": "test_procedure_delivery_contract.py",
+        "tests": 8,
+        "returncode": 0
+      },
+      {
+        "module": "test_rnav_title_reuse.py",
+        "tests": 12,
+        "returncode": 0
+      }
+    ],
+    "noreg": false,
+    "browser": false,
+    "afterRebase": "c996fce44eb8ce969d2bb5d4317266cf9692bce1"
+  },
+  "integration": {
+    "registered": false,
+    "caseAllocationPending": true,
+    "currentnessCertified": false
+  },
+  "previousIssuePreserved": "2025-10-30",
+  "preservation": [
+    {
+      "source": "caribbean",
+      "factsEqual": true,
+      "convertedEqualHoldingStamp": true,
+      "segments": 198
+    },
+    {
+      "source": "rwanda",
+      "factsEqual": true,
+      "convertedEqualHoldingStamp": true,
+      "segments": 22
+    },
+    {
+      "source": "saudi",
+      "completeEqualHoldingStamp": true,
+      "segments": 1038
+    },
+    {
+      "source": "taipei",
+      "completeEqualHoldingStamp": true,
+      "segments": 170
+    }
+  ],
+  "audit": [
+    {
+      "point": "G1",
+      "status": "held"
+    },
+    {
+      "code": "to-read",
+      "point": "G2",
+      "status": "human",
+      "topic": "own-output"
+    },
+    {
+      "point": "G3",
+      "status": "held"
+    },
+    {
+      "point": "G4",
+      "status": "held"
+    },
+    {
+      "point": "G5",
+      "status": "held"
+    },
+    {
+      "code": "to-read",
+      "point": "G6",
+      "status": "human",
+      "topic": "closed-verdicts"
+    },
+    {
+      "code": "to-read",
+      "point": "G7",
+      "status": "human",
+      "topic": "proofs"
+    },
+    {
+      "point": "G8",
+      "status": "held"
+    },
+    {
+      "point": "G9",
+      "status": "held"
+    },
+    {
+      "point": "G10",
+      "status": "held"
+    },
+    {
+      "point": "E1",
+      "status": "held"
+    },
+    {
+      "point": "E2",
+      "status": "held"
+    },
+    {
+      "code": "to-read",
+      "point": "E3",
+      "status": "human",
+      "topic": "nothing-printed-lost"
+    },
+    {
+      "code": "existing-module",
+      "point": "E4",
+      "status": "broken"
+    },
+    {
+      "code": "to-read",
+      "point": "E5",
+      "status": "human",
+      "topic": "durable-rule"
+    },
+    {
+      "summary": {
+        "broken": 1,
+        "held": 9,
+        "human": 5
+      }
+    }
+  ],
+  "parent": "32e7a929d0c9616669e100b9e60d6c72762137c3"
+}

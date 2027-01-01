@@ -1,5 +1,19 @@
 # eAIP reader roadmap and session handoff
 
+## Current extension: explicit RNAV suffixes / Rwanda 2026
+
+| Source scope | AWY / points | SID | STAR | APP | Watch / next |
+| --- | --- | --- | --- | --- | --- |
+| Rwanda, retained 6 Aug 2026 | 2-I: 36 legs (18 RNAV), ten joined labels / 11 tables; 37 points, all directions/lower bounds, 16 finite ceilings | 0 gained | 0 gained | 0 gained | One cross-member point conflict, seven distance rejects, 13 unjoined. UY198 has no retained leg. Old 2025 candidate preserved, not additive. Case allocation/review/currentness pending. |
+
+[Evidence and limits](EAIP_RNAV_SUFFIX_REUSE.md). Shared titleStyle=rnav-suffix,
+sole IndSub reading 6; no country copy or active registry. 153 invented tests
+pass, twelve new. Six AD originals assessed, no new supported procedure table.
+Originals and replay outputs remain data/local, no installation/push/noreg/browser.
+Prior family originals compared with owner stamp held equal. VAC panel not
+replayed; LFSB stays technical debt. E:/DEFA-new stays read-only.
+
+
 ## Current expansion: shared reference-track AWY declarations
 
 | Source scope | AWY / points | SID | STAR | APP | Watch / next |
@@ -80,13 +94,15 @@ remaining RF/formal source shapes. Keep uncertain results in doubt.
 
 ## Author branch rebase handoff
 
-The branch follows origin/v3 f34394e2a2b5bda36cfc7cbcb56be8da5e68a119.
+The branch follows origin/v3 c996fce44eb8ce969d2bb5d4317266cf9692bce1.
+Previous reference-track delivery is now 32e7a929d0c9616669e100b9e60d6c72762137c3,
+replacing a7ef9e1c4 after rebase; do not integrate both copies.
 The earlier Netherlands and three VAC/reference author commits have already been
 incorporated upstream: their 33-file perimeter was compared before rebasing;
 remaining differences are upstream documentation/distributor/consumer additions.
 Do not reintegrate fbde3f966, f1ef350e5, 63d9a4296 or b3d8581ce. The former head
-is preserved on archive/reader-before-origin-f34394e2. The new reference-track
-lot is the only new author delivery. No E:/DEFA-new write or push.
+is preserved on archive/reader-before-origin-f34394e2. The reference-track lot and
+its explicit-RNAV follow-up are the two author deliveries above this base. No E:/DEFA-new write or push.
 
 
 ## Current lot: shared reading, VACH inset and class-attribute fix

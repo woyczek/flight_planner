@@ -25,7 +25,7 @@ from aip.common import MAX_NM, Refusal  # noqa: E402
 from aip.html_tables import PointRegistry, Tables, cells, cover_edition, is_id, nm, point_of  # noqa: E402
 
 FAMILY = 'indsub_package'
-READING = 5
+READING = 6
 MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _POS = re.compile(r'\b(\d{6}(?:\.\d+)?[NS])\s*(\d{7}(?:\.\d+)?[EW])\b', re.A)

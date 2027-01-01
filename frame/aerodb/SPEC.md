@@ -6518,3 +6518,34 @@ route-member and output cases and both flow/position senses are mandatory.
 Readers consume supplied originals/parameters only; no base, previous product,
 IO, network or clock. Candidate declarations do not register an intake, confer
 national completeness, establish currentness or validate an operational route.
+
+
+### Explicit RNAV suffixes in shared indexed route tables
+
+The reference-track variant of indsub_package may opt into the closed
+ titleStyle=rnav-suffix. A route class may carry _(RNAVn) or _(RNAV_n), with
+n a positive one/two-digit number. Its own printed route title must name the
+same route and RNAV number, allowing the printed space before the number.
+Bare conventional titles/classes still agree with each other. Conflicting,
+ambiguous, unknown or damaged route-like titles clear ownership before any
+row-width test; subsequent legs cannot remain under the previous title.
+
+The complete eight-column Navigation accuracy requirement header is supported
+alongside the existing reference-track headers, with unchanged physical spans,
+Odd/Even subheads and numbering. A numeric n or (n) accuracy cell supplies RNAV n
+only when its own qualified class and printed title agree explicitly on RNAV n.
+No title type means no inferred type. Contradictory typed/numeric values, missing
+or amendment-marked accuracy cells remain null with navigation-specification
+review. RNP is not substituted for RNAV. Raw remarks never grant availability.
+
+All default declarations retain their previous grammar and results. Source
+hashes, own NM/two-position concordance, cross-member point conflicts, vertical
+and direction checks, member-edition review and existing input/output/work bounds
+remain unchanged. Extra source observations can expose a point conflict and
+invalidate earlier legs; sources are not repaired or selected to preserve a
+route count. The sole reading version belongs to indsub_package.READING.
+Output remains the existing points/segments/extra/integer-stats contract.
+Invented cases cover both position/flow senses, both suffix spellings, exact
+class/title/accuracy concordance, unknown-title ownership, no implicit type,
+amended cells and unchanged conventional use. A matching declaration does not
+activate a country or prove currentness/operational validity.

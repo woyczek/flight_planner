@@ -40,6 +40,14 @@ REFERENCE_TABLE=re.compile(r'ENR_3_([12])_([A-Z]{1,2}[0-9]{1,4}[A-Z]?)_{1,2}IndS
 REFERENCE_HEADERS={
  (C2,'WAYPOINTFORMATION(ANGLEANDDISTANCEINDICATION)ELEVATIONOFDMEANTENNA','REFERENCETRACKMAGREVTRACKMAGLENGTH','UPPERLIMITLOWERLIMITAIRSPACECLASS','DIRECTIONOFCRUISINGLEVELS','RNP/RNAVTYPE&ACCURACY','REMARKS'):(8,2,3,6,False),
  (C2,'TRACKMAGREVTRACKMAGLENGTH','UPPERLIMITLOWERLIMITMEAAIRSPACECLASS','LATERALLIMITS(NM)MOCA','DIRECTIONOFCRUISINGLEVELS','REMARKS'):(7,1,2,None,False)}
+RNAV_REFERENCE_TABLE=re.compile(r'ENR_3_([12])_([A-Z]{1,2}[0-9]{1,4}[A-Z]?)(?:_\(RNAV_?([1-9][0-9]?)\))?_{1,2}IndSubTable')
+RNAV_TITLE=re.compile(r'([A-Z]{1,2}[0-9]{1,4}[A-Z]?)(?: *\(RNAV *([1-9][0-9]?)\))?')
+RNAV_REFERENCE_HEADERS={**REFERENCE_HEADERS,
+ (C2,'WAYPOINTFORMATION(ANGLEANDDISTANCEINDICATION)ELEVATIONOFDMEANTENNA','REFERENCETRACKMAGREVTRACKMAGLENGTH','UPPERLIMITLOWERLIMITAIRSPACECLASS','DIRECTIONOFCRUISINGLEVELS','NAVIGATIONACCURACYREQUIREMENT','REMARKS'):(8,2,3,6,False)}
+
+def table_pattern(box):
+ return RNAV_REFERENCE_TABLE if box.get('titleStyle')=='rnav-suffix'else REFERENCE_TABLE if box.get('headerStyle')=='reference-track'else TABLE
+
 REFERENCE_DATUM=re.compile(r'All published geographical coordinates indicating latitude and longitude are expressed in terms of the World Geodetic System (?:(?:--|[-–—]) )?1984 \(WGS[- ]84\) geodetic reference datum[.]')
 MAX_DATUM_CHAPTERS=8
 
@@ -171,10 +179,11 @@ def issue(m,p):
 def identify(m,p):
  if not isinstance(p,dict)or not isinstance(p.get('layout'),dict):fail('bad-values','indexed profile required')
  pages=members_of(m);box=p['layout'];bounds=box.get('bounds')
- if set(box)-{'routeLayout','coverStyle','parts','bounds','datum','datumRef','authorityStatement','headerStyle'}or box.get('routeLayout')!='indexed-inline'or box.get('coverStyle')not in ('visible-airac','registered-airac','visible-hyphen-airac','visible-short-airac')or box.get('datum')!='WGS84'or box.get('datumRef')!='GEN 2.1':fail('bad-values','closed indexed declaration required')
+ if set(box)-{'routeLayout','coverStyle','parts','bounds','datum','datumRef','authorityStatement','headerStyle','titleStyle'}or box.get('routeLayout')!='indexed-inline'or box.get('coverStyle')not in ('visible-airac','registered-airac','visible-hyphen-airac','visible-short-airac')or box.get('datum')!='WGS84'or box.get('datumRef')!='GEN 2.1':fail('bad-values','closed indexed declaration required')
  if not isinstance(bounds,list)or len(bounds)!=4 or any(type(n)not in (int,float)or not -180<=n<=180 or not math.isfinite(n)for n in bounds)or not -90<=bounds[0]<bounds[1]<=90 or not bounds[2]<bounds[3]:fail('bad-values','indexed geographic bound')
  reference=box.get('headerStyle')=='reference-track'
  if box.get('headerStyle')not in (None,'reference-track')or reference!=(box['coverStyle']in ('visible-hyphen-airac','visible-short-airac'))or not reference and not isinstance(m.get('datum'),str):fail('bad-values','closed indexed header/cover pairing required')
+ if box.get('titleStyle')not in (None,'rnav-suffix')or box.get('titleStyle')and not reference:fail('bad-values','closed indexed title style required')
  parts=box.get('parts')
  if not isinstance(parts,list)or not 1<=len(parts)<=2 or any(not isinstance(s,str)or s not in ('3.1','3.2')for s in parts)or len(set(parts))!=len(parts):fail('bad-values','closed indexed parts required')
  from aip.notice_text import visible_notice
@@ -198,7 +207,7 @@ def identify(m,p):
   heads=lines_of(visible)[:40];wanted='GEN 0.2'if role=='register'else'GEN 0.1'if role=='gen'else'GEN 2.1'if role=='datum'else'ENR 4.4'if role=='points'else None
   if wanted and not any(h==wanted or h.startswith(wanted+' ')for h in heads):fail('not-enr','indexed source section required')
   if wanted is None:
-   published_parts={match[1]for t in Capture(s,classes=('ENR_3_1_table','ENR_3_2_table')).tables for c in (t['attrs'].get('class')or'').split()if(match:=(REFERENCE_TABLE if reference else TABLE).fullmatch(c))}
+   published_parts={match[1]for t in Capture(s,classes=('ENR_3_1_table','ENR_3_2_table')).tables for c in (t['attrs'].get('class')or'').split()if(match:=table_pattern(box).fullmatch(c))}
    printed={part for part in ('3.1','3.2')if any(h=='ENR '+part or h.startswith('ENR '+part+' ')for h in heads)}
    if len(published_parts)!=1 or not published_parts<={part[-1]for part in parts}or printed and {p[-1]for p in printed}!=published_parts:fail('not-enr','indexed route section/class mismatch')
  return {'latest':latest,'pages':len(pages)+1}
@@ -233,7 +242,7 @@ def point(value,bounds):
  return inline_point(match[1]+' '+match[2]+' '+match[3],bounds)if match else None
 
 def read(m,p):
- identify(m,p);reference=p['layout'].get('headerStyle')=='reference-track';pages=members_of(m);registry=PointRegistry();segments=[];budget=0;stats={k:0 for k in ('rows','cells','headers','routes','unread','deleted','distance_rejected','published_gaps','unsupported_tables')}
+ identify(m,p);reference=p['layout'].get('headerStyle')=='reference-track';extended=p['layout'].get('titleStyle')=='rnav-suffix';pages=members_of(m);registry=PointRegistry();segments=[];budget=0;stats={k:0 for k in ('rows','cells','headers','routes','unread','deleted','distance_rejected','published_gaps','unsupported_tables')}
  def charge(v):
   nonlocal budget
   budget+=len(json.dumps(v,ensure_ascii=False,allow_nan=False,separators=(',',':')))
@@ -270,9 +279,9 @@ def read(m,p):
  for role,mi,text in pages:
   origin=source(m,role,mi)
   for ti,t in enumerate(tables(text,('ENR_3_1_table','ENR_3_2_table'))):
-   rows=t['rows'];ids={tuple(x.groups())for c in (t['attrs'].get('class')or'').split()if(x:=(REFERENCE_TABLE if reference else TABLE).fullmatch(c))};h=(REFERENCE_HEADERS if reference else HEADERS).get(tuple(flat(v)for v in values(rows[0])))if rows else None
+   rows=t['rows'];ids={tuple(x.groups())for c in (t['attrs'].get('class')or'').split()if(x:=table_pattern(p['layout']).fullmatch(c))};h=(RNAV_REFERENCE_HEADERS if extended else REFERENCE_HEADERS if reference else HEADERS).get(tuple(flat(v)for v in values(rows[0])))if rows else None
    if len(ids)!=1 or not h or rows[0]['deleted']or any(c.get('unqualified')for c in rows[0]['cells']):stats['unsupported_tables']+=1;stats['unread']+=len(rows);continue
-   part,code=next(iter(ids))
+   identity=next(iter(ids));part,code=identity[:2];title_nav=identity[2]if extended else None
    if (part,code)in seen_routes:fail('bad-values','duplicate source route table')
    seen_routes.add((part,code));width,distcol,bandcol,navcol,bare=h;start=2 if bare else 3;expected=list(map(str,range(1,width)))
    if any(r['deleted']or r.get('unqualified')or any(c.get('unqualified')for c in r['cells'])for r in rows[:start]):stats['unread']+=len(rows);continue
@@ -285,14 +294,16 @@ def read(m,p):
    for ri,row in enumerate(rows[start:],start):
     v=values(row);bad=[i for i,c in enumerate(row['cells'])if c.get('unqualified')]
     if row['deleted']or row.get('unqualified'):stats['deleted']+=1;previous=pending=None;continue
-    if v and v[0]==code:
+    named=RNAV_TITLE.fullmatch(v[0])if extended and v else None
+    if v and (v[0]==code if not extended else named is not None and named[1]==code and named[2]==title_nav):
      if 0 in bad:stats['unread']+=1;header=False;previous=pending=None;continue
      if header:stats['unread']+=1
      header=True;previous=pending=None;stats['routes']+=1;notes=v[1:];continue
     if not header:stats['unread']+=bool(v);continue
+    if extended and v and CODE.fullmatch(v[0].split(' ',1)[0]):stats['unread']+=1;header=False;previous=pending=None;continue
     if len(v)!=width or any(c['attrs'].get('colspan','1')!='1'or c['attrs'].get('rowspan','1')!='1'for c in row['cells']):stats['unread']+=1;previous=pending=None;continue
     if v[0]:
-     if CODE.fullmatch(v[0]):stats['unread']+=1;header=False;previous=pending=None;continue
+     if CODE.fullmatch(v[0].split(' ',1)[0]if extended else v[0]):stats['unread']+=1;header=False;previous=pending=None;continue
      pt=point(v[0],p['layout']['bounds'])if 0 not in bad else None;remember(pt,dict(origin,table=ti,row=ri,raw=v))
      if previous and pt and pending:
       if previous['id']!=pt['id']and abs(nm(previous,pt)-pending['nm'])<=max(.25,.02*pending['nm']):
@@ -312,7 +323,11 @@ def read(m,p):
     lo,up,minimum=(reference_limits if reference else limits)(v[bandcol],width==7)if bandcol not in bad else(None,None,None);flow=directions.columns([v[4],v[5]]if not {4,5}.intersection(bad)else['UNREAD','UNREAD'],{'mode':'arrows-by-series','columns':{'odd':0,'even':1}})
     if 'levelDirections'in flow:flow['levelDirections']={k:flow['levelDirections'][k]for k in sorted(flow['levelDirections'])}
     nav=re.fullmatch(r'\(?((?:RNAV|RNP) [1-9][0-9]?)\)?',v[navcol])if navcol is not None and navcol not in bad else None
-    pending={'nm':measured[0],'trk':None,'lower':lo,'upper':up,'navSpec':nav[1]if nav else None,'magneticTrackObservations':measured[1],'minimumFlightAltitudeText':minimum,'remarks':v[-1],'incomplete':['member-edition-unverified','track-reference','availability','aircraft-eligibility','other-published-constraints']+(['vertical-limits']if lo is None or reference and up is None else[])+([]if flow.get('dir')else['direction']),**flow,'htmlSource':dict(origin,tableIndex=ti,row=ri,pointRows=[point_row],raw=v,unqualifiedColumns=bad,heading=values(rows[0]),routeRemarks=notes,editionBasis='supplied-cover-and-menu-only')}
+    nav_spec=nav[1]if nav else None
+    if extended and title_nav:
+     if navcol is not None and navcol not in bad and v[navcol]in (title_nav,'('+title_nav+')'):nav_spec='RNAV '+title_nav
+     if nav_spec!='RNAV '+title_nav:nav_spec=None
+    pending={'nm':measured[0],'trk':None,'lower':lo,'upper':up,'navSpec':nav_spec,'magneticTrackObservations':measured[1],'minimumFlightAltitudeText':minimum,'remarks':v[-1],'incomplete':['member-edition-unverified','track-reference','availability','aircraft-eligibility','other-published-constraints']+(['vertical-limits']if lo is None or reference and up is None else[])+([]if flow.get('dir')else['direction'])+(['navigation-specification']if extended and navcol is not None and nav_spec is None else[]),**flow,'htmlSource':dict(origin,tableIndex=ti,row=ri,pointRows=[point_row],raw=v,unqualifiedColumns=bad,heading=values(rows[0]),routeRemarks=notes,editionBasis='supplied-cover-and-menu-only')}
     if reference and pending is not None:pending['htmlSource']['datumSources']=datum_sources
    if pending:stats['unread']+=1
  points,kept=registry.settle(segments);stats.update(conflicting_points=len(registry.conflicts),precision_reconciled=len(registry.reconciled),unjoined=stats['unread']+stats['distance_rejected']+stats['published_gaps']+len(segments)-len(kept));result={'points':points,'segments':kept,'extra':('nm','navSpec','magneticTrackObservations','minimumFlightAltitudeText','remarks','incomplete','htmlSource'),'stats':stats}

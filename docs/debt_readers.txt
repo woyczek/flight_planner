@@ -131,3 +131,5 @@ documentation | tools/report-vfr/vac_embedded_panels.py | new | Embedded hospita
 documentation | tools/report-vfr/vac_cartographic_symbols.py | changed | Intermediate native reference breaks, coloured point enclosures and one redundant vertex; Nice replay and 48-document local survey, known coordinate links preserved. Geographic qualification and unresolved signs remain, LFSB unchanged.
 
 documentation | tools/aip/indexed_inline.py | changed | Shared reference-track headers, numbered visible cover descriptors and separate GEN proofs; Dutch Caribbean and historical Rwanda candidates, source gaps and intake/audit gates, no operational coverage claim.
+
+documentation | tools/aip/indexed_inline.py | changed | Explicit RNAV class/title/accuracy concordance, Rwanda 2026 alternative, combined-source conflicts and non-additive historical scope; no operational or intake claim.
