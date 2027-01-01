@@ -29,6 +29,9 @@ import * as WIND from '../../frame/lib/wind.js'; // la composante du vent sur la
 import {
   hhmmZ
 } from './wx_hours.js';
+import {
+  topSaid
+} from './winds.js'; // le plus haut niveau lu de la prévision, dit quand le niveau prévu le dépasse
 
 /** Le style du brief, posé dans celui du module (un seul <style>). */
 export const CSS = BV.CSS;
@@ -152,6 +155,7 @@ export function createBriefCtl(api) {
       },
       enroute: {
         windSrc: api.windShort(),
+        windTop: topSaid(f.windSource, api.tt, api.flTxt, ''),
         runSec: aloft ? +s.aloft?.run || null : null,
         wind: w,
         comp: w && Number.isFinite(+r.trackDeg) ? WIND.components(+r.trackDeg, w.dirDeg, w.speedKt) : null,

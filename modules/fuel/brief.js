@@ -21,7 +21,7 @@
 //   q (le devis, FuelModel.quote + q.mass), unit (l'unité de la fiche), taxiMin, load (FuelLoad.view : { pax, fuel, result } ou null),
 //   mass { status ('ok' | 'noEmpty' | 'noLoad' | null), sources, fromMission }, altnJudge { id, state, text } (le juge du dégagement, altn_check),
 //   wx { read, at, oldS { metar, taf }, stations [{ id, role ('dep' | 'arr' | 'altn'), when (s), st (weather.js station), metar, taf, windOn }] },
-//   enroute { windSrc, runSec, wind { dirDeg, speedKt }, comp ({ head } : la composante sur la route, frame/lib/wind.js ; head < 0 : arrière), isaSpan, isaDev, passing [s, s] }, procs { dep, arr } (procedures.js viewOf), ils (HTML
+//   enroute { windSrc, windTop (la phrase du plus haut niveau lu, ou ''), runSec, wind { dirDeg, speedKt }, comp ({ head } : la composante sur la route, frame/lib/wind.js ; head < 0 : arrière), isaSpan, isaDev, passing [s, s] }, procs { dep, arr } (procedures.js viewOf), ils (HTML
 //   sûr de la ligne de l'ILS), clock { blockOff, takeoff, landing } (s), nav { rows } (nav_plan.js), aids [..] | null, pastDate (la phrase du cadre),
 //   endurance (endurance.js : { min, range, … } | null),
 //   light { dep, arr ({ id, day } : daylight.js sunDay au décollage, à l'atterrissage), flight (daylight.js flightLight) } | null sans positions.
@@ -587,7 +587,7 @@ function wxOf(d, h) {
 }
 
 /** « En route » : le vent moyen et sa composante sur la route, l'écart ISA, la source et le calcul de la prévision, les heures de passage. */
-function enrouteOf(d, h) {
+export function enrouteOf(d, h) {
   const e = d.enroute,
     lines = [],
     w = e.wind;
@@ -611,6 +611,7 @@ function enrouteOf(d, h) {
     t: h.hhmmZ(e.runSec)
   }) : ''].filter(Boolean).join(', ');
   if (src) lines.push(src);
+  if (e.windTop) lines.push(e.windTop); // le plus haut niveau lu, quand le niveau prévu le dépasse (winds.js topSaid)
   if (e.passing) lines.push(h.tt(TX.passing, {
     a: h.hhmmZ(e.passing[0]),
     b: h.hhmmZ(e.passing[1])

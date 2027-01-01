@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fuel: a flight planned above the highest level of the wind forecast (about FL386) now says so. Under the wind fields and in the brief: « Wind and temperature read at FL386, the highest level of the forecast. » Before, the value of that level was used without a word. The fuel quote itself does not change.
 ### V3
 - Missions: without any mission, the list and the registry say what to do, no longer the name of an internal file (SOG-1013, N430).
 - **Coordination: a pilot whose availability file cannot be read is named, never shown as one who declared nothing** (SOG-1022): one line above the Semaine, in the band of « À affecter » and with the free pilots of « Assign this mission », « illisible » in his row. An assignments file written on purpose no longer freezes the list of drafts (100 drafts on 2,000 lines: from 18 s to under a second). Cases N428, N429.

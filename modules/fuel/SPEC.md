@@ -1328,6 +1328,15 @@ the airline's settings are read as the device holds them, without that question.
 - **Across the date line**: `samples` interpolates the places' longitudes on the unrolled route (`frame/lib/geo.js`: 177.7° E →
   165.4° W goes 177.7° → 194.6°) and returns them wrapped in [-180, 180[ (a longitude already inside is returned as written) (F80).
 
+**Above the highest level of the forecast** (the ergonomist, 31 Dec 2026, a defect of function). `atLevel` gives, above the highest pressure
+level asked (`LEVELS`, 200 hPa = 38 631 ft in the standard atmosphere), the value of that level: the computation is unchanged, but the screen
+says it. `topSaid(src, tt, flTxt)` gives « Vent et température lus au FL386, le plus haut niveau de la prévision. » (`TOP_TX`, four languages)
+when the wind comes from the forecast aloft and the planned level (`windSource.levelFt`) is above that level, both compared as the screen
+writes its levels (to the hundred of feet); nothing otherwise. It follows the source line under the wind fields (`windSourceLine` of
+module.js) and is a line of its own in « En route » of the brief (`enroute.windTop`), so « Copier » carries it. The level is written from
+the levels asked, never a constant in a sentence. Known limit: a stepped route whose planned level is under that level but one of whose
+points climbs above it does not get the sentence (the source keeps one level, the planned one). Case K3513.
+
 ## 11 bis. SIGMET on the route (`modules/fuel/sigmet_route.js` pure, `modules/fuel/sigmet_ctl.js` the controller; 23–26 Dec 2026, cases F463–F469, F486–F494)
 
 - **Question answered**: « is there a SIGMET on MY route, at MY level, at the hour I pass? » — not the world's list. A card « SIGMET » under

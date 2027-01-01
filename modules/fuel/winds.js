@@ -181,6 +181,26 @@ export function inversions(profile) {
   return out;
 }
 
+/** Le plus haut niveau de la prévision (ft, atmosphère type) : celui du dernier des niveaux demandés. Au-dessus, atLevel rend SA valeur. */
+export const topFt = () => paFt(LEVELS.at(-1));
+/** « Vent et température lus au FL386, le plus haut niveau de la prévision. » (l'ergonome, 31 déc. 2026 : une valeur d'un autre niveau ne se
+ *  donne pas sans le dire). */
+export const TOP_TX = ['Vent et température lus au {l}, le plus haut niveau de la prévision.',
+  'Wind and temperature read at {l}, the highest level of the forecast.',
+  'Wind und Temperatur auf {l} gelesen, der höchsten Fläche der Vorhersage.',
+  'Viento y temperatura leídos a {l}, el nivel más alto de la previsión.'
+];
+/** La phrase du plus haut niveau lu, pour la source du vent `src` (flight.windSource) : seulement pour une prévision en altitude dont le niveau
+ *  prévu dépasse le plus haut niveau lu, comparés comme l'écran les écrit (à la centaine de pieds) ; '' sinon. `flTxt` : l'écriture d'un niveau ;
+ *  `lead` : ce qui la sépare de la ligne qu'elle suit (une espace ; '' pour une ligne à elle). Le niveau vient des niveaux demandés, jamais en dur. */
+export function topSaid(src, tt, flTxt, lead = ' ') {
+  const top = topFt();
+  if (src?.kind !== 'aloft' || !(Math.round(+src.levelFt / 100) > Math.round(top / 100))) return '';
+  return lead + tt(TOP_TX, {
+    l: flTxt(top)
+  });
+}
+
 /** Source du vent d'un vol en court (extrait de module.js, I65) : `by` les phrases (weather, aloft, typed), `tt` la traduction, `flTxt` l'écriture d'un niveau,
  *  `[down, pending]` les mots « prévision indisponible » et « en cours » ; vide sans vent. */
 export function windSourceText(f, by, tt, flTxt, [down, pending]) {
