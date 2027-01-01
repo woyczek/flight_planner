@@ -105,7 +105,8 @@ export function createMove(el, host) {
     drag: null, // la souris : { x, by, was, list, live } ; was : ce qui attendait avant ce tirer ; list : la journée montrée ; live : plus un clic
     laid: null, // le jour tel qu'il serait : { by, off, of, day }, refait quand le geste ou le jour lu changent
     saving: false,
-    dropped: false // un tirer vient de finir : le clic que le navigateur envoie ensuite n'ouvre rien
+    press: null, // où la souris s'est appuyée sur un vol, qu'il se tire ou non
+    dropped: false // l'appui a bougé : le clic que le navigateur envoie ensuite n'ouvre rien
   };
   const {
     ctx,
@@ -201,6 +202,7 @@ export function createMove(el, host) {
 
   function onDown(e) {
     s.dropped = false;
+    s.press = e.pointerType !== 'touch' && e.target.closest?.('.cd-b') ? e.clientX : null;
     const b = e.target.closest?.('.cd-b[data-mv]');
     if (!b || e.button || e.pointerType === 'touch' || !fine.matches || s.saving) return;
     const day = s.g ? s.laid.day : host.shown(),
@@ -221,6 +223,7 @@ export function createMove(el, host) {
   }
 
   function onMove(e) {
+    if (s.press !== null && Math.abs(e.clientX - s.press) >= SLACK) s.dropped = true; // on a voulu tirer, pas ouvrir
     const d = s.drag,
       lane = d && el.querySelector('.cw-desk .cd-r:not(.cd-hd) .cd-t');
     if (!lane || (!d.live && Math.abs(e.clientX - d.x) < SLACK)) return;
@@ -235,8 +238,8 @@ export function createMove(el, host) {
   function end(keep) {
     const d = s.drag;
     s.drag = null;
+    s.press = null;
     if (!d?.live) return;
-    s.dropped = true;
     if (!keep) s.g = d.was;
     if (!s.g?.by) s.g = null; // revenu d'où il est parti
     host.draw();

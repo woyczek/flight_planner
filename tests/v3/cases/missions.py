@@ -24909,6 +24909,43 @@ def n464(c):
         c.js(_DW_CLEAR)
 
 
+@case('N465', 'Coordination › Semaine, a day hour by hour: a flight that cannot be dragged (gone, to assign), pressed with the mouse, moved and released on its own bar, does not open its mission; a click does, '
+      'even when the hand trembles by two pixels', 'N',
+      tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=False,
+      rule='The ergonomist, 2 Jan 2027: « un appui qui a BOUGÉ puis lâché n’ouvre pas la mission — on a voulu tirer, pas ouvrir »')
+def n465(c):
+    hash_, day = 'location.hash', f'#cpco?view=week&day={_DJ_DAY}'
+
+    def press(m, kind, dx, back=False):
+        b = c.page.locator(_mv_bar(m, '', kind))
+        b.scroll_into_view_if_needed()
+        r = b.bounding_box()
+        x, y = r['x'] + 12, r['y'] + r['height'] / 2
+        c.ok(dx < r['width'] - 16, r['width'], 'released on the same bar', what=m)
+        c.page.mouse.move(x, y)
+        c.page.mouse.down()
+        c.page.mouse.move(x + dx, y, steps=4)
+        if back:
+            c.page.mouse.move(x, y, steps=4)
+        c.page.mouse.up()
+        c.page.wait_for_timeout(300)
+    try:
+        for m, kind in (('X-906A', 'mission'), ('X-907A', 'open')):
+            c.page.goto(c.base + '/frame/manifest.webmanifest')
+            _dj_open(c, f'cpco?view=week&day={_DJ_DAY}', clock='10:30', index=_MV_INDEX)
+            c.until(f"!!document.querySelector('{_MV_D} [data-rest]')", timeout=15000, what='the day, and the register read')
+            press(m, kind, 24)
+            c.eq(c.js(hash_), day, 'moved, then released: the day stays', what=f'{m}, moved')
+            press(m, kind, 24, back=True)
+            c.eq(c.js(hash_), day, 'moved and brought back: the day stays', what=f'{m}, back')
+            press(m, kind, 2)
+            c.until(f"location.hash.includes('{m}')", what=f'{m}: a click opens its mission')
+        c.check_errors()
+    finally:
+        c.page.mouse.up()
+        c.js(_DW_CLEAR)
+
+
 @case('N441', 'Missions › the assignments: one line with a field that cannot be read (a registration that is an object), before or after the true ones, hides no other line — « déjà prévu » is still said, '
       'the pilots stay occupied, « Mes missions affectées » still shows, and « Affecter » still writes; the broken line stays in the file as it is', 'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
       rule='the relay and Sécurisation (1 Jan 2027, c996fce44e): any pilot writes missions/affectations.json; an unreadable line is skipped, the others are read')

@@ -130,7 +130,7 @@ The conditions of the ergonomist (1 Jan 2027, model f559a949dd):
   mission reste à 20:30Z. » The ferry flight unticked too, nothing changes for that pilot, who is not named. Assignments that already tell two hours of one ferry flight are
   not dragged, and « À régler » says why (SOG-1042).
 - Within the day, never before now. A standby moves whole. A ferry flight dragged alone moves alone, and stops before the take-off.
-- What cannot be dragged does not look as if it could: no hand, no hover. A flight gone, a mission to assign; and what saving would change beyond the hour,
+- What cannot be dragged does not look as if it could: no hand, no hover. Dragged all the same and released on its own bar, it does not open its mission either: a press that moved is not a click. A flight gone, a mission to assign; and what saving would change beyond the hour,
   because the entry of an assignment keeps the hour of a ferry flight and of the end of a standby, not their date: a ferry flight 24 hours or more before its mission,
   a standby of more than 24 hours or ready at another hour than its take-off.
 - One move waits at a time: the same flight can be dragged again, the others cannot. Leaving the day (« ‹ Semaine », another day, week or tab, a window too narrow)
