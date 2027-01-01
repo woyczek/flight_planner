@@ -24827,11 +24827,11 @@ def n462(c):
     c.check_errors()
 
 
-@case('N459', 'Missions › « Affecter cette mission »: the ferry flight of an assignment opened again also brings another pilot — the take-off alone changed, it stays common and the sheet says that their '
-      'hours no longer agree; its own hour changed, the assignment of the other pilot and the line of the ferry pilot say the new hour too, and the sheet names who will be told; « Annuler » puts all '
+@case('N459', 'Missions › « Affecter cette mission »: the ferry flight of an assignment opened again also brings another pilot — the take-off alone changed, it stays at its hour and the sheet says that only '
+      'this take-off changes; its own hour changed, with the take-off or not, the assignment of the other pilot and the line of the ferry pilot say the new hour too, and the sheet names who will be told; « Annuler » puts all '
       'back', 'N', tags=('missions',), designs=('standard',), screens=True, langs4=True,
-      rule='the ergonomist (1 Jan 2027, 22:19): « Jamais une ligne commune qui change d’heure sans que l’affectation de l’autre le sache. » Said before saving, prevents nothing; one text with « déplacer '
-           'un vol »')
+      rule='the ergonomist (1 Jan 2027, 22:19): « Jamais une ligne commune qui change d’heure sans que l’affectation de l’autre le sache. » Said before saving, prevents nothing; the words (23:30): « Convoyage '
+           'commun : il reste à 18:00Z pour JKL et GHI ; seul le décollage de JKL change. », the sister of the one of « déplacer un vol »')
 def n459(c):
     T = lambda d, h: f'2026-12-{d}T{h}:00.000Z'  # noqa: E731
     leg = {'from': 'LFXD', 'to': 'XTST', 'takeoff': T(23, '18:00'), 'pilot': 'DEF'}
@@ -24841,7 +24841,7 @@ def n459(c):
     rows = [jkl, ghi, ferryman]
     line = lambda k: norm(c.text(f'{_AS_BOX} [data-as-state={k}]')) if c.count(f'{_AS_BOX} [data-as-state={k}]') else ''  # noqa: E731
     said = lambda: [line('shared'), line('told')]  # noqa: E731
-    shared = lambda t: norm(tx('modules/missions/assigned_view.js', 'ferryShared', c.lang).replace('{t}', t).replace('{p}', 'JKL').replace('{q}', 'GHI'))  # noqa: E731
+    shared = lambda t: norm(tx('modules/missions/assigned_view.js', 'ferryShared', c.lang).replace('{t}', t).replace('{p}', 'JKL').replace('{q}', 'GHI').replace('{w}', 'JKL'))  # noqa: E731
     told = norm(tx('modules/missions/assigned_view.js', 'orderTold', c.lang).replace('{w}', tx('modules/missions/assigned_view.js', 'orderChanged', c.lang)).replace('{p}', 'GHI'))
     hours = lambda ls: {l['pilot']: [l['takeoff'][8:16], (l.get('ferry') or {}).get('takeoff', '')[8:16]] for l in ls}  # noqa: E731
     try:
@@ -24864,6 +24864,10 @@ def n459(c):
         c.tap('#fNotes .f-note [data-act]')
         c.until_doc(_RO_FILE, lambda d: hours(d['assignments']) == hours(rows), what='« Annuler »: the three lines')
 
+        _ro_save(c, rows, time='21:00', ferryTime='17:00')
+        c.eq(said(), ['', told], 'the two hours changed: the ferry flight does not stay at its hour', what='both')
+        c.eq(hours(_ro_go(c)), {'JKL': ['23T21:00', '23T17:00'], 'GHI': ['23T20:00', '23T17:00'], 'DEF': ['23T17:00', '']}, 'the ferry flight of both', what='both, written')
+
         _ro_save(c, rows, date='2026-12-24')
         c.eq(said(), [shared('18:00Z'), ''], 'another day: the common ferry flight does not leave GHI', what='day')
         c.eq(hours(_ro_go(c)), {'JKL': ['24T20:00', '23T18:00'], 'GHI': ['23T20:00', '23T18:00'], 'DEF': ['23T18:00', '']}, 'its day stays', what='day, written')
@@ -24872,6 +24876,25 @@ def n459(c):
         c.eq(said(), ['', ''], 'JKL has another ferry pilot: nothing is common any more', what='alone')
         got = hours(_ro_go(c))
         c.eq([got['GHI'], got['DEF'], got['STU']], [['23T20:00', '23T18:00'], ['23T18:00', ''], ['23T18:00', '']], 'GHI keeps the ferry flight of DEF', what='alone, written')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N463', 'Missions › « Affecter cette mission »: an assignment that has no ferry flight is opened again, « Convoyage avant la mission » is ticked and filled, then the take-off is changed — the sheet '
+      'follows, says nothing of a shared ferry flight, and the whole is written', 'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='Sécurisation (1 Jan 2027, on ab064b5ee4): the sentence of a shared ferry flight read the ferry flight of an assignment that has none, and this ordinary gesture threw')
+def n463(c):
+    try:
+        for none in ({}, {'ferry': None}):
+            _ro_save(c, [{**_RO_BASE, **none}])
+            c.page.locator(f'{_AS_BOX} [data-as="ferry"]').check()
+            for k, v in (('ferryFrom', 'LFXD'), ('ferryTime', '18:00'), ('ferryPilot', 'DEF'), ('time', '21:00'), ('date', '2026-12-24')):
+                _as_fill(c, k, v)
+            c.check_errors()
+            c.eq([c.count(f'{_AS_BOX} [data-as-state={k}]') for k in ('shared', 'told')], [0, 0], 'nobody shares this ferry flight', what=f'{none}: said')
+            got = {l['pilot']: [l['role'], l['takeoff'][8:16], (l.get('ferry') or {}).get('takeoff', '')[8:16]] for l in _ro_go(c)}
+            c.eq(got, {'JKL': ['mission', '24T21:00', '24T18:00'], 'DEF': ['convoyage', '24T18:00', '']}, 'the take-off and its ferry flight', what=f'{none}: written')
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)

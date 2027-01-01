@@ -851,8 +851,12 @@ const NOBODY = 'ZZZ'; // personne encore à Pilote : l'aéronef et le convoyeur 
 const sayHtml = (attr, rows) => rows.length ?
   `<div class="ms-astaken" ${attr}>${rows.map(([k, text]) => `<p data-as-state="${k}">${esc(text)}</p>`).join('')}</div>` : '';
 
-/** Sous le décollage changé d'une affectation rouverte (assign.js edited) : le convoyage commun dont les heures ne s'accorderont plus (l'ergonome,
- *  1er janv. 2027 : dit, n'empêche rien) ; un rendez-vous à heure fixe, qui tombe. */
+/** Le convoyage d'une affectation rouverte change d'heure ou de départ ; ferry : son heure dans la feuille (A.hourOf). */
+const ferryMoved = (w, v, ferry) => msOf(ferry.at) !== msOf(w.edit.was.ferry?.takeoff) || v.ferryFrom.trim().toUpperCase() !== w.edit.form
+  .ferryFrom;
+
+/** Sous le décollage changé d'une affectation rouverte (assign.js edited) : le convoyage commun qui, lui, reste à son heure (l'ergonome,
+ *  1er janv. 2027 : dit, n'empêche rien ; changé aussi, c'est toldHtml qui parle) ; un rendez-vous à heure fixe, qui tombe. */
 function rdvHtml(w, v) {
   const f = w.edit?.form,
     off = whenOf(v).at;
@@ -862,11 +866,12 @@ function rdvHtml(w, v) {
     ferry = A.hourOf(w.edit, v, 'ferryTime'),
     all = [...new Set([w.edit.ref.tri, ...mates.map(m => m.p)])];
   return sayHtml('data-as-rdv', [
-    ...(ferry && mates.some(m => m.at !== off) ? [
+    ...(ferry && mates.some(m => m.at !== off) && !ferryMoved(w, v, ferry) ? [
       ['shared', w.tt(MINE_TX.ferryShared, {
         t: fmtZ(ferry.at),
         p: all.slice(0, -1).join(', '),
-        q: all.at(-1)
+        q: all.at(-1),
+        w: w.edit.ref.tri
       })]
     ] : []),
     ...(at !== null ? [
@@ -882,8 +887,7 @@ function rdvHtml(w, v) {
 function toldHtml(w, v) {
   const mates = A.sharedBy(w.edit, v),
     ferry = mates.length ? A.hourOf(w.edit, v, 'ferryTime') : null;
-  return sayHtml('data-as-ftold', ferry && (msOf(ferry.at) !== msOf(w.edit.was.ferry.takeoff) || v.ferryFrom.trim().toUpperCase() !== w.edit
-    .form.ferryFrom) ? [
+  return sayHtml('data-as-ftold', ferry && ferryMoved(w, v, ferry) ? [
     ['told', w.tt(MINE_TX.orderTold, {
       w: w.tt(MINE_TX.orderChanged),
       p: [...new Set(mates.map(m => m.p))].join(', ')

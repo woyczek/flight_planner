@@ -31,10 +31,11 @@ export const TX = {
     'Das Treffen um {t} wird aus dem Auftrag von {p} entfernt.', 'El encuentro de las {t} se retirará de la orden de {p}.'
   ],
   orderTold: ['« {w} » sera signalé à {p}.', '“{w}” will be shown to {p}.', '„{w}“ wird {p} angezeigt.', 'Se indicará «{w}» a {p}.'],
-  ferryShared: ['Le convoyage de {t} restera commun à {p} et {q} : leurs heures ne s’accorderont plus.',
-    'The {t} ferry flight will still be shared by {p} and {q}: their times will no longer match.',
-    'Die Überführung um {t} bleibt für {p} und {q} gemeinsam: Die Zeiten passen dann nicht mehr zusammen.',
-    'El traslado de las {t} seguirá siendo común a {p} y {q}: sus horas ya no coincidirán.'
+  // « déplacer un vol » a la phrase sœur, mêmes mots d'attaque (`common`, modules/cpco/move_view.js)
+  ferryShared: ['Convoyage commun : il reste à {t} pour {p} et {q} ; seul le décollage de {w} change.',
+    'Shared ferry: it stays at {t} for {p} and {q}; only {w}’s take-off changes.',
+    'Gemeinsame Überführung: Sie bleibt für {p} und {q} um {t}; nur der Start von {w} ändert sich.',
+    'Traslado común: sigue a las {t} para {p} y {q}; solo cambia el despegue de {w}.'
   ],
   ferryOff: ['décollage {t}', 'take-off {t}', 'Start {t}', 'despegue {t}'],
   convoyFor: ['pour {p}', 'for {p}', 'für {p}', 'para {p}'],
