@@ -8,6 +8,7 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- SIGMET reader (`frame/lib/sigmet.js`, K3711): an element whose hours no date can show (`validTimeTo` in microseconds, 1.8e15: `toISOString` threw in every screen that shows it and the whole SIGMET map was no longer drawn) is dropped, beyond 1e11 seconds; the good elements of the same feed are read. The dropped are COUNTED: `readSigmetsCounted(json, kind)` gives `{ items, skipped }`, the store keeps `skipped` with the copy of each family and `ctx.weather.sigmet()` returns the sum (only when above 0). A caller that says how many SIGMET it read adds `skipped` to it, so that the head of a map does not state a total it cannot stand behind.
 
 ### V3
 

@@ -6,7 +6,11 @@
 //
 // API :
 //   readIsigmets(json) / readAirSigmets(json) → [SIGMET] ; readSigmets(json, kind) choisit par kind ('isigmet' | 'airsigmet').
-//     Un élément illisible (sans heures valables, sans aléa) est écarté ; un tableau absent donne [].
+//     Un élément illisible (sans heures valables, sans aléa) est écarté ; un tableau absent donne []. Des heures que la date ne sait pas
+//     montrer (|secondes| > MAX_S, 1e11 : l'an 5138 ; un flux qui les donne en microsecondes) sont des heures sans valeur : l'élément est
+//     écarté, jamais gardé (toISOString lèverait chez tous les lecteurs et la carte ne se dessinerait plus).
+//   readSigmetsCounted(json, kind) → { items, skipped } : la même lecture, avec le NOMBRE d'éléments écartés (`skipped`) : l'écarté ne se perd pas
+//     en silence, l'appelant le compte avec les lus (la tête de la carte ne dit pas un total qu'elle ne peut pas tenir).
 //     BORNES (LIMITS) : un flux de plus de LIMITS.items éléments, un élément de plus de LIMITS.rings anneaux ou un anneau de plus de
 //     LIMITS.points points, ou plus de LIMITS.total points au total, N'EST PAS lu : la fonction LÈVE une erreur `badFeed`
 //     (message « unreadable feed ») : un flux démesuré est un flux illisible, jamais une liste rognée ni gardée.
@@ -120,12 +124,15 @@ const change = v => /^(NC|WKN|INTSF)$/.test(String(v ?? '').toUpperCase()) ? Str
 /** Le tableau d'objets d'une réponse (tableau nu, ou { data } ou { items }) ; [] sans tableau. */
 const listOf = json => Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : Array.isArray(json?.items) ? json.items : [];
 
-/** Les champs communs : heures valables (from ≤ to) et aléa ; null si l'un manque. */
+/** Les heures au-delà de cette borne (en secondes, l'an 5138) ne sont pas des heures : un flux qui les donne en microsecondes. Date en porte 8,64e12. */
+const MAX_S = 1e11;
+
+/** Les champs communs : heures valables (from ≤ to, de valeur représentable) et aléa ; null si l'un manque. */
 function common(o, kind) {
   const fromS = num(o.validTimeFrom),
     toS = num(o.validTimeTo),
     hazard = text(o.hazard, 24).toUpperCase();
-  if (fromS == null || toS == null || toS < fromS || !hazard) return null;
+  if (fromS == null || toS == null || toS < fromS || Math.abs(fromS) > MAX_S || Math.abs(toS) > MAX_S || !hazard) return null;
   return {
     kind,
     icaoId: text(o.icaoId, 8).toUpperCase(),
@@ -193,7 +200,21 @@ export const readIsigmets = json => boundedList(json).map(readIsigmet).filter(Bo
 /** Les SIGMET américains d'une réponse airsigmet ; lève `badFeed` pour un flux démesuré (LIMITS). */
 export const readAirSigmets = json => boundedList(json).map(readAirSigmet).filter(Boolean);
 /** Les SIGMET d'une réponse selon sa famille ('isigmet' | 'airsigmet') ; [] pour une famille inconnue ; lève `badFeed` pour un flux démesuré. */
-export const readSigmets = (json, kind) => kind === 'isigmet' ? readIsigmets(json) : kind === 'airsigmet' ? readAirSigmets(json) : [];
+export const readSigmets = (json, kind) => readSigmetsCounted(json, kind).items;
+/** Les SIGMET d'une réponse selon sa famille et le nombre d'éléments écartés : { items, skipped } ; famille inconnue : rien, rien d'écarté. */
+export function readSigmetsCounted(json, kind) {
+  const read = kind === 'isigmet' ? readIsigmet : kind === 'airsigmet' ? readAirSigmet : null;
+  if (!read) return {
+    items: [],
+    skipped: 0
+  };
+  const all = boundedList(json),
+    items = all.map(read).filter(Boolean);
+  return {
+    items,
+    skipped: all.length - items.length
+  };
+}
 
 /** Vrai si le SIGMET est valable à nowS (s, époque UTC). */
 export const isActive = (s, nowS) => s.fromS <= nowS && nowS <= s.toS;

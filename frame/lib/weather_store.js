@@ -1036,16 +1036,25 @@ ${JSON.stringify(init?.headers || {})}`,
     if (!Array.isArray(json)) throw fail('unreadable feed', {
       badFeed: true
     });
-    const items = (await sigReader()).readSigmets(json, fam),
-      at = now();
+    const {
+      items,
+      skipped
+    } = (await sigReader()).readSigmetsCounted(json,
+        fam), // skipped : les éléments que le lecteur a écartés (illisibles, heures aberrantes), comptés pour la tête de la carte
+      at = now(),
+      lost = skipped ? {
+        skipped
+      } : {};
     await data.put(sigFile(fam), {
       at,
       source: SIG_SOURCE,
-      data: items
+      data: items,
+      ...lost
     }).catch(() => {});
     return {
       items,
-      at
+      at,
+      ...lost
     };
   }
   /** Une famille : { fam, items | null, at, err? } ; items null = rien d'utilisable (ni lu ni gardé). */
@@ -1056,6 +1065,9 @@ ${JSON.stringify(init?.headers || {})}`,
         fam,
         items: kept ? kept.data : null,
         at: kept ? kept.at : 0,
+        ...(kept?.skipped > 0 ? {
+          skipped: Math.floor(kept.skipped)
+        } : {}),
         ...(err ? {
           err
         } : {})
@@ -1100,10 +1112,14 @@ ${JSON.stringify(init?.headers || {})}`,
       };
       throw res.find(x => x.err?.offline)?.err || res.find(x => x.err)?.err || fail('sigmet unavailable', {});
     }
+    const skipped = got.reduce((n, x) => n + (x.skipped || 0), 0); // les écartés de toutes les familles servies
     return {
       items: got.flatMap(x => x.items),
       at: Math.min(...got.map(x => x.at)),
       source: SIG_SOURCE,
+      ...(skipped ? {
+        skipped
+      } : {}),
       cacheOnly: !!cacheOnly,
       ...(missing.length ? {
         missing
