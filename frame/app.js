@@ -2075,9 +2075,9 @@
       textured: true,
       desktop: true
     }, {
-      // ordinateur seulement : la palette « outil sombre » de la V2 (Ordres de vols), noire par nature (DARK_DESIGNS de frame/lib/theme.js : sombre même de jour), sa nuit à part ; jetons seulement, sans image (frame/design/tokens.css)
-      id: 'black',
-      label: ['Noir', 'Black', 'Schwarz', 'Negro'],
+      // ordinateur seulement : le design « Tactique » de la V2 (marine et cyan, titres Orbitron), sombre par nature (DARK_DESIGNS de frame/lib/theme.js) ; sans image (frame/design/tactique.css). Il remplace « Noir » (black) : un « black » gardé se lit « tactique » (designFrom)
+      id: 'tactique',
+      label: ['Tactique', 'Tactical', 'Taktisch', 'Táctico'],
       textured: false,
       desktop: true
     }],
@@ -2090,7 +2090,8 @@
   /** Choix valide : design connu (standard sinon), ton auto / day / night (auto sinon), densité compact (SOG-0924 ; « comfort », le défaut, n'est pas écrite : le document
    *  d'avant reste le même). */
   const designFrom = v => ({
-    design: DESIGNS.some(d => d.id === v?.design) ? v.design : 'standard',
+    // « Noir » (black) = Tactique (l'utilisateur, 01/01/2027) : un choix gardé se lit « tactique »
+    design: v?.design === 'black' ? 'tactique' : DESIGNS.some(d => d.id === v?.design) ? v.design : 'standard',
     tone: TONES.includes(v?.tone) ? v.tone : 'auto',
     ...(v?.density === 'compact' ? {
       density: 'compact'

@@ -10,6 +10,7 @@
 @import url("design/material.css");
 @import url("design/aqua.css");
 @import url("design/flightlog.css");
+@import url("design/tactique.css");
 /* Mesures du cadre, données aux modules (frame/INTEGRATION.md § 9.2) : un module ne recopie jamais ces nombres.
    --f-head-h : l'en-tête, une seule ligne (6 + 44 + 6 + filet de 1 px), à tout état et toute largeur, plus la zone sûre du HAUT de l'appareil (--f-safe-top : la barre d'état d'un iPhone, SOG-0716).
    --f-vh : la hauteur de la fenêtre (dvh quand le navigateur le sait : la barre d'adresse d'un téléphone n'y compte pas).

@@ -18,7 +18,7 @@
     'signaler', 'other'
   ];
   const LANGS = ['fr', 'en', 'de', 'es'],
-    DESIGNS = ['standard', 'cabinet', 'field', 'metro', 'swiss', 'cupertino', 'material', 'aqua', 'flightlog', 'black'];
+    DESIGNS = ['standard', 'cabinet', 'field', 'metro', 'swiss', 'cupertino', 'material', 'aqua', 'flightlog', 'tactique'];
   const SG_ID = /^SIG-[0-9a-f]{10}$/,
     FICHE = /^SOG-\d{4}$/,
     TRI = /^[A-Za-z0-9]{2,8}$/,

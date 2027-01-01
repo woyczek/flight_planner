@@ -20,9 +20,9 @@ const prefersDarkNow = () => {
   }
 };
 
-/** Les designs sombres par nature, même de jour (« Noir », frame/design/tokens.css : color-scheme dark) : déclarés ICI, une fois ; le cadre (frame/app.js, DESIGNS) n'en garde pas de copie, le cas K2742 les compare à sa liste.
+/** Les designs sombres par nature, même de jour (« Tactique », frame/design/tokens.css : color-scheme dark) : déclarés ICI, une fois ; le cadre (frame/app.js, DESIGNS) n'en garde pas de copie, le cas K2742 les compare à sa liste.
  *  Le ton d'un tel design reste « day » ou « night » (son état de jour et son état de nuit diffèrent) ; seul `dark` change. */
-export const DARK_DESIGNS = Object.freeze(['black']);
+export const DARK_DESIGNS = Object.freeze(['tactique']);
 export const resolveTone = (tone, prefersDark = prefersDarkNow()) => tone === 'night' || tone !== 'day' && prefersDark ? 'night' : 'day';
 
 export function themeOf(root = document.documentElement, prefersDark = prefersDarkNow()) {
