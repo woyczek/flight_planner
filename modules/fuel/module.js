@@ -3478,7 +3478,7 @@ function windSourceLine(text) {
       l: src.ids.join(', ')
     }) + (src.aloftFailed ? ` ${tt(TX.aloftFailed)}` : '') : src?.kind === 'aloft' ? tt(src.passing ? TX.aloftSrcPass : TX.aloftSrc, {
       m: src.model
-    }) + (src.pending ? ` (${tt(TX.aloftPending)})` : '') : ''),
+    }) + (src.pending ? ` (${tt(TX.aloftPending)})` : '') + WD.topSaid(S.flight, tt, flTxt) : ''),
     // SOG-0527 (3) : l'âge de ce qui donne le vent — la sortie de la prévision (sinon sa lecture), le plus vieux des METAR moyennés
     obs = src?.kind === 'weather' ? (src.ids || []).map(id => +S.wx?.metar?.[id]?.obsTime).filter(t => t > 0) : [],
     t = text ? null : src?.kind === 'aloft' ? +S.aloft?.run || Date.parse(S.aloft?.at || '') / 1000 : obs.length ? Math.min(...obs) : null;
