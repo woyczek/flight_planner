@@ -28,6 +28,9 @@
 <script type="module">
   import * as K from '../week.js?v=0';
   import * as D from '../dispos.js?v=0';
+  import {
+    readDocs
+  } from '../week_read.js';
   const out = document.getElementById('out'),
     rows = [];
   /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
@@ -396,6 +399,76 @@
     600) + 60e3).toISOString().slice(0, 16))));
   ck('10 000 plages : 200 lues au plus (dispos.js MAX_RANGES), la semaine reste lisible', big && big.ranges.length <= 200 && big.dropped >=
     9800, big && [big.ranges.length, big.dropped]);
+  // ---- SOG-1022 : un fichier qui ne se lit pas n'est jamais un pilote qui n'a rien déclaré
+  const blind = K.weekRows({
+    week: W,
+    models: new Map(),
+    missions: [{
+      pilot: 'GHI',
+      mission: 'X-901A',
+      at: MON + 36e5
+    }, {
+      pilot: 'JKL',
+      mission: 'X-902A',
+      at: MON + 36e5
+    }],
+    occupied: {},
+    cats: D.DEFAULT_CATEGORIES,
+    unread: ['GHI', 'MNO']
+  });
+  ck('illisible : la ligne du pilote et chacun de ses jours le portent ; sans mission, il ne paraît pas (l\'écran le nomme)', JSON
+    .stringify(blind
+      .map(r => [r.p, r.unread, r.days.every(i => i.unread)])) === JSON.stringify([
+      ['GHI', true, true],
+      ['JKL', false, false]
+    ]), blind.map(r => [r.p, r.unread]));
+  const disk = {
+      'disponibilites/ABC/2026-W52.json': {
+        value: {
+          pilot: 'ABC',
+          week: W,
+          ranges: []
+        }
+      },
+      'disponibilites/DEF/2026-W52.json': {
+        text: '{"pilot": "DEF"',
+        value: null
+      },
+      'disponibilites/GHI/2026-W52.json': {
+        value: {
+          pilot: 'ABC',
+          week: W,
+          ranges: []
+        }
+      },
+      'disponibilites/JKL/2026-W52.json': {
+        value: {
+          pilot: 'JKL',
+          week: '2026-W51',
+          ranges: []
+        }
+      },
+      'disponibilites/MNO/2026-W52.json': null, // listé, parti depuis : rien de déclaré
+      'disponibilites/PQR/2026-W52.json': {
+        unreadable: true
+      },
+      'disponibilites/STU/2026-W51.json': {
+        text: '{',
+        value: null
+      } // une autre semaine : pas lue
+    },
+    back = await readDocs({
+      list: async () => Object.keys(disk),
+      read: async p => disk[p],
+      get: async p => disk[p]?.value ?? null
+    }, W);
+  ck('les fichiers d\'une semaine : lus, absent, et ceux qui ne se lisent pas (tronqué, d\'un autre pilote, d\'une autre semaine, refusé)',
+    JSON
+    .stringify([Object.keys(back.docs), back.unread]) === JSON.stringify([
+      ['ABC', 'MNO'],
+      ['DEF', 'GHI', 'JKL', 'PQR']
+    ]), back);
+
   const odd = safe(() => K.weekRows({
     week: W,
     models: new Map([

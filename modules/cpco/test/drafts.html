@@ -30,9 +30,11 @@
   import * as DR from '../../missions/assign_drafts.js?v=0';
   import {
     TX as VTX,
-    savedText,
-    unreadText
+    savedText
   } from '../drafts_view.js?v=0';
+  import {
+    unreadText
+  } from '../register.js';
   const out = document.getElementById('out'),
     rows = [];
   /** Une vérification : le texte obtenu, le texte attendu. */
@@ -233,6 +235,34 @@
     'Disponibilidad de ABC ilegible: no se puede decir si este piloto está libre.',
     'Disponibilidad de ABC, GHI ilegible: no se puede decir si estos pilotos están libres.'
   ]);
+  // un index écrit exprès : 2 000 lignes d'un même pilote à la même heure, 100 brouillons sur ces heures (28 s avant SOG-1022)
+  const heap = {
+      assignments: Array.from({
+        length: 2000
+      }, (_, i) => ({
+        mission: `X-${String(100 + i % 800)}${'ABC'[Math.floor(i / 800)]}`,
+        pilot: 'ABC',
+        role: 'mission',
+        status: 'affectée',
+        takeoff: '2026-12-23T19:00:00Z',
+        departure: 'LFXC'
+      }))
+    },
+    crowd = read(Array.from({
+      length: 100
+    }, (_, i) => dr(100 + i, `X-9${String(i).padStart(2, '0')}D`, 'ABC', '19:00'))),
+    t0 = performance.now(),
+    judgeHeap = Q.judgeOf({
+      index: heap,
+      drafts: crowd,
+      weekOf: free,
+      now: NOW,
+      t: tr(0)
+    }),
+    heapSaid = crowd.map(x => judgeHeap(x).length),
+    spent = performance.now() - t0;
+  is(`2 000 lignes d’un même pilote, 100 brouillons : dit, en moins de trois secondes (${Math.round(spent)} ms)`, [crowd.length, heapSaid.every(n =>
+    n > 0), spent < 3000], [100, true, true]);
   const SUN = dr(1, 'X-901A', 'ABC', '23:00', {
       date: '2026-12-27'
     }),

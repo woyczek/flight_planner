@@ -67,6 +67,7 @@ import {
   REGISTRY,
   ASSIGNMENTS,
   loadRegister,
+  unreadText,
   NOTE_BAD,
   TX as RTX
 } from './register.js'; // le registre des missions, lu comme Missions le lit (L4b), et l'index : lu, absent ou illisible
@@ -87,6 +88,7 @@ export const TX = {
   freeOnly: ['Libres seulement', 'Free only', 'Nur freie', 'Solo libres'],
   free: ['libre', 'free', 'frei', 'libre'],
   nothing: ['rien de déclaré', 'nothing declared', 'nichts angegeben', 'nada declarado'],
+  unread: ['illisible', 'unreadable', 'unlesbar', 'ilegible'], // à sa place, quand son fichier ne se lit pas (SOG-1022)
   dayLongDate: ['{w} {d} {m}', '{w} {d} {m}', '{w}, {d}. {m}', '{w} {d} {m}'],
   noneWeek: ['Personne n’a encore déclaré ses disponibilités pour cette semaine.',
     'Nobody has declared their availability for this week yet.',
@@ -314,6 +316,7 @@ export function createWeekView(el, ctx, {
       cats: D.DEFAULT_CATEGORIES,
       rows: [], // les lignes de la semaine (week.js weekRows)
       missions: [], // les affectations de la semaine (week.js missionsOfWeek)
+      unread: [], // les pilotes dont le fichier de la semaine ne se lit pas (week_read.js) : dits, jamais « rien de déclaré »
       bad: false, // les affectations ne se lisent pas : on ne sait pas qui est pris
       index: null, // le document des affectations, tel que lu : la liste de L4b dit qui a déjà chaque mission
       ordered: null, // les missions du registre dans l'ordre de la liste (todo.js orderedMissions) ; null : à refaire au prochain dessin
@@ -342,10 +345,12 @@ export function createWeekView(el, ctx, {
       {
         cats,
         models,
+        unread,
         index: read
       } = await loadWeek(ctx.data, week);
     if (!s.alive || seq !== s.seq) return false;
     s.cats = cats;
+    s.unread = unread;
     // l'index ne se lit pas : dit une fois ; les plages restent, personne n'est dit libre (l'ergonome, 30/12)
     if (!read && !s.bad) ctx.notify(t(RTX.badIndex), 'err', NOTE_BAD);
     s.bad = !read;
@@ -360,6 +365,7 @@ export function createWeekView(el, ctx, {
       missions: s.missions,
       occupied: s.occupied,
       cats,
+      unread,
       known: !s.bad
     });
     s.slots = s.bad ? [] : G.slotsOfWeek({
@@ -409,6 +415,9 @@ export function createWeekView(el, ctx, {
   }
 
   // ---------------------------------------------------------------- les mots
+
+  /** Ce que l'on dit d'un pilote sans plage ce jour-là : son fichier ne se lit pas, rien de la semaine, rien ce jour. */
+  const noneWord = i => t(i.unread ? DTX.weekUnread : i.weekNone ? TX.nothing : TX.nothingDay);
 
   /** Une catégorie telle que l'écran la dit : son mot court, son libellé entier, la couleur de son groupe. */
   function catOf(id) {
@@ -582,8 +591,8 @@ export function createWeekView(el, ctx, {
     // rien de la semaine : son nom le dit déjà, une fois (weekNone) ; rien ce jour seulement : le volet le dit, la ligne du téléphone aussi
     // au téléphone, la ligne dit déjà les plages du jour (entières, une fois ouverte) : le détail ne les répète pas — sinon un blanc sous
     // le nom (le bouton de la ligne garde sa hauteur) les séparait de lui
-    const ranges = where === 'phone' ? '' : info.pieces.length ? info.pieces.map(x => rangeHtml(x, d, true)).join('') : info.weekNone ||
-      said ? '' : `<span class="cw-none">${esc(t(TX.nothingDay))}</span>`,
+    const ranges = where === 'phone' ? '' : info.pieces.length ? info.pieces.map(x => rangeHtml(x, d, true)).join('') : said || (info
+        .weekNone && !info.unread) ? '' : `<span class="cw-none">${esc(noneWord(info))}</span>`,
       occ = info.occ.length ? info.occ.map(o => occLine(o, info)).join('') : s.bad ? '' : `<p class="cw-mis cw-none">${esc(t(TX.noMissionDay))}</p>`;
     return `<div class="cw-det" data-det="${esc(info.p)}">${ranges}${occ}${assignHtml(info, d, where)}</div>`;
   }
@@ -601,7 +610,7 @@ export function createWeekView(el, ctx, {
       const open = s.open?.p === i.p && s.open.d === s.day,
         // la ligne est celle du JOUR : sans plage ce jour, UN état sur la ligne — « rien de déclaré » si la semaine entière est vide,
         // sinon « Rien de déclaré ce jour. » ; il reste sur la ligne ouverte, que le détail ne répète pas (jamais de ligne nue)
-        words = i.pieces.length ? i.pieces.map(x => rangeHtml(x, d, open)).join('') : `<span class="cw-none">${esc(t(i.weekNone ? TX.nothing : TX.nothingDay))}</span>`;
+        words = i.pieces.length ? i.pieces.map(x => rangeHtml(x, d, open)).join('') : `<span class="cw-none">${esc(noneWord(i))}</span>`;
       return `<li class="cw-row" data-p="${esc(i.p)}" data-k="${['free', 'occupied', 'other', 'none'][i.rank]}"><div class="cw-rh"><button type="button" class="cw-pb" data-do="pilot" data-p="${esc(i.p)}" data-d="${s.day}" aria-expanded="${open}">
         <span><b>${esc(i.p)}</b>${i.free ? `<span class="cw-tag">${esc(t(TX.free))}</span>` : ''}</span>${words}</button>${i.occ.length ? `<span class="cw-chips">${i.occ.map(occLink).join('')}</span>` : ''}</div>${open ? detailHtml(i, d, true, 'phone') : ''}</li>`;
     }).join('');
@@ -615,8 +624,8 @@ export function createWeekView(el, ctx, {
     const shown = i.pieces.slice(0, LINES),
       rest = i.pieces.slice(LINES),
       more = rest.length ? `<span class="cw-more" title="${esc(rest.map(x => `${catOf(x.cat).label} ${hours(x, d)}`).join(', '))}">${esc(t(TX.more, { n: rest.length }))}</span>` : '',
-      words = [...i.pieces.map(x => `${catOf(x.cat).label} ${hours(x, d)}`), ...i.occ.map(o => chipText(K.occChipOf(o)))].join(', ') || t(
-        TX.nothing),
+      words = [...i.pieces.map(x => `${catOf(x.cat).label} ${hours(x, d)}`), ...i.occ.map(o => chipText(K.occChipOf(o)))].join(', ') || t(i.unread ?
+        TX.unread : TX.nothing),
       on = s.open?.p === i.p && s.open.d === k;
     return `<td><div class="cw-c"><button type="button" class="cw-cell" data-do="cell" data-p="${esc(i.p)}" data-d="${k}" aria-pressed="${on}" aria-label="${esc(`${i.p}, ${dayText(d)} : ${words}`)}">${shown.map(x => rangeHtml(x, d)).join('')}${more}${i.free ? `<span class="cw-lib">${esc(t(TX.free))}</span>` : ''}</button>${i.occ.map(occLink).join('')}</div></td>`;
   }
@@ -629,7 +638,7 @@ export function createWeekView(el, ctx, {
       }, (_, k) => mon + k * DAY),
       rows = K.weekList(s.rows, s.freeOnly && !s.bad);
     const head = `<tr><th scope="col">${esc(t(TX.pilot))}</th>${days.map((d, k) => `<th scope="col">${esc(DTX.dayHead[k][li()])}<small>${new Date(d).getUTCDate()}</small></th>`).join('')}</tr>${s.bad ? '' : together.head(slotsShown(), s.min, s.slot, days)}`,
-      body = rows.map(r => `<tr data-p="${esc(r.p)}" data-k="${r.none ? 'none' : 'some'}"><th scope="row"><b>${esc(r.p)}</b>${r.none ? `<small class="cw-none">${esc(t(TX.nothing))}</small>` : ''}</th>${r.days.map((i, k) => cellHtml(i, days[k], k)).join('')}</tr>`).join(''),
+      body = rows.map(r => `<tr data-p="${esc(r.p)}" data-k="${r.none ? 'none' : 'some'}"><th scope="row"><b>${esc(r.p)}</b>${r.none ? `<small class="cw-none">${esc(t(r.unread ? TX.unread : TX.nothing))}</small>` : ''}</th>${r.days.map((i, k) => cellHtml(i, days[k], k)).join('')}</tr>`).join(''),
       o = s.open,
       info = o && s.rows.find(r => r.p === o.p)?.days[o.d],
       slot = info ? null : openSlot(),
@@ -644,10 +653,10 @@ export function createWeekView(el, ctx, {
     return `<p class="cw-msg cw-partial" data-partial>${esc(t(TX.partial))}</p>`;
   }
 
-  /** Une semaine où personne n'a rien déclaré : la phrase, puis les pilotes qui ont une mission (« GHI · X-907A · mercredi 14:00Z »). */
+  /** Une semaine où personne n'a rien déclaré : la phrase (pas quand un fichier ne se lit pas : la ligne du dessus dit lequel), puis les pilotes qui ont une mission (« GHI · X-907A · mercredi 14:00Z »). */
   function emptyHtml() {
     const list = s.missions.filter(m => m.role !== 'convoyage'); // les missions ; un convoyage se lit dans la Semaine
-    return `<p class="cw-msg" data-empty-msg>${esc(t(TX.noneWeek))}</p>${list.length ? `<h3 class="cw-h3">${esc(t(TX.withMission))}</h3><ul class="cw-ml">${list.map(m => `<li><b>${esc(m.pilot)}</b> · ${missionLink(m, false)} · ${esc(TX.dayLongInline[dow(m.at)][li()])} ${esc(fmtZ(m.at))}</li>`).join('')}</ul>` : s.bad ? '' : `<p class="cw-msg">${esc(t(TX.noMissionWeek))}</p>`}${list.length ? partialHtml() : ''}`;
+    return `${s.unread.length ? '' : `<p class="cw-msg" data-empty-msg>${esc(t(TX.noneWeek))}</p>`}${list.length ? `<h3 class="cw-h3">${esc(t(TX.withMission))}</h3><ul class="cw-ml">${list.map(m => `<li><b>${esc(m.pilot)}</b> · ${missionLink(m, false)} · ${esc(TX.dayLongInline[dow(m.at)][li()])} ${esc(fmtZ(m.at))}</li>`).join('')}</ul>` : s.bad ? '' : `<p class="cw-msg">${esc(t(TX.noMissionWeek))}</p>`}${list.length ? partialHtml() : ''}`;
   }
 
   /** L'écran entier : le titre, la semaine (et « Cette semaine »), « Libres seulement », le jour ou le tableau. */
@@ -657,7 +666,7 @@ export function createWeekView(el, ctx, {
       <section class="cw" data-view="week"${empty ? ' data-empty' : ''}${s.loaded ? ' data-loaded' : ''}><div class="cw-in"><h2 class="f-sr">${esc(t(TX.tab))}</h2>
       <div class="cw-top">${weekHtml()}${s.week !== s.today ? `<button type="button" data-do="today">${esc(t(DTX.thisWeek))}</button>` : ''}
       ${empty || !s.loaded || s.bad ? '' : `<label class="cw-chk"><input type="checkbox" data-do="free"${s.freeOnly ? ' checked' : ''}> ${esc(t(TX.freeOnly))}</label>`}</div>
-      ${s.loaded && s.bad ? `<p class="cw-msg" data-unread>${esc(t(TX.noFree))}</p>` : ''}
+      ${s.loaded && s.bad ? `<p class="cw-msg" data-unread>${esc(t(TX.noFree))}</p>` : ''}${s.loaded && s.unread.length ? `<p class="cw-msg" data-unread-week>${esc(unreadText(t, s.unread))}</p>` : ''}
       ${!s.loaded ? '' : empty ? emptyHtml() : phoneHtml() + deskHtml()}</div></section>`; // rien avant la première lecture : jamais « personne » à tort
   }
 
@@ -703,6 +712,7 @@ export function createWeekView(el, ctx, {
     s.loaded = false;
     s.rows = [];
     s.slots = [];
+    s.unread = [];
     s.missions = [];
     s.occupied = {};
     draw();

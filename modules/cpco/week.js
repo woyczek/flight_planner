@@ -33,9 +33,10 @@
 //                                   qu'« Affecter à une mission… » pré-remplit (free.js firstFreeAt), null : le jour seul (L4b) ;
 //                                   slots : ses morceaux libres du jour [{ a, b, at, hours }] (free.js freePiecesOn, hours : « 8–12Z »),
 //                                   le choix de l'heure quand il y en a plusieurs ; at est celui du premier ; [] s'il n'est pas libre.
-//   weekRows({ week, models, missions, occupied, cats }) → [{ p, days, none, free }] : les pilotes de la semaine (ceux qui ont déclaré
+//   weekRows({ week, models, missions, occupied, cats, unread }) → [{ p, days, none, free, unread }] : les pilotes de la semaine (ceux qui ont déclaré
 //                                   une plage, plus ceux qui ont une mission ou une occupation), chacun ses sept jours ; none : rien
-//                                   déclaré de la semaine ; free : libre au moins un jour. Ceux qui ont déclaré d'abord, puis par
+//                                   déclaré de la semaine ; free : libre au moins un jour ; unread (chaque jour aussi) : son fichier ne se lit pas (week_read.js),
+//                                   l'écran ne dit alors jamais « rien de déclaré ». Ceux qui ont déclaré d'abord, puis par
 //                                   trigramme.
 //   dayList(rows, k, freeOnly)    → les pilotes du jour k (0 lundi … 6 dimanche) dans l'ordre des rangs, puis par trigramme ; freeOnly :
 //                                   les libres seulement.
@@ -219,6 +220,7 @@ export function weekRows({
   missions,
   occupied,
   cats,
+  unread = [],
   known = true
 } = {}) {
   const mon = D.weekStart(week);
@@ -238,12 +240,15 @@ export function weekRows({
       length: 7
     }, (_, k) => dayOf(p, get(p), missions, mon + k * DAY, cats, occupied, known));
     const none = !days.some(i => i.pieces.length);
-    for (const i of days) i.weekNone =
-      none; // « rien de déclaré » est un état de la SEMAINE : chaque jour le porte (une place à l'écran)
+    for (const i of days) {
+      i.weekNone = none; // « rien de déclaré » est un état de la SEMAINE : chaque jour le porte (une place à l'écran)
+      i.unread = unread.includes(p);
+    }
     return {
       p,
       days,
       none,
+      unread: unread.includes(p),
       free: days.some(i => i.free)
     };
   }).sort((x, y) => x.none - y.none || x.p.localeCompare(y.p));

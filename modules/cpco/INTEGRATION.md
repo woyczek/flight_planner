@@ -15,7 +15,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `free.js` | « libre » on a given day, the CONTRACT with « Affecter » of Missions: `weekFilesFor`, `freeOn`, `declaredOn`; imports `dispos.js` and `OCCUPY_MS` of `../missions/assigned.js` |
 | `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips; L4b: `missionChoices`, `assignHref` |
 | `week_view.js` | the view « Semaine » (read only) |
-| `week_read.js` | `loadWeek(data, week)` → `{ cats, models, index }`: the files of one week of the airline, for the « Semaine » and for « À affecter » when it comes from a slot |
+| `week_read.js` | `loadWeek(data, week)` → `{ cats, models, index, unread }`; `readDocs(data, week)` → `{ docs, unread }` (`unread`: the pilots whose file is there and cannot be read): the files of one week of the airline, for the « Semaine » and for « À affecter » when it comes from a slot |
 | `together.js` | the pure part of « Libres ensemble »: `slotsOfWeek`, `crewOf`, the slot in an address (`slotText`, `slotOf`, `slotAt`), the threshold (`minOf`) |
 | `together_view.js` | its pieces of page, laid by `week_view.js` and `todo_view.js` |
 | `drafts.js` | the pure part of « Brouillons » (SOG-1016): `judgeOf` (what is said of a draft before it is saved), `unreadOf` (the pilots whose hours could not be read), `weeksOf`, `inOrder` |

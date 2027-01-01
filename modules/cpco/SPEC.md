@@ -61,7 +61,13 @@ ergonomist on 23 Dec 2026, with its four retouches.
 Sources, all untrusted: the list of `disponibilites/` (frame `data.list`), the files of the week shown — one per trigram, rebuilt from
 the trigram (`triOf`), 200 at most (`week.js` MAX_FILES) — read by `readWeek`; `missions/affectations.json` read line by line by
 `modules/missions/assigned.js` `lineOf` (5 000 lines at most, a cancelled line ignored) with the Monday of the week as « now »; the
-hour of a mission is its take-off, else the hour its standby is ready. An unreadable file is ignored; the week stays readable.
+hour of a mission is its take-off, else the hour its standby is ready. An unreadable file: see below; the week stays readable.
+
+**A file of availability that is there and cannot be read** (SOG-1022: a text cut short, a refused read, the file of another pilot or week) is never
+taken for a pilot who declared nothing. He is named once above the week: « Disponibilités illisibles pour GHI, STU : on ne peut pas dire si ces
+pilotes sont libres. ». His row, when a mission gives him one: « illisible » under his name (the table), « Le fichier de cette semaine est
+illisible. » (the day). « Personne n’a encore déclaré… » is not said then. « À affecter » from a slot has the sentence in its band, and the line
+under « Brouillons » does not repeat it.
 
 ### « Libres ensemble » (SOG-1015, lot P1)
 

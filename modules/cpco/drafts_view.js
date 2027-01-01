@@ -3,8 +3,9 @@
 // la Semaine (week_view.js). Un brouillon se garde, se rouvre et se modifie dans la feuille de Missions ; il s'écrit par Missions
 // (modules/missions/assign_drafts.js). Les états : drafts.js.
 //
-//   createDrafts(ctx, { t, dayText, changed }) → { load(), all(), html(), of(mission), act(button), lineHtml(href) }
-//     load() : lit les brouillons et ce que leurs états demandent ; all() : ceux qui sont lus ; html() : la liste, '' sans brouillon ; of(id) :
+//   createDrafts(ctx, { t, dayText, changed }) → { load(), all(), html(said), of(mission), act(button), lineHtml(href) }
+//     load() : lit les brouillons et ce que leurs états demandent ; all() : ceux qui sont lus ; html(said) : la liste, '' sans brouillon ; said : les
+//     pilotes que la vue vient de dire illisibles, pas répétés ; of(id) :
 //     les pilotes en brouillon sur une mission ; act(b) : le geste d'un bouton (data-do « draft-drop », « draft-save »), vrai s'il est à elle ;
 //     changed() : la vue relit et redessine. Un fichier de brouillons illisible se dit, et rien n'est affirmé.
 import {
@@ -28,7 +29,8 @@ import {
 } from './week_read.js';
 import {
   loadIndex,
-  readSure
+  readSure,
+  unreadText
 } from './register.js'; // un fichier lu, absent ou illisible
 import * as D from './dispos.js';
 import {
@@ -47,17 +49,6 @@ export const TX = {
   title: ['Brouillons ({n})', 'Drafts ({n})', 'Entwürfe ({n})', 'Borradores ({n})'],
   cut: ['Sur cet appareil seulement, pas encore enregistrées.', 'On this device only, not saved yet.',
     'Nur auf diesem Gerät, noch nicht gespeichert.', 'Solo en este dispositivo, aún sin guardar.'
-  ],
-  // des disponibilités pas lues : une seule fois sous le titre (les mots de l'ergonome, 01/01/2027), sur le modèle de week_view.js noFree
-  unread1: ['Disponibilités illisibles pour {p} : on ne peut pas dire si ce pilote est libre.',
-    'Availability unreadable for {p}: we cannot tell whether this pilot is free.',
-    'Verfügbarkeit von {p} unlesbar: Es lässt sich nicht sagen, ob dieser Pilot frei ist.',
-    'Disponibilidad de {p} ilegible: no se puede decir si este piloto está libre.'
-  ],
-  unread: ['Disponibilités illisibles pour {p} : on ne peut pas dire si ces pilotes sont libres.',
-    'Availability unreadable for {p}: we cannot tell whether these pilots are free.',
-    'Verfügbarkeit von {p} unlesbar: Es lässt sich nicht sagen, ob diese Piloten frei sind.',
-    'Disponibilidad de {p} ilegible: no se puede decir si estos pilotos están libres.'
   ],
   save: ['Enregistrer ({n})', 'Save ({n})', 'Speichern ({n})', 'Guardar ({n})'],
   remove: ['Retirer', 'Remove', 'Entfernen', 'Retirar'],
@@ -110,11 +101,6 @@ export function savedText(t, n, no) {
   });
   return `${part(TX.saved1, TX.saved, n)}${no ? part(TX.but1, TX.but, no) : ''}.`;
 }
-
-/** La ligne des pilotes dont les disponibilités n'ont pas pu être lues ; '' quand elles l'ont toutes été. */
-export const unreadText = (t, tris) => tris.length ? t(tris.length === 1 ? TX.unread1 : TX.unread, {
-  p: tris.join(', ')
-}) : '';
 
 /** Voir l'en-tête. */
 export function createDrafts(ctx, {
@@ -208,6 +194,9 @@ export function createDrafts(ctx, {
     return `<li data-draft="${esc(x.id)}"><a href="${esc(draftHref(x))}"><span><b class="cq-n">${esc(x.mission.id)}</b> · <b>${esc(v.pilot)}</b> · ${esc(v.callsign)}</span><span class="cq-w">${esc(dayText(atOf(x)))}, <span class="cq-n">${esc(fmtZ(v.takeoff))}</span>${ac ? ` · ${ac}` : ''}</span>${f ? `<span class="cq-w">${esc(t(TX.ferry))} <span class="cq-n">${esc(f.from)} → ${esc(x.mission.departure)}</span>, <span class="cq-n">${esc(fmtZ(f.takeoff))}</span>${f.pilot ? ` · ${esc(f.pilot)}` : ''}</span>` : ''}</a><button type="button" class="f-linkbtn" data-do="draft-drop" data-id="${esc(x.id)}" aria-label="${esc(`${t(TX.remove)} ${x.mission.id} ${v.pilot}`)}">${esc(t(TX.remove))}</button>${states.map(s => `<p class="cq-s" data-k="${s.k}">${esc(s.text)}</p>`).join('')}</li>`;
   }
 
+  /** La ligne des disponibilités qui n'ont pas pu être lues. */
+  const unreadHtml = tris => tris.length ? `<p class="cq-s cq-u" data-unread>${esc(unreadText(t, tris))}</p>` : '';
+
   async function drop(id) {
     const r = await dropDraft(ctx, id);
     if (r.error) fail(r.error);
@@ -234,7 +223,7 @@ export function createDrafts(ctx, {
     load,
     all: () => list,
     of: id => list.filter(x => x.mission.id === id).map(x => x.value.pilot),
-    html: () => list.length ? `<section class="cq" data-drafts><h3>${esc(t(TX.title, { n: list.length }))}</h3><p class="cq-cut">${esc(t(TX.cut))}</p>${unread.length ? `<p class="cq-s cq-u" data-unread>${esc(unreadText(t, unread))}</p>` : ''}<ul class="cq-l">${list.map(rowHtml).join('')}</ul><button type="button" class="primary" data-do="draft-save">${esc(t(TX.save, { n: list.length }))}</button></section>` : '',
+    html: (said = []) => list.length ? `<section class="cq" data-drafts><h3>${esc(t(TX.title, { n: list.length }))}</h3><p class="cq-cut">${esc(t(TX.cut))}</p>${unreadHtml(unread.filter(p => !said.includes(p)))}<ul class="cq-l">${list.map(rowHtml).join('')}</ul><button type="button" class="primary" data-do="draft-save">${esc(t(TX.save, { n: list.length }))}</button></section>` : '',
     act(b) {
       const what = b.dataset.do;
       if (what !== 'draft-drop' && what !== 'draft-save') return false;

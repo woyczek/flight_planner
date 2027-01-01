@@ -104,6 +104,7 @@ export function createTodoView(el, ctx, {
     why: null, // pourquoi il n'y a pas de liste (un des deux fichiers ne se lit pas) ; null : la liste, même vide, dit vrai
     slot: G.slotOf(ctx.query?.slot), // la plage commune pour laquelle on affecte (voir l'en-tête), ou null
     crew: [], // ses pilotes
+    unread: [], // ceux dont le fichier de cette semaine ne se lit pas
     loaded: false,
     seq: 0, // la lecture en cours : une lecture plus ancienne qui finit après ne dessine rien
     stops: []
@@ -163,6 +164,7 @@ export function createTodoView(el, ctx, {
     if (!s.slot) return;
     const week = D.isoWeek(s.slot.a),
       read = await loadWeek(ctx.data, week);
+    s.unread = read.unread;
     s.crew = read.index ? G.crewOf({
       models: read.models,
       occupied: occupationsOfWeek(read.index.doc, week),
@@ -218,7 +220,7 @@ export function createTodoView(el, ctx, {
     if (!s.alive) return;
     keepScroll(el, () => {
       el.innerHTML = `<style>${STYLE}</style><h1${ctx.titled ? ' class="f-sr"' : ''}>${esc(t(title))}</h1>
-      <section class="cj" data-view="todo"${s.loaded ? ' data-loaded' : ''}><h2 class="f-sr">${esc(t(TX.tab))}</h2>${s.slot && s.loaded ? together.banner(s.slot, s.crew, t(WTX.tab)) : ''}${s.loaded ? drafts.html() : ''}${bodyHtml()}</section>`;
+      <section class="cj" data-view="todo"${s.loaded ? ' data-loaded' : ''}><h2 class="f-sr">${esc(t(TX.tab))}</h2>${s.slot && s.loaded ? together.banner(s.slot, s.crew, t(WTX.tab), s.unread) : ''}${s.loaded ? drafts.html(s.unread) : ''}${bodyHtml()}</section>`;
     });
   }
 

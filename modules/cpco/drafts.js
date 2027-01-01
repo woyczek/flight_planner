@@ -144,6 +144,17 @@ export function judgeOf({
     full = withDrafts(index, others),
     busy = occupationsOf(full),
     cats = D.categoriesOf(config),
+    /** Ce que Missions dit d'un pilote un jour : calculé une fois, tous les brouillons le partagent (un index de 2 000 lignes se relit à chaque appel). */
+    told = new Map(),
+    dayLines = (p, d, o) => {
+      const key = `${p}|${Math.floor(d / DAY)}`;
+      if (!told.has(key)) told.set(key, stateOn({
+        idx: full
+      }, {
+        pilot: p
+      }, d, o));
+      return told.get(key);
+    },
     /** Vrai quand ce pilote, sur cette mission, vient d'un brouillon. */
     drafted = (mission, p) => others.some(y => y.mission.id === mission && (y.value.pilot === p || y.value.ferry?.pilot === p));
 
@@ -184,11 +195,7 @@ export function judgeOf({
       for (const o of hit) {
         if (seen.has(o.mission)) continue; // un convoyage et sa mission : une phrase
         seen.add(o.mission);
-        const saved = d => stateOn({
-          idx: full
-        }, {
-          pilot: p
-        }, d, {
+        const saved = d => dayLines(p, d, {
           lang,
           t
         }).find(e => e.mission === o.mission && e.kind !== 'declared');

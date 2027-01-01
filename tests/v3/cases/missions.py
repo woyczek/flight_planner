@@ -19625,8 +19625,8 @@ def n318(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/week.html') from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 23, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
-         'every check of the bench passes (23 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 26, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (26 at least)')
 
 
 # what the table of the week measures in one language: every short word and every mission id on ONE line (the distinct tops of the line boxes
@@ -23513,7 +23513,7 @@ def n421(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/drafts.html') from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 33, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (33 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 34, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (34 at least)')
 
 
 @case('N422', 'Coordination › À affecter, « Brouillons (4) » at the head of the list: one line per draft by take-off, its states under it, « Enregistrer (4) »; the line of a mission '
@@ -23623,6 +23623,40 @@ def n424(c):
         _cq_open(c, [], target)
         c.until(f"!!document.querySelector('{root} [data-slot-det]')", what='18–20Z opened')
         c.eq(c.count(line), 0, 'no draft: no line', what='none')
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N428', 'Coordination, the availability file of a pilot cannot be read (a text that is not JSON): the Semaine names him once above the table, « Disponibilités illisibles pour GHI, STU : … », his '
+      'row says « illisible », never « rien de déclaré »; « À affecter » coming from a slot names him in the band and not a second time under « Brouillons »; every file unreadable: never « Personne '
+      'n’a encore déclaré… »; the files back, the line is gone', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='SOG-1022 (the ergonomist, 1 Jan 2027): a pilot whose file cannot be read never appears as one who declared nothing, and is never left out of « Libres ensemble » without a word')
+def n428(c):
+    root = f"{CP} {'.cw-phone' if c.width < 760 else '.cw-desk'}"
+    said = lambda: [norm(x) for x in c.js(f"[...document.querySelectorAll('{CP} [data-unread-week], {CP} [data-drafts] [data-unread]')].filter(e => e.offsetParent).map(e => e.textContent)")]
+    line = 'Disponibilités illisibles pour GHI, STU : on ne peut pas dire si ces pilotes sont libres.'
+    try:
+        _cq_open(c, [], 'cpco?view=week', unread=('GHI', 'STU'))
+        if c.width < 760:
+            c.tap(f'{root} [data-do=day][data-d="4"]')  # Friday 25: GHI has a mission
+            c.settle()
+        c.eq(said(), [line], 'who, once', what='line')
+        c.eq([norm(c.text(f'{root} [data-p=GHI] .cw-none')), c.count(f'{root} [data-p=STU]')],
+             ['Le fichier de cette semaine est illisible.' if c.width < 760 else 'illisible', 0], 'never « rien de déclaré » of GHI; STU, without a mission, has the line only', what='row')
+        c.ok('GHI' not in ' '.join(c.js(f"[...document.querySelectorAll('{root} [data-together]')].map(e => e.textContent)")), 'GHI', 'nobody is free together on an unknown hour')
+        c.shot(f'N428_{c.design}_{c.width}_fr_semaine.png')
+        for t in ('GHI', 'STU'):
+            _dispos_arrive(c, f'disponibilites/{t}/2026-W52.json', _cw_week(t, _CE_WEEKS[t]))
+        c.until(f"!document.querySelector('{CP} [data-unread-week]')", timeout=8000, what='the files read again: the line is gone')
+
+        _cq_open(c, _cq_list(), 'cpco?view=todo&slot=' + _CE_FIRST.replace(':', '%3A').replace('/', '%2F'), unread=('GHI', 'STU'))
+        c.until(f"!!document.querySelector('{_CQ}')", timeout=15000, what='the drafts')
+        c.eq(said(), [line], 'in the band, and not a second time under « Brouillons »', what='band')
+        c.shot(f'N428_{c.design}_{c.width}_fr_a_affecter.png')
+
+        _cq_open(c, [], 'cpco?view=week', unread=tuple(_CE_WEEKS))
+        c.eq([len(said()), c.count(f'{CP} [data-empty-msg]')], [1, 0], 'nothing read: never « Personne n’a encore déclaré… »', what='none read')
+        c.check_errors()
     finally:
         c.js(_DW_CLEAR)
 

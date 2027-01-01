@@ -149,4 +149,8 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   is compared too; by take-off rather than in the order they were kept, since a conflict is read between neighbours.
 - **1 Jan 2027 — hours that could not be read are said, once** (the ergonomist, against my first choice of saying nothing: silence reads as
   « everything was checked »). One line under « Brouillons ({n}) », the words of « Affectations illisibles : … » of the Semaine. A file that is not
-  the one of this pilot and week counts as unreadable. The Semaine itself still keeps silent on such a file: a lot of its own, after this one.
+  the one of this pilot and week counts as unreadable. The Semaine itself: the next line.
+- **1 Jan 2027 — the same sentence in the Semaine, in « Libres ensemble » and in the sheet of Missions** (SOG-1022, the ergonomist). One reading,
+  `week_read.js` readDocs, says who could not be read; one sentence, `register.js` unreadText. A pilot is named once per screen.
+- **1 Jan 2027 — the states of the drafts are computed once per pilot and day** (SOG-1022, the security session): an index written on purpose, 2,000
+  lines of one pilot at one hour, froze the list for 18 to 28 s with 100 drafts. No sentence is dropped.

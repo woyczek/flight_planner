@@ -11,6 +11,7 @@
 //                        quand on ne sait pas : un texte qui n'est pas du JSON (tronqué, marqueurs de fusion — data.get le rend null,
 //                        comme un fichier absent), un fichier que l'appareil n'a jamais pu lire (hors ligne, refusé). Ne lève jamais.
 //   readSure(data, path) → la même lecture pour un autre .json : { doc } ou null. Ne lève jamais.
+//   unreadText(t, ['GHI']) → « Disponibilités illisibles pour GHI : on ne peut pas dire si ce pilote est libre. » ; '' pour []. t : ctx.t.
 //   isBroken(env) → vrai pour l'enveloppe (data.read) d'un .json qui a un texte et pas de valeur : à ne jamais réécrire
 //                   (seule exception : gesture.js restartWeek, demandé et confirmé par le pilote pour sa propre semaine).
 import {
@@ -37,8 +38,24 @@ export const TX = {
   ],
   noList: ['Affectations illisibles : la liste ne peut pas être établie.', 'Assignments unreadable: the list cannot be built.',
     'Zuweisungen unlesbar: Die Liste kann nicht erstellt werden.', 'Asignaciones ilegibles: no se puede establecer la lista.'
+  ],
+  // des disponibilités pas lues, de qui (les mots de l'ergonome, 01/01/2027), sur le modèle de week_view.js noFree : unreadText
+  unread1: ['Disponibilités illisibles pour {p} : on ne peut pas dire si ce pilote est libre.',
+    'Availability unreadable for {p}: we cannot tell whether this pilot is free.',
+    'Verfügbarkeit von {p} unlesbar: Es lässt sich nicht sagen, ob dieser Pilot frei ist.',
+    'Disponibilidad de {p} ilegible: no se puede decir si este piloto está libre.'
+  ],
+  unread: ['Disponibilités illisibles pour {p} : on ne peut pas dire si ces pilotes sont libres.',
+    'Availability unreadable for {p}: we cannot tell whether these pilots are free.',
+    'Verfügbarkeit von {p} unlesbar: Es lässt sich nicht sagen, ob diese Piloten frei sind.',
+    'Disponibilidad de {p} ilegible: no se puede decir si estos pilotos están libres.'
   ]
 };
+
+/** La ligne des pilotes dont les disponibilités n'ont pas pu être lues, la même partout ; '' quand elles l'ont toutes été. */
+export const unreadText = (t, tris) => tris.length ? t(tris.length === 1 ? TX.unread1 : TX.unread, {
+  p: tris.join(', ')
+}) : '';
 
 /** Un .json dont le texte est là et ne se lit pas (voir l'en-tête). */
 export const isBroken = env => !!env && (env.value ?? null) === null && typeof env.text === 'string' && !!env.text.trim();
