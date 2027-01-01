@@ -21565,3 +21565,40 @@ def k3734(c):
         c.eq([c.count('[data-scoop-unread]'), c.count('[data-scoop-verify]'), c.count('[data-scoop-remind]'), norm(c.text('[data-scoop-remind]'))], [0, 0, 1, norm(REMIND)],
              f'a {origin} list: no fold, and ONE sentence that the operations order prevails (the one of the row)', what=origin)
     c.check_errors()
+
+
+@case('K3785', 'Données › the frame of the map of the States and the box that counts the countries of a rectangle follow the tone: by night they have the colour of the borders of the frame (--sog-border), not a '
+      'grey made for the day; the rows of the zones and the coverage table keep no visible rule; screen.js reads --sog-line nowhere, a token no design defines', 'K', tags=('data',), designs=('standard',), screens=True,
+      langs4=False, night=False, tone='night',
+      rule='SOG-1041 (the ergonomist, 1 Jan 2027): --sog-line is defined by no design, the four readers of screen.js drew their fallback in every tone (the same defect as N461, --sog-text N248); the two lines '
+           'that had `transparent` as fallback never showed a rule: they keep none, written as such, the screens having been judged without it')
+def k3785(c):
+    from lib import ROOT
+    c.context.route(re.compile(r'^https://tiles\.openfreemap\.org/'), lambda r: r.fulfill(status=200, content_type='application/json', body=_ZSTYLE))
+    cfg, _ = _fixture()
+    cfg['outlines'] = _outlines()
+    _open(c, cfg)
+    _all_open(c)
+    c.eq(c.js("document.documentElement.dataset.tone || ''"), 'night', 'the page is in the night tone', what='tone')
+    _zmap_ready(c, 'proc', hook=False)
+    c.js("document.querySelector('[data-zone-map=proc] .d-map-host').scrollIntoView({ block: 'center' })")
+    c.wait(300)
+    c.shot(f'K3785_{c.width}.png')
+    # the real frame of the map, and the three other lines drawn by hand in the root of the module (the rectangle and its count only exist during a drag; the rows and the table are 
+    # drawn by panels that need their own set-up): the style is the one of the module, the colours are read as computed
+    r = c.js("""(() => {
+      const root = document.querySelector('[data-module=data]'), box = document.createElement('div');
+      box.innerHTML = '<i data-probe-line style="border-top:1px solid var(--sog-border)"></i><div class="d-map"><div class="d-map-host" data-probe-host></div></div><div class="d-rect"><span class="d-rect-count" data-probe-count>3</span></div>'
+        + '<div class="d-zrow" data-probe-zrow></div><table class="d-covtab"><tbody><tr><td data-probe-td>1</td></tr></tbody></table>';
+      root.append(box);
+      const col = (e, side) => getComputedStyle(e)['border' + side + 'Color'], q = s => box.querySelector(s);
+      const out = { want: col(q('[data-probe-line]'), 'Top'), real: col(document.querySelector('[data-zone-map=proc] .d-map-host'), 'Top'), host: col(q('[data-probe-host]'), 'Top'), count: col(q('[data-probe-count]'), 'Top'),
+        zrow: [getComputedStyle(q('[data-probe-zrow]')).borderBottomWidth, col(q('[data-probe-zrow]'), 'Bottom')], td: [getComputedStyle(q('[data-probe-td]')).borderBottomWidth, col(q('[data-probe-td]'), 'Bottom')] };
+      box.remove();
+      return out })()""")
+    c.ok(r['want'] not in ('', 'rgba(0, 0, 0, 0)'), r['want'], 'the border of the night is a colour of the design')
+    c.eq([r['real'], r['host'], r['count']], [r['want']] * 3, 'the frame of the map of the States (the real one and the probe) and the box of the count: the border of the night', what='lines')
+    c.eq([r['zrow'], r['td']], [['1px', 'rgba(0, 0, 0, 0)']] * 2, 'the row of a zone and the cell of the coverage table keep their 1 px of room and no visible rule, as before', what='no rule')
+    left = sorted(f.name for f in (ROOT / 'modules/data').glob('screen.js') if '--sog-line' in f.read_text(encoding='utf-8'))
+    c.eq(left, [], 'screen.js reads --sog-line nowhere (the files of the maps of the cards are the business of their own session)', what='--sog-line readers')
+    c.check_errors()

@@ -169,7 +169,7 @@ export const STYLE = `
 [data-module="data"] .d-tabs{display:flex;gap:8px;margin:0 0 8px}
 [data-module="data"] .d-tabs button{min-height:var(--sog-touch)}
 [data-module="data"] .d-tabs button[aria-pressed="true"]{font-weight:600;outline:2px solid var(--sog-accent);outline-offset:-2px}
-[data-module="data"] .d-zrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;border-bottom:1px solid var(--sog-line,transparent)}
+[data-module="data"] .d-zrow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;border-bottom:1px solid transparent}
 [data-module="data"] .d-st{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;min-height:var(--sog-touch);padding:0 4px;border:0;background:none;color:inherit;font:inherit;font-size:var(--sog-size-s);white-space:nowrap}
 [data-module="data"] button.d-st{cursor:pointer;text-decoration:underline dotted}
 [data-module="data"] .d-whyhint{display:inline-flex;align-items:center;gap:4px;color:var(--sog-muted);font-size:var(--sog-size-xs,var(--sog-size-s));text-decoration:none}
@@ -185,7 +185,7 @@ export const STYLE = `
 [data-module="data"] details.d-covtable>summary{min-height:var(--sog-touch);display:flex;align-items:center;cursor:pointer;font-weight:600}
 [data-module="data"] .d-covscroll{overflow-x:auto}
 [data-module="data"] .d-covtab{width:100%;border-collapse:collapse;font-size:var(--sog-size-xs)}
-[data-module="data"] .d-covtab th,[data-module="data"] .d-covtab td{padding:2px 2px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--sog-line,transparent)}
+[data-module="data"] .d-covtab th,[data-module="data"] .d-covtab td{padding:2px 2px;text-align:right;white-space:nowrap;border-bottom:1px solid transparent}
 [data-module="data"] .d-covtab thead th{padding:0}
 [data-module="data"] .d-covtab th:first-child,[data-module="data"] .d-covtab thead th:first-child{text-align:left}
 [data-module="data"] .d-covtab tbody button,[data-module="data"] .d-covlist>li>button{min-height:var(--sog-touch);padding:0 2px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-align:left;font-weight:600;text-decoration:underline dotted}
@@ -279,9 +279,9 @@ export const STYLE = `
 [data-module="data"] [data-update-all] [data-chain],[data-module="data"] [data-update-all] [data-chain-result]{margin-top:10px;display:grid;gap:6px}
 [data-module="data"] .f-status-dot[data-attn]{display:inline-block;vertical-align:middle;margin-left:6px}
 [data-module="data"] .d-map{margin:6px 0}
-[data-module="data"] .d-map-host{position:relative;height:45vh;min-height:260px;border:1px solid var(--sog-line,var(--sog-muted));background:var(--sog-surface)}
+[data-module="data"] .d-map-host{position:relative;height:45vh;min-height:260px;border:1px solid var(--sog-border);background:var(--sog-surface)}
 [data-module="data"] .d-rect{position:absolute;box-sizing:border-box;border:2px dashed var(--sog-accent,currentColor);background:color-mix(in srgb,var(--sog-accent) 18%,transparent);pointer-events:none;z-index:6}
-[data-module="data"] .d-rect-count{position:absolute;left:0;top:0;padding:2px 8px;background:var(--sog-surface);color:var(--sog-text,inherit);border:1px solid var(--sog-line,currentColor);font-weight:700;white-space:nowrap}
+[data-module="data"] .d-rect-count{position:absolute;left:0;top:0;padding:2px 8px;background:var(--sog-surface);color:var(--sog-text,inherit);border:1px solid var(--sog-border);font-weight:700;white-space:nowrap}
 [data-module="data"] .d-map-row{margin:6px 0}
 [data-module="data"] .d-map-row button{min-height:var(--sog-touch);min-width:var(--sog-touch, 44px)}
 [data-module="data"] .d-mapgrid{display:grid;gap:8px;min-width:0}
