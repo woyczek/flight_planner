@@ -24199,7 +24199,7 @@ def n444(c):
         c.eq(_oc_lines(c.js(f"document.querySelector('{box}').value")), _oc_want(c.lang), 'the whole text, its lines kept', what='shown')
         c.eq(c.js('window.__copied.length'), 1, 'nothing more was copied', what='refused')
         said = {'fr': 'La copie est refusée ici', 'en': 'Copying is refused here', 'de': 'Das Kopieren wird hier verweigert', 'es': 'Aquí se rechaza la copia'}[c.lang]
-        c.ok(any(said in norm(str(x)) for x in c.note_log()), c.note_log(), 'said, never « copied »', what='note')
+        c.ok(len(c.notes()) == 1 and said in norm(c.notes()[0]), c.notes(), 'the refusal alone: the « copied » of the copy before is gone', what='note')
         c.shot(f'N444_{c.design}_390_{c.lang}_refuse.png')
 
         bad = {**_DJ_INDEX['assignments'][0], 'title': 'Essai\n10:00Z\u2028X-999Z\u202efin @everyone'}

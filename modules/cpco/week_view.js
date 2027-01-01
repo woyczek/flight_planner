@@ -835,7 +835,11 @@ export function createWeekView(el, ctx, {
   function copyOrder(b, what) {
     const days = days7(),
       text = dayView.order(what === 'copyday' ? days.slice(s.day, s.day + 1) : days);
-    return text && copyAndTell(ctx, text, {
+    return text && copyAndTell({
+      notify: (said, kind) => ctx.notify?.(said, kind, {
+        key: 'cpco-copy' // une seule note de copie : la dernière remplace celle d'avant
+      })
+    }, text, {
       ok: t(YTX[`${what}Done`]),
       manual: t(YTX.copyManual),
       box: b.nextElementSibling
