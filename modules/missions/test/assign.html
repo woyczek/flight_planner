@@ -1212,6 +1212,134 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
     ['x', 'F-TEST', acAt]
   ].every(([d, r, at]) => J(acOf(d, r, at, 'X-905A')) === '[]'));
 
+  ck('aircraftTakenOn : une immatriculation écrite sans tiret (« FTEST ») est la même', J(acOf(acDoc, 'ftest', acAt, 'X-905A')) === J([{
+    mission: 'X-901A',
+    takeoff: '2026-12-24T09:00:00.000Z'
+  }]), acOf(acDoc, 'ftest', acAt, 'X-905A'));
+
+  // SOG-1020 : le convoyeur retiré quitte aussi la ligne de la mission
+  const F0 = Date.UTC(2026, 11, 24),
+    fBy = {
+      by: 'QRS',
+      now: Date.UTC(2026, 11, 20, 10)
+    },
+    fAt = h => new Date(F0 + h * H).toISOString(),
+    fLeg = {
+      from: 'LFXD',
+      to: 'LFXC',
+      takeoff: fAt(15)
+    },
+    fLine = (pilot, more) => ({
+      mission: 'X-901A',
+      pilot,
+      callsign: 'TEST31',
+      takeoff: fAt(19),
+      departure: 'LFXC',
+      status: 'affectée',
+      role: 'mission',
+      updated_at: '2026-12-19T10:00:00.000Z',
+      by: 'STU',
+      ...more
+    }),
+    fConvoy = (pilot, forPilot) => fLine(pilot, {
+      role: 'convoyage',
+      for_pilot: forPilot,
+      departure: 'LFXD',
+      destination: 'LFXC',
+      takeoff: fAt(15)
+    }),
+    fDoc = (...lines) => ({
+      assignments: lines
+    }),
+    fRef = pilot => ({
+      mission: 'X-901A',
+      pilot,
+      role: 'convoyage'
+    }),
+    fTaken = (doc, tri) => (occupationsOf(doc, {
+      from: F0,
+      to: F0 + 24 * H
+    })[tri] || []).map(o => o.kind),
+    fOld = doc => J(doc.assignments.map(({
+      updated_at: _,
+      ...l
+    }) => l)),
+    fBase = fDoc(fLine('GHI', {
+      ferry: {
+        ...fLeg,
+        pilot: 'DEF'
+      }
+    }), fConvoy('DEF', 'GHI')),
+    fOut = A.withdrawnAll(fBase, fRef('DEF'), fBy),
+    fMain = fOut.doc?.assignments[0];
+  ck('SOG-1020 « Retirer » le convoyeur : plus de trigramme dans la ligne de la mission, le trajet et l’heure gardés, une date neuve ; plus d’occupation',
+    fOut.ferryOpen === true && fMain.ferry.pilot === '' && fMain.ferry.from === 'LFXD' && fMain.ferry.to === 'LFXC' && fMain.ferry
+    .takeoff === fAt(15) && fMain.updated_at > fBase.assignments[0].updated_at && J(fTaken(fBase, 'DEF')) === J(['ferry']) && J(fTaken(
+      fOut.doc, 'DEF')) === '[]' && J(fTaken(fOut.doc, 'GHI')) === J(['mission']), [fOut, fTaken(fOut.doc, 'DEF')]);
+  ck('SOG-1020 la ligne de la mission le dit (listOf et le lecteur), celle qui a son convoyeur ne dit rien',
+    A.listOf(fOut.doc, 'X-901A')[0]?.ferryOpen === true && mine(fOut.doc, 'GHI', F0)[0]?.ferryOpen === true && !A.listOf(fBase, 'X-901A')
+    .some(l => l.ferryOpen) && !('ferryOpen' in mine(fBase, 'GHI', F0)[0]), A.listOf(fOut.doc, 'X-901A'));
+  const fBack = A.restoredAll(fOut.doc, fOut.steps, fBy);
+  ck('SOG-1020 « Annuler » remet le convoyeur ET son occupation', !fBack.error && fOld(fBack.doc) === fOld(fBase) && J(fTaken(fBack.doc,
+    'DEF')) === J(['ferry']), fBack);
+
+  // DEF a sa propre mission dans X-901A, qu'il convoie lui-même, et il convoie aussi pour GHI
+  const fSelf = A.withdrawnAll(fDoc(...fBase.assignments, fLine('DEF', {
+    ferry: {
+      ...fLeg,
+      pilot: 'DEF'
+    }
+  })), fRef('DEF'), fBy);
+  ck('SOG-1020 le convoyage que DEF vole avant SA mission reste à lui', fSelf.doc?.assignments[0].ferry.pilot === '' && fSelf.doc
+    .assignments[2].ferry.pilot === 'DEF' && mine(fSelf.doc, 'DEF', F0)[0]?.ferryLeg?.from === 'LFXD', fSelf);
+  ck('SOG-1020 une autre mission, une ligne annulée, un autre convoyeur : pas touchés, et rien n’est dit', (() => {
+    const others = [fLine('GHI', {
+        mission: 'X-905A',
+        ferry: {
+          ...fLeg,
+          pilot: 'DEF'
+        }
+      }), fLine('JKL', {
+        status: 'annulée',
+        ferry: {
+          ...fLeg,
+          pilot: 'DEF'
+        }
+      }), fLine('MNO', {
+        ferry: {
+          ...fLeg,
+          pilot: 'PQR'
+        }
+      })],
+      r = A.withdrawnAll(fDoc(...others, fConvoy('DEF', 'GHI')), fRef('DEF'), fBy);
+    return r.ferryOpen === false && J(r.doc.assignments.slice(0, 3)) === J(others);
+  })());
+  const fOpen = ferry => {
+    const d = fDoc(fLine('GHI', {
+      ferry
+    }));
+    return [!!A.listOf(d, 'X-901A')[0]?.ferryOpen, Object.keys(occupationsOf(d, {
+      from: F0,
+      to: F0 + 24 * H
+    })).join()];
+  };
+  ck('SOG-1020 une ligne venue d’ailleurs : un convoyage sans pilote se dit, personne n’est pris pour lui ; sans trajet ni heure, ou avec un pilote : rien',
+    [
+      [{
+        ...fLeg,
+        pilot: '',
+        open: true
+      }, true],
+      [fLeg, true],
+      [{
+        ...fLeg,
+        pilot: null
+      }, true],
+      [null, false],
+      [{}, false],
+      ['x', false]
+    ].every(([f, want]) => J(fOpen(f)) === J([want, 'GHI'])), [fLeg, null, {}].map(fOpen));
+
   window.__bench = {
     done: true,
     pass: rows.filter(r => r.ok).length,

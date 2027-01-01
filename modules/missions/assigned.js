@@ -9,7 +9,8 @@
 //     ou passée de plus de 12 h (son décollage, sinon l'heure où l'astreinte est prête). La ligne : { mission, title, role ('mission' |
 //     'convoyage'), ferry (vrai pour une ligne de convoyage), callsign, registration (2 à 10 signes), type, departure, destination (ligne
 //     de convoyage), forPilot (le pilote pour qui je convoie), takeoff (ISO UTC ou null), standby ({ readyAt, endAt, noticeMin } ou null :
-//     l'astreinte `alert`), ferryLeg ({ from, to, takeoff } ou null : le convoyage que JE vole avant ma mission, `ferry.pilot` = moi), rdv,
+//     l'astreinte `alert`), ferryLeg ({ from, to, takeoff } ou null : le convoyage que JE vole avant ma mission, `ferry.pilot` = moi),
+//     ferryOpen (true, seulement quand le convoyage d'avant n'a pas de convoyeur : ferryOpenIn), rdv,
 //     meet, updatedAt (ISO UTC ou null) }. rdv : l'heure du rendez-vous (`rendezvous_at`, ISO UTC ou « H±n ») ; meet : les canaux de
 //     l'équipage (`meet[]` : { kind, label, url? (https seulement), value? }, six au plus).
 //   mine(doc, trigram, now) → [ligne] : les affectations à venir de ce trigramme, par décollage, sinon par l'heure où l'astreinte est prête,
@@ -138,6 +139,19 @@ function ferryLegOf(a, me) {
   } : null;
 }
 
+/** SOG-1020 : le convoyage d'une ligne de mission que personne ne vole — un trajet ou une heure, et `ferry.pilot` absent ou vide : la forme
+ *  de la V2 (« convoyage à affecter », pilot '' et open) et celle que laisse « Retirer » le convoyeur. Personne n'est pris pour lui. */
+export function ferryOpenIn(a) {
+  const f = sub(a, 'ferry'),
+    p = own(f, 'pilot'),
+    none = p === undefined || p === null || (typeof p === 'string' && !p.trim());
+  return own(a, 'role') !== 'convoyage' && none && !!(adOf(f, 'from') || adOf(f, 'to') || isoOf(own(f, 'takeoff')));
+}
+
+/** La même immatriculation, tirets et espaces à part (« FXQ12 », « F-XQ12 »). */
+const bareReg = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const sameReg = (a, b) => !!bareReg(a) && bareReg(a) === bareReg(b);
+
 /** Une ligne de l'index lue pour ce pilote (voir l'en-tête) : le seul lecteur de ligne. */
 export function lineOf(a, me, now = Date.now()) {
   if (!a || typeof a !== 'object' || Array.isArray(a) || !TRI.test(me || '') || String(own(a, 'pilot') ?? '').toUpperCase() !== me ||
@@ -171,6 +185,9 @@ export function lineOf(a, me, now = Date.now()) {
     takeoff,
     standby,
     ferryLeg: role === 'mission' ? ferryLegOf(a, me) : null,
+    ...(ferryOpenIn(a) ? {
+      ferryOpen: true
+    } : {}),
     rdv,
     meet: (Array.isArray(meet) ? meet : []).slice(0, 6).map(meetOf).filter(Boolean),
     updatedAt: isoOf(own(a, 'updated_at'))
@@ -335,7 +352,7 @@ export function occupationsOf(src, {
       const f = sub(a, 'ferry'),
         fp = triIn(f, 'pilot'),
         ft = msAt(own(f, 'takeoff'));
-      if (!fp || ft === null || ft >= start) continue;
+      if (!fp || ft === null || ft >= start) continue; // sans convoyeur (ferryOpenIn) : personne n'est pris, la ligne le dit
       const r = route(adOf(f, 'from'), adOf(f, 'to') || adOf(a, 'departure'));
       put(fp, fp === tri ? {
         mission,

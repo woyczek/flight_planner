@@ -91,6 +91,7 @@ export const meta = {
     // SOG-0617 : le bloc « Suite de la mission » de Missions et ce qu'il importe
     '../../frame/lib/crossing.js', '../../frame/lib/precision.js', '../missions/assign.js', '../missions/assign_view.js',
     '../missions/assign_fleet.js', // importé par assign_view.js (Création ; I26)
+    '../missions/assigned_view.js', // importé par assign_view.js (Création ; I26)
     '../missions/pilot_state.js',
     '../cpco/free.js', '../cpco/dispos.js', // SOG-0826 L3 : importés par assign_view.js (accord écrit de Features SOG, 23/12 ; I26)
     '../missions/assigned.js', '../missions/drawers.js', '../missions/drawers_run.js', '../missions/drawers_view.js',

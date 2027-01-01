@@ -5627,7 +5627,7 @@ def n181(c):
 def n88(c):
     # the pure bench (assign.js), then the screen bench (assign_view.js on a fake ctx) — I28: each opened by its path
     # L4b: and the state of a pilot or an aircraft (pilot_state.js, shared with the Week of Coordination)
-    for path, least in (('modules/missions/test/assign.html', 59), ('modules/missions/test/assign_view.html', 49),
+    for path, least in (('modules/missions/test/assign.html', 66), ('modules/missions/test/assign_view.html', 49),
                         ('modules/missions/test/pilot_state.html', 10)):
         c.page.goto(f'{c.base}/{path}', wait_until='load')
         try:
@@ -23175,3 +23175,74 @@ def k3547(c):
             what='the list\'s sentence, not « déjà volées » (red before)')
     c.ok(bool(c.count(f'{M} [data-pane=list]')), 'nothing drawn', 'the list stays')
     c.check_errors()
+
+
+@case('N417', 'Missions › « Affecter cette mission »: « Retirer » the ferry pilot also takes him off the line of the mission — the note says that the ferry flight has nobody left, the line of '
+      'the mission says it while it lasts, he is no longer said taken; « Annuler » puts back the ferry pilot and his occupation; a ferry flight without a pilot written elsewhere is said '
+      'by the same words', 'N', tags=('missions', 'data'), designs=('standard',), screens=True, langs4=True,
+      rule='SOG-1020, the ergonomist, 1 Jan 2027: the line of the mission kept the name of a ferry pilot who was withdrawn, so he stayed taken and nobody was told that the aircraft had no '
+           'ferry pilot; the route and the time of the ferry flight are kept (assign.js withdrawnAll, assigned.js ferryOpenIn)')
+def n417(c):
+    import datetime
+    P, ASD = 'missions/affectations.json', 'modules/missions/assigned_view.js'
+    day = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)).strftime('%Y-%m-%d')
+    at = lambda h: f'{day}T{h}:00.000Z'
+    leg = {'from': 'LFXD', 'to': 'LFXC', 'takeoff': at('15:00')}
+    plane = lambda r: {'aircraft': {'type': 'EC25', 'registration': r}}
+    line = lambda tri, cs, h, **v: {'mission': 'X-901A', 'title': 'Recherche en mer', 'pilot': tri, 'callsign': cs, 'takeoff': at(h), 'departure': 'LFXC', 'status': 'affectée',
+                                    'role': 'mission', 'updated_at': '2026-12-20T10:00:00.000Z', 'by': 'STU', **v}
+    index = [line('GHI', 'TEST31', '19:00', ferry={**leg, 'pilot': 'DEF'}, **plane('F-XQ12')),
+             {'mission': 'X-901A', 'title': 'Recherche en mer', 'pilot': 'DEF', 'takeoff': at('15:00'), 'departure': 'LFXD', 'destination': 'LFXC', 'for_pilot': 'GHI', 'status': 'affectée',
+              'role': 'convoyage', 'updated_at': '2026-12-20T10:00:00.000Z', 'by': 'STU', **plane('F-XQ12')},
+             # as the V2 writes a ferry flight still to be given
+             line('MNO', 'TEST32', '19:30', ferry={**leg, 'pilot': '', 'open': True}, **plane('F-XQ34'))]
+    mission = (_AS_MISSION.replace('X-905A', 'X-901A').replace('Recherche cachée', 'Recherche en mer').replace('Base Test (XTST)', 'Terrain Test (LFXC)'))
+    say = lambda f, k, **v: norm(re.sub(r'\{(\w+)\}', lambda m: v.get(m.group(1), ''), tx(f, k, c.lang)))
+
+    def device(tri, address):
+        c.open(address, wait=False, app='company', trigram=tri, docs=[['device/level.json', {'level': 2}, 'cache']])
+
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_DW_CLEAR)
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY.replace('X-905A', 'X-901A').replace('Recherche cachée', 'Recherche en mer')],
+                     ['missions/X_TIR/X-901A/missionX-901A.yaml', mission], [P, json.dumps({'updatedAt': '2026-12-20T10:00:00.000Z', 'assignments': index})]])
+    device('QRS', f'missions?open=X-901A&assign=DEF&at={day}T15:30:00Z')
+    c.until(f"document.querySelectorAll('{_AS_BOX} [data-as-line]').length === 3", timeout=20000, what='the three lines of the mission')
+    c.settle()
+    rows = lambda: [norm(x) for x in c.js(f"[...document.querySelectorAll('{_AS_BOX} [data-as-line] > span')].map(e => e.textContent)")]
+    off = lambda h: say(AV, 'lineOff', t=f'{h}Z')
+    none = say(ASD, 'ferryOpen')
+    ghi, mno = f"GHI · TEST31 · {off('19:00')} · EC25 F-XQ12", f"MNO · TEST32 · {off('19:30')} · EC25 F-XQ34 · {none}"
+    full = [f"DEF · {say(AV, 'lineFerry', p='GHI')} · {off('15:00')} · EC25 F-XQ12", ghi, mno]
+    c.eq(rows(), full, 'the ferry pilot on his line; the ferry flight without a pilot, written elsewhere, said on the line of its mission', what='the list')
+    taken = f'{_AS_BOX} [data-as-taken]'
+    c.until(f"!!document.querySelector('{taken}')", timeout=6000, what='DEF, in the field Pilote, is said taken by the ferry flight')
+
+    c.tap(f'{_AS_BOX} [data-as-line="0"] [data-as-remove]')
+    doc = c.until_doc(P, lambda d: d['assignments'][1]['status'] == 'annulée', what='the line of the ferry pilot « annulée »')
+    main = doc['assignments'][0]
+    c.eq([main['ferry'], main['by'], {k: v for k, v in main.items() if k not in ('ferry', 'by', 'updated_at')}, main['updated_at'] > index[0]['updated_at'], doc['assignments'][2]],
+         [{**leg, 'pilot': '', 'open': True}, 'QRS', {k: v for k, v in index[0].items() if k not in ('ferry', 'by', 'updated_at')}, True, index[2]],
+         'the line of the mission: no ferry pilot any more, the route and the time kept, the date new (the merge of another device keeps it); the other line untouched', what='the file')
+    c.until(f"document.querySelectorAll('{_AS_BOX} [data-as-line]').length === 2", timeout=6000, what='the list drawn again')
+    c.eq([rows(), c.count(taken)], [[f'{ghi} · {none}', mno], 0], 'the line of the mission says it; DEF is no longer said taken', what='after « Retirer »')
+    c.eq(norm(c.text('#fNotes .f-note[data-key="missions-assign-undo"]')).rstrip('✕ '),
+         norm(f"{say(AV, 'removed', p='DEF', m='X-901A')} {say(AV, 'ferryLost', m='X-901A')}{say(AV, 'undo')}"), 'the note says it, with « Annuler »', what='the note')
+    c.shot(f'N417_{c.design}_{c.width}_{c.lang}_sans_convoyeur.png')
+
+    c.tap('#fNotes .f-note[data-key="missions-assign-undo"] [data-act]')
+    doc = c.until_doc(P, lambda d: d['assignments'][1]['status'] == 'affectée', what='« Annuler »')
+    bare = lambda ls: [{k: v for k, v in x.items() if k != 'updated_at'} for x in ls]
+    c.eq(bare(doc['assignments']), bare(index), '« Annuler »: the file as it was', what='the file')
+    c.until(f"document.querySelectorAll('{_AS_BOX} [data-as-line]').length === 3 && !!document.querySelector('{taken}')", timeout=6000, what='the ferry pilot and his occupation back')
+    c.eq(rows(), full, 'the list as it was', what='the list')
+    c.check_errors()
+
+    # the pilot of the mission whose ferry flight has nobody
+    device('MNO', 'missions')
+    mine = f'{M} [data-assigned] [data-assigned-id="X-901A"]'
+    c.until(f"!!document.querySelector('{mine}')", timeout=20000, what='« Mes missions affectées » of MNO')
+    c.eq(norm(c.text(f'{mine} [data-ferryopen]') or ''), none, 'said to the pilot too', what='Mes missions affectées')
+    c.shot(f'N417_{c.design}_{c.width}_{c.lang}_mes_missions.png')
+    c.check_errors()
+    c.js(_DW_CLEAR)

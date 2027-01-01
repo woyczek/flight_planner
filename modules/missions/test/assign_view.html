@@ -455,7 +455,7 @@
   const gone = c.store.get(P).assignments.find(l => l.mission === ID && l.pilot === 'ABC');
   ck('« Retirer » ABC : sa ligne passe « annulée » (jamais supprimée), updated_at neuf ; elle quitte la liste ; notification « ok »', gone
     .status === 'annulée' && gone.callsign === 'TEST35' && c.store.get(P).assignments.length === 3 && qa('[data-as-line]').length ===
-    1 && text('[data-as-line] span').startsWith('XYZ') && J(c.notes.at(-1)) === J(['ok', 'ABC n\'est plus affecté à X-905A.']), [gone, c
+    1 && text('[data-as-line] span').startsWith('XYZ') && J(c.notes.at(-1)) === J(['ok', 'ABC n’est plus affecté à X-905A.']), [gone, c
       .notes.at(-1)
     ]);
   ck('« Retirer » écrit celui qui retire (by = QRS) et garde l\'ancien auteur (assigned_by = QRS)', gone.by === 'QRS' && gone
@@ -784,7 +784,7 @@
   await until(() => abcLine()?.status === 'annulée');
   await sleep(30);
   ck('« Retirer » écrit tout de suite ; sa note « ok » offre « Annuler » (un geste, la clé de la note de Missions)', J(cf.notes.at(-1)) ===
-    J(['ok', 'ABC n\'est plus affecté à X-905A.']) && cf.opts?.at === 'gesture' && cf.opts?.action?.label === 'Annuler' &&
+    J(['ok', 'ABC n’est plus affecté à X-905A.']) && cf.opts?.at === 'gesture' && cf.opts?.action?.label === 'Annuler' &&
     typeof cf.opts?.action?.run === 'function' && !!cf.opts?.key && !q('[data-as-line]'), [cf.notes.at(-1), cf.opts]);
   const puts0 = cf.puts.length;
   cf.opts.action.run();

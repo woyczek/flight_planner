@@ -35,8 +35,9 @@
 //   affected(doc, { line, convoy }, { by, now }) → { doc, updated, steps } : « Affecter » — la ligne, la ligne du convoyeur, et les
 //     anciennes lignes de convoyage du pilote dans cette mission qui ne valent plus (annulées) ; steps : [{ wrote, before }] pour
 //     « Annuler » ; ou { error }.
-//   withdrawnAll(doc, ref, { by, now }) → { doc, line, steps } : « Retirer » une ligne de mission retire aussi les lignes de convoyage
-//     écrites pour son pilote ; ou { error } (ceux de withdrawn).
+//   withdrawnAll(doc, ref, { by, now }) → { doc, line, steps, ferryOpen? } : « Retirer » une ligne de mission retire aussi les lignes de
+//     convoyage écrites pour son pilote ; « Retirer » un convoyeur l'ôte aussi des lignes de mission qui le nomment (SOG-1020 : le trajet et
+//     l'heure gardés, ferryOpen vrai) ; ou { error } (ceux de withdrawn).
 //   restoredAll(doc, steps, { now }) → { doc } : « Annuler » d'un geste de plusieurs lignes, à rebours, TOUT ou rien ; ou { error }.
 //   keyOf(line) → « mission|pilot|role » : la clé de la règle de fusion.
 //   withLine(doc, line, now) → { doc, updated, before } (updated : la clé existait déjà, non annulée ; before : la ligne de la clé
@@ -50,8 +51,8 @@
 //     qu'avant le geste) remise à sa place, SEULEMENT si la ligne de sa clé est encore `wrote` (celle que le geste a écrite) ;
 //     `updated_at` neuf (sinon la fusion d'un autre appareil qui a déjà le geste le garderait). before null (« Affecter » avait ajouté la
 //     ligne) : la ligne écrite est ôtée, line null. Ou { error: 'shape' | 'size' | 'gone' } (gone : la ligne a changé, ou n'est plus là).
-//   listOf(doc, missionId) → [{ mission, pilot, role, callsign, takeoff, type, registration, team, forPilot }] : les lignes NON annulées de CETTE
-//     mission, bornées pour l'affichage (pilot, mission, role : les valeurs du fichier, la clé de « Retirer »).
+//   listOf(doc, missionId) → [{ mission, pilot, role, callsign, takeoff, type, registration, team, forPilot, ferryOpen? }] : les lignes NON
+//     annulées de CETTE mission (ferryOpen : vrai quand son convoyage n'a pas de convoyeur), bornées pour l'affichage (pilot, mission, role : les valeurs du fichier, la clé de « Retirer »).
 //   trigramsOf(paths) → ['ABC', …] : les trigrammes qui ont un dossier de pilote (pilot/<TRI>/…), triés, bornés.
 //   defaultTakeoff(now) → { date: 'AAAA-MM-JJ', time: 'HH:MM' } : aujourd'hui, l'heure ronde suivante, en UTC.
 //   askedOf(query, id) → { pilot, date, time } : le pré-remplissage d'« Affecter » que l'adresse demande (#missions?open=<id>&assign=<TRI>
@@ -60,7 +61,7 @@
 //     s'ouvre avec ses champs frais, comme un toucher sur « Affecter… ».
 //   meOf(trigram) → le trigramme de l'auteur validé comme drawers_view.js le fait (bookPath : rogné, trois lettres), '' sinon.
 //   aircraftTakenOn(doc, registration, atMs, missionId) → [{ mission, takeoff }] : les lignes NON annulées d'une AUTRE mission qui ont la
-//     même immatriculation à moins d'OCCUPY_MS (deux heures) de atMs — le conflit d'aéronef, dit sous le champ, jamais bloquant.
+//     même immatriculation (tirets à part) à moins d'OCCUPY_MS (deux heures) de atMs — le conflit d'aéronef, dit sous le champ, jamais bloquant.
 
 import {
   own
@@ -68,6 +69,8 @@ import {
 import {
   mine,
   occupationsOf,
+  ferryOpenIn,
+  sameReg,
   cut,
   TRI,
   CALLSIGN,
@@ -621,7 +624,62 @@ export function affected(doc, {
   };
 }
 
-/** « Retirer » (voir l'en-tête) : la ligne, puis, pour une ligne de mission, les convoyages écrits pour son pilote. */
+/** SOG-1020 : le convoyeur retiré, ôté des lignes de mission non annulées de cette mission qui le nomment : `ferry` garde son trajet et son
+ *  heure, sans pilote (`pilot` '' et `open`, la forme de la V2 pour un convoyage à affecter). Sa propre mission, qu'il convoie lui-même, n'est
+ *  pas touchée quand la ligne retirée servait un autre pilote. `updated_at` neuf : sans lui, la fusion d'un autre appareil garderait
+ *  l'ancienne ligne. → { doc, steps } ou { error }. */
+function ferryFreed(doc, convoy, {
+  by,
+  now = Date.now()
+} = {}) {
+  const r = readIndex(doc),
+    steps = [];
+  if (!r.ok) return {
+    error: r.why
+  };
+  try {
+    const id = midOf(own(convoy, 'mission')),
+      who = triOf(own(convoy, 'pilot')),
+      self = (triOf(own(convoy, 'for_pilot')) || who) === who;
+    r.lines.forEach((l, i) => {
+      if (!l || typeof l !== 'object' || Array.isArray(l) || own(l, 'role') === 'convoyage' || own(l, 'status') === 'annulée' || midOf(
+          own(l,
+            'mission')) !== id || (!self && triOf(own(l, 'pilot')) === who)) return;
+      const f = own(l, 'ferry');
+      if (!f || typeof f !== 'object' || Array.isArray(f) || triOf(own(f, 'pilot')) !== who) return;
+      r.lines[i] = {
+        ...l,
+        ferry: {
+          ...f,
+          pilot: '',
+          open: true
+        },
+        updated_at: new Date(Number.isFinite(now) ? now : Date.now()).toISOString(),
+        by: triOf(by)
+      };
+      steps.push({
+        wrote: r.lines[i],
+        before: l
+      });
+    });
+  } catch {
+    return {
+      error: 'shape'
+    };
+  }
+  if (!steps.length) return {
+    doc,
+    steps
+  };
+  const out = written(doc, r.lines, now);
+  return out.error ? out : {
+    doc: out.doc,
+    steps
+  };
+}
+
+/** « Retirer » (voir l'en-tête) : la ligne, puis, pour une ligne de mission, les convoyages écrits pour son pilote ; pour un convoyeur,
+ *  son trigramme dans les lignes de mission qui le nomment. */
 export function withdrawnAll(doc, ref, opts = {}) {
   const first = withdrawn(doc, ref, opts);
   if (first.error) return first;
@@ -641,6 +699,16 @@ export function withdrawnAll(doc, ref, opts = {}) {
       });
       cur = w.doc;
     }
+  else {
+    const f = ferryFreed(cur, first.line, opts);
+    if (f.error) return f;
+    return {
+      doc: f.doc,
+      line: first.line,
+      steps: [...steps, ...f.steps],
+      ferryOpen: f.steps.length > 0
+    };
+  }
   return {
     doc: cur,
     line: first.line,
@@ -705,7 +773,10 @@ function collect(lines, id, out) {
       type: TYPE.test(ty) ? ty.toUpperCase() : '',
       registration: cut(own(ac, 'registration'), 12).toUpperCase(),
       team: /^[A-Y]$/.test(String(own(l, 'team') ?? '').toUpperCase()) ? String(own(l, 'team')).toUpperCase() : '',
-      forPilot: role === 'convoyage' ? triOf(own(l, 'for_pilot')) || '' : '' // L4 : « DEF · convoyage pour ABC »
+      forPilot: role === 'convoyage' ? triOf(own(l, 'for_pilot')) || '' : '', // L4 : « DEF · convoyage pour ABC »
+      ...(ferryOpenIn(l) ? {
+        ferryOpen: true // SOG-1020 : « convoyage sans convoyeur »
+      } : {})
     });
     if (out.length >= 60) break;
   }
@@ -775,7 +846,7 @@ export function aircraftTakenOn(doc, registration, atMs, missionId) {
       const ac = own(l, 'aircraft'),
         lr = ac && typeof ac === 'object' ? String(own(ac, 'registration') ?? '').trim().toUpperCase() : '',
         t = Date.parse(String(own(l, 'takeoff') ?? ''));
-      if (lr === reg && Number.isFinite(t) && Math.abs(t - atMs) < OCCUPY_MS) out.push({
+      if (sameReg(lr, reg) && Number.isFinite(t) && Math.abs(t - atMs) < OCCUPY_MS) out.push({
         mission: cut(own(l, 'mission'), 20),
         takeoff: new Date(t).toISOString()
       });

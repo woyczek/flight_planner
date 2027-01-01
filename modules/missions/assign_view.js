@@ -22,7 +22,8 @@
 //     de n'importe quelle mission, qui ne laisse pas deux heures découvertes (la règle de freeOn).
 //     Lus : disponibilites/<TRI>/<semaine>.json et config/disponibilites.json, jamais écrits ;
 //   · « Retirer » écrit tout de suite ; sa notification offre « Annuler », qui remet la ligne telle qu'elle était (assign.js restored),
-//     le mécanisme des notes du cadre (at: 'gesture', la suppression d'une plage de Coordination L1) ;
+//     le mécanisme des notes du cadre (at: 'gesture', la suppression d'une plage de Coordination L1) ; retirer un convoyeur l'ôte aussi de
+//     la ligne de la mission (SOG-1020) : la note le dit, et la ligne dit « convoyage sans convoyeur » tant qu'il manque ;
 //   · sous le champ Pilote, une ligne d'état par mission qui occupe ce pilote CE jour-là (occupationsOf de assigned.js, UNE pastille par
 //     pilote et mission, par heure) : « {TRI} est déjà affecté à {mission} à {heure}. », « … : convoyage à {f}, décollage à {t}. »,
 //     « … est en astreinte pour {mission} de {a} à {b}. » (« , après un convoyage à {f} »), « … est en convoyage pour {mission} à
@@ -47,6 +48,9 @@
 //   pour toute mission lue) ; stop() — la fiche se ferme, le module se démonte (drawers_view.js stop). TX : les textes, quatre langues.
 
 import * as A from './assign.js';
+import {
+  TX as MINE_TX
+} from './assigned_view.js'; // « convoyage sans convoyeur » : les mots de « Mes missions affectées »
 import * as FL from './assign_fleet.js'; // les aéronefs de la flotte sous Aéronef, et leur état
 import {
   fmtZ
@@ -105,8 +109,12 @@ export const TX = {
     '{p} está asignado a {m}, despegue {t}.'
   ],
   updated: ['{p} : affectation mise à jour', '{p}: assignment updated', '{p}: Zuweisung aktualisiert', '{p}: asignación actualizada'],
-  removed: ['{p} n\'est plus affecté à {m}.', '{p} is no longer assigned to {m}.', '{p} ist {m} nicht mehr zugewiesen.',
+  removed: ['{p} n’est plus affecté à {m}.', '{p} is no longer assigned to {m}.', '{p} ist {m} nicht mehr zugewiesen.',
     '{p} ya no está asignado a {m}.'
+  ],
+  // SOG-1020 (l'ergonome, 1er janv. 2027) : à la suite de `removed`, quand le convoyeur retiré laisse un convoyage que personne ne vole
+  ferryLost: ['Le convoyage de {m} n’a plus de convoyeur.', 'The ferry flight of {m} has no ferry pilot any more.',
+    'Die Überführung für {m} hat keinen Überführungspiloten mehr.', 'El traslado de {m} ya no tiene piloto.'
   ],
   // ce que dit « Affecter » d'un champ vide ou refusé (une notification « warn »)
   badPilot: ['Pilote : un trigramme de trois lettres.', 'Pilot: a trigram of three letters.', 'Pilot: ein Trigramm aus drei Buchstaben.',
@@ -794,13 +802,15 @@ function onInput(e) {
   if (k === 'date' || k === 'time' || k === 'end' || k === 'ferryTime') updateShifts(w);
 }
 
-/** Le texte d'une affectation listée : « ABC · TEST31 · décollage 20:00Z · EC25 F-TEST ». */
-function lineText(w, l) {
-  return [l.tri, l.role === 'convoyage' ? w.tt(TX.lineFerry, {
+/** Une affectation listée, échappée : « ABC · TEST31 · décollage 20:00Z · EC25 F-TEST », puis « convoyage sans convoyeur » s'il en manque un ;
+ *  une immatriculation ne se coupe jamais. */
+function lineHtml(w, l) {
+  const reg = l.registration ? `<span class="ms-nobr">${esc(l.registration)}</span>` : '';
+  return [esc(l.tri), esc(l.role === 'convoyage' ? w.tt(TX.lineFerry, {
     p: l.forPilot
-  }) : l.callsign, l.takeoff ? w.tt(TX.lineOff, {
+  }) : l.callsign), l.takeoff ? esc(w.tt(TX.lineOff, {
     t: fmtZ(l.takeoff)
-  }) : '', [l.type, l.registration].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+  })) : '', [esc(l.type), reg].filter(Boolean).join(' '), l.ferryOpen ? esc(w.tt(MINE_TX.ferryOpen)) : ''].filter(Boolean).join(' · ');
 }
 
 /** Les champs de l'astreinte, juste sous « Prêt à (UTC) » : le préavis, la fin et son mot (« le lendemain »). */
@@ -825,7 +835,7 @@ function ferryHtml(w, v) {
 function formHtml(w) {
   const v = w.vals || fresh(w),
     tt = w.tt,
-    row = (l, i) => `<div class="ms-asline" data-as-line="${i}"><span>${esc(lineText(w, l))}</span><button type="button" class="f-linkbtn" data-as-remove="${i}">${esc(tt(TX.remove))}</button></div>`,
+    row = (l, i) => `<div class="ms-asline" data-as-line="${i}"><span>${lineHtml(w, l)}</span><button type="button" class="f-linkbtn" data-as-remove="${i}">${esc(tt(TX.remove))}</button></div>`,
     rows = w.lines.map(row),
     list = rows.length ? `<div class="ms-aslist" data-as-list><h3>${esc(tt(TX.listHead))}</h3>${rows.slice(0, SEVEN).join('')}${rows.length > SEVEN ? `<details class="ms-more"><summary class="f-muted">${esc(tt(TX.more, { n: rows.length - SEVEN }))}</summary>${rows.slice(SEVEN).join('')}</details>` : ''}</div>` : '',
     types = w.mission.types.length ? w.mission.types.map(t => `<option value="${esc(t)}"${t === v.type ? ' selected' : ''}>${esc(t)}</option>`).join('') : '<option value="">—</option>',
@@ -1072,10 +1082,11 @@ async function withdraw(w, i) {
     paint(true);
 
     // écrit tout de suite, défait par la note (l'ergonome, SOG-0826 L3) : la note d'un second « Retirer » remplace la première
-    w.ctx.notify?.(w.tt(TX.removed, {
+    const said = [TX.removed, ...(out.ferryOpen ? [TX.ferryLost] : [])].map(x => w.tt(x, {
       p: ref.tri,
       m: w.id
-    }), 'ok', undoNote(w, out.steps));
+    }));
+    w.ctx.notify?.(said.join(' '), 'ok', undoNote(w, out.steps));
   } finally {
     w.busy = false;
   }

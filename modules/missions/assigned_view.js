@@ -22,6 +22,10 @@ export const TX = {
   assignedFerryLeg: ['Convoyage avant la mission : {v}', 'Ferry flight before the mission: {v}', 'Überführung vor der Mission: {v}',
     'Traslado antes de la misión: {v}'
   ],
+  // SOG-1020 (l'ergonome, 1er janv. 2027) : le convoyage d'avant la mission que personne ne vole ; « Affecter » le dit avec les mêmes mots
+  ferryOpen: ['convoyage sans convoyeur', 'ferry flight without a ferry pilot', 'Überführung ohne Überführungspilot',
+    'traslado sin piloto'
+  ],
   ferryOff: ['décollage {t}', 'take-off {t}', 'Start {t}', 'despegue {t}'],
   convoyFor: ['pour {p}', 'for {p}', 'für {p}', 'para {p}'],
   convoyTo: ['vers {ad}', 'to {ad}', 'nach {ad}', 'hacia {ad}'],
@@ -128,7 +132,7 @@ export function paint(s, prepare) {
       ad: a.destination
     }) : ''].filter(Boolean).join(', '),
     mark = a => a.role === 'mission' && marks[a.mission] ? ` <span class="ms-ordermark" data-order="${esc(marks[a.mission])}">${esc(s.tt(marks[a.mission] === 'changed' ? TX.orderChanged : TX.orderUnread))}</span>` : '',
-    row = a => `<div class="f-item ms-assigned" data-assigned-id="${esc(a.mission)}" data-role="${esc(a.role)}"><span><b>${esc(a.mission)}</b>${mark(a)} ${esc(a.title)}<small class="f-muted">${first(a)}</small>${a.standby ? `<small data-standby>${esc(s.tt(TX.assignedStandby, { v: standby(a.standby, a.takeoff ? '' : a.departure) }))}</small>` : ''}${a.ferryLeg ? `<small data-ferryleg>${esc(s.tt(TX.assignedFerryLeg, { v: leg(a.ferryLeg) }))}</small>` : ''}${a.ferry && convoy(a) ? `<small data-convoy>${esc(convoy(a))}</small>` : ''}${a.rdv ? `<small data-rdv>${esc(s.tt(TX.assignedRdv, { t: a.rdv.startsWith('H') ? a.rdv : z(a.rdv) }))}</small>` : ''}${a.meet.length ? `<small class="ms-meets">${a.meet.map(meet).join('')}</small>` : ''}</span>${prepare(s, a.mission, a.role)}</div>`;
+    row = a => `<div class="f-item ms-assigned" data-assigned-id="${esc(a.mission)}" data-role="${esc(a.role)}"><span><b>${esc(a.mission)}</b>${mark(a)} ${esc(a.title)}<small class="f-muted">${first(a)}</small>${a.standby ? `<small data-standby>${esc(s.tt(TX.assignedStandby, { v: standby(a.standby, a.takeoff ? '' : a.departure) }))}</small>` : ''}${a.ferryLeg ? `<small data-ferryleg>${esc(s.tt(TX.assignedFerryLeg, { v: leg(a.ferryLeg) }))}</small>` : ''}${a.ferryOpen ? `<small data-ferryopen>${esc(s.tt(TX.ferryOpen))}</small>` : ''}${a.ferry && convoy(a) ? `<small data-convoy>${esc(convoy(a))}</small>` : ''}${a.rdv ? `<small data-rdv>${esc(s.tt(TX.assignedRdv, { t: a.rdv.startsWith('H') ? a.rdv : z(a.rdv) }))}</small>` : ''}${a.meet.length ? `<small class="ms-meets">${a.meet.map(meet).join('')}</small>` : ''}</span>${prepare(s, a.mission, a.role)}</div>`;
   box.hidden = !list.length;
   box.innerHTML = list.length ? `<h2 class="ms-asshead">${esc(s.tt(TX.assignedHead))}</h2><div class="f-list">${list.map(row).join('')}</div>` : '';
 }

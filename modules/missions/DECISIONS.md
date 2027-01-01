@@ -524,3 +524,9 @@
   - « Elsewhere » is a closed fold that says its count, open only when the chosen aircraft is in it: a large fleet does not lengthen the form.
   - Nothing is required and nothing blocks: no aircraft, one typed by hand, one elsewhere or with an overdue check can be assigned.
   - The ferry flight ticked leaves from where the chosen aircraft is, when that is not the departure; a departure typed by hand is never replaced.
+- **1 Jan 2027 — a ferry flight without a ferry pilot** (SOG-1020, the ergonomist; case N417, bench `test/assign.html`).
+  - « Retirer » the ferry pilot empties `ferry.pilot` on every line of the mission that names him; the route and the time stay. He was counted as taken for a flight he no longer had.
+  - The form is the one the V2 writes for a ferry flight still to be given (`pilot: ''`, `open: true`): no new field, and one reading (`ferryOpenIn`) for both.
+  - The ferry flight a pilot makes before his OWN mission stays his when he is withdrawn from another pilot's.
+  - The line of the mission gets a new date and the trigram of who withdrew: without the date, the merge of another device would bring the old line back.
+  - Not repaired: a ferry pilot withdrawn before this fix is still named on the line of the mission until that pilot is assigned again.

@@ -17,7 +17,8 @@
 //   placeOf(w, reg) → le terrain où est l'aéronef quand ce n'est pas le départ (le départ du convoyage proposé), sinon ''
 //   same(a, b) → la même immatriculation (tirets et espaces à part). STYLE : le style du bloc.
 import {
-  REG
+  REG,
+  sameReg as same
 } from './assigned.js';
 import {
   fold
@@ -53,8 +54,9 @@ export const STYLE = `[data-module="missions"] .ms-asfleet{grid-column:1/-1}
 [data-module="missions"] .ms-asfleet [data-as-why]{margin:4px 0}
 [data-module="missions"] .ms-asac .ms-asout{color:var(--sog-warn)}`;
 
-const bare = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-export const same = (a, b) => !!bare(a) && bare(a) === bare(b);
+export {
+  same
+};
 
 /** La flotte et son état (voir l'en-tête). Jamais d'exception : ce qui ne se lit pas ne propose rien. */
 export async function load(ctx, alive = () => true) {
