@@ -4742,8 +4742,9 @@ def a592(c):
         cache = None if days is None else {'own': {'expiresAt': (now + datetime.timedelta(days=days)).date().isoformat(), 'at': now.strftime('%Y-%m-%dT%H:%M:%S.000Z'), 'toldOn': '', 'kind': kind}}
         c.page.add_init_script("localStorage.removeItem('sogFrame:tokenExpiry');" + (f"localStorage.setItem('sogFrame:tokenExpiry', {json.dumps(json.dumps(cache))});" if cache else ''))
         c.open('settings', docs=docs)
-        c.js("() => document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
+        # the card is drawn BEFORE the groups are opened: a slow page has no group yet and the screen is then drawn closed (Relais, 1 Jan 2027: 9 of 9 green with the page slowed ×10)
         c.until("!!document.querySelector('[data-card=access]')", what='the card is drawn')
+        c.js("() => document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
         return (now + datetime.timedelta(days=days)).date().isoformat() if days is not None else ''
 
     def card():
@@ -23310,8 +23311,8 @@ def k2303(c):
            'es': 'La lista de aeródromos no se puede leer en esta instalación: indíquelo más tarde en Ajustes › Identidad.'}[c.lang]
     _serve_launcher(c, True)   # a launcher serves this device: the sentence BEFORE names the sites (without one it says where the data is prepared: K2311)
     c.open('settings', airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']])
-    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")   # cards in folded groups (SPEC 1)
     c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Home airfield block in Identity')
+    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")   # cards in folded groups (SPEC 1)
     c.eq(norm(c.text('[data-card="identity"] [data-home] label.f-field')), label, 'the word of the block', what='label')
     c.eq(c.count('[data-home]'), 1, 'one block, not a second form', what='one block')
     example = {'fr': 'Code OACI ou nom', 'en': 'ICAO code or name', 'de': 'ICAO-Code oder Name', 'es': 'Código OACI o nombre'}[c.lang]
@@ -23727,8 +23728,8 @@ def k2311(c):
     def settings(launcher, sites):
         _serve_launcher(c, launcher)
         c.open('settings', airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']], launcher=None if launcher else 'none')
-        c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
         c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Home airfield block in Identity')
+        c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
         _home_stub(c, sites, 'started' if launcher else 'launcher')
         return pick('[data-card="identity"] [data-k="home"]')
 
@@ -23765,8 +23766,8 @@ def k2311(c):
       rule="21 Dec 2026 (the ergonomist, captures of L4): at 1280 the list was narrower than the field and the help text showed beside it; each line of the level block had two chevrons.")
 def k2312(c):
     c.open('settings', airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']])
-    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
     c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Home airfield block in Identity')
+    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
     c.page.locator('[data-card="identity"] [data-k="home"]').fill('LFR')
     c.until("!!document.querySelector('[data-home] [data-adsug]:not([hidden]) .fu-sugitem')", timeout=8000, what='the list of suggestions is open')
     w = c.js("(() => { const f = document.querySelector('[data-card=\"identity\"] [data-k=\"home\"]').getBoundingClientRect(), l = document.querySelector('[data-home] [data-adsug]').getBoundingClientRect(); return [Math.round(f.width), Math.round(l.width)]; })()")
@@ -26020,8 +26021,8 @@ def k3242(c):
     sentence = norm('non vérifié : ce pays n’est pas encore sur ce poste')
     unknown = norm('Terrain inconnu : choisissez-le dans la liste.')
     c.open('settings', docs=[['device/level.json', {'level': 2}, 'cache']])        # no published base: nothing is built on this device
-    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
     c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Home airfield block in Identity')
+    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
     inp = c.page.locator('[data-card="identity"] [data-k="home"]')
     line = "document.querySelector('[data-home] [data-adline]')"
     for code in ('EBXA', 'LFXX'):
@@ -27431,8 +27432,8 @@ _ENTER_STATE_JS = """() => { const r = document.querySelector('#k3347'), el = r.
 def k3346(c):
     _serve_launcher(c, True)
     c.open('settings', airfields=True, docs=[['device/level.json', {'level': 2}, 'cache']])
-    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
     c.until("!!document.querySelector('[data-card=\"identity\"] [data-home] [data-k=\"home\"]')", timeout=15000, what='the Home airfield block in Identity')
+    c.js("document.querySelectorAll('details.f-group').forEach(d => d.open = true)")
     c.js("() => { window.__added = []; SogFrame.aerodb.reference = { preview: code => ({ zone: 'fr', name: ['France', 'France', 'Frankreich', 'Francia'], already: false, known: true, can: true, airport: code === 'LFXC' ? { name: 'Valmont-Test', city: 'Valmont', lat: 47.5, lon: -1.2, kind: 'AD' } : undefined }), sites: async () => [{ name: 'openAIP' }], place: async code => code === 'LFXC' ? { name: 'Valmont-Test', city: 'Valmont', lat: 47.5, lon: -1.2, kind: 'AD' } : null, add: async code => { window.__added.push(code); return { state: 'started' }; } }; }")
     inp = c.page.locator('[data-card="identity"] [data-k="home"]')
     says = "document.querySelector('[data-home-says]').textContent"
