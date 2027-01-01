@@ -21157,3 +21157,28 @@ def k3049(c):
     body = st['personal_posts'][-1]
     c.eq([body.get('certified'), sorted(body.get('sources') or []) == sorted(listed)], [True, True], 'already certified for one source: the body carries that one and the others the card lists', what='body again')
     c.check_errors()
+
+
+@case('K3732', 'Données: a zone of the coverage table that has no known name is said « zone sans nom ({code}) » (« unnamed zone », « Zone ohne Namen », « zona sin nombre ») on the real screen, never the bare code, and the screen writes its capture at 390 in French (K2839)', 'K',
+      tags=('data',), designs=('standard',), screens=True, night=False,
+      rule='the ergonomist (23 Dec 2026): in a table whose subject is the zone, a row with no name designates nothing, so the fall back is a sentence that says so and keeps the code as a datum; the relay (1 Jan 2027) asks for the capture of the real screen, invented code')
+def k3732(c):
+    lang = c.lang
+    cov = _cov_ok()
+    cov['result']['zones']['zz'] = {'cycle': '2026-10-29', 'parserVersion': 28, 'counts': {'aerodromes': 3, 'navaids': 0, 'points': 0, 'airways': 0, 'airspaces': 0, 'vrp': 0, 'fir': 0}, 'procedures': 0, 'ground': 0,
+                                    'sources': {'declared': [], 'present': []}, 'has': {}}
+    st = _launcher(c, [cov], verbs=_VERBS + ['base/coverage'])
+    st['status'] = _ALL_OK()
+    cfg, _ = _fixture()
+    _open(c, _sized(cfg))
+    _all_open(c)
+    c.js("document.querySelector('[data-covtable]').open = true")
+    c.until("!!document.querySelector('[data-cov-zone=zz]')", timeout=10000, what='the row of the zone with no name is drawn')
+    want = {'fr': 'zone sans nom (zz)', 'en': 'unnamed zone (zz)', 'de': 'Zone ohne Namen (zz)', 'es': 'zona sin nombre (zz)'}[lang]
+    got = norm(c.js("document.querySelector('[data-cov-zone=zz] th [data-cov-row]').textContent"))
+    c.eq(got, want, 'a zone with no known name is said by the one text of the module, the code as a datum, never the bare code', what='unnamed row')
+    c.eq(norm(c.js("document.querySelector('[data-cov-zone=fr] th [data-cov-row]').textContent")), {'fr': 'France', 'en': 'France', 'de': 'Frankreich', 'es': 'Francia'}[lang], 'a zone with a name is said by its name', what='named row')
+    c.js("document.querySelector('[data-cov-zone=zz]').scrollIntoView({ block: 'center' })")
+    if c.width == 390 and lang == 'fr':
+        c.shot('K3732_390_fr_zone_sans_nom.png')
+    c.check_errors()

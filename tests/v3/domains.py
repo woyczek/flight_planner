@@ -555,7 +555,7 @@ RULES = [
     ('tools/regen/registry_import.py', ['K3279', 'K202', 'K203', 'I'], 'the verb registry/import: the register taken from Downloads by its name and its header, derived like a chosen file (31 Dec 2026)'),
     ('modules/data/xplane.js', ['K3278', 'K3277', 'L', 'I'], 'the button « Choisir le dossier… » of the X-Plane card: choosing is saving (31 Dec 2026)'),
     ('tools/xplane_choose.py', ['K3277', 'K356', 'K469', 'I'], 'the system folder box opened by the launcher on its own workstation (31 Dec 2026)'),
-    ('modules/data/covtable.js', ['K2839', 'L', 'I'], 'a zone of the coverage table with no known name is said « zone sans nom ({code}) », never the bare code'),
+    ('modules/data/covtable.js', ['K2839', 'K3732', 'L', 'I'], 'a zone of the coverage table with no known name is said « zone sans nom ({code}) », never the bare code'),
     ('modules/data/ead.js', ['K2839', 'L', 'I'], 'the countries of the EAD sentence: a zone with no known name is said « zone sans nom ({code}) »'),
     ('modules/data/model_screen.js', ['K2839', 'L', 'I'], 'zoneNamed: the name of a zone, empty when it is unknown (zoneName keeps the id)'),
     ('modules/data/texts.js', ['K2839', 'L', 'I'], 'TX.zoneUnnamed: the one text of a zone with no known name'),
