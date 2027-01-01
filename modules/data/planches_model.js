@@ -342,8 +342,14 @@ export function factOf(c, t, T, lang, was = null, hand = true) {
     text = d ? fill(t(T.manual), {
       d
     }) : t(T.manualNoDate);
-  } else if (c.method === 'publisher') text = t(T.publisher);
-  else {
+  } else if (c.method === 'publisher') {
+    // SOG-1039 : le calage de l'éditeur est gardé ; tant que la carte n'est pas jugée, la ligne dit de combien le nôtre s'en écarte (`gapPt`, en points de la page) ou qu'il
+    // place la carte ailleurs (`apart`, les cadres ne se recouvrent pas). AeroDB ne sert ni l'un ni l'autre sous son seuil, ni les deux.
+    const open = c.status === 'pending';
+    text = open && c.apart === true ? t(T.publisherApart) : open && Number.isFinite(c.gapPt) ? fill(t(T.publisherGap), {
+      x: num(c.gapPt, lang)
+    }) : t(T.publisher);
+  } else {
     const points = c.method === 'points',
       runway = c.method === 'runway',
       measured = c.controlled === true && Number.isFinite(c.residualPt),

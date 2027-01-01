@@ -145,6 +145,16 @@ export const TXP = {
     'Kalibrierung des Herausgebers, aus dem PDF gelesen',
     'Calibración del editor, leída en el PDF'
   ],
+  publisherGap: ['Calage de l’éditeur, lu dans le PDF ; le calage automatique s’en écarte de {x} pt',
+    'Publisher’s calibration, read in the PDF; the automatic calibration is {x} pt away from it',
+    'Kalibrierung des Herausgebers, aus dem PDF gelesen; die automatische Kalibrierung weicht um {x} pt davon ab',
+    'Calibración del editor, leída en el PDF; la calibración automática se desvía {x} pt de ella'
+  ],
+  publisherApart: ['Calage de l’éditeur, lu dans le PDF ; le calage automatique place la carte ailleurs',
+    'Publisher’s calibration, read in the PDF; the automatic calibration places the chart elsewhere',
+    'Kalibrierung des Herausgebers, aus dem PDF gelesen; die automatische Kalibrierung legt die Karte an eine andere Stelle',
+    'Calibración del editor, leída en el PDF; la calibración automática sitúa la carta en otro lugar'
+  ],
   manual: ['Calée à la main le {d}', 'Calibrated by hand on {d}', 'Von Hand kalibriert am {d}', 'Calibrada a mano el {d}'],
   manualNoDate: ['Calée à la main', 'Calibrated by hand', 'Von Hand kalibriert', 'Calibrada a mano'],
   reissued: ['Carte rééditée, calage à vérifier', 'Reissued chart, calibration to check', 'Neu aufgelegte Karte, Kalibrierung zu prüfen',

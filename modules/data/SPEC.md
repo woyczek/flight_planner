@@ -872,7 +872,7 @@ A card: `sha256`, `page`, `icao`, `kind` (`VAC`, `VACH`, `IAC`, `SID`, `STAR`…
 (`{ frame: 'bl', box: [x0, y0, x1, y1], corners: four [lon, lat] }`) or `null`, `box`; optional `print`, `name`, `runway`, `part`,
 `dated`, `bytes`, `points`, `residualPt`, `controlled`, `cause` (six closed words), `verdictAt`, `previous`
 (`{ sha256, page, bytes, georef }` for a reissued chart), `traces` (`not-computed`, `none`, `ok`). The calibration follows the chart,
-not the AIRAC cycle. A page point is in PDF user space, origin at the bottom left.
+not the AIRAC cycle. A page point is in PDF user space, origin at the bottom left. A `publisher` chart not judged may carry `gapPt` (our calibration is that many page points away, 3 at least) or `apart: true` (the two frames do not overlap), never both (SOG-1039): the line of fact of the publisher is extended with it; the chart stays « to check », laid and judged as before; a chart calibrated by hand or judged never says it.
 
 **« Livrer mes verdicts » (first « Livrer mes calages »; `planches_ship.js`, visual contract `maquette/livrer_v2_*`, ergonomist’s « bon » of 15 Dec 2026).** One line under
 the title of the queue: the live count of the proofread verdicts that wait to be delivered (« n calages relus attendent d’être

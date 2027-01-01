@@ -3820,6 +3820,61 @@ def k3671(c):
     _shot(c, 'K3671_plan_terrain')
 
 
+def _publisher_gap(c, extra, said, name):
+    """SOG-1039: a publisher chart not judged whose calibration of ours differs (`extra`: `gapPt` or `apart`) says `said` (four languages) on its line of fact, stays « to
+    check », laid and judgeable; a judged one and one with no difference keep the plain sentence. Captures at 390 and 1440."""
+    i = ['fr', 'en', 'de', 'es'].index(c.lang)
+    plain = ['Calage de l’éditeur, lu dans le PDF', 'Publisher’s calibration, read in the PDF', 'Kalibrierung des Herausgebers, aus dem PDF gelesen', 'Calibración del editor, leída en el PDF'][i]
+    wide = c.width > 760
+    if wide:
+        c.page.set_viewport_size({'width': 1440, 'height': 900})
+    gap = card('vac', 'LFXC', 'VAC', 'pending', 'publisher', name='Approche à vue inventée', **extra)
+    same = card('ils', 'LFXC', 'IAC', 'pending', 'publisher', name='Approche inventée RWY 27', runway='27')
+    judged = card('vacb', 'LFXD', 'VAC', 'verified', 'publisher', name='Vue du terrain', verdictAt='2026-12-14T09:00:00Z', **extra)
+    _open(c, cards=[gap, same, judged], pdf=pdf('LFXC APPROCHE A VUE'))
+    fact = "document.querySelector('[data-planches] [data-side] .pl-fact strong').textContent"
+
+    def open_(sha, icao, chip):
+        if not wide and c.shown('[data-planches] [data-back]'):
+            c.tap('[data-planches] [data-back]')
+        c.tap(f'[data-planches] [data-chip={chip}]')
+        c.tap(f'[data-planches] [data-key="{SHA[sha]}:1:{icao}"]')
+        c.until("!!document.querySelector('[data-planches] [data-side] .pl-fact strong')", timeout=20000, what='the line of fact')
+        c.settle()
+
+    open_('vac', 'LFXC', 'pending')
+    _plate_shown(c)
+    c.eq(c.js(fact), said[i], 'the line of the publisher calibration, extended with what ours says', what='gap')
+    c.ok(c.js("!document.querySelector('[data-planches] [data-gesture=good]').disabled"), 'enabled', 'the chart is judged as today', what='judgeable')
+    c.shot(f'{name}_{1440 if wide else 390}_{c.lang}.png')
+    open_('ils', 'LFXC', 'pending')
+    c.eq(c.js(fact), plain, 'no difference served: the sentence of today', what='plain')
+    open_('vacb', 'LFXD', 'verified')
+    c.eq(c.js(fact), plain, 'a judged chart never says the difference', what='judged')
+    c.check_errors()
+
+
+@case('K2390', 'Cartes: a publisher chart not judged whose calibration of ours is `gapPt` points of the page away says so on its line of fact (« … ; le calage automatique s’en écarte de 7,4 pt »), in four languages; '
+      'judged or without a difference, the sentence of today (SOG-1039)', 'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=True, night=False,
+      rule='the ergonomist, 1 Jan 2027 (SOG-1039): the publisher’s calibration is kept and the chart says how far ours is from it')
+def k2390(c):
+    n = {'en': '7.4'}.get(c.lang, '7,4')
+    _publisher_gap(c, {'gapPt': 7.4}, [f'Calage de l’éditeur, lu dans le PDF\u202f; le calage automatique s’en écarte de {n} pt',
+                                       f'Publisher’s calibration, read in the PDF; the automatic calibration is {n} pt away from it',
+                                       f'Kalibrierung des Herausgebers, aus dem PDF gelesen; die automatische Kalibrierung weicht um {n} pt davon ab',
+                                       f'Calibración del editor, leída en el PDF; la calibración automática se desvía {n} pt de ella'], 'K2390')
+
+
+@case('K2391', 'Cartes: a publisher chart not judged whose two frames do not overlap (`apart`) says « … ; le calage automatique place la carte ailleurs », in four languages; judged or without a difference, the sentence '
+      'of today (SOG-1039)', 'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=True, night=False,
+      rule='the ergonomist, 1 Jan 2027 (SOG-1039): two calibrations that do not overlap are said, not measured')
+def k2391(c):
+    _publisher_gap(c, {'apart': True}, ['Calage de l’éditeur, lu dans le PDF\u202f; le calage automatique place la carte ailleurs',
+                                        'Publisher’s calibration, read in the PDF; the automatic calibration places the chart elsewhere',
+                                        'Kalibrierung des Herausgebers, aus dem PDF gelesen; die automatische Kalibrierung legt die Karte an eine andere Stelle',
+                                        'Calibración del editor, leída en el PDF; la calibración automática sitúa la carta en otro lugar'], 'K2391')
+
+
 @case('K2063', 'Cartes: a page that the grid does not calibrate says what the named points gave — ONE sentence for both tries (« …, et 2 points nommés reconnus sur la carte (il en faut 3). », the singular, « trop rapprochés »), the cause `no-points` with its way out (« Importez la zone du pays dans Données »), a malformed `tried` ignored; a calibration on points that left some out says nothing more than its head and the names left out',
       'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
       rule='the ergonomist of 19 Dec 2026 (LFLX): the points were tried beside the grid, the count is said; a base with no point of the aerodrome is its own cause with its own exit; AeroDB `card.tried` { n, need, close } and the cause `no-points`')
