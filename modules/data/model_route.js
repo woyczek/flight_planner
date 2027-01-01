@@ -84,7 +84,7 @@ function unreadOf(v, fra) {
   }
   return n;
 }
-/** La fin de l'import réel : { kind: 'done' | 'partial' | 'failed' | 'cancelled' | 'not-shown', taken: [noms], failed, rad: [cycles], fra: [cycles], fraUnread: n, commit, message }. `taken` : seulement les noms que le plan avait montrés (`shown`). */
+/** La fin de l'import réel : { kind: 'done' | 'partial' | 'failed' | 'cancelled' | 'not-shown', taken: [noms], failed, rad: [cycles], fra: [cycles], fraUnread: n, why }. `taken` : seulement les noms que le plan avait montrés (`shown`). */
 export function importOutcome(final, shown) {
   if (final?.state === 'cancelled' || final?.cancelled) return {
     kind: 'cancelled',
@@ -93,7 +93,6 @@ export function importOutcome(final, shown) {
     rad: [],
     fra: [],
     fraUnread: 0,
-    commit: null,
     why: ''
   };
   const r = final?.result !== null && typeof final?.result === 'object' ? final.result : null,
@@ -109,7 +108,6 @@ export function importOutcome(final, shown) {
     rad: days(r?.rad),
     fra: days(r?.fra),
     fraUnread: unreadOf(r?.fraUnread, days(r?.fra)),
-    commit: typeof r?.commit === 'string' && /^[0-9a-f]{7,40}$/.test(r.commit) ? r.commit : null,
     why: ROUTE_WHY.includes(reason) ? reason : '' // le motif FERMÉ que le lanceur donne ; son texte reste à sa console, jamais à l'écran
   };
 }

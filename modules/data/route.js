@@ -147,7 +147,7 @@ function resultHtml() {
     }) : r.kind === 'none' ? tt(TX.route.none) : r.kind === 'cancelled' ? tt(TX.route.cancelled) : r.kind === 'not-shown' ? tt(TX.route
       .notShown) : r.kind === 'refused' ? refusedText(r) : failedText(r);
   return `<div data-route-result data-result="${esc(r.kind)}"><p${warn ? ' class="f-warn"' : ''}><b>${esc(head)}</b></p>
-    ${r.kind === 'done' || r.kind === 'partial' ? `<p class="f-muted" data-route-cycles>${esc(tt(TX.route.present, { w: presentText(r) }))}${r.commit ? ` · ${esc(tt(TX.route.commit, { c: r.commit }))}` : ''}</p>` : ''}
+    ${r.kind === 'done' || r.kind === 'partial' ? `<p class="f-muted" data-route-cycles>${esc(tt(TX.route.present, { w: presentText(r) }))}</p>` : ''}
     ${(r.kind === 'done' || r.kind === 'partial') && r.fraUnread > 0 ? `<p class="f-muted" data-route-fra-unread="${esc(r.fraUnread)}">${esc(unreadText(r.fraUnread))}</p>` : ''}
     ${r.why && M.own(TX.route.failWhy, r.why) ? `<p class="f-muted" data-route-why="${esc(r.why)}">${esc(tt(M.own(TX.route.failWhy, r.why)))}</p>` : ''}${failedHtml(r.failed || [])}</div>`;
 }

@@ -2245,10 +2245,10 @@ export const TX = {
       ok: ['À jour', 'Up to date', 'Aktuell', 'Al día']
     },
     hint: [
-      'Les classeurs EUROCONTROL de votre dossier Téléchargements (RAD_<cycle>_v….xlsx et eurocontrol-airac-<cycle>-fra-points-….xlsx) sont compilés dans data/local/rad/ pour le calcul de route. Un cycle remplace le même cycle ; les autres restent. Vous pouvez aussi les choisir avec « Choisir le fichier… ».',
-      'The EUROCONTROL workbooks in your Downloads folder (RAD_<cycle>_v….xlsx and eurocontrol-airac-<cycle>-fra-points-….xlsx) are compiled into data/local/rad/ for route calculation. A cycle replaces the same cycle; the others stay. You can also pick them with “Choose the file…”.',
-      'Die EUROCONTROL-Arbeitsmappen in Ihrem Download-Ordner (RAD_<cycle>_v….xlsx und eurocontrol-airac-<cycle>-fra-points-….xlsx) werden für die Streckenberechnung in data/local/rad/ kompiliert. Ein Zyklus ersetzt denselben Zyklus; die anderen bleiben. Sie können sie auch mit „Datei wählen…“ auswählen.',
-      'Los libros de EUROCONTROL de su carpeta de Descargas (RAD_<cycle>_v….xlsx y eurocontrol-airac-<cycle>-fra-points-….xlsx) se compilan en data/local/rad/ para el cálculo de ruta. Un ciclo sustituye al mismo ciclo; los demás se conservan. También puede elegirlos con «Elegir el archivo…».'
+      'Les classeurs EUROCONTROL de votre dossier Téléchargements (RAD_<cycle>_v….xlsx et eurocontrol-airac-<cycle>-fra-points-….xlsx) sont compilés sur ce poste pour le calcul de route. Un cycle remplace le même cycle ; les autres restent. Vous pouvez aussi les choisir avec « Choisir le fichier… ».',
+      'The EUROCONTROL workbooks in your Downloads folder (RAD_<cycle>_v….xlsx and eurocontrol-airac-<cycle>-fra-points-….xlsx) are compiled on this workstation for route calculation. A cycle replaces the same cycle; the others stay. You can also pick them with “Choose the file…”.',
+      'Die EUROCONTROL-Arbeitsmappen in Ihrem Download-Ordner (RAD_<cycle>_v….xlsx und eurocontrol-airac-<cycle>-fra-points-….xlsx) werden für die Streckenberechnung auf diesem Rechner kompiliert. Ein Zyklus ersetzt denselben Zyklus; die anderen bleiben. Sie können sie auch mit „Datei wählen…“ auswählen.',
+      'Los libros de EUROCONTROL de su carpeta de Descargas (RAD_<cycle>_v….xlsx y eurocontrol-airac-<cycle>-fra-points-….xlsx) se compilan en este puesto para el cálculo de ruta. Un ciclo sustituye al mismo ciclo; los demás se conservan. También puede elegirlos con «Elegir el archivo…».'
     ],
     // où créer le compte (SOG-0237, faits d'AeroDB) : l'inscription est gratuite, sur la page EAD Basic d'EUROCONTROL ; aucun identifiant n'est demandé ni gardé ici
     account: [
@@ -2263,8 +2263,8 @@ export const TX = {
       'Arbeitsmappen im Download-Ordner werden gesucht …', 'Buscando libros en Descargas…'
     ],
     running: ['Import en cours…', 'Importing…', 'Import läuft …', 'Importando…'],
-    ask: ['Importer {n} de Téléchargements dans data/local/rad/ ?', 'Import {n} from Downloads into data/local/rad/?',
-      '{n} aus Downloads nach data/local/rad/ importieren?', '¿Importar {n} de Descargas en data/local/rad/?'
+    ask: ['Importer {n} de Téléchargements sur ce poste ?', 'Import {n} from Downloads on this workstation?',
+      '{n} aus Downloads auf diesen Rechner importieren?', '¿Importar {n} de Descargas en este puesto?'
     ],
     go: ['Importer', 'Import', 'Importieren', 'Importar'],
     cancel: ['Annuler', 'Cancel', 'Abbrechen', 'Cancelar'],
@@ -2309,7 +2309,6 @@ export const TX = {
         'FRA: {n} líneas cuyo horario no se ha leído; no se usan en las rutas propuestas.'
       ]
     ],
-    commit: ['commit {c}', 'commit {c}', 'Commit {c}', 'commit {c}'],
     // le motif FERMÉ de la fin d'un import (le lanceur donne le code, l'écran a les mots ; jamais son texte)
     failWhy: {
       'no-fra': ['Aucun point FRA d’EUROCONTROL n’est importé sur ce poste : importer d’abord les points FRA.',

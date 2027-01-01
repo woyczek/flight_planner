@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Data: the RAD and FRA import card no longer says « commit … » (the import commits nothing any more; the field was only ever filled by test fixtures) and no longer names the folder « data/local/rad/ »: « compiled on this workstation », « Import … on this workstation? ».
 - Shared IndSub HTML reading: add reference-track declarations for the joint Dutch Caribbean AIP and retained Rwanda conventional routes; preserve separate GEN evidence, bounded source facts, unknown constraints and explicit intake/review gates.
 - Data: the « Scooping areas » row, never unfolded, has no badge and says what it contains (« Water areas of the forest-fire operations order ») instead of « Not read yet »; once unfolded it keeps its state even when folded again, until the screen is left; K3730 proves it and writes a 390 capture of the closed row.
 - Fuel: for a flight above the highest level of the wind forecast, the lines that name the level of the forecast name the level really read: « ISA 0 at FL386 from the ARPEGE forecast. » and « wind: ARPEGE forecast FL386 », no longer the flight's level, which the forecast does not reach.

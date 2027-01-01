@@ -4461,7 +4461,9 @@ def l33(c):
     c.until('!!document.querySelector("[data-route-result][data-result=done]")', timeout=12000, what='the end of the import')
     c.eq({k: posts()[-1][k] for k in ('set', 'verb', 'args')}, {'set': 'route', 'verb': 'import-rad', 'args': {'dry': False, 'books': [{'name': rad, 'size': 1500000}, {'name': fra, 'size': 90000}]}},
          'the real import: the books the plan showed, name and size, nothing else', what='import body')
-    c.ok(c.count('[data-route-cycles]') == 1 and 'abc1234' in c.text('[data-route-cycles]'), c.text('[data-route-result]'), 'the cycles present and the commit are said')
+    c.ok(c.count('[data-route-cycles]') == 1 and 'abc1234' not in c.text('[data-route-result]') and not re.search(r'commit', c.text('[data-route-result]'), re.I), c.text('[data-route-result]'),
+         'the cycles present are said; the commit of the answer is not (the import commits nothing any more: a value the launcher keeps for the page only)')
+    c.ok('data/local/rad' not in c.text('[data-set=route]') if c.count('[data-set=route]') else True, '', 'the card does not name the folder of the workstation (« on this workstation »)')
     # ---- SOG-0532 (the ergonomist, 21 Dec): the FRA rows whose hours are not read, one quiet line under « Present », the title unchanged; it ends with the
     # common end that leads to the report button (unknownEnd of state.js, the name read from the button; hidden: the sentence alone; the ergonomist, 1 Jan 2027)
     def unread_want(n):
