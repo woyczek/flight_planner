@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Missions: without any mission, the list and the registry say what to do, no longer the name of an internal file (SOG-1013, N430).
 - **Coordination: a pilot whose availability file cannot be read is named, never shown as one who declared nothing** (SOG-1022): one line above the Semaine, in the band of « À affecter » and with the free pilots of « Assign this mission », « illisible » in his row. An assignments file written on purpose no longer freezes the list of drafts (100 drafts on 2,000 lines: from 18 s to under a second). Cases N428, N429.
 - About card (Settings): a link "Présentation de Pilote" to the presentation on the published site, in the same tab; under a launcher the entry does not exist (case K2535).
 - **Coordination, « À affecter »: several assignments prepared as drafts, read together, saved at once** (SOG-1016): « Brouillons (n) » says before saving who or which aircraft is taken twice, who has not declared being free, a ferry flight without a ferry pilot, whose availability could not be read; « Enregistrer (n) » writes them in one go with one « Annuler », a refused one stays with its reason. An opened slot of the Semaine leads to it. Kept on this device only. Cases N421–N424. The Journal says an assignment changed since (`changed_by`, `changed_at`): « QRS a modifié l’affectation de GHI à X-901A (affecté par ABC) ».

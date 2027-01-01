@@ -556,3 +556,5 @@
   - A ferry flight can be left without a ferry pilot (the refusal of 23 Dec is lifted): written as `pilot: ''`, `open: true`, the form SOG-1020 reads.
   - An assignment changed keeps who made it and when (`by`, `assigned_at`) and gains `changed_by`, `changed_at`: the Journal says both. A line that nothing changes is left alone, saved again or not.
   - An aircraft already planned (`aircraftTakenOn`) now counts the same mission, whatever the hour, and the ferry flight on both sides; said, never blocked (the ergonomist).
+- **1 Jan 2027 — an empty list and an empty registry say the gesture, not the file** (SOG-1013, the words of the ergonomist, N430): « missions/mission_registry.yaml » told a pilot
+  nothing. Checked before writing « pour y reprendre celles qui existent déjà »: with no registry and a mission file present, « Mettre à jour le registre » lists it, then writes it.

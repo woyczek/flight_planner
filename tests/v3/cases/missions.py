@@ -23880,3 +23880,41 @@ def n429(c):
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
+
+
+@case('N430', 'Missions without a registry: the empty list says to add missions with the button above it, the empty registry says to create one or to update; no name of a file on either screen; '
+      '« Mettre à jour le registre » does take in the mission that is already there, and the sentence goes', 'N', tags=('missions',), designs=('standard',), screens=True, langs4=True,
+      rule='SOG-1013 (the ergonomist, 1 Jan 2027): a pilot does not read the name of an internal file; the sentence says what is missing and the gesture; the names of the buttons are those of the screen')
+def n430(c):
+    MV = 'modules/missions/module.js'
+    T = lambda k: norm(tx(MV, k, c.lang))
+    why = lambda: norm(c.text(f'{M} [data-why]') or '')
+    named = lambda: c.js(f"/\\.ya?ml|mission_registry|missions\\//.test(document.querySelector('{M}').innerText)")
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_DW_CLEAR)
+    try:
+        c.open('missions', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache']])
+        c.until(f"['missing', 'none'].includes(document.querySelector('{M} [data-why]')?.dataset.why)", timeout=20000, what='the empty list: no mission at all')
+        c.eq([why(), norm(c.text(f'{M} [data-do=add]')), named()], [T('none').replace('{add}', T('add')), T('add'), False], 'what is missing, and the button by its name', what='list')
+        c.shot(f'N430_{c.design}_{c.width}_{c.lang}_liste.png')
+        c.tap(f'{M} [data-do="regopen"]')
+        c.until(f"!!document.querySelector('{M} [data-pane=registry] [data-do=regplan]:not([disabled])')", timeout=15000, what='the registry, its files read')
+        c.eq([why(), c.count(f'{M} [data-why]'), named()], [T('regEmpty'), 1, False], 'the registry is empty: create, or update', what='registry')
+        c.ok(c.js('document.documentElement.scrollWidth <= innerWidth + 1'), '', 'nothing sticks out', what='width')
+        c.eq(c.count(f'{M} [data-reglist]'), 0, 'said once: no « Aucune ligne » under it', what='once')
+        c.shot(f'N430_{c.design}_{c.width}_{c.lang}_registre.png')
+        # a mission is there, and no registry: the sentence holds, and « Mettre à jour le registre » does what it says
+        c.js(_TEXTS_JS, [['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION]])
+        c.open('missions', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache']])
+        c.until(f"document.querySelector('{M} [data-list]')?.textContent.includes('X-905A')", timeout=20000, what='the list shows the mission no registry knows')
+        c.tap(f'{M} [data-do="regopen"]')
+        c.until(f"!!document.querySelector('{M} [data-pane=registry] [data-do=regplan]:not([disabled])')", timeout=15000, what='the registry, its files read')
+        c.eq(why(), T('regEmpty'), 'the same sentence, the mission out of the registry under it', what='registry, one mission')
+        c.tap(f'{M} [data-do="regplan"]')
+        c.until(f"!!document.querySelector('{M} [data-plan=Add]')", timeout=5000, what='the plan: a mission to add')
+        c.tap(f'{M} [data-do="regwrite"]')
+        c.until(f"!!document.querySelector('{M} [data-pane=registry]') && !document.querySelector('{M} [data-why]') && document.querySelector('{M} [data-regrows]').textContent.includes('X-905A')",
+                timeout=10000, what='the mission that already existed is in the registry, the sentence is gone')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)

@@ -507,10 +507,14 @@ const TX = {
   ],
   refusedLine: ['{w} : {r}', '{w}: {r}', '{w}: {r}', '{w}: {r}'],
   why_twice: ['en double dans ce qui est lu', 'twice in what is read', 'doppelt im Gelesenen', 'duplicada en lo leído'],
-  none: ['Aucune mission dans le dépôt (missions/mission_registry.yaml).',
-    'No mission in the repository (missions/mission_registry.yaml).',
-    'Keine Mission im Repository (missions/mission_registry.yaml).',
-    'Ninguna misión en el repositorio (missions/mission_registry.yaml).'
+  // SOG-1013 (les mots de l'ergonome, 01/01/2027) : jamais un nom de fichier ; {add} : le nom du bouton, tel qu'il est écrit au-dessus
+  none: ['Aucune mission pour l’instant : ajoutez-en avec « {add} ».', 'No missions yet: add some with “{add}”.',
+    'Noch keine Missionen: Fügen Sie welche mit „{add}“ hinzu.', 'Aún no hay misiones: añádalas con «{add}».'
+  ],
+  regEmpty: ['Le registre est vide. Créez une mission, ou mettez le registre à jour pour y reprendre celles qui existent déjà.',
+    'The registry is empty. Create a mission, or update the registry to take in those that already exist.',
+    'Das Register ist leer. Legen Sie eine Mission an, oder aktualisieren Sie das Register, um die bereits vorhandenen zu übernehmen.',
+    'El registro está vacío. Cree una misión, o actualice el registro para incorporar las que ya existen.'
   ],
   noHit: ['Aucune mission ne correspond.', 'No mission matches.', 'Keine Mission passt.', 'Ninguna misión coincide.'],
   flown: ['volée le {d}', 'flown on {d}', 'geflogen am {d}', 'volada el {d}'],
@@ -1301,7 +1305,7 @@ const day = d => /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse().join('/'
 /** La liste : « Tirer au sort », recherche, famille, puis les résultats (resultsHtml). */
 function listHtml(s) {
   const w = s.regWhy;
-  if (!s.rows.length) return `<div class="f-card"><div class="f-row"><button type="button" data-do="add">${esc(s.tt(TX.add))}</button><button type="button" data-do="regopen">${esc(s.tt(TX.reg))}</button></div><p class="f-muted" data-why="${esc(w?.why || 'none')}">${esc(w?.why === 'loading' ? s.tt(TX.regLoading) : w?.why === 'late' ? s.tt(TX.regLate) : w?.why === 'unreadable' ? s.tt(TX.regUnreadable, { e: w.err }) : s.tt(TX.none))}</p></div>`;
+  if (!s.rows.length) return `<div class="f-card"><div class="f-row"><button type="button" data-do="add">${esc(s.tt(TX.add))}</button><button type="button" data-do="regopen">${esc(s.tt(TX.reg))}</button></div><p class="f-muted" data-why="${esc(w?.why || 'none')}">${esc(w?.why === 'loading' ? s.tt(TX.regLoading) : w?.why === 'late' ? s.tt(TX.regLate) : w?.why === 'unreadable' ? s.tt(TX.regUnreadable, { e: w.err }) : s.tt(TX.none, { add: s.tt(TX.add) }))}</p></div>`;
   const mine = s.rows.filter(r => ofAirline(s, r)),
     // les catégories connues de la compagnie que ses missions portent, dans l'ordre de sa liste ; sans elles, pas de filtre
     held = new Set(s.rows.filter(r => ofAirline(s, r)).map(r => catOf(s, r)?.id).filter(Boolean)),
@@ -2812,7 +2816,7 @@ function regListHtml(s) {
     lines = rows.length ? r.wide ? `<div class="f-scroll"><table class="f-table ms-regtable" data-reglist><thead>${SL.headHtml(REG_COLS, r.sort || REG_SORT, { lang, actions: true })}</thead><tbody>${shown.map(wide).join('')}</tbody></table></div>` :
     `<ul class="ms-reglist" data-reglist>${shown.map(narrow).join('')}</ul>` : '';
   // SOG-0455 : « ≈ » dit une fois sous la liste, dès qu'une ligne montre une durée estimée
-  return `${unreadHtml(s, r.q)}${rows.length ? bar : ''}${rows.length ? lines : `<div data-reglist><p class="f-muted">${esc(s.tt(TX.regNone))}</p></div>`}
+  return `${unreadHtml(s, r.q)}${rows.length ? bar : ''}${rows.length ? lines : !r.lines.length && !r.found.length ? '' : `<div data-reglist><p class="f-muted">${esc(s.tt(TX.regNone))}</p></div>`}
     ${/data-dur="(class|file)"/.test(lines) ? `<p class="f-muted" data-choicelegend>${esc(s.tt(TX.choiceLegend))}</p>` : ''}
     ${rows.length > shown.length ? `<button type="button" class="f-linkbtn" data-do="regmore">${esc(s.tt(TX.more, { n: rows.length - shown.length }))}</button>` : ''}`;
 }
@@ -2924,7 +2928,7 @@ function regHtml(s) {
     <div class="f-row ms-regbar"><button type="button" class="primary" data-do="regplan"${r.checking || broken ? ' disabled' : ''}>${esc(s.tt(TX.regUpdate))}</button><button type="button" data-do="edcreate">${esc(s.tt(TX.edCreate))}</button><button type="button" data-do="regback">${esc(s.tt(TX.back))}</button>${count}<label class="f-check ms-fullview" data-fullview title="${esc(s.tt(TX.regFullHint))}"><input type="checkbox" data-k="regfull"${s.fullView ? ' checked' : ''}><span>${esc(s.tt(TX.regFull))}</span></label></div>${regDraftsHtml(s)}`;
   if (r.why === 'loading') return `${head}<p class="f-muted" data-why="loading">${esc(s.tt(TX.regLoading))}</p></div>`;
   if (broken) return `${head}<p class="f-warn" data-why="unreadable">${esc(s.tt(TX.regUnreadable, { e: r.err }))}</p></div>`;
-  return `${head}${r.why === 'missing' ? `<p class="f-muted" data-why="missing">${esc(s.tt(TX.none))}</p>` : ''}
+  return `${head}${r.lines.length ? '' : `<p class="f-muted" data-why="${r.why || 'empty'}">${esc(s.tt(TX.regEmpty))}</p>`}
     ${r.plan ? regPlanHtml(s) : ''}
     <div class="ms-reghead">${regFamHtml(s)}
     <label class="f-field"><span class="f-sr">${esc(s.tt(TX.regSearch))}</span><input type="search" data-k="rq" value="${esc(r.q)}" placeholder="${esc(s.tt(TX.regSearch))}" autocomplete="off"></label></div>
