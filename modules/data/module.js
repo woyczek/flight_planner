@@ -101,6 +101,7 @@ import {
 import {
   chooseScoop,
   scoopInit,
+  scoopOpened,
   startScoop,
   startScoopUpload
 } from './scoop.js';
@@ -689,6 +690,9 @@ const FOLD_EFFECT = {
   lc: (id, open) => toggleLc(id, open), // cycle suivant, quand ça change, vu pas encore lu
   pack: (id, open) => setPackOpen(id, open), // un thème (SOG-0065)
   packfold: (id, open) => setPackOpen(id, open), // le pli « Pays » d'une région (SOG-0186)
+  scoop: (id, open) => {
+    if (open) scoopOpened(); // la ligne « Zones d'écopage » lit la liste à l'ouverture de son pli, une fois (SOG-0849)
+  },
   covtable: (id, open) => {
     if (open) openCovTable(); // le tableau se lit à l'ouverture, une fois (SOG-0174)
     else closeCovTable(); // fermé : la prochaine ouverture relit

@@ -64,7 +64,6 @@ import {
   readHydro
 } from './hydro.js';
 import {
-  readScoop,
   scoopRowHtml
 } from './scoop.js';
 import {
@@ -437,12 +436,6 @@ export async function load(fresh = false) {
   if (!S.hydro.read) { // l'état des hydrosurfaces BASULM lues (aerodb, data/hydro/basulm.json), lu une fois à l'ouverture (SOG-0846)
     S.hydro.read = true;
     readHydro();
-  }
-  if (!S.scoop
-    .read
-  ) { // la liste des zones d'écopage que la suite lit (aerodb : livrée, publiée ou du poste), lue une fois à l'ouverture (SOG-0849)
-    S.scoop.read = true;
-    readScoop();
   }
   if (!S.world.read) { // l'état du synoptique monde que le lanceur tient (sans réseau), lu une fois à l'ouverture (SOG-0138)
     S.world.read = true;

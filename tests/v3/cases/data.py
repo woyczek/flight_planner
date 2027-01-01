@@ -790,6 +790,10 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
             return 'jst'
         return None
 
+    def is_read(p):
+        """The reads of the page that are no gesture of the user, answered apart (st['reads']): the list of the scooping areas at the workstation (SOG-0849), which the row reads by itself when its fold is opened."""
+        return p.get('set') == 'scoop' and p.get('verb') == 'zones'
+
     def handler(route):
         req = route.request
         u = urllib.parse.urlparse(req.url)
@@ -878,7 +882,12 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
             if cancel_view:
                 st['current'] = cancel_view
         elif u.path.endswith('/__setup/regen/job'):
-            if req.method == 'POST':
+            if req.method == 'POST' and is_read(json.loads(req.post_data or '{}')):   # a READ the page makes by itself (the scooping areas: scoop/zones) is not a gesture: it is recorded in st['reads'], never in st['posts'] (the cases read posts[0], posts[-1]); the launcher cannot say (an error job, as for any read nobody scripted)
+                p = json.loads(req.post_data or '{}')
+                st.setdefault('reads', []).append(p)
+                st['by_id']['jrd'] = p
+                body = {'job': 'jrd'}
+            elif req.method == 'POST':
                 st['posts'].append(json.loads(req.post_data or '{}'))
                 code, body = st['start']
                 if callable(st.get('refuse')):   # SOG-0841: a launcher whose lanes are those of tools/regen_jobs.py (a long job is running): the function answers (status, body) for the post it is given, or None
@@ -999,6 +1008,8 @@ def _launcher(c, views=(), last=None, start=(200, {'job': 'j1'}), cancel_view=No
             elif 'id=' in u.query and st['running'] and f"id={st['running']['id']}" in u.query:
                 st['gets'].append(st['running']['id'])
                 body = {**st['running'], 'state': 'running', 'log': [], 'result': None}
+            elif post and is_read(post):   # a read of the page, apart: the launcher cannot say, and the views of the case are not consumed by it
+                body = {'id': 'jrd', 'state': 'error', 'step': '', 'done': 0, 'total': 1, 'unit': '', 'log': [], 'result': {'ok': False, 'reason': 'unreadable'}, 'zones': {}}
             elif 'id=' in u.query:
                 if st['cancelled'] and cancel_view:
                     body = cancel_view
@@ -17162,13 +17173,19 @@ def k3730(c):
     _open(c, cfg)
     _all_open(c)
     c.until("!!document.querySelector('[data-set=scoop]')", timeout=10000, what='the row')
+    # ---- opening Données reads nothing of the list (1 Jan 2027: no read to the launcher at the opening): the fold is closed, the line says « not read yet »; the list is read ONCE when the fold opens
+    c.wait(500)
+    c.eq([c.js("window.__stub.calls?.scoopZones || 0"), c.js("document.querySelector('[data-set=scoop]').dataset.state"), c.js("document.querySelector('[data-set=scoop]').open")], [0, 'unread', False],
+         'the opening of the screen reads nothing of the scooping areas: a closed fold says « not read yet »', what='lazy')
+    c.js("document.querySelector('[data-set=scoop] > summary').click()")
+    c.until("document.querySelector('[data-set=scoop]').dataset.state === 'ok'", timeout=10000, what='the list read at the opening of the fold')
+    c.eq(c.js("window.__stub.calls.scoopZones"), 1, 'ONE read when the fold opens', what='one read')
     NAME = {'fr': 'Zones d’écopage', 'en': 'Scooping areas', 'de': 'Wasserentnahmestellen', 'es': 'Zonas de toma de agua'}[lang]
     DELIVERED = {'fr': 'Livrée avec la suite : 3 plans d’eau, édition 2024', 'en': 'Delivered with the suite: 3 water areas, edition 2024', 'de': 'Mit der Suite geliefert: 3 Gewässer, Ausgabe 2024',
                  'es': 'Entregada con la suite: 3 superficies de agua, edición 2024'}[lang]
     c.eq(c.js("(() => { const r = document.querySelector('[data-set=scoop]'); return [r.dataset.state, r.dataset.origin, r.closest('details.f-group').dataset.group] })()"), ['ok', 'delivered', 'proc'],
          'one more row in the procedures group, read from aerodb: the list delivered with the suite', what='row')
     c.eq([norm(c.text('[data-set=scoop] summary b')), norm(c.text('[data-scoop-meta]'))], [norm(NAME), norm(DELIVERED)], 'its name and where the list comes from, with its size and its edition', what='name')
-    c.js("document.querySelector('[data-set=scoop]').open = true")
     PILL = {'fr': 'Disponible', 'en': 'Available', 'de': 'Verfügbar', 'es': 'Disponible'}[lang]
     c.eq([norm(c.text('[data-set=scoop] [data-pill]')), c.count('[data-scoop-auto]')], [PILL, 0], 'the badge says the STATE only (the origin is in the line of state, one at a time); the bare sentence « delivered with the suite » is never drawn above « the official document is not delivered » (it would read as its contrary)', what='badge')
     posts = lambda: [p for p in st['posts'] if p.get('set') == 'scoop']
@@ -17274,7 +17291,8 @@ def k3731(c):
     mod = rd('module.js')
     c.ok("'scoop-take'" in mod and "'scoop-choose'" in mod and "S.uploadSource === 'scoop'" in mod and 'scoopInit()' in mod, '', 'the module carries the two gestures, the upload routing and the state of the row', what='module')
     c.ok('S.scoop?.phase' in rd('state.js') and '[data-scoop-running]' in rd('busy.js'), '', 'a take in progress counts as an operation (busyNow) and « Voir son avancement » finds its bar', what='busy')
-    c.ok('scoopRowHtml()' in rd('screen.js') and 'readScoop()' in rd('screen.js'), '', 'the screen draws the row in the procedures group and reads it once at the opening', what='screen')
+    c.ok('scoopRowHtml()' in rd('screen.js') and 'readScoop' not in rd('screen.js') and re.search(r"\n  scoop: \(id, open\) => \{\n    if \(open\) scoopOpened\(\)", rd('module.js').replace('\r\n', '\n')) and 'if (S.scoop && !S.scoop.read) readScoop()' in rd('scoop.js'), '',
+         'the screen draws the row in the procedures group and reads nothing at the opening: the list is read ONCE, when the fold of the row opens (no read of the launcher at the opening of Données)', what='screen')
     if not node:
         c.ok(True, 'skipped', 'SKIPPED: Node is not here: the texts were not run')
         return

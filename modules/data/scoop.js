@@ -109,6 +109,7 @@ export function takenText(r) {
 /** Lit l'état de la liste (aerodb, sans le lanceur) ; silencieux si aerodb ne répond pas. `fresh` : le lanceur vient d'écrire la liste hors de la couche de données. */
 export async function readScoop(fresh = false) {
   const me = S;
+  S.scoop.read = true; // une seule lecture à la fois : l'ouverture du pli n'en relance pas une autre
   let st = null;
   try {
     st = await S.ctx.aerodb?.scoopZones?.(fresh ? {
@@ -120,6 +121,10 @@ export async function readScoop(fresh = false) {
   if (S !== me) return;
   S.scoop.state = st && typeof st === 'object' ? st : null;
   renderScoop();
+}
+/** Le pli de la ligne s'ouvre : la liste se lit, UNE fois (l'ouverture de Données n'interroge pas le lanceur : un pli fermé ne lit rien, la ligne dit « pas encore lue »). */
+export function scoopOpened() {
+  if (S.scoop && !S.scoop.read) readScoop();
 }
 /** Un geste de la ligne des voies : son libellé, ses attributs, éteint ou non, et sa cause écrite (jamais gris sans raison). */
 const way = (label, attrs, why, cls) => ({
@@ -134,6 +139,7 @@ export function scoopRowHtml() {
   if (!S.scoop) return '';
   const st = S.scoop.state,
     ok = !!(st?.ok && ORIGINS.includes(st.origin)),
+    unread = !st && !S.scoop.read, // le pli n'a pas encore été ouvert : rien n'a été lu
     why = scoopWhy(),
     // la phrase de la voie 1 (« Livré avec la suite. ») n'est pas dite ici : la ligne d'état dit l'origine de la liste, UNE seule à la fois, et la phrase posée au-dessus de « le document officiel n'est pas livré » se lirait comme son contraire (l'ergonome, 1er janv. 2027) ; seules les voies 2 à 4 sont dessinées (`p.body`)
     p = waysParts('scoop', waysFor('scoop', null), {
@@ -144,18 +150,19 @@ export function scoopRowHtml() {
         choose: way(tt(TX.up.choose), 'data-verb="scoop-choose"', why, 'f-btn')
       }
     }),
-    pill = `<span class="f-badge"${kind(ok ? 'ok' : '')} data-pill>${esc(tt(ok ? TX.scoop.pill.ok : TX.scoop.pill.none))}</span>`;
+    pill = `<span class="f-badge"${kind(ok ? 'ok' : '')} data-pill>${esc(tt(ok ? TX.scoop.pill.ok : unread ? TX.scoop.notYet : TX.scoop.pill.none))}</span>`;
   return fold({
     cls: 'f-card',
+    key: 'scoop', // le pli à clé : son ouverture lit la liste (module.js FOLD_EFFECT)
     attrs: {
       'data-set': 'scoop',
       'data-status': 'used',
       'data-phase': S.scoop.phase || '',
-      'data-state': ok ? 'ok' : 'none',
+      'data-state': ok ? 'ok' : unread ? 'unread' : 'none',
       'data-origin': ok ? st.origin : ''
     },
     open: !!S.scoop.phase,
-    head: `<span class="d-sum"><b>${esc(tt(TX.scoop.name))}</b><span class="f-muted" data-scoop-meta>${esc(stateText(st))}</span></span>${pill}`,
+    head: `<span class="d-sum"><b>${esc(tt(TX.scoop.name))}</b><span class="f-muted" data-scoop-meta>${esc(unread ? tt(TX.scoop.notYet) : stateText(st))}</span></span>${pill}`,
     body: chap('scoop-import', `<p class="f-muted" data-scoop-sub>${esc(tt(TX.scoop.sub))}</p>
     <p data-scoop-how>${esc(tt(TX.scoop.how))}</p>
     ${S.scoop.phase === 'running' ? `<div data-scoop-running><span>${esc(S.scoop.step || tt(TX.scoop.reading))}</span><div class="d-bar" role="progressbar" data-indeterminate><i></i></div></div>` : p.body}
@@ -223,6 +230,7 @@ export async function startScoopUpload(file) {
     }), 'err');
   S.scoop = {
     ...S.scoop,
+    read: true,
     phase: 'running',
     step: ''
   };
@@ -248,6 +256,7 @@ export async function startScoop() {
   if (scoopWhy()) return;
   S.scoop = {
     ...S.scoop,
+    read: true,
     phase: 'running',
     step: ''
   };
