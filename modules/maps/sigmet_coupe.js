@@ -407,7 +407,7 @@ function wordsOf(b, nm, altFt) {
   return {
     s: b.s,
     cls: b.cls,
-    head: [tt(SIG_TX.title), phraseOf(tt, b.s), levelsOf(b.s) || tt(SIG_TX.noLevels)].join(' · '),
+    head: [tt(SIG_TX.title), phraseOf(tt, b.s), levelsOf(b.s, tt) || tt(SIG_TX.noLevels)].join(' · '),
     sub: [b.s.firName || b.s.icaoId, validOf(tt, b.s, at ? at(nm) : null), at ? tt(SIG_TX.span, {
       a: `${nmTxt(b.fromNm)} NM`,
       b: `${nmTxt(b.toNm)} NM`,

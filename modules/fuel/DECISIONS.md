@@ -3452,3 +3452,22 @@ flight a SIGMET crossed in cruise was only counted, the green OK shown, the brie
 - Same screens: the card and the flight brief (one `sigmetOf`). The Map's sections are not concerned: they judge on up to 240 samples of their own profile
   (`sigmet_coupe.js` `pointsOf`, `P.plan.alt`).
 - Case K3712: LFXC → LFXD direct, invented SIGMET and FIR; red on 7ce0f5f4fc (« aucun ne touche la route », the OK).
+
+## SIGMET off the route have their line (1 Jan 2027, SOG-1003 lot 3)
+
+The ergonomist, 31 Dec 2026: « SIGMET hors route : compté (« 2 … : 1 sur la route ») mais sans ligne ; une ligne repliée « 1 hors de votre route » ».
+
+- `classify` returns `off`: every SIGMET with an area that is neither `on` nor `near`. The card folds them last under « {o} que votre vol ne rencontre pas »
+  (her words of 1 Jan 2027, in place of « {o} hors de votre route »); the brief does not list them and the OK badge is unchanged (rule 1 of SOG-1003 counts
+  what is on the route or without an area only). Order, fold closed by default, muted ink: her « bon ».
+- A SIGMET the route CROSSES far from its level or its hour comes first, by entry distance, with its passage and what misses (her words of 1 Jan 2027, in
+  place of my « Traversé loin de votre niveau ou de votre heure de passage. »): `judge` returns `{ cls: null, why, far }` beyond the near bounds, `why` the
+  level then the hour; the line says the existing sentences of a near SIGMET, both when both miss. The point kept is the one with the fewest misses, then the
+  smallest (`far`, in near bounds). Those never crossed follow, by FIR name, « Hors de votre route. ».
+- One writing of the levels: `levelsOf(s, tt)`, read by the card and the brief (`headOf`), `onSayOf` and the Map's section bubble (`sigmet_coupe.js`). With
+  one bound, « jusqu’à … » or « à partir de … » in the four languages (her words), never « –35 000 ft » or « 30 000 ft– ».
+- `altitudeAt` follows the vertical path in segments: `verticalAt` (`frame/lib/vertical_path.js`) is piecewise linear between the breaks, so between two
+  judged points the profile is straight (her reserve on the altitude fix, confirmed in the code).
+- Case K3710 (pure bench, invented SIGMET); looked at on the real card at 390 and 1280 through the stubbed read of F464.
+- Sécurisation's remark (1 Jan 2027, relayed): 400 SIGMET off the route made 316 KB of folded HTML, redone at every change. The fold is drawn empty
+  while closed (`h.lazy`, `h.isOpen` in `sigmet_ctl.js`) and filled by `offHtml` at its opening; the pure bench without `lazy` keeps the whole body. K3715.

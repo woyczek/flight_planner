@@ -388,15 +388,25 @@ export function createSigmetCtl(api) {
       card = S().body?.querySelector('[data-block="sigmet"]');
     // sans ctx.weather.sigmet la carte n'existe pas : ni titre ni phrase (le brief dit déjà « Non lus pour ce vol : … SIGMET »)
     if (card) card.hidden = sigmetOf().state === 'absent';
-    if (box) box.innerHTML = SR.cardHtml({
-      tt,
-      esc,
-      fold,
-      distTxt,
-      ageHtml
-    }, {
-      ...sigmetOf(),
+    if (!box) return;
+    // SOG-1003 lot 3 : le pli « {o} que votre vol ne rencontre pas » fermé est dessiné vide ; son contenu s'écrit à l'ouverture, pour la lecture de ce dessin
+    const h = {
+        tt,
+        esc,
+        fold,
+        distTxt,
+        ageHtml,
+        lazy: true,
+        isOpen: k => !!S().ui?.open?.[k]
+      },
+      st = sigmetOf();
+    box.innerHTML = SR.cardHtml(h, {
+      ...st,
       nowMs: Date.now()
+    });
+    const off = box.querySelector('details[data-sigoff]');
+    if (off && !off.open) off.addEventListener('toggle', () => {
+      if (off.open && !off.dataset.filled) off.dataset.filled = '1', off.insertAdjacentHTML('beforeend', SR.offHtml(h, st.res));
     });
   }
   /** Le brief du vol lit les SIGMET du vol par son registre : lus (la liste « Non lus » les quitte) dès que la lecture a répondu, et chaque

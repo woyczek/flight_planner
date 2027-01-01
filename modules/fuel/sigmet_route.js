@@ -22,7 +22,10 @@
 // API :
 //   classify(sigmets, points, { marginMin?, pieceNm?, firs? }) → { items, undrawn, noLevel } ; points = [{ lat, lon, altFt (null inconnu), when
 //     (secondes UTC) }] au moins deux, dans l'ordre de la route ; items = [{ s, cls ('on' | 'near'), reason (null | 'above' | 'below' |
-//     'before' | 'after'), fromNm, toNm, whenS, altFt }] triés par distance d'entrée ; undrawn = [s] triés par nom de FIR.
+//     'before' | 'after'), fromNm, toNm, whenS, altFt }] triés par distance d'entrée ; undrawn = [s] triés par nom de FIR ; off = [{ s, fromNm,
+//     toNm, whenS, why }] les SIGMET AVEC une zone que le vol ne rencontre pas (SOG-1003 lot 3) : traversés loin du niveau ou de l'heure (fromNm
+//     donné, par distance d'entrée ; why : ce qui manque, le niveau puis l'heure, les rangées TX above / below / before / after) puis
+//     jamais traversés (fromNm null, par nom de FIR).
 //   bandsOf(sigmets, points, { atS?, marginMin?, pieceNm? }) → [{ s, fromNm, toNm, baseFt, topFt, cls }] : les bandes d'une coupe
 //     verticale (voir la fonction). `when` de chaque point est en SECONDES ABSOLUES UTC (époque), jamais un temps écoulé ; sans atS
 //     (coupe du vol) altFt et when servent au jugement ; avec atS (coupe météo, secondes absolues) ils ne sont pas lus.
@@ -30,9 +33,10 @@
 //   missingOf(list), missingLines(tt, list) → les familles qu'une lecture partielle n'a pas eues, et leurs phrases.
 //   cardHtml(h, st) → le HTML de la carte ; st = { state ('absent' : rien n'est dessiné | 'noroute' | 'early' | 'past' (hors de l'horizon) | 'reading' (lecture ou FIR en attente : aucun verdict) | 'unread' | 'failed' | 'ok'), fail (true | texte d'une cause close),
 //     res (classify), n (SIGMET lus), at (ms de la lecture), nowMs, lang,
-//     usUnread (le vol touche les États-Unis, leur famille n'a pas été demandée) } ; h = { tt, esc, fold, distTxt, ageHtml }.
+//     usUnread (le vol touche les États-Unis, leur famille n'a pas été demandée) } ; h = { tt, esc, fold, distTxt, ageHtml, lazy?, isOpen? }
+//     (lazy : le pli « {o} que votre vol ne rencontre pas » fermé est dessiné vide, isOpen(key) dit s'il est ouvert) ; offHtml(h, res) → son contenu.
 //   validOf(tt, s, whenS) → la validité, le jour devant l'heure quand il le faut ; onSayOf(tt, it) → la phrase de verdict ;
-//   hazardWord(cls) → [fr, en, de, es] ; phraseOf(tt, s) → le libellé de l'aléa ; touchesUs(ids, firs), readDue(lastMs, nowMs) ; levelsOf(s) → texte des niveaux ; TX.
+//   hazardWord(cls) → [fr, en, de, es] ; phraseOf(tt, s) → le libellé de l'aléa ; touchesUs(ids, firs), readDue(lastMs, nowMs) ; levelsOf(s, tt) → texte des niveaux ; TX.
 
 import {
   crossings
@@ -147,6 +151,16 @@ export const TX = {
     '{m} SIGMET without an area, not compared with the route: {firs}',
     '{m} SIGMET ohne Gebiet, nicht mit der Route verglichen: {firs}', '{m} SIGMET sin zona, no comparado(s) con la ruta: {firs}'
   ],
+  // SOG-1003 lot 3 (l'ergonome, 1er janv. 2027) : ceux avec une zone que le vol ne rencontre pas, comptés dans la tête, repliés en fin de
+  // carte ; un SIGMET que la route traverse loin de son niveau ou de son heure dit ce qui manque (les rangées above / below / before / after),
+  // celui qu'elle ne traverse pas le dit (offNever)
+  off: ['{o} que votre vol ne rencontre pas', '{o} clear of your flight', '{o} ohne Berührung mit Ihrem Flug',
+    '{o} que su vuelo no encuentra'
+  ],
+  offNever: ['Hors de votre route.', 'Off your route.', 'Außerhalb Ihrer Route.', 'Fuera de su ruta.'],
+  // les niveaux d'un SIGMET à une seule borne (levelsOf ; l'ergonome, 1er janv. 2027) : jamais un tiret seul
+  lvUpTo: ['jusqu’à {t}', 'up to {t}', 'bis {t}', 'hasta {t}'],
+  lvFrom: ['à partir de {b}', 'from {b}', 'ab {b}', 'desde {b}'],
   firsMore: ['{l} et {k} autres', '{l} and {k} others', '{l} und {k} weitere', '{l} y {k} más'],
   // la source sans le total, quand les comptes de la carte ne le refont pas (n + m + écartés ≠ lus)
   sourceBare: ['aviationweather.gov · lus à {t}', 'aviationweather.gov · read at {t}', 'aviationweather.gov · gelesen um {t}',
@@ -259,7 +273,9 @@ function piecesOf(pts, pieceNm) {
   return out;
 }
 
-/** Ce que vaut un SIGMET en un endroit du vol : { cls, reason, miss } ; miss : de combien il s'en faut (ft, ou secondes), pour choisir le meilleur. */
+/** Ce que vaut un SIGMET en un endroit du vol : { cls, reason, miss } ; miss : de combien il s'en faut (ft, ou secondes), pour choisir le meilleur.
+ *  Au-delà des bornes du « proche » : { cls: null, why, far } ; why : ce qui manque, le niveau puis l'heure (une ou deux rangées TX) ; far :
+ *  de combien, en bornes du « proche » (NEAR_FT, NEAR_H), pour choisir l'endroit le plus près (SOG-1003 lot 3). */
 function judge(s, altFt, whenS, marginS) {
   let altMiss = 0,
     altWhy = null,
@@ -286,7 +302,11 @@ function judge(s, altFt, whenS, marginS) {
     reason: hourWhy,
     miss: hourMiss
   };
-  return null;
+  return {
+    cls: null,
+    why: [altWhy, hourWhy].filter(Boolean),
+    far: altMiss / NEAR_FT + hourMiss / (NEAR_H * 3600)
+  };
 }
 
 /** Voir l'en-tête. */
@@ -302,6 +322,7 @@ export function classify(sigmets, points, {
     out = {
       items: [],
       undrawn: [],
+      off: [], // SOG-1003 lot 3 : comptés dans la tête (drawn) sans concerner le vol ; la carte les replie sous « {o} que votre vol ne rencontre pas »
       noLevel: false,
       byFir: !!firs, // les SIGMET sans zone sont ceux des FIR traversées (sinon : tous ceux valables pendant le vol)
       drawn: 0, // SOG-1003 : les SIGMET lus AVEC une zone (tous, comparés ou non)
@@ -329,12 +350,17 @@ export function classify(sigmets, points, {
     // les parties de la route dans la zone, d'un morceau à l'autre jointes (le même passage coupé aux jonctions)
     const merged = spansOf(s, pieces);
     // chaque passage est jugé à son entrée, à son milieu et à sa sortie (le vol monte ou descend pendant qu'il le traverse) : le meilleur
-    let best = null;
+    let best = null,
+      far = null; // loin : l'endroit traversé le plus près du SIGMET, et ce qui y manque (SOG-1003 lot 3)
     for (const [from, to] of merged) {
       for (const d of [from, (from + to) / 2, to]) {
         const x = R.at(d),
           j = judge(s, x.altFt, x.when, marginS);
-        if (j && (!best || (j.cls === 'on' && best.cls !== 'on') || (j.cls === best.cls && j.miss < best.miss))) best = {
+        if (!j.cls) {
+          if (!far || j.why.length < far.why.length || j.why.length === far.why.length && j.far < far.far) far = j;
+          continue;
+        }
+        if ((!best || (j.cls === 'on' && best.cls !== 'on') || (j.cls === best.cls && j.miss < best.miss))) best = {
           ...j,
           fromNm: from,
           toNm: to
@@ -352,9 +378,22 @@ export function classify(sigmets, points, {
         whenS: e.when,
         altFt: e.altFt
       });
-    }
+    } else out.off.push(merged.length ? {
+      s,
+      fromNm: merged[0][0],
+      toNm: merged[0][1],
+      whenS: R.at(merged[0][0]).when,
+      why: far.why
+    } : {
+      s,
+      fromNm: null
+    });
   }
   out.items.sort((x, y) => x.fromNm - y.fromNm);
+  // traversés d'abord, par distance d'entrée ; puis les autres par nom de FIR
+  const firOf = x => String(x.s.firName || ''),
+    crossed = x => x.fromNm != null;
+  out.off.sort((x, y) => crossed(y) - crossed(x) || (x.fromNm ?? 0) - (y.fromNm ?? 0) || firOf(x).localeCompare(firOf(y)));
   out.undrawn.sort((x, y) => String(x.firName).localeCompare(String(y.firName)));
   return out;
 }
@@ -405,7 +444,7 @@ export function bandsOf(sigmets, points, {
         for (const d of [from, (from + to) / 2, to]) {
           const x = R.at(d),
             j = judge(s, x.altFt, x.when, marginMin * 60);
-          if (j && (!best || (j.cls === 'on' && best.cls !== 'on') || (j.cls === best.cls && j.miss < best.miss))) best = j;
+          if (j.cls && (!best || (j.cls === 'on' && best.cls !== 'on') || (j.cls === best.cls && j.miss < best.miss))) best = j;
         }
         cls = best?.cls || null;
       }
@@ -447,12 +486,20 @@ export function sigmetLines(tt, st) {
 /** Le mot de l'aléa (une classe fermée du lecteur) : [fr, en, de, es]. */
 export const hazardWord = cls => TX.hz[cls] || TX.hz.other;
 
-/** Les niveaux : ceux du message, sinon bâtis de la base et du sommet (en pieds : le flux ne dit pas niveau de vol ou altitude) ; '' sans niveau. */
-export function levelsOf(s) {
+/** Les niveaux : ceux du message, sinon bâtis de la base et du sommet (en pieds : le flux ne dit pas niveau de vol ou altitude) ; '' sans niveau.
+ *  Une seule borne : « jusqu'à 35 000 ft », « à partir de 30 000 ft » (TX.lvUpTo, TX.lvFrom ; jamais un tiret seul). La carte, le brief du vol
+ *  (headOf) et la bulle des coupes de la Carte (sigmet_coupe.js) le lisent : une écriture partout. */
+export function levelsOf(s, tt) {
   if (s.levelText) return s.levelText;
-  const f = v => Math.round(v).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' ft';
-  if (s.baseFt == null && s.topFt == null) return '';
-  return `${s.baseFt == null ? '' : s.baseFt === 0 ? 'SFC' : f(s.baseFt)}–${s.topFt == null ? '' : f(s.topFt)}`;
+  const f = v => Math.round(v).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' ft',
+    b = s.baseFt == null ? '' : s.baseFt === 0 ? 'SFC' : f(s.baseFt),
+    t = s.topFt == null ? '' : f(s.topFt);
+  if (!b && !t) return '';
+  return b && t ? `${b}–${t}` : t ? tt(TX.lvUpTo, {
+    t
+  }) : tt(TX.lvFrom, {
+    b
+  });
 }
 
 /** Le libellé de l'aléa d'un SIGMET (une phrase de la table TX.ph pour le couple classe / qualificatif ; sinon le mot de l'aléa et le code du
@@ -498,14 +545,14 @@ export function validOf(tt, s, whenS = null) {
 /** La phrase de verdict d'un SIGMET « sur la route » (it : un élément de classify) : « Sur votre route, à votre niveau et à votre heure. » ;
  *  sans « à votre niveau » quand rien ne permet de l'affirmer — le SIGMET ne donne pas ses niveaux, ou le vol n'a pas d'altitude à cet endroit
  *  (ergonome, 28 déc. 2026). Le classement prudent « sur la route » ne change pas. */
-export const onSayOf = (tt, it) => tt(levelsOf(it.s) && it.altFt != null ? TX.on : TX.onNoLevels);
+export const onSayOf = (tt, it) => tt(levelsOf(it.s, tt) && it.altFt != null ? TX.on : TX.onNoLevels);
 
 /** La ligne d'un SIGMET du vol (it : un élément de classify) : aléa (phrase), niveaux, « de a à b après le départ, vers hh:mmZ ».
  *  La carte et le brief du vol disent la même. h : { tt, distTxt }. */
 export function headOf(h, it) {
   const s = it.s,
     tt = h.tt,
-    lv = levelsOf(s);
+    lv = levelsOf(s, tt);
   return [phraseOf(tt, s), lv || tt(TX.noLevels), it.fromNm != null ? tt(TX.span, {
     a: h.distTxt(it.fromNm),
     b: h.distTxt(it.toNm),
@@ -526,9 +573,13 @@ function itemHtml(h, it, mode) {
     }) : '',
     chg = s.change === 'INTSF' ? tt(TX.intsf) : s.change === 'WKN' ? tt(TX.wkn) : s.change === 'NC' ? tt(TX.nc) : '',
     sub = [s.firName || s.icaoId, validOf(tt, s, it.whenS), move, chg].filter(Boolean).join(' · '),
-    // « on » : le style d'avertissement et sa phrase (jamais la couleur seule) ; « near » : discret, avec sa raison
+    // « on » : le style d'avertissement et sa phrase (jamais la couleur seule) ; « near » : discret, avec sa raison ; « off » : discret, ce
+    // qui manque quand la route le traverse (le niveau puis l'heure, les mêmes phrases que « near »), sinon « Hors de votre route. »
+    offWhy = mode === 'off' ? (it.fromNm != null && it.why?.length ? it.why : null) : null,
     why = mode === 'near' ? `<p class="f-muted" data-sigreason="${esc(it.reason)}">${esc(tt(TX[it.reason]))}</p>` : mode === 'on' ?
-    `<p class="f-warn">${esc(onSayOf(tt, it))}</p>` : '';
+    `<p class="f-warn">${esc(onSayOf(tt, it))}</p>` : offWhy ?
+    `<p class="f-muted" data-sigoffwhy="${esc(offWhy.join(' '))}">${esc(offWhy.map(k => tt(TX[k])).join(' '))}</p>` : mode === 'off' ?
+    `<p class="f-muted" data-sigoffnever>${esc(tt(TX.offNever))}</p>` : '';
   return `<div class="fu-wx" data-sigitem data-cls="${mode}"><div class="f-row"><b>${esc(head)}</b></div>
     <p class="f-muted">${esc(sub)}</p>${why}
     ${h.fold({ title: tt(TX.raw), body: `<pre>${esc(s.raw || '')}</pre>` })}</div>`;
@@ -545,6 +596,9 @@ export function firsOf(tt, list) {
     k: names.length - 3
   }) : l;
 }
+
+/** SOG-1003 lot 3 : le contenu du pli « {o} que votre vol ne rencontre pas » (res : classify), écrit au dessin ou à l'ouverture du pli. */
+export const offHtml = (h, res) => (res?.off || []).map(x => itemHtml(h, x, 'off')).join('');
 
 /** La carte « SIGMET » (voir l'en-tête). */
 export function cardHtml(h, st) {
@@ -614,6 +668,22 @@ export function cardHtml(h, st) {
       s,
       fromNm: null
     }, 'undrawn')).join('')
+  });
+  // SOG-1003 lot 3 : les SIGMET avec une zone comptés dans la tête et qui ne concernent pas le vol ont leur ligne, repliée, en dernier.
+  // h.lazy (Carburant) : le contenu du pli n'est écrit qu'ouvert (h.isOpen, ou offHtml à l'ouverture : sigmet_ctl.js) ; des centaines de
+  // SIGMET du monde ne se redessinent pas à chaque changement de route, de niveau ou d'heure (la remarque de Sécurisation, 1er janv. 2027)
+  const off = res.off || [],
+    offOpen = !!h.isOpen?.('sigoff');
+  if (off.length) html += h.fold({
+    attrs: {
+      'data-sigoff': true
+    },
+    key: 'sigoff',
+    open: offOpen,
+    title: tt(TX.off, {
+      o: off.length
+    }),
+    body: offOpen || !h.lazy ? offHtml(h, res) : ''
   });
   return html;
 }

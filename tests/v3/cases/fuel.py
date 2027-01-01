@@ -21441,6 +21441,98 @@ def k3713(c):
          what='no total')
 
 
+@case('K3710', 'SOG-1003 lot 3, the SIGMET with an area that the flight does not meet have their line: counted in the head line (« {n} SIGMET avec une zone : … »), '
+      'they are folded at the end of the card under « {o} que votre vol ne rencontre pas »; those the route crosses far from its level or its hour first, with their '
+      'passage and what misses, in the words of a near SIGMET (the level, then the hour, both when both miss), then those never crossed, « Hors de votre route. »; those '
+      'on the route and near it stay out of the fold; the green OK is unchanged; no such SIGMET, no fold; the levels of a SIGMET with one bound read « jusqu\'à … » or '
+      '« à partir de … », never a lone dash', 'K', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='The ergonomist, 31 Dec 2026 (SOG-1003, SOG-1011): « SIGMET hors route : compté (« 2 … : 1 sur la route ») mais sans ligne ; une ligne repliée « 1 hors de votre '
+           'route » »; her words of 1 Jan 2027 for the title, the reasons and the one-bound levels. Invented SIGMET and FIRs')
+def k3710(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const R = await import('/modules/fuel/sigmet_route.js?v=0'), PL = await import('/frame/lib/plural.js');
+      const t = 1800000000, pts = [{ lat: 45, lon: 0, altFt: 5000, when: t }, { lat: 45, lon: 2, altFt: 5000, when: t + 1800 }, { lat: 45, lon: 4, altFt: 5000, when: t + 3600 }],
+        box = (la, lo) => [[{ lat: la - 0.3, lon: lo - 0.3 }, { lat: la - 0.3, lon: lo + 0.3 }, { lat: la + 0.3, lon: lo + 0.3 }, { lat: la + 0.3, lon: lo - 0.3 }]],
+        sg = (id, o = {}) => ({ id, firId: 'ZXXA', firName: 'ZXXA FIR', fromS: t - 600, toS: t + 7200, baseFt: null, topFt: null, hazard: 'TURB', qualifier: 'SEV', raw: id, areas: [], ...o }),
+        far = [sg('f2', { firName: 'ZXXC FIR', areas: box(52, 12) }), sg('f1', { firName: 'ZXXB FIR', areas: box(50, 10) })],
+        high = sg('hi', { areas: box(45, 3), baseFt: 30000, topFt: 40000 }), late = sg('la', { areas: box(45, 1), fromS: t + 30000, toS: t + 40000 }),
+        both = sg('bo', { areas: box(45, 3.6), baseFt: 30000, topFt: 40000, fromS: t + 30000, toS: t + 40000 }),
+        on = sg('on', { areas: box(45, 2) }), near = sg('ne', { areas: box(45, 2.5), baseFt: 7000 }),
+        ttOf = L => (row, v = {}) => PL.agree(String(row[L]), v, ['fr', 'en', 'de', 'es'][L]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m),
+        tt = ttOf(0),
+        h = { tt, esc: x => String(x), distTxt: n => Math.round(n) + ' NM', ageHtml: () => '',
+          fold: o => `<details data-fold${o.attrs?.['data-sigoff'] ? ' data-sigoff' : ''}><summary>${o.title}</summary>${o.body}</details>` },
+        T = e => e ? e.textContent.replace(/[\\n\\t ]+/g, ' ').trim() : null,
+        card = (list, hh = h) => { const d = document.createElement('div');
+          d.innerHTML = R.cardHtml(hh, { state: 'ok', res: R.classify(list, pts), n: list.length, at: t * 1000, nowMs: t * 1000 + 60000, missing: [] });
+          const f = d.querySelector('details[data-sigoff]');
+          return { head: T(d.querySelector('[data-sighead]')), ok: !!d.querySelector('[data-sighead] .f-badge'), fold: T(f?.querySelector('summary')),
+            last: !!f && f === d.lastElementChild,
+            inFold: f ? [...f.querySelectorAll('[data-sigitem]')].map(i => [i.dataset.cls, T(i.querySelector('b')),
+              i.querySelector('[data-sigoffwhy]')?.dataset.sigoffwhy ?? null, T(i.querySelector('[data-sigoffwhy]')), T(i.querySelector('[data-sigoffnever]'))]) : [],
+            outFold: [...d.querySelectorAll('[data-sigitem]')].filter(i => !f?.contains(i)).map(i => i.dataset.cls) }; };
+      const lv = [{ baseFt: null, topFt: 35000 }, { baseFt: 30000, topFt: null }, { baseFt: 0, topFt: 12000 }, { baseFt: 30000, topFt: 40000 }, {}];
+      return { far: card(far), mixed: card([...far, late, on, high, near, both]), none: card([on]),
+        en: card(far, { ...h, tt: ttOf(1) }).fold,
+        levels: [0, 1, 2, 3].map(L => lv.map(s => R.levelsOf(s, ttOf(L)))) };
+    }""")
+    n = '\u202f'
+    never = 'Hors de votre route.'
+    c.eq([got['far']['head'], got['far']['ok'], got['far']['fold'], got['far']['last']],
+         ['OK 2 SIGMET avec une zone' + n + ': aucun ne touche la route à l’heure de passage.', True, '2 que votre vol ne rencontre pas', True],
+         'two far away: counted in the head, the green OK kept, and their line folded at the end of the card under her title (red before: counted, no line)', what='far')
+    c.eq([[x[0], x[2], x[4]] for x in got['far']['inFold']], [['off', None, never], ['off', None, never]],
+         'never crossed: « Hors de votre route. », no reason', what='far items')
+    c.eq([len(x[1].split(' · ')) for x in got['far']['inFold']], [2, 2], 'the line of each, as the others say it (hazard, levels), without a passage', what='far lines')
+    c.eq(got['en'], '2 clear of your flight', 'the title in English', what='english')
+    c.eq([got['mixed']['head'], got['mixed']['fold'], got['mixed']['outFold']],
+         ['7 SIGMET avec une zone' + n + ': 2 sur la route.', '5 que votre vol ne rencontre pas', ['on', 'near']],
+         'on the route and near it stay out of the fold; the five others in it', what='mixed')
+    c.eq([[x[1].split(' · ')[-1].startswith('de '), x[2], x[3], x[4]] for x in got['mixed']['inFold']],
+         [[True, 'after', 'Valable après votre passage.', None], [True, 'above', 'Au-dessus de votre niveau.', None],
+          [True, 'above after', 'Au-dessus de votre niveau. Valable après votre passage.', None], [False, None, None, never], [False, None, None, never]],
+         'crossed ones first, with their passage and what misses in the words of a near SIGMET (the level then the hour, both when both miss); then those never '
+         'crossed (red before: « Traversé loin de votre niveau ou de votre heure de passage. » for both, whatever misses)', what='order')
+    c.eq([x[1].split(' · ')[-1].split(' ')[1] for x in got['mixed']['inFold'][:3]], ['30', '115', '140'],
+         'crossed ones by their entry distance: the late one at 1° east, the high one at 3° east, the high and late one at 3.6° east (140 NM)', what='by entry')
+    c.eq([got['none']['fold'], got['none']['outFold']], [None, ['on']], 'nothing off the route: no fold', what='none')
+    c.eq(got['levels'], [['jusqu\u2019à 35 000 ft', 'à partir de 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', ''],
+                         ['up to 35 000 ft', 'from 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', ''],
+                         ['bis 35 000 ft', 'ab 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', ''],
+                         ['hasta 35 000 ft', 'desde 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', '']],
+         'one bound: « jusqu\'à … », « à partir de … » in the four languages (red before: « –35 000 ft », « 30 000 ft– »); two bounds and none unchanged', what='levels')
+
+
+@case('K3715', 'SOG-1003 lot 3: the fold « {o} que votre vol ne rencontre pas » of the SIGMET card is drawn EMPTY while closed — hundreds of SIGMET of the world are not '
+      'redrawn at each change of the route, the level or the hour —; opened, its lines are written once (the crossed one with what misses), and the card drawn again keeps it '
+      'open with them', 'K', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='Sécurisation\'s remark on d9c976a530, 1 Jan 2027 (relayed): 400 SIGMET off the route made 316 KB of folded HTML, redone at every change. Invented SIGMET, stubbed read of F464')
+def k3715(c):
+    _sig_stub(c, 'ok')
+    c.page.add_init_script("""(() => { const o0 = window.__sigmetStub; window.__sigmetStub = async o => { const r = await o0(o);
+      if (r.items?.length) { const S = await import('/frame/lib/sigmet.js'), now = Math.floor(Date.now() / 1000);
+        const ring = (la, lo) => [{ lat: la, lon: lo }, { lat: la, lon: lo + 4 }, { lat: la + 3, lon: lo + 4 }, { lat: la + 3, lon: lo }];
+        r.items.push(...S.readIsigmets([{ icaoId: 'ZZZG', firId: 'ZZZG', firName: 'ZZZG ESSAI', seriesId: '2', hazard: 'ICE', qualifier: 'SEV', validTimeFrom: now - 3600,
+          validTimeTo: now + 86400, base: 45000, top: 50000, coords: ring(44, 0), rawSigmet: 'WSZZ32 ZZZG ESSAI' },
+          { icaoId: 'ZZZH', firId: 'ZZZH', firName: 'ZZZH ESSAI', seriesId: '3', hazard: 'TS', qualifier: 'EMBD', validTimeFrom: now - 3600,
+          validTimeTo: now + 86400, base: null, top: 35000, coords: ring(62, 20), rawSigmet: 'WSZZ33 ZZZH ESSAI' }])); }
+      return r; }; })()""")
+    _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"!!document.querySelector('{FUEL} [data-sigmet] details[data-sigoff]')", timeout=25000, what='the fold of the SIGMET off the route')
+    q = f"""(() => {{ const d = document.querySelector('{FUEL} [data-sigmet] details[data-sigoff]');
+      return [d.open, d.querySelector('summary').textContent.trim(), d.querySelectorAll('[data-sigitem]').length, d.querySelectorAll('[data-sigoffwhy]').length] }})()"""
+    c.eq(c.js(q), [False, '2 que votre vol ne rencontre pas', 0, 0], 'closed: the title counts them, no line is written (red before: the two lines in the closed fold)', what='closed')
+    c.tap(f'{FUEL} [data-sigmet] details[data-sigoff] > summary')
+    c.until(f"document.querySelectorAll('{FUEL} [data-sigmet] details[data-sigoff] [data-sigitem]').length === 2", timeout=5000, what='the lines written at the opening')
+    c.page.wait_for_timeout(800)   # the opening is kept (the fold's key) and may redraw the card: still open, the lines once
+    c.eq(c.js(q), [True, '2 que votre vol ne rencontre pas', 2, 1], 'opened: the two lines, once, the crossed one with what misses', what='opened')
+    c.tap(f'{FUEL} [data-do="wx"]')   # the card drawn again (the same read): the fold stays open with its lines
+    c.page.wait_for_timeout(800)
+    c.eq(c.js(q), [True, '2 que votre vol ne rencontre pas', 2, 1], 'drawn again: kept open, its lines drawn with it', what='redrawn')
+
+
 @case('F468', 'SIGMET without a drawn area are sorted by the FIRs the route crosses when the caller gives them; an unknown or EMPTY list sorts nothing, so no '
       'SIGMET disappears silently', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
       rule='modules/fuel SPEC 11 bis: classify(..., { firs }) keeps of the SIGMET without a drawn area those whose FIR is one of the route\'s (aerodb.firsAlong), whatever the '
