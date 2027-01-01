@@ -2730,7 +2730,7 @@ def k2850(c):
     c.eq(line(), 'Types : XTB2 ×3', 'one type: nothing is left out, nothing is added', what='types line, one type')
 
 
-@case('K3718', 'Mes vols: the search acts when the field is left or on Enter, never on a key — typing « F-XQ34 » changes neither the list nor the tiles '
+@case('K3729', 'Mes vols: the search acts when the field is left or on Enter, never on a key — typing « F-XQ34 » changes neither the list nor the tiles '
       'and the field keeps its focus; Enter limits them; emptied and left, all the flights come back', 'K',
       tags=('flightlog',), designs=('standard',), screens=True,
       rule='the user, 24 Dec 2026: « Jamais rien « pendant la frappe » !!! En sortant du champ. » (a list and tiles recomputed and the view written at '
