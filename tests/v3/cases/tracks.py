@@ -653,3 +653,38 @@ def k3528(c):
     _tr_said(c, f"{_ft_words(c, 'keptFleet')} {_ft_words(c, 'framed1')}", 'the whole time: the flight is there', fl=_FT)
     c.eq(c.count(f'{_FT} .trk-legend span'), 4, 'the legend comes back with the lines', what='legend back')
     c.check_errors()
+
+
+# SOG-1021: the paper of a profile is the one of the design and of the tone: the pixel of its corner against --sog-chart-bg (the same reading as N431)
+_TR_TONE = """(sel) => { const k = document.querySelector(sel); if (!k || !k.width) return 'none';
+  const p = k.getContext('2d').getImageData(1, 1, 1, 1).data, x = document.createElement('canvas').getContext('2d');
+  x.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--sog-chart-bg').trim(); x.fillRect(0, 0, 1, 1);
+  const q = x.getImageData(0, 0, 1, 1).data;
+  return p[3] === 255 && [0, 1, 2].every(i => Math.abs(p[i] - q[i]) < 3) ? 'tone' : `${[...p]} for ${[...q]}` }"""
+
+
+@case('K3529', 'Mes vols: the altitude profile of a chosen track takes the colours of the design and of the tone — opened in a dark tone, and when the design or the tone changes while it is on '
+      'the screen', 'K', tags=('flightlog',), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-1021: the profile stayed white on a dark screen; modules/maps/lib/profile_embed.js `profilePen`, `followTheme`; the workshop of the missions: N431')
+def k3529(c):
+    c.page.clock.install(time=_FS_TODAY)
+    no_examples(c)
+    sel = f'{_TR_FL} canvas.trk-coupe'
+    put = lambda d, t: c.js("([d, t]) => { document.documentElement.dataset.design = d; document.documentElement.dataset.tone = t }", [d, t])
+    is_tone = lambda w: c.until(f"({_TR_TONE})('{sel}') === 'tone'", timeout=20000, what=w)
+    _db_launcher(c, list(_TR_FILES), _TR_FILES)
+    _tr_open(c)
+    put('standard', 'night')
+    _tr_unfold(c)
+    c.until(f"!!document.querySelector('{_TR_FL} .trk-fold > summary')", timeout=20000, what='the list of the tracks')
+    c.js(f"() => {{ document.querySelector('{_TR_FL} .trk-fold > summary').click() }}")
+    c.page.click(f'{_TR_FL} .trk-list li:first-child button')
+    is_tone('opened by night: the paper of the night')
+    c.js(f"document.querySelector('{sel}').scrollIntoView({{block: 'center'}})")
+    c.shot(f'K3529_nuit_{c.width}.png')
+    for d, t in (('standard', 'day'), ('aqua', 'night'), ('tactique', 'day'), ('standard', 'day')):
+        put(d, t)
+        is_tone(f'{d}, {t}: the profile follows without a touch')
+        if (d, t) != ('standard', 'day'):
+            c.shot(f'K3529_{d}_{t}_{c.width}.png')
+    c.check_errors()

@@ -40,7 +40,9 @@ import {
   drawPlain
 } from '../maps/lib/map_base.js';
 import {
-  loadProfile
+  loadProfile,
+  profilePen,
+  followTheme
 } from '../maps/lib/profile_embed.js';
 import {
   verticalAt
@@ -998,13 +1000,14 @@ export async function drawTrackProfile(canvas, tr, live = () => true) {
   if (!W || !H) return;
   canvas.width = Math.round(W * dpr);
   canvas.height = Math.round(H * dpr);
-  const g = canvas.getContext('2d');
+  const g = profilePen(canvas);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   L.MapsProfile.draw(g, data, {
     W,
     H,
     scale: .8
   });
+  followTheme(canvas, () => drawTrackProfile(canvas, tr, live)); // SOG-1021 : les couleurs du design et du ton, suivies à l'écran
 }
 
 export const TRK_STYLE = `.trk-col{min-width:0}
@@ -1028,6 +1031,6 @@ export const TRK_STYLE = `.trk-col{min-width:0}
 .trk-list button span:first-child{font-weight:700}
 .trk-list button[aria-pressed=true]{background:color-mix(in srgb, var(--sog-accent) 12%, var(--sog-surface))}
 .trk-head{font-size:var(--sog-size-s);font-weight:600;margin:8px 0 4px}
-.trk-coupe{display:block;width:100%;height:140px;background:#fff}
+.trk-coupe{display:block;width:100%;height:140px}
 .trk-col .fs-mark .fs-ad{background:var(--sog-surface);padding:0 3px}
 @media (min-width:980px){.trk-coupe{height:200px}}`;

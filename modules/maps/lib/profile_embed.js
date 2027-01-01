@@ -31,6 +31,27 @@ export function loadProfile() {
     }
   })();
 }
+/** Le pinceau d'un profil (SOG-1021) : le contexte 2D du canvas, dont les couleurs de papier prennent celles du design et du ton, comme la Carte
+ *  (MapsRender.themed). Les bibliothèques sont chargées (loadProfile) ; une transformation se pose sur lui comme sur un contexte brut. */
+export const profilePen = canvas => window.MapsRender.themed(canvas.getContext('2d'), window.MapsRender.tokens());
+/** Un profil à l'écran suit le design et le ton (SOG-1021) : `again` est rappelé quand l'un des deux change (l'événement « frame-theme » du cadre,
+ *  frame/lib/theme.js) tant que `canvas` est dans la page ; un canvas retiré est oublié. Un rappel par canvas : le dernier donné. */
+const followed = new Map();
+export function followTheme(canvas, again) {
+  window.addEventListener('frame-theme', repaint); // le même écouteur : la page n'en garde qu'un
+  forget();
+  followed.set(canvas, again);
+}
+
+function forget() {
+  for (const cv of followed.keys())
+    if (!cv.isConnected) followed.delete(cv);
+}
+
+function repaint() {
+  forget();
+  for (const again of [...followed.values()]) again();
+}
 /** Un échantillonneur de relief par chargeur : les tuiles lues sont gardées d'un dessin à l'autre (déplacer un lieu ne relit pas les mêmes tuiles). */
 const samplers = new WeakMap();
 const NM = 1852;
@@ -266,7 +287,7 @@ export async function drawProfile(canvas, points, {
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
   }
-  const ctx = canvas.getContext('2d');
+  const ctx = profilePen(canvas);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const geo = L.MapsProfile.draw(ctx, data, {
     W,

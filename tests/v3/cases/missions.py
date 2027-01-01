@@ -23919,3 +23919,49 @@ def n430(c):
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
+
+
+# SOG-1021: the paper of a profile is the one of the design and of the tone: the pixel of its corner against --sog-chart-bg
+_PROF_TONE = """(sel) => { const k = document.querySelector(sel); if (!k || !k.width) return 'none';
+  const p = k.getContext('2d').getImageData(1, 1, 1, 1).data, x = document.createElement('canvas').getContext('2d');
+  x.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--sog-chart-bg').trim(); x.fillRect(0, 0, 1, 1);
+  const q = x.getImageData(0, 0, 1, 1).data;
+  return p[3] === 255 && [0, 1, 2].every(i => Math.abs(p[i] - q[i]) < 3) ? 'tone' : `${[...p]} for ${[...q]}` }"""
+_TONES = (('standard', 'day'), ('standard', 'night'), ('aqua', 'night'), ('tactique', 'day'), ('standard', 'day'))
+
+
+@case('N431', 'Missions › the workshop: the altitude profile takes the colours of the design and of the tone — opened in a dark tone, and when the design or the tone changes while it is on the '
+      'screen (Aqua by night, « Tactique » by day); the folded one is right when it is unfolded', 'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-1021 (seen by the ergonomist): the profile stayed white on a dark screen; modules/maps/lib/profile_embed.js `profilePen`, `followTheme`; the same rule for Mes vols: K3529')
+def n431(c):
+    put = lambda d, t: c.js("([d, t]) => { document.documentElement.dataset.design = d; document.documentElement.dataset.tone = t }", [d, t])  # noqa: E731
+    is_tone = lambda w: c.until(f"({_PROF_TONE})('{_PROF_CV}') === 'tone'", timeout=10000, what=w)  # noqa: E731
+    c.context.route(re.compile(r'^https://s3\.amazonaws\.com/elevation-tiles-prod/'), lambda route: route.abort('blockedbyclient'))
+    wide = c.width >= 980
+    reg_open(c, _TRIAL_TEXTS)
+    # 1. opened in a dark tone
+    put('standard', 'night')
+    c.tap(f'{R} [data-rowid="X-001A"]')
+    c.tap(f'{R} [data-regsheet] [data-do="edmodify"]')
+    ed_reveal(c)
+    c.until(f"!!document.querySelector('{_PROF_CV}')", timeout=15000, what='the section « Profil » of the workshop')
+    if not wide:
+        _tab(c, 'map')
+        c.tap(f'{_PROF} [data-do="edprof"]')
+    is_tone('opened by night: the paper of the night')
+    c.js(f"document.querySelector('{_PROF}').scrollIntoView({{block: 'center'}})")
+    c.shot(f'N431_nuit_{c.width}.png')
+    # 2. the design or the tone changes, the profile on the screen
+    for d, t in _TONES:
+        put(d, t)
+        is_tone(f'{d}, {t}: the profile follows without a touch')
+        if (d, t) != ('standard', 'day'):
+            c.shot(f'N431_{d}_{t}_{c.width}.png')
+    # 3. folded while the tone changes: right once unfolded
+    if not wide:
+        c.tap(f'{_PROF} [data-do="edprof"]')
+        put('standard', 'night')
+        c.wait(300)
+        c.tap(f'{_PROF} [data-do="edprof"]')
+        is_tone('unfolded after the change: the paper of the night')
+    c.check_errors()

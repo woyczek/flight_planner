@@ -536,7 +536,7 @@ const AT_STYLE = `[data-module="missions"] .ms-at{display:flex;flex-direction:co
 [data-module="missions"] .ms-atprofbtn{min-height:var(--sog-touch, 44px)}
 [data-module="missions"] .ms-atprofbody{display:none;margin-top:8px}
 [data-module="missions"] .ms-atprof[data-open="1"] .ms-atprofbody{display:block}
-[data-module="missions"] .ms-atprofcv{display:block;width:100%;height:160px;box-sizing:border-box;border:1px solid var(--sog-line,#ddd);background:#fff}
+[data-module="missions"] .ms-atprofcv{display:block;width:100%;height:160px;box-sizing:border-box;border:1px solid var(--sog-border)}
 [data-module="missions"] .ms-atprofcv[data-empty="1"]{visibility:hidden}
   [data-module="missions"] .ms-atprofsay{margin:4px 0 0;min-height:1.5em} /* la ligne a sa place avant sa phrase : rien ne bouge quand le relief arrive */
 [data-module="missions"] .ms-atmap[data-open="1"] .ms-atmapbody{display:block}
@@ -2147,17 +2147,24 @@ function edProfile(s, doc = null) {
       null)); // et la ligne de la marge sur le relief (écrite par le bloc du profil) s'efface
     return paint(s.tt(EDTX.atProfEmpty), true);
   }
-  import('../maps/lib/profile_embed.js').then(m => m.drawProfile(cv, pts, {
-    load: edTileLoad(s),
-    levelFt,
-    t: (row, v) => s.tt(row,
-      v
-    ), // la ligne de la marge de la croisière sur le relief est écrite sous la coupe par le bloc du profil (SOG-0502), dans notre langue
-    fmt: {
-      nm: n => dec(s, n),
-      ft: n => n.toLocaleString(s.ctx.lang?.() || 'fr')
-    }
-  })).then(r => {
+  import('../maps/lib/profile_embed.js').then(m => {
+    // SOG-1021 : le design ou le ton change, le profil est redessiné ; replié, il le sera au prochain dépli (sa clé est vidée)
+    m.followTheme(cv, () => {
+      cv.__profKey = '';
+      if (state() === s && s.ed === e) edProfile(s);
+    });
+    return m.drawProfile(cv, pts, {
+      load: edTileLoad(s),
+      levelFt,
+      t: (row, v) => s.tt(row,
+        v
+      ), // la ligne de la marge de la croisière sur le relief est écrite sous la coupe par le bloc du profil (SOG-0502), dans notre langue
+      fmt: {
+        nm: n => dec(s, n),
+        ft: n => n.toLocaleString(s.ctx.lang?.() || 'fr')
+      }
+    });
+  }).then(r => {
     if (state() !== s || s.ed !== e || cv.__profKey !== key || r?.stale) return;
     if (!r) {
       cv.__profKey = ''; // les bibliothèques du profil ne sont pas venues : le prochain redessin réessaie

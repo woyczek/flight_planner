@@ -558,3 +558,6 @@
   - An aircraft already planned (`aircraftTakenOn`) now counts the same mission, whatever the hour, and the ferry flight on both sides; said, never blocked (the ergonomist).
 - **1 Jan 2027 — an empty list and an empty registry say the gesture, not the file** (SOG-1013, the words of the ergonomist, N430): « missions/mission_registry.yaml » told a pilot
   nothing. Checked before writing « pour y reprendre celles qui existent déjà »: with no registry and a mission file present, « Mettre à jour le registre » lists it, then writes it.
+- **1 Jan 2027 — the altitude profile of the workshop follows the design and the tone** (SOG-1021, seen by the ergonomist, N431): the shared profile drew on the raw canvas, where the
+  Carte goes through `MapsRender.themed`. Corrected once, in `modules/maps/lib/profile_embed.js` (`profilePen`, `followTheme`), with the agreement of Features, for the workshop, Mes vols and
+  Flotte alike (K3529). Its frame used `--sog-line`, a token no design defines: it is `--sog-border`.
