@@ -17135,6 +17135,9 @@ def k3730(c):
     c.eq([len(_notes_with(c, TAKEN)), len(_notes_with(c, 'abc1234'))], [1, 0], 'ONE notification says what was read, what could not be, and where the list stays; the commit of the launcher is never said', what='notified')
     c.ok(not re.search(r'\b0 (plans? d’eau|water areas?|Gewässer|superficies? de agua)', ' '.join(c.note_log())), ' | '.join(c.note_log()), 'a plan that counted nothing (counted: false) never says « 0 zones »')
     c.eq(c.js("window.__stub.calls.scoopFresh.slice(-1)[0]"), True, 'after the take the list is read FRESH: the launcher wrote the file outside the data layer', what='fresh')
+    c.js("(() => { const r = document.querySelector('[data-set=scoop]'); r.style.scrollMarginTop = '80px'; r.scrollIntoView({ block: 'start' }) })()")
+    c.wait(200)
+    c.shot(f'K3730_prise_{c.width}_{lang}.png')
     # ---- a refusal of the plan: no-annex, said in words, nothing taken
     NOANNEX = {'fr': 'Ce fichier n’est pas l’ordre d’opérations : l’annexe des zones d’écopage n’y est pas.', 'en': 'This file is not the operations order: the scooping areas annex is not in it.',
                'de': 'Diese Datei ist nicht die Einsatzanordnung: der Anhang mit den Wasserentnahmestellen fehlt.', 'es': 'Este archivo no es la orden de operaciones: falta el anexo de las zonas de toma de agua.'}[lang]
@@ -17155,7 +17158,9 @@ def k3730(c):
         with c.page.expect_file_chooser() as fc:
             c.js("document.querySelector('[data-set=scoop] [data-verb=scoop-choose]').click()")
         fc.value.set_files({'name': name, 'mimeType': mime, 'buffer': data})
-        c.wait(900)
+        c.wait(300)
+        c.until("!document.querySelector('[data-scoop-running]') && document.querySelector('[data-set=scoop]').dataset.phase === ''", timeout=12000, what='the end of the gesture')
+        c.wait(200)
     n0 = len(posts())
     choose('mon ordre (1).pdf', b'%PDF-1.4\n% fabricated bytes only\n')
     c.eq([sent[0]['method'], sent[0]['headers'].get('content-type'), sent[0]['headers'].get('x-sog-name')], ['POST', 'application/octet-stream', 'ONO.pdf'],
