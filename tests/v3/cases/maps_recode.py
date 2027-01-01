@@ -29362,3 +29362,167 @@ def k3727(c):
     c.eq(got['mName'], got['dName'], 'the name of the family on the Map is the one of Données, in the four languages', what='« Zones d’écopage »')
     c.eq(got['mRemind'], got['dRemind'], 'the sentence of the card on the Map is the one of Données, in the four languages', what='the operations order')
     c.eq(len(got['mName']), 4, 'four languages', what='languages')
+
+
+
+@case('K3728', 'Profile of a flight whose SID caps the climb and whose STAR caps the descent: the TOC and TOD diamonds stand ON the line — where '
+      'the path reaches the cruise and where it leaves it — not at the distances of the quote', 'D', tags=('maps', 'profile'), screens=False,
+      designs=('standard',), night=False,
+      rule='The relay, 1 Jan 2027, on the capture of K3721: « le losange TOC est à 62 NM, alors que le trait n’atteint le FL270 que vers 77 NM ; le '
+      'losange TOD est à 315 NM, alors que le trait descend dès 270 environ »; verticalPlan bends the path under the constraints, its marks stayed '
+      'those of the unconstrained base; red before: TOC 62 NM, TOD 315 NM, beside the line')
+def k3728(c):
+    _open_proc(c, _proc_flight())
+    c.until("() => !!(window.__mp.S.prof && window.__mp.S.prof.plan && window.__mp.S.prof.plan.toc && window.__mp.S.prof.plan.tod)", timeout=10000,
+            what='the profile is built with its TOC and TOD')
+    r = c.js("""() => { const P = window.__mp.S.prof, pl = P.plan, s = P.samples.map(q => q.s), a = pl.alt,
+        at = x => { let i = s.findIndex(v => v >= x); if (i <= 0) return a[Math.max(0, i)]; return a[i - 1] + (a[i] - a[i - 1]) * (x - s[i - 1]) / (s[i] - s[i - 1]) },
+        nm = x => Math.round(x / 185.2) / 10, top = pl.toc.alt, ask = 3 * 1852;
+      return { toc: nm(pl.toc.s), tod: nm(pl.tod.s), lvl: top, tocOn: Math.round(at(pl.toc.s)), todOn: Math.round(at(pl.tod.s)),
+        beforeToc: Math.round(at(pl.toc.s - ask)), afterTod: Math.round(at(pl.tod.s + ask)) } }""")
+    c.ok(abs(r['tocOn'] - r['lvl']) <= 100 and abs(r['todOn'] - r['lvl']) <= 100, r, 'the TOC and the TOD diamonds stand on the line, at the cruise level', what='on the line')
+    c.ok(r['beforeToc'] < r['lvl'] - 300 and r['afterTod'] < r['lvl'] - 300, r,
+         'the TOC is where the line reaches the cruise (below it 3 NM before), the TOD where it leaves it (below it 3 NM after)', what='reach and leave')
+
+
+# SOG-1033: verticalPlan, the ONE computation of the TOC and the TOD (the devis, the Map, the profile, Atmosphère) — its readers run by Node on an invented
+# flight along the equator (1° = 60 NM): a SID ceiling at 24 NM, a STAR ceiling at 322 NM, FL270, the quote's climb 62 NM and descent 78 NM
+_SOG1033_JS = r"""
+const R = process.argv[1];
+const { verticalPlan } = await import(R + 'frame/lib/vertical_path.js');
+const { navRows } = await import(R + 'modules/fuel/nav_plan.js');
+const { trajectory } = await import(R + 'modules/atmosphere/atmo.js');
+const { routeOf } = await import(R + 'modules/fuel/brief.js');
+// the brief's helpers, reduced to what its line TOC / TOD writes: the distances, as numbers
+const H = new Proxy({ tt: (x, o) => o || x, distTxt: n => n }, { get: (o, k) => o[k] || (() => '') });
+const run = (pts, q) => {
+  const D = pts.at(-1).nm, v = verticalPlan(pts, q, { distanceNm: D }), top = q.levelFt,
+    on = v.path.filter(p => p.ft >= top - 1), mk = k => v.marks.find(m => m.kind === k),
+    cum = pts.map(p => p.nm), toc = mk('toc'), tod = mk('tod'),
+    P = { cum, D, segs: [{ phase: 'climb', d0: 0, d1: toc.nm, t0: 0, t1: 15, f0: 0, f1: 300 }, { phase: 'cruise', d0: toc.nm, d1: tod.nm, t0: 15, t1: 60, f0: 300, f1: 1500 },
+      { phase: 'descent', d0: tod.nm, d1: D, t0: 60, t1: 80, f0: 1500, f1: 1700 }] },
+    nav = navRows({ points: pts, P, marks: v.marks, path: v.path, q, planTasKt: 400, legWinds: [], wind: null, triangle: () => ({ gsKt: 400, wcaDeg: 0 }),
+      course: () => ({ magVar: 0 }) }),
+    tr = trajectory(pts.map(p => ({ id: p.id, lat: p.lat, lon: p.lon })), { levelFt: top, profile: { marks: v.marks }, path: v.path }),
+    row = k => (nav?.rows || []).find(r => r.kind === k)?.nm ?? null,
+    tt = (routeOf({ flight: { profile: v }, q, procs: {} }, H).rows || []).find(r => r.v && typeof r.v === 'object' && 'a' in r.v);
+  return { marks: v.marks.map(m => [m.kind, m.nm, m.ft]), reach: on.length ? on[0].nm : null, leave: on.length ? on.at(-1).nm : null,
+    nav: [row('toc'), row('tod')], brief: tt ? [tt.v.a, tt.v.b] : null, atmo: [tr.toc, tr.tod].map(x => x === null ? null : Math.round(x * 10) / 10) };
+};
+const P = (id, nm, alt) => ({ id, lat: 0, lon: nm / 60, nm, ...(alt ? { alt } : {}) });
+const q = (extra = {}) => ({ levelFt: 27000, climb: { nm: 62, tasKt: 220 }, descent: { nm: 78, tasKt: 250 }, block: 4000, taxi: 0, ...extra });
+console.log(JSON.stringify({
+  capped: run([P('A', 0), P('B', 24, { type: 'between', ft: 3000, ft2: 5000 }), P('C', 322, { type: 'between', ft: 7000, ft2: 9000 }), P('D', 393)], q()),
+  free: run([P('A', 0), P('B', 24), P('C', 322), P('D', 393)], q()),
+  never: run([P('A', 0), P('B', 50, { type: 'max', ft: 15000 }), P('D', 100)], q())
+}));
+"""
+
+
+def _vp(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        return None
+    out = subprocess.run([node, '--input-type=module', '-e', _SOG1033_JS, ROOT.resolve().as_uri() + '/'], capture_output=True, text=True, encoding='utf-8',
+                         cwd=str(ROOT), timeout=60)
+    c.ok(out.returncode == 0, out.stderr[-600:], 'verticalPlan, navRows and trajectory are run by Node')
+    return json.loads(out.stdout)
+
+
+@case('K3729', 'SOG-1033: a SID that caps the climb, a STAR that caps the descent — the ONE TOC and TOD of verticalPlan stand where the constrained path reaches '
+      'the cruise and where it leaves it, and its readers say the SAME point: the navigation plan of Carburant (navRows), the line TOC / TOD of its brief (routeOf) and Atmosphère (trajectory)', 'K',
+      tags=('maps', 'fuel', 'atmosphere', 'profile'), static=True,
+      rule='The relay, 1 Jan 2027 (K3721: the diamonds beside the line); the ergonomist: one computation of the TOC and the TOD for the quote, the Map, the profile '
+           'and Atmosphère; V3 Frame, 1 Jan 2027 (the marks read on the constrained path); red before: TOC 62 NM and TOD 315 NM while the path is at FL270 from '
+           '74.5 to 270 NM')
+def k3729(c):
+    r = _vp(c)
+    if r is None:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here')
+        return
+    g = r['capped']
+    c.eq([g['marks'][0][1], g['marks'][-1][1]], [g['reach'], g['leave']], 'the TOC where the path reaches FL270, the TOD where it leaves it', what=str(g))
+    c.eq([g['marks'][0][2], g['marks'][-1][2]], [27000, 27000], 'their altitude: the cruise level', what='ft')
+    c.eq(g['nav'], [g['reach'], g['leave']], 'the navigation plan of Carburant cuts its legs at the same two points', what='navRows')
+    c.ok(abs(g['atmo'][0] - g['reach']) <= .5 and abs(g['atmo'][1] - g['leave']) <= .5, g['atmo'], 'Atmosphère reads the same two points', what='trajectory')
+    c.eq(g['brief'], [g['reach'], round(393 - g['leave'], 1)], 'the line TOC / TOD of the brief of Carburant: the TOC after the departure, the TOD before the arrival',
+         what='routeOf')
+
+
+@case('K3735', 'SOG-1033: a flight without any constraint keeps the TOC and the TOD it had — the quote\'s climb and descent distances, on the path', 'K',
+      tags=('maps', 'fuel', 'profile'), static=True,
+      rule='V3 Frame, 1 Jan 2027 (the condition: « sans contrainte : mêmes repères qu’avant »); it is green before and after')
+def k3735(c):
+    r = _vp(c)
+    if r is None:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here')
+        return
+    g = r['free']
+    c.eq([m[:2] for m in g['marks']], [['toc', 62], ['tod', 315]], 'the quote\'s marks: 62 NM from the departure, 78 NM before the arrival', what=str(g))
+    c.eq([g['reach'], g['leave']], [62, 315], 'and they are on the path', what='path')
+
+
+@case('K3736', 'SOG-1033: a path that never reaches the cruise level (a ceiling low in a short flight) invents nothing — the TOC and the TOD of the quote are kept, '
+      'finite numbers, never an error', 'K', tags=('maps', 'fuel', 'profile'), static=True,
+      rule='V3 Frame, 1 Jan 2027 (the guard: « si le chemin contraint n’atteint jamais le niveau, ne rien inventer : garder le repère du devis, jamais de levée ni '
+           'de NaN »)')
+def k3736(c):
+    r = _vp(c)
+    if r is None:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here')
+        return
+    g = r['never']
+    c.eq(g['reach'], None, 'the path never reaches FL270 (the ceiling at 50 NM)', what=str(g))
+    c.ok(all(isinstance(m[1], (int, float)) and m[1] == m[1] for m in g['marks']), g['marks'], 'the marks are finite numbers', what='finite')
+    c.eq([m[0] for m in g['marks']], ['toc', 'tod'], 'the two marks of the quote are kept', what='kept')
+
+
+_K3737_FLIGHT = "() => FrameData.adapter({ id: 'maps', writes: ['pilot/'] }).get('pilot/ABC/current_flight.json').then(f => f && f.profile && f.profile.marks ? f.profile.marks.filter(m => m.kind !== 'step') : null)"
+
+
+@case('K3737', 'SOG-1033: a flight whose STAR caps the descent — the tile « TOD avant l’arrivée » of Carburant says the point of the line, the SAME number as the Map; '
+      'the source line of the result says what the quote still counts (« descente comptée sans les contraintes de l’arrivée »); without a constraint, no sentence', 'D',
+      tags=('fuel', 'maps', 'profile'), screens=False, designs=('standard',), night=False, langs4=True,
+      rule='The ergonomist through the relay, 1 Jan 2027: the tile and the TOC/TOD line of the brief show the point of the line, the one of the Map, the navlog and '
+           'Atmosphère, all reading the same function; the fuel keeps its descent for this lot and says it, only when a constraint plays; red before: the tile and the '
+           'Map 75 NM (the quote’s descent) while the line leaves the cruise 121 NM before the arrival, no sentence; captures for the ergonomist: at 390 the tile and the source line, at 1440 the Map beside, the same number')
+def k3737(c):
+    T = 'modules/fuel/plan_points_view.js'
+    ask = """() => { const b = document.querySelector('[data-module=fuel] .f-tiles > span:last-child b'), n = /([0-9]+)/.exec(b ? b.textContent : '');
+      return { tod: n ? +n[1] : null, say: [...document.querySelectorAll('[data-module=fuel] .fu-result [data-ctxnocons]')].map(s => s.textContent),
+        arr: (document.querySelector('[data-module=fuel] [data-proc=arr]') || {}).textContent || '' } }"""
+    # without a constraint (no procedure chosen): no sentence
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=fdocs(flight()), flight=False, airfields=True, wait=False)
+    c.ready('fuel')
+    c.until("() => !!document.querySelector('[data-module=fuel] .f-tiles > span:last-child b')", timeout=15000, what='the tile « TOD avant l’arrivée »')
+    c.eq(c.js(ask)['say'], [], 'without a constraint: no sentence in the source line', what='no constraint')
+    # the STAR that caps the descent (and the SID that caps the climb)
+    c.open('fuel', docs=fdocs(_proc_flight()) + [list(d) for d in _PROC_DOCS], flight=False, airfields=True, wait=False)
+    c.ready('fuel')
+    c.until("() => /XX2B/.test((document.querySelector('[data-module=fuel] [data-proc=arr]') || {}).textContent || '') && "
+            "!!document.querySelector('[data-module=fuel] .f-tiles > span:last-child b')", timeout=20000, what='the STAR read and the quote made')
+    c.until(_K3737_FLIGHT, timeout=10000, what='the profile written in the flight')
+    c.wait(600)
+    fu = c.js(ask)
+    c.shot(f'K3737_{c.lang}_390_tuile.png')
+    # the Map, at 1440: its profile reads the same flight; its TOD is the same number of NM before the arrival
+    c.page.set_viewport_size({'width': 1440, 'height': 900})
+    c.wait(400)
+    c.shot(f'K3737_{c.lang}_1440_tuile.png')
+    c.js("() => { location.hash = '#maps' }")
+    c.until("() => !!document.querySelector('#fView > section.f-module[data-module=maps]')", timeout=30000, what='the Carte shown')
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.prof && window.__mp.S.prof.plan && window.__mp.S.prof.plan.tod)", timeout=15000, what='the profile of the Map')
+    mp = c.js("""() => { const P = window.__mp.S.prof, s = P.samples.map(q => q.s), D = s[s.length - 1];
+      const a = P.plan.alt, top = P.plan.tod.alt, last = s.filter((x, i) => a[i] >= top - 100).pop();
+      return { todBefore: Math.round((D - P.plan.tod.s) / 1852), leave: Math.round((D - last) / 1852) } }""")
+    c.ok(fu['tod'] is not None and abs(fu['tod'] - mp['todBefore']) <= 1, {'tile': fu['tod'], 'map': mp},
+         'the tile and the Map give the same number of NM before the arrival', what='the same TOD')
+    c.ok(abs(fu['tod'] - mp['leave']) <= 2, {'tile': fu['tod'], 'map': mp}, 'and it is where the line of the profile leaves the cruise', what='on the line')
+    c.eq(len(fu['say']), 2, 'the source line says what the quote counts without the constraints: the climb and the descent', what='two sentences')
+    c.eq(fu['say'], [tx(T, 'climbNoCons', c.lang), tx(T, 'descentNoCons', c.lang)], 'their words', what='the sentences')
+    c.wait(400)
+    c.shot(f'K3737_{c.lang}_1440_carte.png')
