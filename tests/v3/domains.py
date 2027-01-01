@@ -676,6 +676,8 @@ RULES = [
     ('frame/aerodb/chart_pages.js', ['K1773', 'K1808'], 'SOG-0903: the box of a page with no calage (uncalibrated or no-grid card) is accepted by the page; a malformed card of the queue is dropped and counted (cardsDropped), the structure refuses it all'),
     ('tools/charts_queue.py', ['K1816'], 'SOG-0903: the fifth cause, `no-auto`, of a page with no calage of a kind with no automatic reader'),
     ('tools/aero_chart_local.py', ['K1816', 'K2285'], 'SOG-0903: AUTO_KINDS / NO_AUTO_KINDS, the kinds with and without an automatic calage'),
+    ('tools/aero_chart_local.py', ['K3771'], 'SOG-0932: the ADC is read for its graticule as the SID and the STAR are (IAC_KINDS, AUTO_KINDS), with no named-points fit; a GeoPDF of the publisher keeps its page'),
+    ('tools/aero_charts.py', ['K3771'], 'SOG-0932: iac_todo asks the ADC of the reader of the graticule and gives it no named points'),
     ('frame/aerodb/chart_pages.js', ['K1816'], 'SOG-0903: `no-auto` accepted on an uncalibrated card only'),
     ('tools/charts_queue.py', ['K1772', 'K1803'], 'SOG-0903 lot 2 (lot A): the queue of the charts to check, base/charts { action: queue }, read only, closed fields, no path or file name'),
     ('frame/aerodb/chart_pages.js', ['K1773'], 'SOG-0903 lot 2 (lot A): AeroDB.chartQueue, the answer of the queue revalidated field by field and the airfields joined by the base'),

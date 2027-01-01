@@ -34249,7 +34249,7 @@ def k1883(c):
     import charts_verdict as CV
     page = lambda n, kind, **more: {'sha256': str(n) * 64, 'page': 1, 'genres': [kind], 'georef': None, **more}
     drawn = {'origin': 'automatic', 'corners': [[0, 0]] * 4}
-    got = {'ok': True, 'pages': [page(1, 'ADC'), page(2, 'VAC'), page(3, 'IAC', why='not-aligned'), page(4, 'IAC', georef=drawn), page(5, 'IAC', georef=drawn), page(6, 'IAC', georef=drawn)]}
+    got = {'ok': True, 'pages': [page(1, 'GMC'), page(2, 'VAC'), page(3, 'IAC', why='not-aligned'), page(4, 'IAC', georef=drawn), page(5, 'IAC', georef=drawn), page(6, 'IAC', georef=drawn)]}
     real = D.context, D.resolve
     D.context = lambda data: {'local': {1: 1}, 'delivered': {}, 'tracks': {}}
     D.resolve = lambda e, ctx: ({'verdict': {'5': 'not-a-map', '6': 'bad'}[e['sha256'][0]]} if e['sha256'][0] in '56' else None, None)
@@ -34260,7 +34260,7 @@ def k1883(c):
     c.eq({k: r.get('cause') for k, r in rows.items()}, {'1': 'no-auto', '2': None, '3': 'skewed-graduations', '4': None, '5': 'not-a-map', '6': 'bad'},
          'no calage: the cause of the queue (a VAC keeps none); a drawn page: none; not a map, and a calage judged bad: kept with that word', what='causes')
     c.eq((rows['5']['georef'], rows['6']['georef']), (None, None), 'and they draw nothing', what='not a map')
-    c.ok('ADC' in L.NO_AUTO_KINDS and 'VAC' not in L.NO_AUTO_KINDS, L.NO_AUTO_KINDS, 'the kinds of the table', what='kinds')
+    c.ok('GMC' in L.NO_AUTO_KINDS and 'VAC' not in L.NO_AUTO_KINDS, L.NO_AUTO_KINDS, 'the kinds of the table (the ADC has a reader since 1 Jan 2027, SOG-0932)', what='kinds')
     src = (c.root / 'frame' / 'aerodb' / 'chart_pages.js').read_text(encoding='utf-8')
     words = re.findall(r"'([a-z-]+)'", re.search(r'Q_CAUSES = \[([^\]]*)\]', src).group(1) + " 'not-a-map' 'bad'")
     c.eq(sorted(words), sorted({*Q.WHY_CAUSE.values(), Q.NO_AUTO, 'not-a-map', 'bad'}), 'the page knows exactly the causes that the launcher gives', what='one table')

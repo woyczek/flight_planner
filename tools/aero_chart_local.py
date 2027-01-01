@@ -40,9 +40,10 @@ import safe_json  # noqa: E402
 
 ROOTS = ('eaip', 'vac')
 KINDS = ('ADC', 'APDC', 'GMC', 'SID', 'STAR', 'IAC', 'VAC', 'VACH')
-IAC_KINDS = ('IAC', 'SID', 'STAR')      # the charts of the procedures, read by ONE reader (`iac_graticule`, `iac_page`): the graticule printed on the frame of their plan view (the SID and STAR enter it on 16 Dec 2026: a plan with no graduated frame says `few-graduations`, as an IAC does)
-AUTO_KINDS = ('IAC', 'SID', 'STAR', 'VAC', 'VACH')      # the kinds a reader TRIES to calibrate by itself: the graticule of the procedure charts (`iac_page`, IAC_KINDS) and of the VFR atlas (GRATICULE_KINDS). A kind that gains a reader goes here and leaves NO_AUTO_KINDS by itself
-NO_AUTO_KINDS = tuple(k for k in KINDS if k not in AUTO_KINDS)      # ADC, APDC, GMC: no automatic calage is tried; a page of these with no calage is served with the cause `no-auto` (tools/charts_queue.py)
+IAC_KINDS = ('IAC', 'SID', 'STAR', 'ADC')      # the charts read by ONE reader (`iac_graticule`, `iac_page`): the graticule printed on the frame of their plan view (the SID and STAR enter it on 16 Dec 2026, the ADC on 1 Jan 2027: a plan with no graduated frame says `few-graduations`, as an IAC does)
+NO_POINTS_KINDS = ('ADC',)      # the kinds of IAC_KINDS whose drawing names no waypoint: no calage by named points is tried for them (`aero_charts.iac_todo`), the graticule is the whole of the reading; the published points still judge it
+AUTO_KINDS = ('IAC', 'SID', 'STAR', 'ADC', 'VAC', 'VACH')      # the kinds a reader TRIES to calibrate by itself: the graticule of the charts of IAC_KINDS (`iac_page`) and of the VFR atlas (GRATICULE_KINDS). A kind that gains a reader goes here and leaves NO_AUTO_KINDS by itself
+NO_AUTO_KINDS = tuple(k for k in KINDS if k not in AUTO_KINDS)      # APDC, GMC: no automatic calage is tried; a page of these with no calage is served with the cause `no-auto` (tools/charts_queue.py)
 GRATICULE_KINDS = ('VAC', 'VACH')      # the charts of the VFR atlas, calibrated by their graticule; the circuits are read of a VAC alone (circuits)
 CYCLE = re.compile(r'\d{4}-\d{2}-\d{2}')
 # a space only inside a name, never two, never before « .pdf », never « .. » (the SIA publishes « …_CAT_ 1_2_3.pdf » at LFBO, « RWY_ 05-23_ENV » at LFBD)
@@ -1467,6 +1468,8 @@ def entries(rows, read, frames, runways=None, whys=None):
         for page in range(1, total + 1):
             e = {'sha256': sha, 'page': page, 'aerodrome': icao, 'genres': [kind], 'title': title, 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'georef': None, 'cycle': cycle}
             a = auto.get(page)
+            if kind == 'ADC' and (r.get('native') or {}).get(str(page)) is not None:
+                a = None      # a GeoPDF of the publisher keeps its page: the ADC has no calage of ours beside it (merge would drop both, `georef-conflict`)
             if a and a.get('scale') is not None:
                 e['scale'] = a['scale']      # printed on the page: a fact of the page, with or without a calage
             if a and a.get('sight') is not None:

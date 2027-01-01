@@ -1007,7 +1007,7 @@ def _replace(temp, target, cancelled):
 
 
 def iac_todo(data, rows, read):
-    """{ sha256: (path, points, sig, arp, matches) } of the procedure charts (IAC, SID, STAR: `aero_chart_local.IAC_KINDS`) of `rows` whose graticule is to be read: never read, or judged with other published points or another aerodrome position. An
+    """{ sha256: (path, points, sig, arp, matches) } of the charts read for their graticule (IAC, SID, STAR, ADC: `aero_chart_local.IAC_KINDS`) of `rows` whose graticule is to be read: never read, or judged with other published points or another aerodrome position. An
     aerodrome with no published point is calibrated all the same (nothing contradicts it)."""
     import aero_chart_local as L
     import chart_points
@@ -1026,9 +1026,12 @@ def iac_todo(data, rows, read):
         match, msig = matched[(icao, cycle)]
         if msig == chart_points.UNREADABLE:
             match = msig      # a file of the base that is there and refused: it goes to the page (`base-unreadable`), not an empty base
-        unbuilt = not bases[cycle] and isinstance(match, dict)      # no aerodrome position at all: the SIA base of this cycle is not built here (the pages then say `no-base`, not a cause of reading)
+        blind = kind in L.NO_POINTS_KINDS      # an aerodrome chart names no waypoint: nothing to match, the named-points fit is not tried and its words (`no-points`, `tried`) are not said
+        if blind and msig != chart_points.UNREADABLE:
+            match, msig = None, ''
+        unbuilt = not bases[cycle] and (isinstance(match, dict) or blind)      # no aerodrome position at all: the SIA base of this cycle is not built here (the pages then say `no-base`, not a cause of reading)
         if unbuilt:
-            match = chart_points.Unbuilt(match)
+            match = chart_points.Unbuilt(match or {})
         sig = hashlib.sha256(repr((psig, arp, msig) + (('unbuilt',) if unbuilt else ())).encode('utf-8')).hexdigest()[:16]      # the word only when said: a station with a base keeps its signatures
         if (read[s].get('iac') or {}).get('sig') != sig:
             todo[s] = (path, points, sig, arp, match)

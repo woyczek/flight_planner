@@ -4461,14 +4461,14 @@ def k1830(c):
     at = {'AAAAA': (150, 250), 'BBBBB': (250, 300)}
     on = G.read(_graticule_page(curves=[(150, 250, 8.9), (250, 300, 8.9)], names=[(n, x, y + 20) for n, (x, y) in at.items()]))
     points = {n: _graticule_point(x, y) for n, (x, y) in at.items()}
-    c.eq(L.IAC_KINDS, ('IAC', 'SID', 'STAR'), 'the three kinds read by the one reader of the graticule', what='kinds')
+    c.eq(L.IAC_KINDS, ('IAC', 'SID', 'STAR', 'ADC'), 'the four kinds read by the one reader of the graticule (the ADC since 1 Jan 2027)', what='kinds')
     d = Data()
     try:
         rows = [(sha(k), 'LFZZ', k, 'T ' + k, str(Path(d.root) / (k + '.pdf')), '2026-11-26') for k in ('IAC', 'SID', 'STAR', 'ADC', 'APDC', 'GMC', 'VAC', 'VACH')]
         read = {r[0]: {'pages': 1, 'boxes': {}, 'native': {}} for r in rows}
         todo = A.iac_todo(d.root, rows, read)
         by = {r[0]: r[2] for r in rows}
-        c.eq(sorted(by[s] for s in todo), ['IAC', 'SID', 'STAR'], 'the approach, SID and STAR charts are asked of the reader; ADC, APDC, GMC, VAC and VACH are not', what='todo')
+        c.eq(sorted(by[s] for s in todo), ['ADC', 'IAC', 'SID', 'STAR'], 'the approach, SID, STAR and aerodrome charts are asked of the reader; APDC, GMC, VAC and VACH are not', what='todo')
         page = L.iac_page(1, on, points, arp)
         bare = L.iac_page(1, {**on, 'lats': [], 'lons': []}, points, arp)
         for kind in ('SID', 'STAR'):
@@ -4478,8 +4478,56 @@ def k1830(c):
             c.eq((got['georef']['method'], got['georef']['origin'], got.get('confirmed'), 'why' in got, (sid, 1) in frames), ('automatic_graticule_fit', 'automatic', 2, False, True), f'a {kind} whose graticule was read: calibrated, the two points on their symbol, a frame for the build', what=f'{kind} cal')
             none = L.entries([r for r in rows if r[2] == kind], {sid: {'pages': 1, 'boxes': {}, 'native': {}, 'iac': {'sig': '0' * 16, 'pages': [bare]}}}, {})[0]
             c.eq((none['georef'], none.get('why')), (None, 'few-graduations'), f'a {kind} with no graduated frame: no calage, its cause', what=f'{kind} bare')
-        adc = L.entries([r for r in rows if r[2] == 'ADC'], {sha('ADC'): {'pages': 1, 'boxes': {}, 'native': {}, 'iac': {'sig': '0' * 16, 'pages': [page]}}}, {})[0]
-        c.eq((adc['georef'], 'why' in adc), (None, False), 'a chart of a kind that no reader calibrates keeps no calage, whatever a file says', what='adc')
+        apdc = L.entries([r for r in rows if r[2] == 'APDC'], {sha('APDC'): {'pages': 1, 'boxes': {}, 'native': {}, 'iac': {'sig': '0' * 16, 'pages': [page]}}}, {})[0]
+        c.eq((apdc['georef'], 'why' in apdc), (None, False), 'a chart of a kind that no reader calibrates keeps no calage, whatever a file says', what='apdc')
+    finally:
+        d.close()
+
+
+@case('K3771', "SOG-0932 (a), the aerodrome chart: an ADC goes through the reader of the graticule as the SID and the STAR do — asked of it, calibrated by the graduations of its plan (letters of the hemisphere taken "
+      "from the position of the aerodrome), a plan with no graduated frame says `few-graduations`, a base not built says `no-base`; no named-points fit is tried for it (an ADC names no waypoint); a GeoPDF of the publisher "
+      "keeps its page (no calage of ours beside it, no `georef-conflict`); APDC and GMC still have no reader", 'K', tags=('chart-pages',), static=True,
+      rule="the relay, 1 Jan 2027 (SOG-0932, the user's question of 16 Dec 2026: « pourquoi ne peut-on pas caler les cartes ADC ? »): the ADC of the SIA prints lat/lon graduations without their letters, which the reader of the IAC "
+           "reads as they are; APDC and GMC only if a measure shows a reader for them. Invented pages (LFXC, LFXD), nothing of the user's station")
+def k3771(c):
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import chart_points
+    import iac_graticule as G
+    A, L = _mod(), _local()
+    arp = (1.5, 48 + 7 / 12)
+    on = G.read(_graticule_page())
+    c.eq((L.IAC_KINDS, L.AUTO_KINDS, L.NO_AUTO_KINDS), (('IAC', 'SID', 'STAR', 'ADC'), ('IAC', 'SID', 'STAR', 'ADC', 'VAC', 'VACH'), ('APDC', 'GMC')), 'the ADC has a reader; the APDC and the GMC have none', what='kinds')
+    d = Data()
+    try:
+        rows = [(sha(k), 'LFXC', k, 'T ' + k, str(Path(d.root) / (k + '.pdf')), '2026-11-26') for k in ('IAC', 'SID', 'STAR', 'ADC', 'APDC', 'GMC', 'VAC', 'VACH')]
+        read = {r[0]: {'pages': 1, 'boxes': {}, 'native': {}} for r in rows}
+        todo = A.iac_todo(d.root, rows, read)
+        by = {r[0]: r[2] for r in rows}
+        c.eq(sorted(by[s] for s in todo), ['ADC', 'IAC', 'SID', 'STAR'], 'the ADC is asked of the reader with the IAC, the SID and the STAR; APDC, GMC, VAC and VACH are not', what='todo')
+        c.ok(isinstance(todo[sha('ADC')][4], chart_points.Unbuilt) and not todo[sha('ADC')][4], type(todo[sha('ADC')][4]).__name__,
+             'on a station with no base built the ADC carries the empty `Unbuilt` marker (its page will say `no-base`), never the points of the aerodrome to match', what='blind')
+        page = L.iac_page(1, on, {}, arp)
+        bare = L.iac_page(1, {**on, 'lats': [], 'lons': []}, {}, arp)
+        nopos = L.iac_page(1, on, {}, None)
+        unbuilt = L.iac_page(1, {**on, 'lats': [], 'lons': []}, {}, arp, chart_points.Unbuilt())
+        row = lambda p: {sha('ADC'): {'pages': 1, 'boxes': {}, 'native': {}, 'iac': {'sig': '0' * 16, 'pages': [p]}}}      # noqa: E731
+        adc = [r for r in rows if r[2] == 'ADC']
+        frames = {}
+        got = L.entries(adc, row(page), frames)[0]
+        c.eq((got['georef']['method'], got['georef']['origin'], got.get('confirmed'), 'why' in got, (sha('ADC'), 1) in frames), ('automatic_graticule_fit', 'automatic', 0, False, True),
+             'an ADC whose graticule was read: calibrated like a SID, no published point to confirm it (0), a frame for the build', what='cal')
+        c.eq([(e['georef'], e.get('why')) for e in (L.entries(adc, row(bare), {})[0], L.entries(adc, row(nopos), {})[0], L.entries(adc, row(unbuilt), {})[0])],
+             [(None, 'few-graduations'), (None, 'no-position'), (None, 'no-base')],
+             'an ADC with no graduated frame says so; with graduations that have no letter and the aerodrome unknown, `no-position`; on a station whose base is not built, `no-base`', what='causes')
+        nat = {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84'}
+        own = {sha('ADC'): {'pages': 1, 'boxes': {}, 'native': {'1': nat}, 'iac': {'sig': '0' * 16, 'pages': [page]}}}
+        kept = L.entries(adc, own, {})[0]
+        counts = A.Counts()
+        merged = A.merge([], [], {(sha('ADC'), 1): nat}, counts, [kept])
+        c.eq((kept['georef'], 'why' in kept, merged[(sha('ADC'), 1)]['georef']['origin'], counts.listing()), (None, False, 'native', []),
+             'a page that a GeoPDF of the publisher calibrates keeps it: no calage of ours beside it, so no `georef-conflict` and nothing is dropped', what='native')
+        sid = L.entries([r for r in rows if r[2] == 'SID'], {sha('SID'): {'pages': 1, 'boxes': {}, 'native': {'1': nat}, 'iac': {'sig': '0' * 16, 'pages': [page]}}}, {})[0]
+        c.eq(sid['georef'] is not None, True, 'the rule is the ADC\'s own: the SID keeps the reading it has (a native and an automatic calage of one page still meet in `merge`, as the SPEC says)', what='sid')
     finally:
         d.close()
 
@@ -5650,14 +5698,15 @@ def k1816(c):
     A = _mod()
     import aero_chart_local as L
     import charts_queue as Q
-    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('ADC', 'APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'VAC', 'VACH'), ('base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-base', 'no-frame', 'no-points', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'scale-break', 'skewed-graduations', 'unreadable', 'zone-not-read')),
-         'the constant: three kinds with no reader, the five with one (the SID and the STAR since 16 Dec 2026: the graticule of their plan view); five causes in all, closed', what='constants')
+    c.eq((L.NO_AUTO_KINDS, L.AUTO_KINDS, Q.CAUSES), (('APDC', 'GMC'), ('IAC', 'SID', 'STAR', 'ADC', 'VAC', 'VACH'), ('base-unreadable', 'contradicted', 'few-graduations', 'no-auto', 'no-base', 'no-frame', 'no-points', 'no-position', 'no-thresholds', 'not-to-scale', 'points-disagree', 'scale-break', 'skewed-graduations', 'unreadable', 'zone-not-read')),
+         'the constant: two kinds with no reader, the six with one (the SID and the STAR since 16 Dec 2026, the ADC since 1 Jan 2027: the graticule of their plan view); the causes, closed', what='constants')
     c.ok(set(L.NO_AUTO_KINDS) | set(L.AUTO_KINDS) == set(L.KINDS) and not set(L.NO_AUTO_KINDS) & set(L.AUTO_KINDS), '', 'the two lists share the kinds of the charts, none twice (a kind that gains a reader leaves the first by itself)', what='partition')
     e = lambda page, kind, **kw: entry(A, **{'sha256': sha('noauto'), 'page': page, 'aerodrome': 'LFXA', 'genres': [kind], 'title': 'PELE 2B', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, **kw})  # noqa: E731
     rows = {'SID': e(1, 'SID', why='few-graduations'), 'STAR': e(2, 'STAR'), 'ADC': e(3, 'ADC'), 'APDC': e(4, 'APDC'), 'GMC': e(5, 'GMC'), 'VAC': e(6, 'VAC'), 'VACH': e(7, 'VACH'), 'IAC few': e(8, 'IAC', why='few-graduations'),
             'IAC none': e(9, 'IAC'), 'SID calibrated': e(10, 'SID', georef=dict(_AUTO_GEOREF)), 'IAC no-frame': e(11, 'IAC', why='no-frame')}
     cards = {k: Q.card(v) for k, v in rows.items()}
-    c.eq({k: cards[k].get('cause') for k in ('ADC', 'APDC', 'GMC')}, {k: 'no-auto' for k in ('ADC', 'APDC', 'GMC')}, 'a page with no calage of these three kinds: `no-auto`', what='no-auto')
+    c.eq({k: cards[k].get('cause') for k in ('APDC', 'GMC')}, {k: 'no-auto' for k in ('APDC', 'GMC')}, 'a page with no calage of these two kinds: `no-auto`', what='no-auto')
+    c.eq(cards['ADC'].get('cause'), None, 'an ADC has a reader now (1 Jan 2027): none when not read yet, its own cause once its graticule was read and missing (never `no-auto`)', what='adc')
     c.eq((cards['SID'].get('cause'), cards['STAR'].get('cause')), ('few-graduations', None), 'a SID or a STAR has a reader now: its own cause when its graticule was read and missing, none when not read yet (never `no-auto`)', what='sid star')
     c.eq([(k, cards[k]['status'], cards[k].get('cause')) for k in ('VAC', 'VACH', 'IAC few', 'IAC none', 'IAC no-frame')],
          [('VAC', 'uncalibrated', None), ('VACH', 'uncalibrated', None), ('IAC few', 'uncalibrated', 'few-graduations'), ('IAC none', 'uncalibrated', None), ('IAC no-frame', 'nogrid', 'no-frame')],
