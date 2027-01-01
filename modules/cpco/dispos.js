@@ -31,10 +31,10 @@
 //   joinReasons(doc, reasons, ctx) → la semaine de l'auteur, ses motifs remis (doc et reasons lus, non fiables).
 //   reasonsPath(tri, week)       → 'device/availability/<TRI>/<semaine>.json', ou null.
 //   unreadablePath(tri, week)    → 'device/availability/<TRI>/<semaine>.unreadable.json', ou null.
-//   overlapOf(doc, ctx, range)   → les morceaux de plages existantes qu'une nouvelle plage remplacerait.
+//   layRanges(doc, ctx, ranges)  → LA règle d'une plage posée (feuille et frise) : { doc, placed, joined, over, made, was }, ou null.
 //   spillOf(range, week)         → la part d'une plage après la fin de la semaine (dimanche minuit passé), ou null.
 //   addRange(doc, ctx, range), removeRange(doc, ctx, range), copyPrevious(prevDoc, ctx, doc), putBack(doc, ctx, ranges),
-//   takeBack(doc, ctx, ranges)   → le document à écrire, ou null (rien de valable à écrire) ; ctx = { tri, week, now, cats? }. Une plage y est
+//   takeBack(doc, ctx, ranges), giveBack(doc, ctx, { made, was }) → le document à écrire, ou null (rien de valable à écrire) ; ctx = { tri, week, now, cats? }. Une plage y est
 //                                  reconnue par ses heures et sa catégorie, jamais par son rang ; l'écriture : gesture.js.
 //   previousRanges(prevDoc, ctx) → les plages que copyPrevious pose ({ start, end, cat }), [] s'il n'y en a pas.
 //   daysOf(model)                → les sept jours de la semaine et ce que chacun montre ({ index, kind, start, end, cat }).
@@ -571,19 +571,60 @@ export function spillOf(range, week) {
   };
 }
 
-/** Ce qu'une nouvelle plage remplacerait dans la semaine : les morceaux recouverts ({ start, end, cat }), [] s'il n'y en a pas. */
-export function overlapOf(doc, ctx, range) {
-  const m = modelOf(doc, ctx),
-    r = m && clipped(range, ctx);
-  return r ? covered(msRanges(m), r.s, r.e).map(rangeText) : [];
+/** Deux plages (ms) sont-elles la même ? */
+const same = (x, y) => x.s === y.s && x.e === y.e && x.cat === y.cat;
+
+/** r agrandie de toutes les plages de MÊME catégorie qu'elle recouvre ou touche (l'ergonome, 01/01/2027). Deux motifs d'indisponibilité sont deux
+ *  catégories : ils ne se réunissent pas. Une plage réunie ne dépasse pas une journée : la feuille, qui dit un jour, de et à, ne saurait plus la
+ *  montrer ; deux « journée » qui se suivent restent donc deux plages. */
+function grown(list, r) {
+  let out = r;
+  for (;;) {
+    const s0 = out,
+      y = list.find(x => x.cat === s0.cat && x.e >= s0.s && x.s <= s0.e && (x.s < s0.s || x.e > s0.e) && Math.max(x.e, s0.e) - Math.min(x.s,
+        s0.s) <= DAY);
+    if (!y) return out;
+    out = {
+      ...s0,
+      s: Math.min(s0.s, y.s),
+      e: Math.max(s0.e, y.e)
+    };
+  }
 }
 
-/** Ajoute une plage (bornée à la semaine ; ce qu'elle recouvre est remplacé) : le document à écrire, ou null. */
-export function addRange(doc, ctx, range) {
-  const m = modelOf(doc, ctx),
-    r = m && clipped(range, ctx);
-  return r ? build(m, paint(msRanges(m), r), ctx) : null;
+/** LA règle d'une plage posée, la même pour la feuille et pour la frise. Posées l'une après l'autre sur la semaine, bornées à elle : une plage de
+ *  même catégorie qui recouvre ou touche est réunie (grown) ; le reste de ce qu'elle recouvre est remplacé (paint). Rend { doc, placed, joined,
+ *  over, made, was }, ou null (ctx invalide) :
+ *    doc    : le document à écrire (la semaine telle quelle si rien n'est valable) ;
+ *    placed : les plages posées, telles qu'elles sont finalement (réunies) ;
+ *    joined : [{ with: [les plages d'avant], into: la plage réunie }] ;  over : les morceaux d'avant qui disparaissent ;
+ *    made, was : ce que le geste a fait et défait dans la semaine, pour giveBack (« Annuler »). */
+export function layRanges(doc, ctx, ranges) {
+  const m = modelOf(doc, ctx);
+  if (!m) return null;
+  const before = msRanges(m),
+    asked = clippedAll(ranges, ctx);
+  let list = before;
+  for (const r of asked) list = paint(list, grown(list, r));
+  const placed = list.filter(x => asked.some(r => r.cat === x.cat && x.s < r.e && x.e > r.s)),
+    into = x => placed.find(p => p.cat === x.cat && x.s >= p.s && x.e <= p.e),
+    joined = placed.map(p => ({
+      into: rangeText(p),
+      with: before.filter(x => into(x) === p).map(rangeText)
+    })).filter(j => j.with.length),
+    over = before.filter(x => !into(x)).flatMap(x => placed.flatMap(p => covered([x], p.s, p.e)));
+  return {
+    doc: build(m, list, ctx),
+    placed: placed.map(rangeText),
+    joined,
+    over: over.map(rangeText),
+    made: list.filter(x => !before.some(y => same(x, y))).map(rangeText),
+    was: before.filter(x => !list.some(y => same(x, y))).map(rangeText)
+  };
 }
+
+/** Ajoute une plage (layRanges) : le document à écrire, ou null quand elle n'est pas valable. */
+export const addRange = (doc, ctx, range) => clipped(range, ctx) ? layRanges(doc, ctx, [range])?.doc ?? null : null;
 
 /** Deux catégories sont-elles la même pour le fichier partagé ? Un motif et « Indisponible » le sont : un autre appareil n'écrit pas le motif. */
 const sameCat = (cats, a, b) => a === b || (isReason(cats, a) || a === NO_REASON) && (isReason(cats, b) || b === NO_REASON);
@@ -652,6 +693,12 @@ export function takeBack(doc, ctx, ranges) {
     mine = m ? clippedAll(ranges, ctx) : [];
   return m ? build(m, msRanges(m).filter(x => !mine.some(r => x.s >= r.s && x.e <= r.e && sameCat(ctx.cats, x.cat, r.cat))), ctx) : null;
 }
+
+/** « Annuler » d'une pose (layRanges) : ce qu'elle a fait repart, ce qu'elle a défait revient là où rien n'a été déclaré depuis. */
+export const giveBack = (doc, ctx, {
+  made,
+  was
+}) => putBack(takeBack(doc, ctx, made), ctx, was);
 
 // ---------------------------------------------------------------- le motif d'une indisponibilité : sur l'appareil de son auteur
 

@@ -108,7 +108,7 @@ The pilots’ availability and the airline’s assignments, in the Company appli
 
 ## How to use
 
-<a id="cpco-dispos"></a>**My availability.** Declare your week slot by slot: “Add a slot” asks for a group (Available, Exercise, Busy, Unavailable), a category, one or more days and the times, or “All day”. A slot that covers another one replaces it, and the sheet says so before the button. Touch a slot to edit or remove it; “Undo” puts it back. When the week is empty and the previous one is not, “Same as last week” copies it. You only write your own availability: it is stored under the trigram of the device (Settings, My profile). If the file of your week has become unreadable, the screen says so and nothing is written over it; “Start this week again, empty” replaces it, after a question, and the slots have to be entered again.
+<a id="cpco-dispos"></a>**My availability.** Declare your week slot by slot: “Add a slot” asks for a group (Available, Exercise, Busy, Unavailable), a category, one or more days and the times, or “All day”. A slot that covers another one replaces it; when both have the same category and overlap or touch, they become one. The sheet says so before the button. Touch a slot to edit or remove it; “Undo” puts it back. On a computer, the week is a timeline: choose a category, then drag in a column to place a slot, across to place it on several days; drag a slot to move it, its edge to stretch it, even past midnight. A click opens the sheet, Esc gives the gesture up, and “Undo” reverts it. When the week is empty and the previous one is not, “Same as last week” copies it. You only write your own availability: it is stored under the trigram of the device (Settings, My profile). If the file of your week has become unreadable, the screen says so and nothing is written over it; “Start this week again, empty” replaces it, after a question, and the slots have to be entered again.
 
 <a id="cpco-week"></a>**Week.** Who is available, and what is already assigned: the list of one day on a phone, the week as a table on a wide screen. A pilot is “free” when an “Available” or “Exercise” slot they declared leaves at least two hours without a mission. “Free only” keeps just those. Only the pilots who declared a slot or have a mission this week are shown. Touch a pilot to read the detail of their day; the chip of a mission opens its sheet.
 
@@ -127,7 +127,7 @@ The pilots’ availability and the airline’s assignments, in the Company appli
 - A pilot declared unavailable can still be assigned: the form says so, it prevents nothing.
 - The device that signs an action is the trigram it declares (Settings, My profile): nothing checks it. The same goes for “My availability”.
 
-<!-- fr: 7b37b2099127 -->
+<!-- fr: 863a0ac33501 -->
 
 <!-- chapter: settings -->
 # Settings

@@ -8,7 +8,8 @@ export const meta = {
   level: 2, // niveau Courant, celui de l'application Compagnie
   title: ['Coordination', 'Coordination', 'Koordination', 'Coordinación'],
   // fichiers que ce module importe, relatifs à module.js, toute la chaîne (I26) : gardés hors ligne dès la première visite
-  files: ['meta.js', 'dispos.js', 'dispos_view.js', 'gesture.js', 'free.js', 'week.js', 'week_view.js', 'journal.js', 'journal_view.js',
+  files: ['meta.js', 'dispos.js', 'dispos_view.js', 'strip.js', 'strip_view.js', 'gesture.js', 'free.js', 'week.js', 'week_view.js',
+    'journal.js', 'journal_view.js',
     'register.js', 'week_read.js', 'together.js', 'together_view.js',
     'todo.js', 'todo_view.js', 'drafts.js', 'drafts_view.js',
     // SOG-1016 : les affectations en brouillon s'écrivent par Missions (assign_drafts.js et ce qu'il importe)

@@ -26,13 +26,33 @@ fonctionnalités d'affectation de mission »), the fact and the mock-up v3 of SO
 - « Ajouter une plage »: a sheet — group (four), category of the group (the two this pilot used most first), days (several), from, to
   (every 30 min; a « to » not after « from » ends the next day, said under the field), « Toute la journée ». What the new slot covers is
   replaced (one value per minute, the rule of the V2) and said in the sheet before the button: « Remplace 19:30–20:00Z de « … ». ».
+- Two slots of the same category that overlap or touch become ONE when a gesture lays one of them (SOG-1017), said in the sheet: « Réunie avec
+  18:00–20:00Z : une seule plage, 18:00–22:00Z. ». Two reasons of unavailability are two categories: they stay two. A merged slot is a day long
+  at most (the sheet says a day, from, to). Reading a file never merges anything.
 - Touch a slot: the same sheet, filled, with « Supprimer cette plage »: the slot goes at once; the frame's note says what went and
   offers « Annuler », which puts it back.
 - An empty week: « Rien de déclaré cette semaine. ». « Comme la semaine dernière » only when the week is empty AND the week before is not
   (otherwise it is not drawn and « Ajouter une plage » is the main button): every slot of the week before, unavailability included,
   seven days later, written at once; the note says how many and offers « Annuler ».
 - 390 px first (one list by day, 44 px targets); from 760 px of width (a container query: a pane counts its own width) the week in
-  seven columns with « + plage » at the foot of each day.
+  seven columns with « + plage » at the foot of each day, or the strip below when the device has a mouse.
+
+### The strip (SOG-1017): a mouse and 760 px
+
+The mock-up validated by the ergonomist on 1 Jan 2027. A phone, a tablet under the finger, a week that cannot be read and a pilot without a trigram
+keep the list above.
+
+- Seven columns of 24 hours (20 px per hour; the page scrolls, never the strip). The days and the palette stay under the header of the application.
+- The palette: « Tirez sur la semaine pour poser une plage : », the four groups, then the categories of the group, on one line or on the next one
+  together. What is chosen there is what a pull in the empty strip lays.
+- Pulled in the empty strip: a slot, by half hours; across: the same slot on each day crossed. Pulled by its middle a slot moves, by its edge (6 px)
+  it is stretched, past midnight too; a day long at most, held in the week. « + plage » is gone there: a click in the empty strip opens the sheet on
+  that day and hour, a click or Enter on a slot opens its sheet. Everything the mouse does, the sheet does with the keyboard.
+- 4 px separate a click from a pull. Nothing is written while the button is down; Escape, or the mouse back where it started, gives up: nothing is
+  written, nothing opens.
+- One gesture, one write (`gesture.js`), one note with « Annuler »: « Plage ajoutée : … », « Plage ajoutée sur 4 jours : … », « Plage modifiée : … »,
+  « Plages réunies : … », then what it replaces: one sentence per slot, with its day when several days are touched; past two, « Remplace 3 plages. ».
+- A slot too short for its words keeps them in its tooltip and in its accessible name (day, hours, category).
 - Four languages (fr, en, de, es).
 
 ## 2b. « Semaine » (`#cpco?view=week`, the second tab)

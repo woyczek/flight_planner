@@ -109,7 +109,7 @@ Die Verfügbarkeit der Piloten und die Zuweisungen der Gesellschaft, in der Anwe
 
 ## So geht’s
 
-<a id="cpco-dispos"></a>**Meine Verfügbarkeit.** Geben Sie Ihre Woche Zeitfenster für Zeitfenster an: „Zeitfenster hinzufügen“ fragt nach einer Gruppe (Verfügbar, Übung, Beschäftigt, Nicht verfügbar), einer Kategorie, einem oder mehreren Tagen und den Zeiten, oder „Ganztägig“. Ein Zeitfenster, das ein anderes überdeckt, ersetzt es; das Blatt sagt es vor der Schaltfläche. Tippen Sie auf ein Zeitfenster, um es zu bearbeiten oder zu entfernen; „Rückgängig“ setzt es wieder ein. Ist die Woche leer und die vorige nicht, übernimmt „Wie letzte Woche“ sie. Sie schreiben nur Ihre eigene Verfügbarkeit: Sie wird unter dem Trigramm des Geräts abgelegt (Einstellungen, Mein Profil). Ist die Datei Ihrer Woche unlesbar geworden, sagt es der Bildschirm und nichts wird darübergeschrieben; „Diese Woche leer neu beginnen“ ersetzt sie nach einer Rückfrage, und die Zeitfenster müssen neu eingegeben werden.
+<a id="cpco-dispos"></a>**Meine Verfügbarkeit.** Geben Sie Ihre Woche Zeitfenster für Zeitfenster an: „Zeitfenster hinzufügen“ fragt nach einer Gruppe (Verfügbar, Übung, Beschäftigt, Nicht verfügbar), einer Kategorie, einem oder mehreren Tagen und den Zeiten, oder „Ganztägig“. Ein Zeitfenster, das ein anderes überdeckt, ersetzt es; haben beide dieselbe Kategorie und überschneiden oder berühren sie sich, werden sie zu einem. Das Blatt sagt es vor der Schaltfläche. Tippen Sie auf ein Zeitfenster, um es zu bearbeiten oder zu entfernen; „Rückgängig“ setzt es wieder ein. Am Computer ist die Woche ein Zeitraster: Wählen Sie eine Kategorie und ziehen Sie mit der Maus in einer Spalte, um ein Zeitfenster zu setzen, quer für mehrere Tage; ziehen Sie ein Zeitfenster, um es zu verschieben, seinen Rand, um es zu verlängern, auch über Mitternacht. Ein Klick öffnet das Blatt, Esc bricht die Geste ab, „Rückgängig“ macht sie rückgängig. Ist die Woche leer und die vorige nicht, übernimmt „Wie letzte Woche“ sie. Sie schreiben nur Ihre eigene Verfügbarkeit: Sie wird unter dem Trigramm des Geräts abgelegt (Einstellungen, Mein Profil). Ist die Datei Ihrer Woche unlesbar geworden, sagt es der Bildschirm und nichts wird darübergeschrieben; „Diese Woche leer neu beginnen“ ersetzt sie nach einer Rückfrage, und die Zeitfenster müssen neu eingegeben werden.
 
 <a id="cpco-week"></a>**Woche.** Wer verfügbar ist und was schon zugewiesen ist: auf dem Telefon die Liste eines Tages, auf einem breiten Bildschirm die Woche als Tabelle. Ein Pilot ist „frei“, wenn ein angegebenes Zeitfenster „Verfügbar“ oder „Übung“ mindestens zwei Stunden ohne Mission lässt. „Nur freie“ behält nur diese. Es erscheinen nur Piloten, die ein Zeitfenster angegeben oder in dieser Woche eine Mission haben. Tippen Sie auf einen Piloten, um die Einzelheiten seines Tages zu lesen; die Marke einer Mission öffnet ihr Blatt.
 
@@ -128,7 +128,7 @@ Die Verfügbarkeit der Piloten und die Zuweisungen der Gesellschaft, in der Anwe
 - Ein als nicht verfügbar angegebener Pilot kann trotzdem zugewiesen werden: Das Formular sagt es, es verhindert nichts.
 - Eine Aktion wird mit dem Trigramm unterzeichnet, das das Gerät angibt (Einstellungen, Mein Profil): Nichts prüft es. Dasselbe gilt für „Meine Verfügbarkeit“.
 
-<!-- fr: 7b37b2099127 -->
+<!-- fr: 863a0ac33501 -->
 
 <!-- chapter: settings -->
 # Einstellungen

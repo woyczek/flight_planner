@@ -154,3 +154,8 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   `week_read.js` readDocs, says who could not be read; one sentence, `register.js` unreadText. A pilot is named once per screen.
 - **1 Jan 2027 — the states of the drafts are computed once per pilot and day** (SOG-1022, the security session): an index written on purpose, 2,000
   lines of one pilot at one hour, froze the list for 18 to 28 s with 100 drafts. No sentence is dropped.
+- **1 Jan 2027 — two slots of one category that overlap or touch are one** (SOG-1017, the ergonomist), in one function of the model, `layRanges`, for
+  the sheet and the strip. Mine: only when a gesture lays a slot, never on reading (in the shared file two reasons are two « indispo » side by side, a
+  reading that merged them would lose one); a day long at most, since the sheet can only say a day, from and to: editing a longer one would shorten it.
+  `free.js` already counted two such slots as one stretch of time: nothing changes for « libre ».
+- **1 Jan 2027 — the strip needs a mouse, not only the width** (SOG-1017): under a finger a pull is a scroll, and a slot would be drawn by mistake.

@@ -350,10 +350,56 @@
   ck('addRange : background refait d\'après ranges (les plages du groupe « indisponible ») — l\'ancien fond périmé n\'est pas gardé', JSON
     .stringify(a2
       .background) === JSON.stringify([r('2026-12-25T00:00', '2026-12-26T00:00', 'conges')]), a2.background);
-  ck('overlapOf : ce qu\'une plage remplacerait : 19:30–20:00 de « défense »', JSON.stringify(D.overlapOf(base, CTX, r('2026-12-23T19:30',
-    '2026-12-23T22:30',
-    'exercice_vol'))) === JSON.stringify([r('2026-12-23T19:30', '2026-12-23T20:00', 'defense')]));
-  ck('overlapOf : rien de recouvert → []', D.overlapOf(base, CTX, r('2026-12-21T19:00', '2026-12-21T22:00')).length === 0);
+  // ---- LA règle d'une plage posée (SOG-1017) : la feuille et la frise
+  const at = (d, h, d2, h2, cat = 'tout') => r(`2026-12-${d}T${h}`, `2026-12-${d2}T${h2}`, cat),
+    week = (...list) => doc(list),
+    hrs = x => `${x.start.slice(8, 10)} ${x.start.slice(11)}-${x.end.slice(11)} ${x.cat}`,
+    laid = (w, ...list) => {
+      const l = D.layRanges(w, CTX, list);
+      return {
+        ...l,
+        say: l.doc.ranges.map(hrs).join(', ')
+      };
+    },
+    undone = (w, l) => D.giveBack(l.doc, CTX, l).ranges.map(hrs).join(', ');
+  const l1 = laid(base, at(23, '19:30', 23, '22:30', 'exercice_vol'));
+  ck('layRanges : ce qu\'une plage remplace : 19:30–20:00 de « défense »', JSON.stringify(l1.over) === JSON.stringify([at(23, '19:30', 23,
+    '20:00', 'defense')]) && !l1.joined.length, l1);
+  ck('layRanges : rien de recouvert → rien de remplacé, rien de réuni', (l => !l.over.length && !l.joined.length && l.placed.length === 1)(
+    laid(base, at(21, '19:00', 21, '22:00'))));
+  const wed = week(at(23, '18:00', 23, '20:00')),
+    l2 = laid(wed, at(23, '20:00', 23, '22:00')),
+    l3 = laid(wed, at(23, '19:00', 23, '22:00'));
+  ck('même catégorie, qui se touchent ou se recouvrent : une seule plage, réunie, rien de remplacé', l2.say === '23 18:00-22:00 tout' && l3
+    .say === l2.say && l2.joined.length === 1 && hrs(l2.joined[0].with[0]) === '23 18:00-20:00 tout' && hrs(l2.joined[0].into) === l2
+    .say &&
+    !l2.over.length && !l3.over.length, [l2, l3]);
+  ck('« Annuler » d\'une réunion rend la plage d\'avant, à ses heures', undone(wed, l2) === '23 18:00-20:00 tout' && undone(wed, l3) ===
+    '23 18:00-20:00 tout', undone(wed, l2));
+  const gap = week(at(23, '18:00', 23, '19:00'), at(23, '21:00', 23, '22:00')),
+    l4 = laid(gap, at(23, '19:00', 23, '21:00'));
+  ck('une plage posée entre deux autres de même catégorie : les trois n\'en font qu\'une ; « Annuler » rend les deux', l4.say ===
+    '23 18:00-22:00 tout' && l4.joined[0].with.length === 2 && undone(gap, l4) === '23 18:00-19:00 tout, 23 21:00-22:00 tout', l4);
+  const why = week(at(23, '08:00', 23, '12:00', 'conges')),
+    l5 = laid(why, at(23, '10:00', 23, '14:00', 'recup'));
+  ck('deux motifs d\'indisponibilité ne se réunissent pas : la plage neuve coupe l\'ancienne, et c\'est dit', l5.say ===
+    '23 08:00-10:00 conges, 23 10:00-14:00 recup' && l5.over.length === 1 && !l5.joined.length && undone(why, l5) ===
+    '23 08:00-12:00 conges', l5);
+  const day = week(at(23, '00:00', 24, '00:00')),
+    l6 = laid(day, at(24, '00:00', 25, '00:00')),
+    l7 = laid(week(at(23, '00:00', 23, '20:00')), at(23, '20:00', 24, '02:00'));
+  ck('une plage réunie ne dépasse pas une journée : deux « journée » qui se suivent restent deux plages (la feuille dit un jour, de et à)',
+    l6.say === '23 00:00-00:00 tout, 24 00:00-00:00 tout' && !l6.over.length && l7.doc.ranges.length === 2, [l6, l7]);
+  const two = week(at(23, '18:00', 23, '22:00', 'defense'), at(24, '19:00', 24, '23:00')),
+    l8 = laid(two, at(23, '20:00', 23, '22:00'), at(24, '20:00', 24, '22:00'));
+  ck('la même plage sur deux jours : remplacée en partie l\'un, réunie l\'autre ; « Annuler » rend la semaine d\'avant', l8.say ===
+    '23 18:00-20:00 defense, 23 20:00-22:00 tout, 24 19:00-23:00 tout' && l8.over.length === 1 && l8.joined.length === 1 && undone(two,
+      l8) === '23 18:00-22:00 defense, 24 19:00-23:00 tout', l8);
+  ck('« Annuler » laisse ce qui a été déclaré depuis', D.giveBack(D.addRange(l2.doc, CTX, at(25, '18:00', 25, '20:00', 'vol_hors')), CTX,
+      l2)
+    .ranges.map(hrs).join(', ') === '23 18:00-20:00 tout, 25 18:00-20:00 vol_hors');
+  ck('lire une semaine ne réunit rien : deux plages d\'un ancien fichier qui se touchent restent deux', D.readWeek(week(at(23, '18:00', 23,
+    '20:00'), at(23, '20:00', 23, '22:00')), MINE).ranges.length === 2);
   const cross = r('2026-12-27T22:00', '2026-12-28T01:30');
   const a3 = D.addRange(null, CTX, cross);
   ck('addRange : une plage qui passe dimanche minuit est coupée à lundi 00:00Z ; spillOf rend sa suite pour la semaine suivante', a3.ranges[
@@ -507,7 +553,7 @@
   const dGarbage = safe(() => [D.addRange('x', CTX, 'y'), D.removeRange(5, {}, 0), D.copyPrevious([], null), D.putBack(null, undefined, 5),
     D
     .takeBack(null,
-      CTX, 'x'), D.overlapOf(null, null, null), D.spillOf(null, null)
+      CTX, 'x'), D.layRanges(null, null, null), D.giveBack(null, CTX, {}), D.spillOf(null, null)
   ]);
   ck('les opérations sur des entrées hostiles ne lèvent jamais', dGarbage.ok, dGarbage);
 

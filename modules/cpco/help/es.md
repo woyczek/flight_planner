@@ -4,7 +4,7 @@ La disponibilidad de los pilotos y las asignaciones de la compañía, en la apli
 
 ## Cómo usarlo
 
-<a id="cpco-dispos"></a>**Mi disponibilidad.** Declare su semana franja a franja: «Añadir una franja» pide un grupo (Disponible, Ejercicio, Ocupado, No disponible), una categoría, uno o varios días y las horas, o «Todo el día». Una franja que cubre otra la sustituye, y la hoja lo dice antes del botón. Toque una franja para editarla o eliminarla; «Deshacer» la repone. Cuando la semana está vacía y la anterior no, «Como la semana pasada» la copia. Solo escribe su propia disponibilidad: se guarda bajo el trigrama del dispositivo (Ajustes, Mi perfil). Si el archivo de su semana se ha vuelto ilegible, la pantalla lo dice y no se escribe nada encima; «Empezar esta semana de cero» lo sustituye, tras una pregunta, y hay que volver a declarar las franjas.
+<a id="cpco-dispos"></a>**Mi disponibilidad.** Declare su semana franja a franja: «Añadir una franja» pide un grupo (Disponible, Ejercicio, Ocupado, No disponible), una categoría, uno o varios días y las horas, o «Todo el día». Una franja que cubre otra la sustituye; si las dos son de la misma categoría y se solapan o se tocan, pasan a ser una sola. La hoja lo dice antes del botón. Toque una franja para editarla o eliminarla; «Deshacer» la repone. En un ordenador, la semana es una línea de tiempo: elija una categoría y arrastre en una columna para poner una franja, a través para ponerla en varios días; arrastre una franja para moverla, su borde para alargarla, incluso después de medianoche. Un clic abre la hoja, Esc abandona el gesto y «Deshacer» lo revierte. Cuando la semana está vacía y la anterior no, «Como la semana pasada» la copia. Solo escribe su propia disponibilidad: se guarda bajo el trigrama del dispositivo (Ajustes, Mi perfil). Si el archivo de su semana se ha vuelto ilegible, la pantalla lo dice y no se escribe nada encima; «Empezar esta semana de cero» lo sustituye, tras una pregunta, y hay que volver a declarar las franjas.
 
 <a id="cpco-week"></a>**Semana.** Quién está disponible y qué está ya asignado: la lista de un día en un teléfono, la semana en tabla en una pantalla ancha. Un piloto está «libre» cuando una franja «Disponible» o «Ejercicio» que ha declarado deja al menos dos horas sin misión. «Solo libres» conserva solo esos. Solo aparecen los pilotos que han declarado una franja o tienen una misión esta semana. Toque un piloto para leer el detalle de su día; la etiqueta de una misión abre su ficha.
 
@@ -23,4 +23,4 @@ La disponibilidad de los pilotos y las asignaciones de la compañía, en la apli
 - Un piloto declarado no disponible puede ser asignado de todos modos: el formulario lo dice, no impide nada.
 - Una acción se firma con el trigrama que declara el dispositivo (Ajustes, Mi perfil): nada lo comprueba. Lo mismo ocurre con «Mi disponibilidad».
 
-<!-- fr: 7b37b2099127 -->
+<!-- fr: 863a0ac33501 -->

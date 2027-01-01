@@ -9,8 +9,10 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | --- | --- |
 | `meta.js` | id `cpco`, application `company`, level 2, title, files, reads, writes, `titleOf` |
 | `module.js` | mount / unmount; the four tabs « Mes disponibilités », « Semaine », « À affecter » and « Journal »; the views (`?view=`), `dispos` by default |
-| `dispos.js` | the pure part: path, bounded reading, categories, operations, ISO weeks (no page, no storage, no network) |
+| `dispos.js` | the pure part: path, bounded reading, categories, operations, ISO weeks (no page, no storage, no network). `layRanges` is THE rule of a slot laid (merged, replaced), for the sheet and the strip; `giveBack` undoes it |
 | `dispos_view.js` | the view « Mes disponibilités » |
+| `strip.js` | the pure part of the strip (SOG-1017): `draggedRanges(gesture, to, mon)`, from the mouse to the slots; `partsOf`, the pieces of a slot by day |
+| `strip_view.js` | the strip itself: `createStrip(el, host)` → `{ wide, html, clicked, start, stop }`, its palette and its pointer; writes nothing, hands the slots to `dispos_view.js` |
 | `gesture.js` | one gesture of this view written on the week as it is: read, change, conditional write (`put` with `expect: { text }`, needs the frame's 9293e95fbe), again when refused |
 | `free.js` | « libre » on a given day, the CONTRACT with « Affecter » of Missions: `weekFilesFor`, `freeOn`, `declaredOn`; imports `dispos.js` and `OCCUPY_MS` of `../missions/assigned.js` |
 | `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips; L4b: `missionChoices`, `assignHref` |
@@ -27,6 +29,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `journal_view.js` | the view « Journal » (read only); its list (`STYLE`) and the words of a date (`dateWords`) serve « À affecter » too |
 | `help/<lang>.md` | the help chapter in fr, en, de and es, one paragraph per tab; the « ? » leads to `cpco-<view>` (`ctx.helpAnchor`, case N363). `frame/help/company.<lang>.md` carries it as soon as the frame has the entry (§ 3) and `build_help.py` is run |
 | `test/dispos.html` | the bench of `dispos.js` (case N316) |
+| `test/strip.html` | the bench of `strip.js` (case N432); the gestures on the screen are cases N430 (each gesture, its note, « Annuler ») and N431 (given up, clicks, sheet, phone) |
 | `test/gesture.html` | the bench of `gesture.js` (case N368); the screen is cases N365 to N367 |
 | `test/free.html` | the bench of `free.js`, the contract (case N320) |
 | `test/week.html` | the bench of `week.js` (case N318); the screen is case N319 |

@@ -2,7 +2,7 @@
 // ma semaine en UTC, ses plages par jour, « Ajouter une plage » (une feuille : groupe, catégorie, jours, de, à, toute la journée),
 // toucher une plage pour la modifier ou la supprimer (aussitôt, notification avec « Annuler »), « Comme la semaine dernière » sur une
 // semaine vide quand la précédente ne l'est pas. 390 px d'abord (une liste par jour) ; à partir de 760 px de large, la semaine en sept
-// colonnes avec « + plage » au pied de chaque jour.
+// colonnes : une frise à la souris (strip_view.js), la liste de chaque jour avec « + plage » au doigt.
 //
 // Écrit : disponibilites/<MON trigramme>/<semaine>.json (dispos.js weekPath) — jamais le fichier d'un autre —, où une indisponibilité est
 // sans motif, et le motif dans device/availability/ (dispos.js splitReasons : cet appareil seulement, jamais synchronisé) ; sans trigramme,
@@ -10,6 +10,10 @@
 // Lit : les semaines de ce pilote (la semaine montrée et les quatre d'avant : « Comme la semaine dernière » et les catégories les plus
 // employées), config/disponibilites.json (les catégories de la compagnie). Tout texte d'un fichier passe par esc.
 import * as D from './dispos.js';
+import {
+  createStrip,
+  STRIP_STYLE
+} from './strip_view.js'; // à partir de 760 px de large et à la souris : la semaine en frise (SOG-1017)
 import {
   writeGesture,
   restartWeek
@@ -120,6 +124,26 @@ export const TX = {
   addBtn: ['Ajouter', 'Add', 'Hinzufügen', 'Añadir'],
   save: ['Enregistrer', 'Save', 'Speichern', 'Guardar'],
   remove: ['Supprimer cette plage', 'Remove this slot', 'Dieses Zeitfenster entfernen', 'Eliminar esta franja'],
+  replacesOn: ['Remplace {d}, {h} de « {c} ».', 'Replaces {d}, {h} of “{c}”.', 'Ersetzt {d}, {h} von „{c}“.',
+    'Sustituye {d}, {h} de «{c}».'
+  ],
+  replacesN: ['Remplace {n} plages.', 'Replaces {n} slots.', 'Ersetzt {n} Zeitfenster.', 'Sustituye {n} franjas.'],
+  joinedWith: ['Réunie avec {o} : une seule plage, {h}.', 'Merged with {o}: a single slot, {h}.',
+    'Mit {o} zusammengefasst: ein einziges Zeitfenster, {h}.', 'Unida a {o}: una sola franja, {h}.'
+  ],
+  // les notes d'un geste de la frise
+  added: ['Plage ajoutée : {d}, {h}, {c}.', 'Slot added: {d}, {h}, {c}.', 'Zeitfenster hinzugefügt: {d}, {h}, {c}.',
+    'Franja añadida: {d}, {h}, {c}.'
+  ],
+  addedOn: ['Plage ajoutée sur {n} jours : {h}, {c}.', 'Slot added on {n} days: {h}, {c}.',
+    'Zeitfenster an {n} Tagen hinzugefügt: {h}, {c}.', 'Franja añadida en {n} días: {h}, {c}.'
+  ],
+  changed: ['Plage modifiée : {d}, {h}, {c}.', 'Slot changed: {d}, {h}, {c}.', 'Zeitfenster geändert: {d}, {h}, {c}.',
+    'Franja modificada: {d}, {h}, {c}.'
+  ],
+  joined: ['Plages réunies : {d}, {h}, {c}.', 'Slots merged: {d}, {h}, {c}.', 'Zeitfenster zusammengefasst: {d}, {h}, {c}.',
+    'Franjas unidas: {d}, {h}, {c}.'
+  ],
   replaces: ['Remplace {h} de « {c} ».', 'Replaces {h} of “{c}”.', 'Ersetzt {h} von „{c}“.', 'Sustituye {h} de «{c}».'],
   noDay: ['Choisissez au moins un jour.', 'Choose at least one day.', 'Wählen Sie mindestens einen Tag.', 'Elija al menos un día.'],
   dayWord: FTX.whole, // « journée », « all day », « ganztägig », « todo el día » : une seule définition, dans free.js
@@ -193,9 +217,9 @@ const STYLE = `
 .cp-d small{display:block;font-weight:400;color:var(--sog-muted)}
 .cp-r{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}
 .cp-none{color:var(--sog-muted);padding-top:10px}
-.cp-rg{display:flex;align-items:center;gap:8px;min-height:44px;width:100%;text-align:left;border:1px solid var(--sog-border);border-left:4px solid var(--cp-c,var(--sog-ok));border-radius:var(--sog-radius-s);padding:6px 8px;background:var(--sog-surface);color:inherit;font:inherit}
-.cp-rg[data-g=indispo]{background:var(--sog-surface-2)}
-.cp-rg b{white-space:nowrap}
+.cp-days .cp-rg{display:flex;align-items:center;gap:8px;min-height:44px;width:100%;text-align:left;border:1px solid var(--sog-border);border-left:4px solid var(--cp-c,var(--sog-ok));border-radius:var(--sog-radius-s);padding:6px 8px;background:var(--sog-surface);color:inherit;font:inherit}
+.cp-days .cp-rg[data-g=indispo]{background:var(--sog-surface-2)}
+.cp-days .cp-rg b{white-space:nowrap}
 .cp-addday{display:none}
 @container (min-width:760px){
  .cp-in{flex-direction:row;flex-wrap:wrap;align-items:center}
@@ -214,7 +238,7 @@ const STYLE = `
  .cp-d small{display:inline;margin-left:4px}
  .cp-r{width:100%}
  .cp-none{padding-top:0}
- .cp-rg{flex-direction:column;align-items:flex-start;gap:0}
+ .cp-days .cp-rg{flex-direction:column;align-items:flex-start;gap:0}
  .cp-addday{display:block;margin-top:auto;width:100%;min-height:44px;border:1px dashed var(--sog-border);background:none;color:var(--sog-link,var(--sog-accent))}
 }
 .cp-shade{position:fixed;inset:0;background:var(--sog-veil);z-index:15}
@@ -239,7 +263,7 @@ const STYLE = `
 .cp-btns{display:flex;flex-wrap:wrap;gap:8px}
 .cp-btns button{flex:1;min-height:44px}
 .cp-btns [data-do=remove]{flex-basis:100%;color:var(--sog-err);border-color:var(--sog-err)}
-`;
+${STRIP_STYLE}`;
 
 /** La vue « Mes disponibilités » montée dans el : { start(), stop() } ; start lit puis dessine, stop arrête l'observateur et les écouteurs.
  *  title : le titre du module ([fr, en, de, es], celui de meta.js), le h1 de la page. */
@@ -255,6 +279,7 @@ export function createDisposView(el, ctx, {
     docs: new Map(), // semaine → document lu (non fiable), mes motifs remis (readMine)
     bad: new Map(), // semaine → le texte illisible de son fichier : ni vide, ni absent
     sheet: null, // la feuille ouverte : { mode, range, item, group, cat, days, from, to, whole, warn }
+    writing: Promise.resolve(), // les gestes de la frise s'écrivent l'un après l'autre
     stopWatch: null
   };
   const t = (row, v) => ctx.t(row, v),
@@ -268,9 +293,9 @@ export function createDisposView(el, ctx, {
     cats: s.cats
   });
 
-  /** La semaine relue (modèle de dispos.js), une semaine vide si rien n'est lisible. */
-  function model(week) {
-    return D.readWeek(s.docs.get(week), {
+  /** La semaine relue (modèle de dispos.js), une semaine vide si rien n'est lisible ; doc : un autre document que celui gardé. */
+  function model(week, doc = s.docs.get(week)) {
+    return D.readWeek(doc, {
       tri: s.me,
       week,
       cats: s.cats,
@@ -344,6 +369,53 @@ export function createDisposView(el, ctx, {
   /** Les heures d'un morceau { start, end } (« 19:30–20:00Z »), pour la phrase « Remplace ». */
   const pieceText = p => `${z(p.start).slice(0, 5)}–${D.minuteOf(p.end) % DAY === 0 ? '24:00Z' : z(p.end)}`;
 
+  /** Une plage ({ start, end, cat }) dans les mots de l'écran : son jour, ses heures, sa catégorie. */
+  function itemOf(r) {
+    const it = D.daysOf({
+      week: D.isoWeek(D.minuteOf(r.start)),
+      ranges: [r]
+    }).flatMap(d => d.items)[0];
+    return {
+      day: dayText(D.minuteOf(r.start)),
+      hours: hoursOf(it),
+      until: z(r.end),
+      cat: catText(r.cat),
+      short: D.shortLabel(D.catById(s.cats, r.cat), li())
+    };
+  }
+  /** Ce qu'une pose remplace (layRanges over) : chaque morceau, avec son jour quand le geste en touche plusieurs ; au-delà de deux, leur nombre. */
+  const overWords = (over, several) => over.length > 2 ? [t(TX.replacesN, {
+    n: over.length
+  })] : over.map(p => t(several ? TX.replacesOn : TX.replaces, {
+    d: dayText(D.minuteOf(p.start)),
+    h: pieceText(p),
+    c: catText(p.cat)
+  }));
+
+  const strip = createStrip(el, {
+    t,
+    li,
+    cats: () => s.cats,
+    week: () => s.week,
+    item: itemOf,
+    pen: () => penOf(),
+    preview(ranges, held) {
+      const ops = opsOf(s.week),
+        doc = s.docs.get(s.week),
+        lay = D.layRanges(held ? D.removeRange(doc, ops, held) : doc, ops, ranges);
+      return {
+        model: model(s.week, lay.doc),
+        placed: lay.placed
+      };
+    },
+    place: (ranges, held) => void place(ranges, held),
+    openAt: (day, min, cat) => openAdd(day, {
+      from: min,
+      to: (min + 180) % 1440,
+      cat
+    })
+  });
+
   // ---------------------------------------------------------------- le dessin
 
   /** Le bandeau de la semaine : « ‹ », « Semaine 52 / du lun. 21 au dim. 27 déc. (UTC) », « › ». */
@@ -389,7 +461,7 @@ export function createDisposView(el, ctx, {
       <section class="cp"${empty ? ' data-empty' : ''} data-view="dispos"><div class="cp-in"><h2>${esc(t(TX.heading))}</h2>
       <p class="cp-msg" data-said>${esc(t(TX.said))}</p>
       <div class="cp-top">${weekHtml()}${s.week !== s.today ? `<button type="button" class="cp-today" data-do="today">${esc(t(TX.thisWeek))}</button>` : ''}</div>
-      ${bad ? `<p class="cp-msg" data-unread>${esc(t(TX.weekUnread))}</p><button type="button" class="cp-restart" data-do="restart">${esc(t(TX.restart))}</button>` : empty ? `<p class="cp-msg" data-empty-msg>${esc(t(TX.empty))}</p>` : ''}${daysHtml(m, bad)}${acts}</div></section>${s.sheet ? sheetHtml() : ''}`;
+      ${bad ? `<p class="cp-msg" data-unread>${esc(t(TX.weekUnread))}</p><button type="button" class="cp-restart" data-do="restart">${esc(t(TX.restart))}</button>` : empty ? `<p class="cp-msg" data-empty-msg>${esc(t(TX.empty))}</p>` : ''}${s.me && !bad && strip.wide() ? strip.html(m, D.daysOf(m).map((d, i) => ({ name: TX.dayHead[i][li()], date: new Date(d.day).getUTCDate() }))) : daysHtml(m, bad)}${acts}</div></section>${s.sheet ? sheetHtml() : ''}`;
   }
 
   /** Dessine l'écran (défilement et champ en cours gardés). */
@@ -435,15 +507,17 @@ export function createDisposView(el, ctx, {
     return s.sheet.mode === 'edit' ? D.removeRange(doc, opsOf(s.week), s.sheet.range) || doc : doc;
   }
 
-  /** La phrase « Remplace 19:30–20:00Z de « Disponible défense ». » : ce que les plages demandées recouvriraient. */
+  /** Ce que les plages demandées deviendraient : « Réunie avec 18:00–20:00Z : une seule plage, 18:00–22:00Z. », « Remplace 19:30–20:00Z de
+   *  « Disponible défense ». » */
   function overText() {
-    const base = sheetBase(),
-      ops = opsOf(s.week),
-      pieces = sheetRanges().flatMap(r => D.overlapOf(base, ops, r));
-    return pieces.slice(0, 3).map(p => t(TX.replaces, {
-      h: pieceText(p),
-      c: catText(p.cat)
-    })).join(' ') + (pieces.length > 3 ? ' …' : '');
+    const lay = D.layRanges(sheetBase(), opsOf(s.week), sheetRanges()),
+      several = s.sheet.days.size > 1,
+      on = r => several ? `${itemOf(r).day}, ` : '';
+    if (!lay) return '';
+    return [...lay.joined.slice(0, 2).map(j => t(TX.joinedWith, {
+      o: j.with.map(r => on(r) + itemOf(r).hours).join(', '),
+      h: itemOf(j.into).hours
+    })), ...(lay.joined.length > 2 ? ['…'] : []), ...overWords(lay.over, several)].join(' ');
   }
 
   /** La feuille : groupe, catégorie, jours, de, à, toute la journée, puis les boutons (en modification : « Supprimer cette plage »). */
@@ -476,25 +550,30 @@ export function createDisposView(el, ctx, {
     }
   }
 
-  /** Ouvre la feuille d'ajout (jour donné, sinon aujourd'hui dans la semaine courante, sinon lundi) : le groupe de la catégorie la plus
-   *  employée et sa première catégorie. */
-  function openAdd(day) {
-    const used = D.mostUsed([0, -1, -2, -3, -4].map(n => model(D.shiftWeek(s.week, n))), s.cats, 1),
-      group = D.catById(s.cats, used[0])?.group || 'dispo',
+  /** La catégorie d'office : la première du groupe de la plus employée. */
+  function penOf() {
+    const used = D.mostUsed([0, -1, -2, -3, -4].map(n => model(D.shiftWeek(s.week, n))), s.cats, 1);
+    return catsOf(D.catById(s.cats, used[0])?.group || 'dispo')[0]?.id || '';
+  }
+
+  /** Ouvre la feuille d'ajout (jour donné, sinon aujourd'hui dans la semaine courante, sinon lundi) sur la catégorie d'office ; given : l'heure et la
+   *  catégorie d'un clic dans la frise ({ from, to, cat }). */
+  function openAdd(day, given = {}) {
+    const cat = given.cat || penOf(),
+      group = D.catById(s.cats, cat)?.group || 'dispo',
       d = Number.isInteger(day) ? day : s.week === s.today ? dow(Date.now()) : 0;
     s.sheet = {
       mode: 'add',
       group,
-      cat: '',
+      cat,
       orig: '',
       days: new Set([d]),
-      from: 19 * 60,
-      to: 22 * 60,
+      from: given.from ?? 19 * 60,
+      to: given.to ?? 22 * 60,
       whole: false,
       warn: '',
       focus: true
     };
-    s.sheet.cat = catsOf(group)[0]?.id || '';
     draw();
   }
 
@@ -570,7 +649,7 @@ export function createDisposView(el, ctx, {
     }
     const week = s.week,
       spills = list.map(r => D.spillOf(r, week)).filter(Boolean),
-      add = ranges => (doc, ops) => ranges.reduce((d, r) => D.addRange(d, ops, r) || d, doc);
+      add = ranges => (doc, ops) => D.layRanges(doc, ops, ranges).doc;
     s.sheet = null;
     const done = await write(week, add(list), f.mode === 'edit' ? f.range : null);
     if (!s.alive) return;
@@ -589,6 +668,40 @@ export function createDisposView(el, ctx, {
       }), 'info');
     }
     draw();
+  }
+
+  /** Un geste de la frise lâché : ses plages posées aussitôt à l'écran, puis écrites (held : la plage déplacée ou étirée) ; la note dit ce qui a été
+   *  posé, réuni, remplacé, et « Annuler » le défait. */
+  async function place(ranges, held) {
+    const week = s.week,
+      ops = opsOf(week),
+      doc = s.docs.get(week);
+    let lay = D.layRanges(held ? D.removeRange(doc, ops, held) : doc, ops, ranges);
+    if (!held && !lay.made.length) return draw(); // tirée dans une plage de la même catégorie : elle y est déjà, rien à écrire
+    s.docs.set(week, lay.doc);
+    draw();
+    const run = s.writing.then(() => write(week, (d, o) => (lay = D.layRanges(d, o, ranges)).doc, held));
+    s.writing = run.catch(() => {});
+    const done = await run;
+    if (!s.alive) return;
+    if (!done.ok) await load(); // rien n'est écrit : la semaine telle qu'elle est
+    draw();
+    if (!done.ok) return;
+    const several = ranges.length > 1,
+      w = itemOf(several ? ranges[0] : lay.placed[0]),
+      what = several ? TX.addedOn : lay.joined.length ? TX.joined : held ? TX.changed : TX.added;
+    undoNote([t(what, {
+      n: ranges.length,
+      d: w.day,
+      h: w.hours,
+      c: w.cat
+    }), ...overWords(lay.over, several)].join(' '), async () => {
+      await write(week, (d, o) => D.giveBack(d, o, {
+        made: lay.made,
+        was: held ? [held, ...lay.was] : lay.was
+      }));
+      draw();
+    });
   }
 
   /** « Supprimer cette plage » : aussitôt, puis la note nommée avec « Annuler », qui la remet. */
@@ -667,6 +780,7 @@ export function createDisposView(el, ctx, {
 
   /** Les clics de l'écran (un seul écouteur). */
   function onClick(e) {
+    if (strip.clicked(e)) return;
     const b = e.target.closest('[data-do]');
     if (!b || !el.contains(b)) return;
     const what = b.dataset.do,
@@ -725,6 +839,7 @@ export function createDisposView(el, ctx, {
       window.addEventListener('frame-titled', onTitled);
       await load();
       if (!s.alive) return;
+      strip.start(draw);
       draw();
       if (s.me) s.stopWatch = ctx.data.watch(`disponibilites/${s.me}/`, async () => {
         await load();
@@ -743,6 +858,7 @@ export function createDisposView(el, ctx, {
     /** Arrête tout ; un mount encore en cours n'écrit plus rien. */
     stop() {
       s.alive = false;
+      strip.stop();
       s.stopWatch?.();
       s.stopWatch = null;
       el.removeEventListener('click', onClick);

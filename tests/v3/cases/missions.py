@@ -19482,8 +19482,8 @@ def n316(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/dispos.html') from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 60, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
-         'every check of the bench passes (60 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 87, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (87 at least)')
 
 
 @case('N317', 'Coordination › Mes disponibilités: my empty week without « Comme la semaine dernière » when the week before is empty too; a slot '
@@ -21636,8 +21636,8 @@ def n379(c):
         c.eq(json.loads(c.js(stored, W52))['ranges'], [], 'the file: my week, no slot', what='written')
         kept = c.doc('device/availability/ABC/2026-W52.unreadable.json') or {}
         c.eq([kept.get('path'), kept.get('text')], [W52, week], 'a device alone has no history: the unreadable text is kept on it, to the letter', what='copy kept')
-        c.eq(c.js(f"document.querySelectorAll('{view} .cp-day [data-do=add], {view} .cp-acts [data-do=add]').length"), 8, 'the week reads again: « Ajouter une plage » and « + plage » are back',
-             what='add back')
+        c.eq([c.count(f'{view} .cp-day [data-do=add]'), c.count(f'{view} .cp-acts [data-do=add]'), c.count(f'{view} [data-strip]')], [7, 1, 0] if c.width < 760 else [0, 1, 1],
+             'the week reads again: « Ajouter une plage », and « + plage » of each day (a phone) or the strip (a mouse)', what='add back')
         c.tap(f'{CP} .cp-acts [data-do=add]')
         c.until(f"!!document.querySelector('{CP} [data-sheet=add]')", what='the sheet « Ajouter une plage »')
         c.tap(f'{CP} [data-sheet] [data-do=save]')
@@ -21719,7 +21719,7 @@ def n374(c):
     mine = _cw_week('ABC', [('2026-12-21T00:00', '2026-12-22T00:00', 'conges')])
     mine['background'] = list(mine['ranges'])
     cats = lambda v: [r.get('cat') for r in (v or {}).get('ranges', [])]
-    slots = lambda: c.js(f"[...document.querySelectorAll('{CP} .cp-rg span')].map(e => e.textContent.trim())")
+    slots = lambda: c.js(f"[...document.querySelectorAll('{CP} .cp-rg')].map(e => (e.getAttribute('aria-label') || '').split(', ')[2] || e.querySelector('span').textContent.trim())")
     week = f"!!document.querySelector('{CP} [data-view=dispos] [data-week=\"2026-W52\"] ') && !!document.querySelector('{CP} .cp-rg')"
     c.page.clock.set_fixed_time('2026-12-23T10:00:00Z')
     _cpco_entry(c)
@@ -23663,6 +23663,181 @@ def n428(c):
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
+
+
+
+# ---- Coordination › Mes disponibilités, the strip (SOG-1017): with a mouse, from 760 px, the week in seven columns of 24 hours; a slot is drawn, moved, stretched
+_ST_HOUR = 20  # px, modules/cpco/strip_view.js HOUR
+
+
+def _st_point(c, day, hour):
+    """The point of the strip at a day of December (21 to 27) and an hour."""
+    b = c.page.locator(f'{CP} .cs-col[data-day="{day - 21}"]').bounding_box()
+    return b['x'] + b['width'] / 2, b['y'] + hour * _ST_HOUR
+
+
+def _st_drag(c, a, b, drop=True):
+    """The mouse pulled from a to b ((day, hour)), released or not."""
+    c.page.mouse.move(*_st_point(c, *a))
+    c.page.mouse.down()
+    c.page.mouse.move(*_st_point(c, *b), steps=8)
+    if drop:
+        c.page.mouse.up()
+
+
+def _st_week(v):
+    """A week read back: « 23 18:00-22:00 tout »."""
+    return [f"{r['start'][8:10]} {r['start'][11:]}-{r['end'][11:]} {r['cat']}" for r in (v or {}).get('ranges', [])]
+
+
+_ST_W52 = 'disponibilites/ABC/2026-W52.json'
+_ST_SLOTS = [('2026-12-22T18:00', '2026-12-22T19:30', 'tout'), ('2026-12-23T18:00', '2026-12-23T22:00', 'tout'), ('2026-12-24T19:30', '2026-12-24T22:00', 'defense')]
+_ST_BEFORE = ['22 18:00-19:30 tout', '23 18:00-22:00 tout', '24 19:30-22:00 defense']
+
+
+def _st_open(c, slots=_ST_SLOTS):
+    _dispos_open(c, [[_ST_W52, _cw_week('ABC', slots), 'document']])
+    c.until(f"!!document.querySelector('{CP} [data-strip] .cs-body')", what='the strip: a mouse and 760 px')
+
+
+def _st_said(c, text):
+    """The note of a gesture, with its « Annuler »."""
+    c.until(f"[...document.querySelectorAll('#fNotes .f-note')].some(n => n.querySelector('[data-act]') && n.textContent.replace(/[\\s\\u202f\\u00a0]+/g, ' ').includes({json.dumps(norm(text), ensure_ascii=False)}))",
+            timeout=8000, what=f'the note « {text} »')
+
+
+@case('N430', 'Coordination › Mes disponibilités with a mouse: a slot pulled in the empty strip (the category of the palette), across four days, moved to another day, stretched past midnight, '
+      'merged with one of the same category; each time the note says what was done and what it replaces, and « Annuler » gives the week back; nothing is written while the mouse is down', 'N',
+      tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=False,
+      rule='SOG-1017 (the ergonomist, 1 Jan 2027): one gesture, one write, one « Annuler »; two slots of the same category that overlap or touch are one; a slot replaced is said, with its day when '
+           'the gesture touches several, and counted past two')
+def n430(c):
+    c.page.set_viewport_size({'width': 1440, 'height': 900})  # the captures the ergonomist reads are at 1440 and 1024
+    _st_open(c)
+    week = lambda want, what: c.until_doc(_ST_W52, lambda v: _st_week(v) == want, what=what, timeout=10000)
+    def undo():
+        c.tap('#fNotes .f-note [data-act]')
+        week(_ST_BEFORE, '« Annuler »: the week of before')
+        c.until(_dispos_slots(3), what='the three slots on the screen')
+    c.shot(f'N430_{c.design}_1440_fr_frise.png')
+    # pulled in the empty strip: seen before it is released, written only then
+    _st_drag(c, (26, 18.1), (26, 21.5), drop=False)
+    c.until(f"document.querySelector('{CP} .cs-b[data-live]')?.textContent.includes('18:00–21:30Z')", what='the slot under the mouse')
+    c.eq(_st_week(c.doc(_ST_W52)), _ST_BEFORE, 'nothing is written while the mouse is down', what='not written')
+    c.shot(f'N430_{c.design}_1440_fr_tirer.png')
+    c.page.mouse.up()
+    week([*_ST_BEFORE, '26 18:00-21:30 tout'], 'the slot of Saturday')
+    _st_said(c, 'Plage ajoutée : sam. 26, 18:00–21:30Z, Disponible pour tout.')
+    c.shot(f'N430_{c.design}_1440_fr_ajoutee.png')
+    undo()
+    # across four days: the slots it merges, the one it replaces with its day
+    _st_drag(c, (22, 20.1), (25, 22), drop=False)
+    c.until(f"document.querySelectorAll('{CP} .cs-b[data-live]').length === 4", what='four slots under the mouse')
+    c.shot(f'N430_{c.design}_1440_fr_en_travers.png')
+    c.page.mouse.up()
+    week(['22 18:00-19:30 tout', '22 20:00-22:00 tout', '23 18:00-22:00 tout', '24 19:30-20:00 defense', '24 20:00-22:00 tout', '25 20:00-22:00 tout'], 'the same slot on four days')
+    _st_said(c, 'Plage ajoutée sur 4 jours : 20:00–22:00Z, Disponible pour tout. Remplace jeu. 24, 20:00–22:00Z de « Disponible défense ».')
+    c.shot(f'N430_{c.design}_1440_fr_quatre_jours.png')
+    undo()
+    # moved to Thursday, over a part of another category
+    _st_drag(c, (23, 20), (24, 19))
+    week(['22 18:00-19:30 tout', '24 17:00-21:00 tout', '24 21:00-22:00 defense'], 'the slot of Wednesday on Thursday')
+    _st_said(c, 'Plage modifiée : jeu. 24, 17:00–21:00Z, Disponible pour tout. Remplace 19:30–21:00Z de « Disponible défense ».')
+    c.shot(f'N430_{c.design}_1440_fr_deplacee.png')
+    undo()
+    # its end pulled to the next day
+    _st_drag(c, (23, 21.95), (24, 1))
+    week(['22 18:00-19:30 tout', '23 18:00-01:00 tout', '24 19:30-22:00 defense'], 'the slot passes midnight')
+    _st_said(c, 'Plage modifiée : mer. 23, 18:00Z → jeu. 01:00Z, Disponible pour tout.')
+    c.shot(f'N430_{c.design}_1440_fr_apres_minuit.png')
+    undo()
+    # the same category that touches: one slot
+    _st_drag(c, (23, 16.1), (23, 18))
+    week(['22 18:00-19:30 tout', '23 16:00-22:00 tout', '24 19:30-22:00 defense'], 'one slot of the two')
+    _st_said(c, 'Plages réunies : mer. 23, 16:00–22:00Z, Disponible pour tout.')
+    c.shot(f'N430_{c.design}_1440_fr_reunies.png')
+    undo()
+    # the palette: another group, its first category
+    c.tap(f'{CP} [data-pen-group=exercice]')
+    first = c.js(f"document.querySelector('{CP} .cs-pen').dataset.pen")
+    _st_drag(c, (25, 18.1), (22, 22))  # from an empty place: a pull that starts on a slot moves it
+    week([f'{d} 18:00-22:00 {first}' for d in (22, 23, 24, 25)], 'four slots of the category chosen')
+    _st_said(c, 'Remplace 3 plages.')
+    undo()
+    # a narrower window: the sentence and the groups, then the categories together on the next line
+    c.page.set_viewport_size({'width': 1024, 'height': 900})
+    c.settle()
+    rows = c.js(f"[...document.querySelectorAll('{CP} [data-pen-cat]')].map(b => Math.round(b.getBoundingClientRect().top))")
+    c.eq(len(set(rows)), 1, 'the categories stay on one line, none left alone', what='palette at 1024')
+    c.shot(f'N430_{c.design}_1024_fr_frise.png')
+    c.check_errors()
+
+
+@case('N431', 'Coordination › Mes disponibilités, the strip: Escape, or the mouse back where it started, gives the gesture up (nothing written, no sheet opens); a click on a slot opens its sheet, '
+      'a click in the empty strip the sheet of that day and hour; the days and the palette stay in sight when the page scrolls; the sheet says « Réunie avec … »; '
+      'on a phone the list of today, « + plage » included', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False, screens4=True,
+      rule='SOG-1017 (the ergonomist, 1 Jan 2027): a few pixels between a click and a pull; a gesture given up opens nothing; the sheet and the strip follow one rule; nothing changes on a phone')
+def n431(c):
+    joined = {'fr': 'Réunie avec 18:00–22:00Z : une seule plage, 18:00–23:00Z.', 'en': 'Merged with 18:00–22:00Z: a single slot, 18:00–23:00Z.',
+              'de': 'Mit 18:00–22:00Z zusammengefasst: ein einziges Zeitfenster, 18:00–23:00Z.', 'es': 'Unida a 18:00–22:00Z: una sola franja, 18:00–23:00Z.'}
+    sheet = f'{CP} [data-sheet]'
+    value = lambda k: c.js(f"document.querySelector('{sheet} [data-k={k}]')?.value")
+    if c.width < 760:
+        _dispos_open(c, [[_ST_W52, _cw_week('ABC', _ST_SLOTS), 'document']])
+        c.eq([c.count(f'{CP} [data-strip]'), c.count(f'{CP} .cp-day'), c.count(f'{CP} .cp-rg'), c.count(f'{CP} .cp-day [data-do=add]')], [0, 7, 3, 7], 'the list of a phone, as it was', what='phone')
+        c.tap(f'{CP} .cp-acts [data-do=add]')
+    else:
+        _st_open(c)
+        n0 = len(c.note_log())
+        _st_drag(c, (26, 18.1), (26, 21), drop=False)
+        c.until(f"!!document.querySelector('{CP} .cs-b[data-live]')", what='a slot under the mouse')
+        c.page.keyboard.press('Escape')
+        c.until(f"!document.querySelector('{CP} .cs-b[data-live]')", what='Escape: the week as it was')
+        c.page.mouse.up()
+        _st_drag(c, (23, 20), (24, 20), drop=False)
+        c.page.mouse.move(*_st_point(c, 23, 20), steps=6)
+        c.page.mouse.up()
+        c.wait(600)
+        c.eq([_st_week(c.doc(_ST_W52)), c.count(sheet), len(c.note_log()) - n0], [_ST_BEFORE, 0, 0], 'given up twice: nothing written, no sheet, no note', what='given up')
+        # the days and the palette stay under the header
+        size = c.page.viewport_size
+        c.page.set_viewport_size({'width': size['width'], 'height': 600})
+        c.js('window.scrollTo(0, 360)')
+        c.wait(200)
+        top, head = c.js(f"[document.querySelector('{CP} .cs-top').getBoundingClientRect().top, document.querySelector('.f-head, header')?.getBoundingClientRect().bottom ?? 0]")
+        c.ok(abs(top - head) <= 2, [top, head], 'the days and the palette stop under the header when the page scrolls', what='in sight')
+        c.shot(f'N431_{c.design}_{c.width}_{c.lang}_defile.png')
+        c.js('window.scrollTo(0, 0)')
+        c.page.set_viewport_size(size)
+        c.page.mouse.click(*_st_point(c, 24, 20.5))
+        c.until(f"!!document.querySelector('{CP} [data-sheet=edit]')", what='a click on a slot: its sheet')
+        c.eq([value('from'), value('to')], ['1170', '1320'], 'Thursday, 19:30 to 22:00', what='sheet of the slot')
+        c.page.keyboard.press('Escape')
+        c.page.mouse.click(*_st_point(c, 23, 15.2))
+        c.until(f"!!document.querySelector('{CP} [data-sheet=add]')", what='a click in the empty strip: a new slot')
+        c.eq([value('from'), value('to'), c.js(f"[...document.querySelectorAll('{sheet} [data-do=dow][aria-pressed=true]')].map(b => b.dataset.d)")], ['900', '1080', ['2']], 'Wednesday, from 15:00',
+             what='sheet of the day and hour')
+    c.page.select_option(f'{sheet} [data-k=from]', '1200')
+    c.page.select_option(f'{sheet} [data-k=to]', '1380')
+    c.eq(norm(c.text(f'{sheet} [data-over]')), norm(c.pick(joined)), 'the sheet says the two slots will be one', what='sheet, merged')
+    c.shot(f'N431_{c.design}_{c.width}_{c.lang}_feuille.png')
+    c.tap(f'{sheet} [data-do=save]')
+    c.until_doc(_ST_W52, lambda v: _st_week(v) == ['22 18:00-19:30 tout', '23 18:00-23:00 tout', '24 19:30-22:00 defense'], what='one slot in the file', timeout=10000)
+    c.shot(f'N431_{c.design}_{c.width}_{c.lang}.png')
+    c.check_errors()
+
+
+@case('N432', 'Coordination › Mes disponibilités, the strip: the bench of modules/cpco/strip.js (from the mouse to the slots: pulled, across days, moved, stretched past midnight, held in the week, a day '
+      'at the most) passes', 'N', tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=False,
+      rule='SOG-1017: the geometry of a gesture is pure and has one place; what the slots become in the week is the rule of the sheet (dispos.js layRanges)')
+def n432(c):
+    c.page.goto(f'{c.base}/modules/cpco/test/strip.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/strip.html') from None
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 15, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (15 at least)')
 
 
 ASV, ADT = 'modules/missions/assign_view.js', 'modules/missions/assign_drafts.js'

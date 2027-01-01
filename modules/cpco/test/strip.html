@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- Banc de la frise de « Mes disponibilités » (modules/cpco/strip.js, SOG-1017) : d'une souris tirée à des plages. Calcul pur, heures inventées.
+     window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>strip — bench</title>
+</head>
+<body>
+<h1 style="font-size:16px">strip.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  import * as D from '../dispos.js?v=0';
+  import * as S from '../strip.js?v=0';
+  const out = document.getElementById('out'),
+    rows = [];
+  /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
+  function ck(name, ok, got = '') {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail: ok ? '' : typeof got === 'string' ? got : JSON.stringify(got)
+    });
+    const l = document.createElement('div');
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows[rows.length - 1].detail}`;
+    out.append(l);
+  }
+  const mon = D.weekStart('2026-W52'),
+    p = (day, h) => ({
+      day,
+      min: h * 60
+    }),
+    r = (a, b, cat = 'tout') => ({
+      start: `2026-12-${a}`,
+      end: `2026-12-${b}`,
+      cat
+    }),
+    say = list => list.map(x => `${x.start.slice(8)}/${x.end.slice(8)}`).join(' '),
+    drag = (kind, from, to, held) => S.draggedRanges({
+      kind,
+      from,
+      held,
+      cat: 'secu'
+    }, to, mon),
+    WED = r('23T18:00', '23T22:00');
+
+  const n = drag('new', p(5, 18), p(5, 21.5));
+  ck('tirer dans le vide : une plage de la catégorie choisie', say(n) === '26T18:00/26T21:30' && n[0].cat === 'secu', n);
+  ck('tirer vers le haut : la même chose, à l\'envers', say(drag('new', p(5, 18), p(5, 16))) === '26T16:00/26T18:30', drag('new', p(5, 18),
+    p(5, 16)));
+  ck('un pas au moins', say(drag('new', p(5, 18), p(5, 18))) === '26T18:00/26T18:30');
+  ck('en travers : la même plage sur chaque jour traversé, dans les deux sens', say(drag('new', p(1, 20), p(3, 22))) ===
+    '22T20:00/22T22:00 23T20:00/23T22:00 24T20:00/24T22:00' && say(drag('new', p(3, 20), p(1, 22))) === say(drag('new', p(1, 20), p(3,
+      22))));
+  ck('jusqu\'en bas : la plage finit à minuit', say(drag('new', p(6, 22), p(6, 24))) === '27T22:00/28T00:00');
+  ck('déplacer : le même écart, d\'un jour à l\'autre, sa catégorie gardée', say(drag('move', p(2, 20), p(3, 19), WED)) ===
+    '24T17:00/24T21:00' && drag('move', p(2, 20), p(3, 19),
+      WED)[0].cat === 'tout');
+  ck('déplacer plus bas que minuit : la plage passe au lendemain', say(drag('move', p(2, 18), p(2, 23), WED)) === '23T23:00/24T03:00');
+  ck('déplacer hors de la semaine : arrêtée à ses bords', say(drag('move', p(2, 18), p(6, 23), WED)) === '27T20:00/28T00:00' && say(drag(
+    'move', p(2, 18), p(0, 0), r('23T18:00',
+      '24T18:00'))) === '21T00:00/22T00:00');
+  ck('étirer la fin au lendemain : la plage passe minuit', say(drag('end', p(2, 22), p(3, 1), WED)) === '23T18:00/24T01:00');
+  ck('étirer le début à la veille', say(drag('start', p(2, 18), p(1, 23), WED)) === '22T23:00/23T22:00');
+  ck('étirer : un pas au moins, une journée au plus', say(drag('end', p(2, 22), p(2, 3), WED)) === '23T18:00/23T18:30' && say(drag('start',
+      p(2, 18), p(2, 23), WED)) ===
+    '23T21:30/23T22:00' && say(drag('end', p(2, 22), p(6, 1), WED)) === '23T18:00/24T18:00');
+  const LONG = r('22T00:00', '25T00:00', 'conges');
+  ck('une plage de trois jours d\'un ancien fichier se déplace entière et ne s\'allonge pas', say(drag('move', p(1, 3), p(2, 3), LONG)) ===
+    '23T00:00/26T00:00' && say(drag('end', p(
+      3, 24), p(6, 12), LONG)) === '' && say(drag('end', p(3, 24), p(3, 12), LONG)) === '22T00:00/24T12:00');
+  ck('revenir au même endroit ne change rien', !drag('move', p(2, 20), p(2, 20), WED).length && !drag('end', p(2, 22), p(2, 22), WED)
+    .length);
+  const cut = S.partsOf(D.minuteOf('2026-12-25T22:00'), D.minuteOf('2026-12-26T01:30'), mon);
+  ck('les morceaux d\'une plage qui passe minuit : un par jour', JSON.stringify(cut) === JSON.stringify([{
+    day: 4,
+    from: 22,
+    to: 24
+  }, {
+    day: 5,
+    from: 0,
+    to: 1.5
+  }]), cut);
+  ck('une plage qui finit à minuit n\'a qu\'un morceau ; dimanche minuit aussi', S.partsOf(D.minuteOf('2026-12-23T22:00'), D.minuteOf(
+      '2026-12-24T00:00'), mon).length === 1 && S
+    .partsOf(D.minuteOf('2026-12-27T22:00'), D.minuteOf('2026-12-28T00:00'), mon).length === 1);
+
+  window.__bench = {
+    done: true,
+    pass: rows.filter(x => x.ok).length,
+    fail: rows.filter(x => !x.ok).length,
+    rows: rows.filter(x => !x.ok)
+  };
+</script>
+</body>
+</html>
