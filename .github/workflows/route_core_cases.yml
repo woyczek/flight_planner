@@ -1,0 +1,115 @@
+# Build farm, two cases of the non-regression suite played where a compiled module exists
+# (docs/technique/BUILD_FARM.md, section 11): K2653 and K2654 (tests/v3/cases/route_core.py) prove their last part
+# only with a module built by the developers' script (tools/route_core/compile_core.py, what compiler_coeur.cmd
+# starts) beside them. Where there is none, both stop on « skip » before that part. Here a machine of GitHub with
+# Rust builds that module as a developer would, then the runner of the suite plays the two cases, and a « skip » is
+# a failure of the job. A TRIAL AND NOTHING ELSE: nothing is uploaded, published, released or signed; the module
+# built here is the developers' one (the Rust of the image, whatever it is: printed, not judged), never the module of
+# a package, which the recipe of route_core.yml builds with a named toolchain.
+#  - Windows, with the line endings Git for Windows writes (core.autocrlf true: CRLF in the checkout, LF in git):
+#    K2654 proves its last part on a CRLF checkout only, and the job stops before the build if the three sources of
+#    the module are not in CRLF;
+#  - the Git LFS files stay pointers (GIT_LFS_SKIP_SMUDGE), and the job stops if one object was fetched;
+#  - what the job asks of the network: GitHub (the checkout, the two actions), crates.io (cargo, the versions of
+#    py/Cargo.lock, through compile_core.py), and PyPI for ONE package at a named version, Playwright: the runner
+#    refuses to start without it, before any case; no browser is downloaded, none is started (the two cases are
+#    static), and the runner cuts its own network before it reads a case;
+#  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit,
+#    the commits the farm already runs.
+# Runs on demand and on a push to a branch of the farm (claude/ferme-builds-v3-<base>) that changes this file.
+name: Moteur de route (cas K2653 et K2654)
+on:
+  workflow_dispatch:
+  push:
+    # a branch of the farm, never v3, essai, develop, master or a tag: « * » does not pass a « / »
+    branches: ['claude/ferme-builds-v3-*']
+    paths:
+      - '.github/workflows/route_core_cases.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+env:
+  # the checkout leaves the Git LFS files as pointers: no case played here reads one
+  GIT_LFS_SKIP_SMUDGE: '1'
+jobs:
+  cases:
+    name: windows, a CRLF checkout, the module of the developers' script
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      CARGO_TERM_COLOR: never
+      # the version of the package named here is the only thing taken from PyPI; changing it is a commit
+      PLAYWRIGHT_VERSION: '1.64.1'
+    steps:
+      - name: The line endings of a Windows workstation (CRLF in the checkout)
+        run: git config --global core.autocrlf true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: No Git LFS object was fetched
+        run: |
+          if [ -d .git/lfs/objects ] && [ -n "$(find .git/lfs/objects -type f | head -n 1)" ]; then
+            echo "::error::the checkout fetched a Git LFS object"
+            exit 1
+          fi
+          echo "no Git LFS object in the checkout"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: The three sources of the module are in CRLF here, as on a Windows workstation
+        run: |
+          python -I - <<'EOF'
+          import sys
+          sys.path.insert(0, 'tools')
+          from route_engine import rust_core
+          lf_only = []
+          for path in rust_core.SOURCES:
+              data = path.read_bytes()
+              pairs = data.count(b'\r\n')
+              print(f'{path.name}: {len(data)} bytes, {pairs} CR LF, {data.count(b"\n") - pairs} LF alone')
+              if not pairs:
+                  lf_only.append(path.name)
+          if lf_only:
+              sys.exit('not a CRLF checkout: ' + ', '.join(lf_only) + ' (K2654 would not prove its last part)')
+          EOF
+      - name: The Rust of the image (printed, not judged)
+        run: rustc --version --verbose && cargo --version
+      - name: The developers' build (tools/route_core/compile_core.py, what compiler_coeur.cmd starts)
+        env:
+          # the sentences of the script are French: the log keeps their letters
+          PYTHONIOENCODING: utf-8
+        run: |
+          # 0 only when the module is built, holds nothing of this machine, passed its first load in the bounded
+          # child, has its local record and serves
+          python tools/route_core/compile_core.py --oui
+          python -I - <<'EOF'
+          import json, sys
+          sys.path.insert(0, 'tools')
+          from route_engine import rust_core
+          record = json.loads(rust_core.local_record().read_text(encoding='utf-8'))
+          print(f'{rust_core.FILE}: {rust_core.CHEMIN.stat().st_size} bytes')
+          print(json.dumps(record, indent=1))
+          EOF
+      - name: The package the runner asks for before any case (PyPI, a named version; no browser is downloaded)
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary :all: "playwright==$PLAYWRIGHT_VERSION"
+      - name: K2653 and K2654, played by the runner of the suite (a « skip » is a failure here)
+        run: |
+          python tests/v3/run.py --grep K2653,K2654 2>&1 | tee "$RUNNER_TEMP/cases.txt"
+          # the runner ends on 0 when a case skips its last part: that is what no workstation gets past today
+          if grep -E '^(FAIL|ERROR|SKIP|NORESP|NO ANSWER|PREFLIGHT)|skipped step' "$RUNNER_TEMP/cases.txt"; then
+            echo "::error::a case did not pass whole"
+            exit 1
+          fi
+          grep '^2 case(s): pass 2, fail 0, known 0, skip 0 in ' "$RUNNER_TEMP/cases.txt"
+          {
+            echo "### K2653 and K2654, with the module of the developers' script (Windows, CRLF checkout)"
+            echo '```'
+            grep -E '^(PASS|2 case\(s\))' "$RUNNER_TEMP/cases.txt" | cut -c1-200 | tr -d '\r'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

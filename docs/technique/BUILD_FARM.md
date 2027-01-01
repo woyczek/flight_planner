@@ -628,6 +628,35 @@ version is therefore NOT tried), and the end: the last job loses its right to wr
 the page, and stops after its control. One job has a second permission (`actions: read`), as in `release.yml`. When
 `release.yml` changes, the copy and the generated file change in one reviewed commit.
 
+**Two cases of the suite that need a compiled module: `route_core_cases.yml`** (asked by the ergonomist, 1 January
+2027). K2653 and K2654 (`tests/v3/cases/route_core.py`) end with a part that needs, beside them, a module built by
+the developers' script (`tools/route_core/compile_core.py`, what `compiler_coeur.cmd` and `compiler_coeur.sh`
+start): the whole integrity check accepts that module and the Rust core serves with Python's answers, the same
+module with one byte changed is refused (K2653), and a module built on a CRLF checkout carries the fingerprint
+`rust_core` computes from the text (K2654). Where no such module is, both cases say « skip » before that part and
+the runner still ends on 0. « Moteur de route (cas K2653 et K2654) » plays them whole on a machine of GitHub,
+`windows-2025`, in one job:
+
+1. the checkout of a Windows workstation: `core.autocrlf true`, the whole tree, the Git LFS files left as pointers
+   (the job stops if one object was fetched), and the job stops if the three sources of the module are not in CRLF.
+   K2654 compares its last part with a CRLF checkout and could not pass on an LF one: that is why the job is a
+   Windows one, and a Linux job would first need a change of the case, which is not the farm's;
+2. the Rust of the image, printed and not judged, then `python tools/route_core/compile_core.py --oui` as a
+   developer runs it: the crates of `py/Cargo.lock` listed, `cargo build --release --locked`, the guard on the
+   bytes of the module, the first load in the bounded child, the local record. The step passes only on the script's
+   0, and prints the record;
+3. `python tests/v3/run.py --grep K2653,K2654`: the runner of the suite is the judge, unchanged. A line « SKIP »,
+   a skipped step, a failure or an error stops the job; it asks for the line « 2 case(s): pass 2, fail 0, known 0,
+   skip 0 ».
+
+The runner refuses to start without the Playwright package, before any case and whatever the cases: the job
+installs that one package from PyPI at a version named in the file (`--only-binary :all:`). No browser is
+downloaded and none is started (both cases are static); the runner cuts its own network before it reads a case. So
+the job asks the network for GitHub, crates.io and PyPI, and nothing else. The module built here is the
+developers' one, never the module of a package (the recipe above, with its named toolchain); nothing is uploaded.
+The workflow starts on demand and on a push to a branch of the farm that changes its own file; the request of a
+trial (section 16) does not start it. No run is claimed here before one is read.
+
 ## 12. The installed suite: Linux packages (`.deb`, `.rpm`)
 
 The third form of the suite, after the shells and the delivery archive: **the launcher, installed**. A package puts
