@@ -535,3 +535,25 @@ The user, Metro: « les icônes actives non centrées. peut-être même les inac
   - The « FLIGHT PLAN » clip: text in the image, and it needs a hook.
   - The per-card illustrations of Aqua: the module panel is enough for this lot.
 
+## 1 January 2027 — Tactique: V2's navy and cyan design, for computers (cases H15, H16)
+
+- **What.**
+  - Design `tactique`, computers only, same DOM. Base tokens in `tokens.css`, material in the new `tactique.css`: outlined
+    glass buttons, filled cyan primary, square cards with cyan corner brackets, dark header rows in tables, a light rule
+    under card titles, a dimmer night.
+  - Orbitron on card titles and module page titles only (the repository already ships the OFL file). No image.
+  - The user chose it on 1 January 2027 as his « style noir » for the missions.
+- **Judgement calls (contestable).**
+  - The brackets are eight background layers (14 px arms, 2 px), so no outline and no pseudo-element is taken from a module.
+  - Card titles means `.f-card > h2`: a title wrapped in a row (the Route card of Fuel) and the `h2` outside a card (the
+    missions in flight and assigned) keep the text font.
+  - Page title means `.f-view h1:not(.f-sr)`, which also covers a level-one heading of a help page.
+  - The header and dark bands use a gradient over a plain colour, so that a contrast measure reads a real background.
+  - The status colours are lighter than Noir's (`#4ade80`, `#fbbf24`, `#f87171`) to stay readable on navy.
+- **Other people's lines (listed, not written here).**
+  - Frame: `DESIGNS` (`frame/app.js`), the two lists in `frame/index.html`, `frame/help/signaler.js`,
+    `DARK_DESIGNS` (`frame/lib/theme.js`), the `@import` in `frame/frame.css`, and `design/tactique.css` in the shell list
+    of `frame/sw.js`. The five-file diff is in the notes, `tactique_frame_lines.diff` (without `sw.js`).
+  - `tools/regen/signalement.py` (`DESIGNS`) must list `tactique` before `signaler.js` does, because case K262 compares
+    the two lists.
+  - When `black` is removed, a stored `black` should be read as `tactique`.

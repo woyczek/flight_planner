@@ -1,0 +1,132 @@
+/* V3 design — « Tactique » (tactique) : le design « Tactique » de la V2 porté en V3 (l'utilisateur, 01/01/2027 : c'est son
+   « style noir » pour les missions), ordinateur seulement (html.f-desk ; hors ordinateur le cadre pose standard,
+   frame/app.js, applyDesign). Même DOM que les autres designs : des jetons d'abord (couleurs, police du texte et rayons dans
+   tokens.css ; ici les jetons d'habillage --sog-btn-*, --sog-card-*, --sog-head-*, --sog-nav-*, --sog-tabs-*,
+   --sog-title-rule), puis quelques règles : cartes à angles droits, en-têtes de tableau, titres. Boutons de verre cerné,
+   principal cyan plein, équerres cyan aux quatre coins des cartes (couches du fond). Aucune image ; le seul url() est la
+   police Orbitron des TITRES (shared/fonts, licence OFL à côté), jamais le corps, les libellés, les champs ni les valeurs.
+   Ni outline (réservé au focus) ni pseudo-élément ; cibles et focus inchangés. Écran seulement. */
+@font-face {
+  font-family: "SOG Orbitron";
+  src: url("../../shared/fonts/orbitron-latin-wght.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap
+}
+@media screen {
+  /* ---- jour */
+  html.f-desk[data-design="tactique"] {
+    /* boutons : verre sombre cerné ; le principal : cyan plein, encre sombre */
+    --sog-btn-bg: linear-gradient(#1b2637, #132033);
+    --sog-btn-ink: #e6eef8;
+    --sog-btn-border: 1px solid #3a5372;
+    --sog-btn-shadow: inset 0 1px 0 #ffffff14;
+    --sog-btn-primary-bg: linear-gradient(#5ccbfa, #38bdf8);
+    --sog-btn-primary-ink: #0b1018;
+    --sog-btn-primary-border: #38bdf8;
+    --sog-btn-hover-filter: brightness(1.15);
+    --sog-btn-active-shadow: inset 0 2px 5px #000000b3;
+    /* cartes : quatre équerres cyan (bras de 14 px, 2 px d'épaisseur), huit couches sur le fond ardoise */
+    --tq-br: linear-gradient(#38bdf8, #38bdf8);
+    --sog-card-bg: var(--tq-br) left top / 14px 2px no-repeat, var(--tq-br) left top / 2px 14px no-repeat,
+      var(--tq-br) right top / 14px 2px no-repeat, var(--tq-br) right top / 2px 14px no-repeat,
+      var(--tq-br) left bottom / 14px 2px no-repeat, var(--tq-br) left bottom / 2px 14px no-repeat,
+      var(--tq-br) right bottom / 14px 2px no-repeat, var(--tq-br) right bottom / 2px 14px no-repeat,
+      linear-gradient(180deg, #182232, #121a27);
+    --sog-card-border: 1px solid #293850;
+    --sog-card-shadow: 0 6px 18px #00000066;
+    --sog-bar-bg: linear-gradient(#131c2b, #111926);
+    --sog-bar-radius: 0;
+    /* en-tête, rail, onglets, filet lumineux sous les titres */
+    --sog-head-bg: linear-gradient(#111926, #0b1018) #0b1018;
+    --sog-head-border: 1px solid #293850;
+    --sog-head-shadow: 0 1px 0 #38bdf84d;
+    --sog-nav-bg: #0d141f;
+    --sog-nav-border: 1px solid #293850;
+    --sog-tabs-pad: 4px;
+    --sog-tabs-border: 1px solid #38bdf866;
+    --sog-tabs-bg: #0d141f;
+    --sog-tabs-shadow: none;
+    --sog-title-rule: linear-gradient(90deg, transparent, #38bdf8 30%, #a5e8ff 50%, #38bdf8 70%, transparent);
+    --sog-title-rule-pad: 6px;
+    --tq-glow: 0 0 10px #38bdf873
+  }
+
+  /* ---- nuit (forcée) : plus profonde, cyan assourdi, équerres plus discrètes */
+  html.f-desk[data-design="tactique"][data-tone="night"] {
+    --sog-btn-bg: linear-gradient(#131c29, #0f1724);
+    --sog-btn-ink: #c3cfdc;
+    --sog-btn-border: 1px solid #2c4058;
+    --sog-btn-shadow: inset 0 1px 0 #ffffff0a;
+    --sog-btn-primary-bg: linear-gradient(#21adeb, #0ea5e9);
+    --sog-btn-primary-border: #0ea5e9;
+    --sog-btn-hover-filter: brightness(1.15);
+    --tq-br: linear-gradient(#0b7fb5, #0b7fb5);
+    --sog-card-bg: var(--tq-br) left top / 14px 2px no-repeat, var(--tq-br) left top / 2px 14px no-repeat,
+      var(--tq-br) right top / 14px 2px no-repeat, var(--tq-br) right top / 2px 14px no-repeat,
+      var(--tq-br) left bottom / 14px 2px no-repeat, var(--tq-br) left bottom / 2px 14px no-repeat,
+      var(--tq-br) right bottom / 14px 2px no-repeat, var(--tq-br) right bottom / 2px 14px no-repeat,
+      linear-gradient(180deg, #111927, #0c121c);
+    --sog-card-border: 1px solid #1f2b3d;
+    --sog-card-shadow: 0 6px 18px #00000099;
+    --sog-bar-bg: linear-gradient(#0e1520, #0b111a);
+    --sog-head-bg: linear-gradient(#0b1119, #070b11) #070b11;
+    --sog-head-border: 1px solid #1f2b3d;
+    --sog-head-shadow: 0 1px 0 #0ea5e933;
+    --sog-nav-bg: #090e16;
+    --sog-nav-border: 1px solid #1f2b3d;
+    --sog-tabs-border: 1px solid #0ea5e94d;
+    --sog-tabs-bg: #090e16;
+    --sog-title-rule: linear-gradient(90deg, transparent, #0ea5e9 30%, #6fcdf2 50%, #0ea5e9 70%, transparent);
+    --tq-glow: 0 0 8px #0ea5e94d
+  }
+
+  /* ---- cartes à angles droits */
+  html.f-desk[data-design="tactique"] .f-card {
+    border-radius: 0
+  }
+  /* ---- tableaux : rangée d'en-tête sombre, filets fins */
+  html.f-desk[data-design="tactique"] .f-table th {
+    background: var(--sog-surface-2)
+  }
+  html.f-desk[data-design="tactique"] .f-table :is(th, td) {
+    border-bottom: 1px solid var(--sog-border)
+  }
+  /* ---- titres SEULS en Orbitron : titre d'une carte et titre de page d'un module */
+  html.f-desk[data-design="tactique"] .f-card>h2:not(.f-sr),
+  html.f-desk[data-design="tactique"] .f-view h1:not(.f-sr) {
+    font-family: "SOG Orbitron", var(--sog-font-title);
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    text-shadow: var(--tq-glow)
+  }
+}
+@media screen and (prefers-color-scheme: dark) {
+  /* ---- nuit demandée par le système (sauf data-tone="day") : les mêmes valeurs que la nuit forcée */
+  html.f-desk[data-design="tactique"]:not([data-tone="day"]) {
+    --sog-btn-bg: linear-gradient(#131c29, #0f1724);
+    --sog-btn-ink: #c3cfdc;
+    --sog-btn-border: 1px solid #2c4058;
+    --sog-btn-shadow: inset 0 1px 0 #ffffff0a;
+    --sog-btn-primary-bg: linear-gradient(#21adeb, #0ea5e9);
+    --sog-btn-primary-border: #0ea5e9;
+    --sog-btn-hover-filter: brightness(1.15);
+    --tq-br: linear-gradient(#0b7fb5, #0b7fb5);
+    --sog-card-bg: var(--tq-br) left top / 14px 2px no-repeat, var(--tq-br) left top / 2px 14px no-repeat,
+      var(--tq-br) right top / 14px 2px no-repeat, var(--tq-br) right top / 2px 14px no-repeat,
+      var(--tq-br) left bottom / 14px 2px no-repeat, var(--tq-br) left bottom / 2px 14px no-repeat,
+      var(--tq-br) right bottom / 14px 2px no-repeat, var(--tq-br) right bottom / 2px 14px no-repeat,
+      linear-gradient(180deg, #111927, #0c121c);
+    --sog-card-border: 1px solid #1f2b3d;
+    --sog-card-shadow: 0 6px 18px #00000099;
+    --sog-bar-bg: linear-gradient(#0e1520, #0b111a);
+    --sog-head-bg: linear-gradient(#0b1119, #070b11) #070b11;
+    --sog-head-border: 1px solid #1f2b3d;
+    --sog-head-shadow: 0 1px 0 #0ea5e933;
+    --sog-nav-bg: #090e16;
+    --sog-nav-border: 1px solid #1f2b3d;
+    --sog-tabs-border: 1px solid #0ea5e94d;
+    --sog-tabs-bg: #090e16;
+    --sog-title-rule: linear-gradient(90deg, transparent, #0ea5e9 30%, #6fcdf2 50%, #0ea5e9 70%, transparent);
+    --tq-glow: 0 0 8px #0ea5e94d
+  }
+}

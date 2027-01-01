@@ -187,6 +187,19 @@ what depends on the device stays in `@media`: the bottom tab bar (the rail on a 
       page by day.
   - Cases H11 (computer) and H12 (phone).
 
+- **`tactique`** (« Tactique », computers only; the user, 1 Jan 2027: his « style noir » for the missions).
+  - V2's « Tactique » design brought to V3: navy and cyan, dark by nature, almost square corners (2 px), cards square.
+  - Base tokens in `tokens.css`; its material in `tactique.css`: outlined glass buttons with a filled cyan primary, cards
+    with four cyan corner brackets (background layers), dark table header row, a cyan light rule under card titles.
+  - Orbitron (`shared/fonts/orbitron-latin-wght.woff2`, OFL) on card titles and module page titles only, uppercase; never
+    on body text, labels, fields or values. No image; the font is the only `url()`. No outline, no pseudo-element.
+  - Its night is another state: deeper backgrounds, dimmed ink `#c3cfdc`, dimmer cyan `#0ea5e9` and brackets. Every ink
+    and background pair is at least 4.5:1 (lowest: 5.78 by day, 5.58 at night).
+  - Lines that belong to Frame: the entry in `DESIGNS` (label « Tactique », “Tactical”, „Taktisch“, « Táctico »,
+    `desktop: true`), the two lists in `frame/index.html`, the list in `frame/help/signaler.js`, `themeOf().dark`
+    (`frame/lib/theme.js`), the `@import` in `frame/frame.css`, and `design/tactique.css` in the shell list of `frame/sw.js`.
+  - Cases H15 (computer) and H16 (phone).
+
 - **The missions dressing** in `aqua` and `flightlog` (the user, 1 Jan 2027: « habillage des missions elles mêmes »,
   « habillage du registre des missions »). It is backgrounds only, on the classes the missions module already has: same
   elements, same gestures.

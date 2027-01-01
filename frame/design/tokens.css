@@ -605,6 +605,60 @@
   }
 }
 
+/* ---- tactique (« Tactique », ordinateur seulement ; l'utilisateur, 01/01/2027) : le design « Tactique » de la V2, marine et
+   cyan, sombre par nature ; sa nuit est un AUTRE état, plus profond et assourdi. Ici les jetons de base seulement ; la
+   matière (boutons, cartes à équerres, titres) est dans tactique.css. */
+[data-design="tactique"] {
+  color-scheme: dark;
+  --sog-bg: #0b1018;
+  --sog-surface: #161f2e;
+  --sog-surface-2: #0f1622;
+  --sog-fg: #e6eef8;
+  --sog-muted: #8ea7c2;
+  --sog-border: #293850;
+  --sog-accent: #38bdf8;
+  --sog-accent-ink: #0b1018;
+  --sog-link: #7dd3fc;
+  --sog-focus: #7dd3fc;
+  --sog-ok: #4ade80;
+  --sog-warn: #fbbf24;
+  --sog-err: #f87171;
+  --sog-on-status: #0b1018;
+  --sog-module: var(--sog-accent);
+  --sog-module-ink: var(--sog-accent-ink);
+  --sog-module-text: var(--sog-link);
+  --sog-shadow: 0 10px 28px #000c;
+  --sog-shadow-up: 0 -4px 14px #0009;
+  --sog-veil: #000b;
+  --sog-chart-1: #38bdf8;
+  --sog-chart-2: #b18cff;
+  --sog-chart-3: #4ade80;
+  --sog-chart-4: #ffb74d;
+  --sog-chart-5: #f87171;
+  --sog-chart-6: #8ea7c2;
+  --sog-chart-grid: #293850;
+  --sog-chart-bg: #0f1622;
+  --sog-font: 15px/1.45 "Inter", "Segoe UI", system-ui, sans-serif;
+  --sog-font-title: "Inter", "Segoe UI", system-ui, sans-serif;
+  --sog-title-case: none;
+  --sog-title-spacing: normal;
+  --sog-title-weight: 650;
+  --sog-radius: 2px;
+  --sog-radius-s: 2px;
+  --sog-reader: #e08ff5;
+  --sog-map-sid: #5cd27a;
+  --sog-map-star: #ff9a4d;
+  --sog-map-app: #5cc4f5;
+  --sog-proc-1: #64b5f6;
+  --sog-proc-2: #ffa65c;
+  --sog-proc-3: #7bd88a;
+  --sog-proc-4: #4dd0e1;
+  --sog-proc-5: #f0c24b;
+  --sog-proc-6: #c8a38f;
+  --sog-proc-7: #b4e04a;
+  --sog-proc-8: #ff7b72
+}
+
 /* ---- couleur repère du module affiché : le cadre pose data-landmark (id du module ou de l'écran du cadre) sur <html>,
    sur le volet de chaque module et sur son lien du menu (pas data-module : les modules s'en servent dans leurs propres
    sélecteurs, qui déborderaient sur la page) ; ailleurs que dans metro, swiss, cupertino et material, --sog-module reste l'accent */
@@ -1020,6 +1074,44 @@
     --sog-radius: 2px;
     --sog-radius-s: 2px
   }
+  [data-design="tactique"][data-tone="night"] {
+    color-scheme: dark;
+    --sog-bg: #070b11;
+    --sog-surface: #101722;
+    --sog-surface-2: #0b111a;
+    --sog-fg: #c3cfdc;
+    --sog-muted: #7f93a9;
+    --sog-border: #22303f;
+    --sog-accent: #0ea5e9;
+    --sog-accent-ink: #0b1018;
+    --sog-link: #5cc2f0;
+    --sog-focus: #5cc2f0;
+    --sog-ok: #4cc97a;
+    --sog-warn: #e5ad3d;
+    --sog-err: #f87171;
+    --sog-on-status: #0b1018;
+    --sog-module: var(--sog-accent);
+    --sog-module-ink: var(--sog-accent-ink);
+    --sog-module-text: var(--sog-link);
+    --sog-shadow: 0 10px 28px #000c;
+    --sog-shadow-up: 0 -4px 14px #0009;
+    --sog-veil: #000b;
+    --sog-chart-1: #0ea5e9;
+    --sog-chart-2: #b18cff;
+    --sog-chart-3: #4cc97a;
+    --sog-chart-4: #ffb74d;
+    --sog-chart-5: #f87171;
+    --sog-chart-6: #7f93a9;
+    --sog-chart-grid: #22303f;
+    --sog-chart-bg: #0b111a;
+    --sog-font: 15px/1.45 "Inter", "Segoe UI", system-ui, sans-serif;
+    --sog-font-title: "Inter", "Segoe UI", system-ui, sans-serif;
+    --sog-title-case: none;
+    --sog-title-spacing: normal;
+    --sog-title-weight: 650;
+    --sog-radius: 2px;
+    --sog-radius-s: 2px
+  }
   html.f-desk[data-design="black"][data-tone="night"] {
     --sog-btn-bg: linear-gradient(#1a1e23, #14171b);
     --sog-btn-border: 1px solid #2e353d;
@@ -1036,6 +1128,44 @@
   }
 }
 @media screen and (prefers-color-scheme: dark) {
+  :root[data-design="tactique"]:not([data-tone="day"]) {
+    color-scheme: dark;
+    --sog-bg: #070b11;
+    --sog-surface: #101722;
+    --sog-surface-2: #0b111a;
+    --sog-fg: #c3cfdc;
+    --sog-muted: #7f93a9;
+    --sog-border: #22303f;
+    --sog-accent: #0ea5e9;
+    --sog-accent-ink: #0b1018;
+    --sog-link: #5cc2f0;
+    --sog-focus: #5cc2f0;
+    --sog-ok: #4cc97a;
+    --sog-warn: #e5ad3d;
+    --sog-err: #f87171;
+    --sog-on-status: #0b1018;
+    --sog-module: var(--sog-accent);
+    --sog-module-ink: var(--sog-accent-ink);
+    --sog-module-text: var(--sog-link);
+    --sog-shadow: 0 10px 28px #000c;
+    --sog-shadow-up: 0 -4px 14px #0009;
+    --sog-veil: #000b;
+    --sog-chart-1: #0ea5e9;
+    --sog-chart-2: #b18cff;
+    --sog-chart-3: #4cc97a;
+    --sog-chart-4: #ffb74d;
+    --sog-chart-5: #f87171;
+    --sog-chart-6: #7f93a9;
+    --sog-chart-grid: #22303f;
+    --sog-chart-bg: #0b111a;
+    --sog-font: 15px/1.45 "Inter", "Segoe UI", system-ui, sans-serif;
+    --sog-font-title: "Inter", "Segoe UI", system-ui, sans-serif;
+    --sog-title-case: none;
+    --sog-title-spacing: normal;
+    --sog-title-weight: 650;
+    --sog-radius: 2px;
+    --sog-radius-s: 2px
+  }
   :root[data-design="black"]:not([data-tone="day"]) {
     color-scheme: dark;
     --sog-bg: #0b0d10;
