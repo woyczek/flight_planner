@@ -66,6 +66,16 @@ def time_ok(value,when):
     a=int(m[1])*60+int(m[2]);b=int(m[3])*60+int(m[4]); t=when.hour*60+when.minute
     return a<=t<b if a<b else t>=a or t<b
 
+def kept_row(v):
+    """Une ligne du classeur devient-elle une ligne de route libre (Fra) : une position lue, deux limites, pas une ligne supprimée (DEL)."""
+    return coord(v[3]) is not None and coord(v[4]) is not None and len(v[11].split('/'))==2 and v[0]!='DEL'
+
+def unread_rows(book):
+    """SOG-0532, lot du 20/12 (le choix (a) de l'ergonome : compté à l'import, une fois par cycle) : le nombre de lignes de route libre du classeur `book`
+    dont l'horaire n'est pas lu (ni H24, ni une fenêtre, ni « hiver (été) » : rad_flight.simple_ok, le lecteur de time_ok) ; elles ne servent à aucune route."""
+    from . import rad_flight
+    return sum(1 for record in book['rows'] if kept_row(record['v']) and not (isinstance(record['v'][12],str) and rad_flight.simple_ok(record['v'][12])))
+
 def orientation(value,role):
     """SOG-0610 : l'orientation de niveau (« EVEN » / « ODD ») qu'une LIGNE de la liste impose à son entrée (`E`) ou à sa sortie (`X`) ; None : aucune. La même lecture que `parity`."""
     if value in ['-','','ALL','ALL/ALL']:return None
@@ -99,9 +109,9 @@ class Fra:
         if not possible:return
         self.book=max(possible,key=lambda b:b['start'])
         for record in self.book['rows']:
-            v=record['v'];lat,lon=coord(v[3]),coord(v[4]);limits=v[11].split('/')
-            if lat is None or lon is None or len(limits)!=2 or v[0]=='DEL':continue
-            lo,hi=map(limit,limits)
+            v=record['v']
+            if not kept_row(v):continue
+            lat,lon=coord(v[3]),coord(v[4]);lo,hi=map(limit,v[11].split('/'))
             key=nav.add(dict(id=v[2],lat=lat,lon=lon))
             r=dict(key=key,id=v[2],area=v[5],enroute=v[6],terminal=v[7],arr=v[8],dep=v[9],flos=v[10],
                    lower=lo,upper=hi,time=v[12],remarks=v[14],row=record['row'],cycle=self.book['start'])

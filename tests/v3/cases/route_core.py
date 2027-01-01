@@ -20,6 +20,9 @@ Rules covered
     the instant when the summer window is exactly the winter one an hour earlier, closed within 24 h of a change of time or for any other
     form; the verdict says how long it holds (the windows, the change of time); the Rust core judges the same rows the same way (the
     season given by Python), the same graphs in winter, in summer and near a change.
+  * K3614 (SOG-0532, the lot of 20 Dec, choice (a) of the ergonomist) the import of the FRA points (route/import-rad) counts, for each cycle
+    it takes, the rows whose hours are not read (neither H24, nor a window, nor « winter (summer) »): a closed field `fraUnread` [{cycle, rows}],
+    no path and no name of workbook, a cycle at 0 not listed, no field at all without any, nothing in a dry plan.
   * K1994 a tweak of the pilot that only changes a cost (objective, preference for free route, fuel model) keeps the structure of the
     graph: those fields are read by the cost of an edge only, never by what builds the graph; the graphs kept from one request to the
     next stay bounded.
@@ -493,6 +496,48 @@ def k2098(c):
         rust, state = _fra_run(fra, rust_core, module, seasons, t)
         c.eq((state['cause'], state['module'] is module), (None, True), f'{label}: the compiled module served, without a fallback', what='rust used ' + label)
         c.eq(rust == python[label], True, f'{label}: the Rust core builds Python\'s graphs (the same edges, nodes, discards and neighbour work)', what='equality ' + label)
+
+
+@case('K3614', 'Route import, the FRA rows whose hours are not read (route/import-rad): counted for each cycle taken with the reader of the free-route hours, in a closed field `fraUnread` [{cycle, rows}] — a cycle at 0 is not listed, no field without any, nothing in a dry plan',
+      'K', static=True, tags=('route-core',),
+      rule='The relay and the ergonomist, 20-21 Dec 2026 (SOG-0532, choice (a): counted at the import, once per cycle; BUGS: a bounded field, no path nor name of workbook); '
+           'the relay, 1 Jan 2027: the agreement never posed, settled now')
+def k3614(c):
+    import importlib
+    import os
+    import tempfile
+    _engine()
+    import route_fixture as RF
+    from route_engine import fra
+    RJ = importlib.import_module('regen_jobs')
+    if ('route', 'import-rad') not in RJ.REGISTRY:
+        failed = RJ.load_verbs()
+        c.eq(failed, [], 'the verbs of the launcher load', what='verbs')
+    head, rows = RF.fra_sheets()[1][1][0], RF.fra_sheets()[1][1][1:]
+    row = lambda name, hours, lat='N404519': [None, None, name, lat, 'E0183830', 'BALTIC FRA', 'I', '-', None, None, '-', 'FL195 / FL660', hours, 'LIBB', None]
+    book = lambda *extra: [(n, [head, *rows, *extra] if n == 'FRA Points' else r) for n, r in RF.fra_sheets()]
+    forms = [row('ZZAAA', '22:30 - 04:00 (21:30 - 03:00)'), row('ZZAAB', '10:00-12:00'), row('ZZAAC', 'SEE REMARK'), row('ZZAAD', '22:30 - 04:00 (21:30'),
+             row('ZZAAE', 'SR-SS'), row('ZZAAF', 'NOTAM', lat='bad')]      # read, read, three not read, and one not read on a row that is not a free-route row (no position)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        dl, data = os.path.join(td, 'dl'), os.path.join(td, 'data')
+        os.makedirs(dl)
+        os.makedirs(data)
+        ctx = {'data': data, 'secrets': td, 'downloads': lambda: [dl]}
+        check = RJ.REGISTRY[('route', 'import-rad')][1]
+        run = lambda **a: RJ.REGISTRY[('route', 'import-rad')][0](RJ.Job('route', 'import-rad', {}, author='TST'), check(a), ctx)
+        RF.write_xlsx(os.path.join(dl, 'eurocontrol-airac-2611-fra-points-29-oct-2026.xlsx'), book(*forms))
+        plan = run()
+        c.eq(('fraUnread' in plan, plan['ok']), (False, True), 'the dry plan counts nothing', what='dry')
+        res = run(dry=False, books=[{'name': f['name'], 'size': f['size']} for f in plan['files']])
+        c.eq((res['ok'], res.get('fraUnread')), (True, [{'cycle': '2026-10-29', 'rows': 3}]), 'the import of a cycle: its rows whose hours are not read, counted by the reader of '
+             'the free-route hours (a window and « winter (summer) » are read; a row without a position is not a free-route row)', what='counted')
+        c.eq(sorted(res['fraUnread'][0]), ['cycle', 'rows'], 'the field is closed: a cycle and a number, no path and no name of workbook', what='closed')
+        RF.write_xlsx(os.path.join(dl, 'eurocontrol-airac-2611-fra-points-29-oct-2026.xlsx'), book(forms[0], forms[1]))
+        plan = run()
+        res = run(dry=False, books=[{'name': f['name'], 'size': f['size']} for f in plan['files']])
+        c.eq((res['ok'], 'fraUnread' in res), (True, False), 'every hour read: no field', what='none')
+        book_rows = [{'row': i, 'v': r} for i, r in enumerate(forms)]
+        c.eq(fra.unread_rows({'rows': book_rows}), 3, 'the count is the one of the reader of the free-route rows (fra.kept_row, rad_flight.simple_ok)', what='reader')
 
 
 @case('K1996', 'RAD conditions read once: each text is analysed ONE time into a form that never changes, then judged for every route; '

@@ -71,7 +71,20 @@ export function planOf(final) {
     failed: failedOf(r.failed)
   };
 }
-/** La fin de l'import réel : { kind: 'done' | 'partial' | 'failed' | 'cancelled' | 'not-shown', taken: [noms], failed, rad: [cycles], fra: [cycles], commit, message }. `taken` : seulement les noms que le plan avait montrés (`shown`). */
+/** Les lignes FRA dont l'horaire n'est pas lu (`fraUnread` du lanceur, [{ cycle, rows }], une entrée non fiable) : leur total, compté pour les seuls cycles
+ *  que cet import a pris (`fra`), un cycle une fois ; une entrée mal formée ne compte pas ; 0 sans rien (SOG-0532, lot du 20/12). */
+function unreadOf(v, fra) {
+  const seen = new Set();
+  let n = 0;
+  for (const x of Array.isArray(v) ? v.slice(0, MAX_FILES) : []) {
+    const cycle = dayIso(x?.cycle);
+    if (!cycle || !fra.includes(cycle) || seen.has(cycle) || !Number.isInteger(x.rows) || x.rows < 1 || x.rows > 1e6) continue;
+    seen.add(cycle);
+    n += x.rows;
+  }
+  return n;
+}
+/** La fin de l'import réel : { kind: 'done' | 'partial' | 'failed' | 'cancelled' | 'not-shown', taken: [noms], failed, rad: [cycles], fra: [cycles], fraUnread: n, commit, message }. `taken` : seulement les noms que le plan avait montrés (`shown`). */
 export function importOutcome(final, shown) {
   if (final?.state === 'cancelled' || final?.cancelled) return {
     kind: 'cancelled',
@@ -79,6 +92,7 @@ export function importOutcome(final, shown) {
     failed: [],
     rad: [],
     fra: [],
+    fraUnread: 0,
     commit: null,
     why: ''
   };
@@ -94,6 +108,7 @@ export function importOutcome(final, shown) {
     failed: failedOf(r?.failed),
     rad: days(r?.rad),
     fra: days(r?.fra),
+    fraUnread: unreadOf(r?.fraUnread, days(r?.fra)),
     commit: typeof r?.commit === 'string' && /^[0-9a-f]{7,40}$/.test(r.commit) ? r.commit : null,
     why: ROUTE_WHY.includes(reason) ? reason : '' // le motif FERMÉ que le lanceur donne ; son texte reste à sa console, jamais à l'écran
   };

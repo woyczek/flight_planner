@@ -4440,7 +4440,8 @@ def l33(c):
     st['i'] = 0
     c.tap('[data-verb=route-import]')
     c.until('!!document.querySelector("[data-route-ask]")', timeout=10000, what='the question again')
-    done = _view('done', step='Terminé', jid='j2', result={'ok': True, 'dry': False, 'files': files, 'taken': [rad, fra], 'failed': [], 'rad': [cur.isoformat()], 'fra': [cur.isoformat()], 'commit': 'abc1234'})
+    done = _view('done', step='Terminé', jid='j2', result={'ok': True, 'dry': False, 'files': files, 'taken': [rad, fra], 'failed': [], 'rad': [cur.isoformat()], 'fra': [cur.isoformat()], 'commit': 'abc1234',
+                                                          'fraUnread': [{'cycle': cur.isoformat(), 'rows': 3}, {'cycle': prev.isoformat(), 'rows': 50}, {'cycle': cur.isoformat(), 'rows': 7}]})      # SOG-0532: only the cycle taken, once
     st['views'] = [done]
     st['i'] = 0
     st['start'] = (200, {'job': 'j2'})
@@ -4450,6 +4451,11 @@ def l33(c):
     c.eq({k: posts()[-1][k] for k in ('set', 'verb', 'args')}, {'set': 'route', 'verb': 'import-rad', 'args': {'dry': False, 'books': [{'name': rad, 'size': 1500000}, {'name': fra, 'size': 90000}]}},
          'the real import: the books the plan showed, name and size, nothing else', what='import body')
     c.ok(c.count('[data-route-cycles]') == 1 and 'abc1234' in c.text('[data-route-cycles]'), c.text('[data-route-result]'), 'the cycles present and the commit are said')
+    # ---- SOG-0532 (the ergonomist, 21 Dec): the FRA rows whose hours are not read, one quiet line under « Present », the title unchanged
+    c.eq((c.js("document.querySelector('[data-route-fra-unread]')?.dataset.routeFraUnread"), norm(c.text('[data-route-fra-unread]')),
+          c.js("(() => { const a = document.querySelector('[data-route-cycles]'), b = document.querySelector('[data-route-fra-unread]'); return !!(a && b && a.nextElementSibling === b) })()")),
+         ('3', norm(_trow('fraUnread', lang, after='  route: {', row=1).replace('{n}', '3')), True),
+         'the rows of the cycle taken whose hours are not read: counted once, said under the cycles present (a cycle not taken, a second entry of the same cycle: not counted)', what='fra unread')
     c.until(f"document.querySelector('[data-set=route]')?.dataset.state === 'ok'", timeout=12000, what='the row reads the view again after the import')
     c.eq(c.doc('cache/data/route.json'), None, 'the page keeps no memory of the cycles of its own', what='no memory after')
     c.eq(row()[:2], ['ok', cur.isoformat()], 'the row turned green: the RAD of the cycle in force is there, said by the launcher', what='row after')
@@ -4478,6 +4484,7 @@ def l33(c):
     c.tap('[data-verb=route-import]')
     c.until('!!document.querySelector("[data-route-result][data-result=none]")', timeout=10000, what='the empty answer')
     c.eq(c.count('[data-route-ask]'), 0, 'nothing found: no question', what='no question')
+    c.eq(c.count('[data-route-fra-unread]'), 0, 'no count said: no line', what='no fra unread')
     c.check_errors()
 
 

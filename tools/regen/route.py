@@ -9,7 +9,7 @@ Le moteur est RouteSim 2 (tools/route_engine : engine, fra, procedures, flight_p
     résultat) : `held` (un livre couvre la date), `absent` (aucun fichier RAD), `stale` (un fichier est là, aucun livre ne couvre la date) ; un `noRad: true` avec `held` : le RAD est arrivé depuis le calcul, la page propose de recalculer ; `radCycle` : le début (AAAA-MM-JJ) du cycle du livre tenu, `null` sans livre (ni chemin ni nom de fichier) ; `fraState` et `fraCycle` : les mêmes, pour les points FRA (une information pour la page Données : le FRA absent ne change ni `noRad` ni `radState`, le FRA reste manuel).
   · `route/import-rad` { dry?: vrai (par défaut), books?: [{ name, size }] } : lit les classeurs RAD (RAD_<cycle>_v….xlsx) et les points FRA (eurocontrol-airac-<cycle>-fra-points-….xlsx) de Téléchargements (comme base/pickup : le plan
     montre ce qui est là, le pilote choisit, la prise refuse un fichier qui n'est plus celui montré) et les COMPILE dans data/local/rad/ : un fichier par cycle et par sorte, `rad_<cycle>.json.gz` et `fra_<cycle>.json.gz` (un cycle du classeur remplace le même cycle ; les autres restent : une donnée compilée n'est jamais purgée),
-    local au poste, SANS commit : jamais dans le dépôt des données (data/route/ n'est plus écrit : ni les fichiers, ni l'index). Rend { ok, dry, files: [{ name, size, kind: 'rad' | 'fra', cycle, title? }], taken: [noms], failed: [{ name, error }], rad: [cycles], fra: [cycles], commit, reason? }.
+    local au poste, SANS commit : jamais dans le dépôt des données (data/route/ n'est plus écrit : ni les fichiers, ni l'index). Rend { ok, dry, files: [{ name, size, kind: 'rad' | 'fra', cycle, title? }], taken: [noms], failed: [{ name, error }], rad: [cycles], fra: [cycles], commit, fraUnread?: [{ cycle, rows }] (les lignes FRA dont l'horaire n'est pas lu, par cycle pris, un cycle à 0 non listé), reason? }.
   · `route/fra-points` { date? } (SOG-0153, lecture seule) : les points du classeur FRA en vigueur à cette date (data/local/rad/ d'abord, l'ancien data/route/fra.json.gz en second), pour la LECTURE LOCALE de la page : { ok, cycle, count, _points: [[id, lat, lon, FIR]] } (« _points » : pour la page seule, jamais écrit) ; sans classeur { ok: False, reason: 'no-fra' }.
 Licence des classeurs : EUROCONTROL NM (RAD et points FRA), usage de la compagnie, publiés dans son dépôt privé seulement ; la page le dit avant la prise (SOURCES, frame/aerodb/DECISIONS.md).
 Python : bibliothèque standard (le lecteur de classeurs route_engine/xlsx.py ; pas d'openpyxl).
@@ -466,7 +466,7 @@ def _read_code(e):
 
 
 def import_rad(job, args, ctx):
-    from route_engine import import_books as I
+    from route_engine import fra, import_books as I
     data, dry = ctx['data'], args['dry']
     if not dry and regen_jobs.merge_pending(ctx):
         return {'ok': False, 'reason': 'failed', 'dry': dry, 'message': 'a merge is pending in data/ (interrupted synchronisation): nothing written; "Synchronise" settles it', 'files': [], 'taken': [], 'failed': []}
@@ -514,6 +514,9 @@ def import_rad(job, args, ctx):
     relevant = [f for f in failed if f['name'] in chosen]       # un classeur illisible de Téléchargements que le pilote n'a pas choisi n'est pas un échec de la prise
     reason = 'cancelled' if job.cancelled() else 'failed' if relevant and not taken and not dry else 'partial' if relevant and not dry else None
     res = {'ok': reason is None, 'dry': dry, 'files': files, 'taken': taken, 'failed': failed, 'rad': sorted(e['start'] for e in rad_new), 'fra': sorted(e['start'] for e in fra_new), 'commit': commit}
+    unread = sorted((e['start'], fra.unread_rows(e)) for e in fra_new)      # SOG-0532, lot du 20/12 (choix (a) de l'ergonome, accord de BUGS) : les lignes dont l'horaire n'est pas lu, comptées à l'import des seuls cycles pris ;
+    if any(n for _, n in unread):      # un champ fermé { cycle, rows }, sans chemin ni nom de classeur ; un cycle à 0 n'est pas listé, et sans aucun, pas de champ
+        res['fraUnread'] = [{'cycle': cycle, 'rows': n} for cycle, n in unread if n]
     if reason:
         res['reason'] = reason
     return res
