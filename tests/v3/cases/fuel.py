@@ -523,6 +523,10 @@ def wait_rows(c, side='arr'):
 
 def unfold(c, side):
     """Unfolds a side of the procedure card (§ 10.31: two summary lines at opening, one side unfolded at a time) by its ▸ button."""
+    # SOG-1034 (F231 « cannot tap » under load): while its procedures are read the side is a waiting line (data-procwait), neither folded nor
+    # with a foot; unfolding or opening « Source et cartes » then did nothing, and the side drawn a moment later came folded. Wait for it first.
+    c.until("(s) => !document.querySelector('[data-module=fuel] .fu-proc[data-procwait][data-proc=\"' + s + '\"]')", side, timeout=15000,
+            what=f'the {side} side is drawn, no longer its waiting line')
     if c.js("(s) => !!document.querySelector('[data-module=fuel] .fu-proc.fu-folded[data-proc=\"' + s + '\"]')", side):
         # the button is tapped when it is on screen; a card of another step (not shown) is unfolded by a click on it
         if c.shown(f'{FUEL} [data-proc="{side}"] .fu-procfold'):
@@ -6855,6 +6859,15 @@ _UK_STUB = """(() => { window.__uk = { go: null, asked: [] };
       return db } } } }) })()"""
 
 
+# SOG-1034: AeroDB's procedures(icao) answered 1.5 s late (the page under load), by the same hook on AeroDB.create as the Map's cases
+_SLOW_PROCS = """(() => { const prev = Object.getOwnPropertyDescriptor(window, 'AeroDB'); let real;
+  const slow = v => v && { ...v, create: (...a) => { const db = v.create(...a), p = db && db.procedures;
+    if (typeof p === 'function') try { db.procedures = (...b) => new Promise(r => setTimeout(r, 1500)).then(() => p.apply(db, b)) } catch (e) {}
+    return db } };
+  Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => prev && prev.get ? prev.get() : real,
+    set: v => prev && prev.set ? prev.set(slow(v)) : (real = slow(v)) }) })()"""
+
+
 def _uk_docs():
     """EGLL → KJFK, with an invented EGLL: a published approach (the card has data) and, read by hand earlier from the UK package, two SIDs
     read IN PART (one point: the exit, its level, its position; cycle unknown, written 1970-01-01). Nothing from an AIP."""
@@ -7212,8 +7225,11 @@ def f231(c):
     T = 'modules/fuel/procedures_texts.js'
     D = f'{FUEL} [data-proc="dep"]'
     L = f'{D} [data-ukline]'
+    # SOG-1034: the procedures of the aerodromes read 1.5 s late, as under load — the card draws its waiting line first; « cannot tap » came from a
+    # helper that unfolded and opened « Source et cartes » on that waiting line (nothing to open), the gesture then hidden in a folded side
     # without the launcher: no gesture
     c.page.add_init_script(_UK_STUB)
+    c.page.add_init_script(_SLOW_PROCS)  # after the stub: it wraps what the stub is given
     c.open('fuel', docs=_uk_docs())
     to_step(c, 1)
     open_foot(c, 'dep')
@@ -7231,12 +7247,16 @@ def f231(c):
     c.eq(c.count(f'{FUEL} [data-proc="arr"] [data-do=procukpkg]'), 0, 'not on the arrival (KJFK)', what='arrival')
 
     def answer(ans, what):
+        # SOG-1034: the line of the previous answer stays until the screen draws again (it reads the procedures first: late under load); the
+        # answer is the line that differs from it, never the previous one read again
+        prev = c.js(f"(document.querySelector('{L} [data-ukres]') || {{}}).textContent || ''")
         c.tap(f'{D} [data-do=procukpkg]')
         c.until("window.__uk.go !== null", timeout=8000, what=f'asked ({what})')
         c.js(f"window.__uk.go({ans})")
         # the line says what the device HOLDS (data-ukres="held") while the package is read: the answer is the line that is no longer that one
         # (since 58e3a25f7a the screen asks the launcher where the aerodromes are before it draws again: the answer comes a moment later)
-        c.until(f"!!document.querySelector('{L} [data-ukres]:not([data-ukres=held])')", timeout=8000, what=f'the answer in the line ({what})')
+        c.until(f"(p) => {{ const e = document.querySelector('{L} [data-ukres]:not([data-ukres=held])'); return !!e && e.textContent !== p }}", prev,
+                timeout=8000, what=f'the answer in the line ({what})')
         return norm(c.text(f'{L} [data-ukres]'))
     got = answer("{ ok: false, reason: 'not-personal' }", 'personal use')
     c.eq(got, norm(tx(T, 'procUkPersonal', c.lang)), '« Cochez l’usage personnel dans Données… »', what='not-personal')
@@ -9688,12 +9708,16 @@ def f276(c):
     c.until(f"!!document.querySelector('{D} [data-do=procukpkg]')", timeout=15000, what='the gesture of the UK package')
 
     def answer(ans, what):
+        # SOG-1034: the line of the previous answer stays until the screen draws again (it reads the procedures first: late under load); the
+        # answer is the line that differs from it, never the previous one read again
+        prev = c.js(f"(document.querySelector('{L} [data-ukres]') || {{}}).textContent || ''")
         c.tap(f'{D} [data-do=procukpkg]')
         c.until("window.__uk.go !== null", timeout=8000, what=f'asked ({what})')
         c.js(f"window.__uk.go({ans})")
         # the line says what the device HOLDS (data-ukres="held") while the package is read: the answer is the line that is no longer that one
         # (since 58e3a25f7a the screen asks the launcher where the aerodromes are before it draws again: the answer comes a moment later)
-        c.until(f"!!document.querySelector('{L} [data-ukres]:not([data-ukres=held])')", timeout=8000, what=f'the answer in the line ({what})')
+        c.until(f"(p) => {{ const e = document.querySelector('{L} [data-ukres]:not([data-ukres=held])'); return !!e && e.textContent !== p }}", prev,
+                timeout=8000, what=f'the answer in the line ({what})')
         return norm(c.text(f'{L} [data-ukres]'))
     english = "no procedure could be read for this aerodrome: 9 document(s), 0 of 12 page(s) read"
     got = answer("{ ok: false, reason: 'failed', code: 'none-read', counts: { docs: 9, read: 0, pages: 12 }, reasons: [], message: '"
