@@ -174,7 +174,7 @@ Common gate for the verbs of a set panel: `M.setGate` (model_sets.js:243): `no-l
 | **Publier** | | | | |
 | `TX.pubAsk` / `pubAskOne` | « Publier n fichiers et m commits vers le dépôt des données ? » | before sync | – | ask |
 | `TX.pubDone/pubLocal/pubDoneCommits/pubClean/pubNoExchange` | « Envoyé. Fichiers commités : c ; reçus : r » / « Tout est déjà publié : … » / « Rien n'est parti : cet appareil ne synchronise pas… » | end of publish | ok / warn | notify + line |
-| `TX.pubFailedCause` (+ `pubCause.*` ×10, `pubStep.*` ×6) / `pubFailed` | « La publication a échoué : le serveur a refusé l'envoi (étape push). Rien n'est perdu » | failed sync | err | notify + line |
+| `TX.pubFailedCause` (+ `pubCause.*` ×10, `pubStep.*` ×6) / `unknownEnd.publish` + `pubKept` | « La publication a échoué : le serveur a refusé l'envoi (étape push). Rien n'est perdu » | failed sync | err | notify + line |
 | `TX.pubReason.*`, `pubReading`, `pubUnread`, `pubMerge`, `pubHeld`, `pubConflicts`, `pubRefused` | « Une construction est en cours : publiez quand elle est finie », « Rien à publier »… | gate and state lines | – / warn | line |
 | `TX.sheetsAsk`, `sheetsDone`, `sheetsNothing`, `sheetsNoAuthor`, `sheetsFailed` | « Publier les fiches : copie de n, retrait de m (size) ? » | sheets | ok / err | ask + notify |
 | **Chain** | | | | |

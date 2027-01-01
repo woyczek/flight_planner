@@ -17,6 +17,7 @@ import {
   li,
   ROUTE,
   S,
+  unknownEnd,
   serial,
   STATUS_ROUTE,
   tt
@@ -237,11 +238,12 @@ export function publishLines(o) {
     key: 'failed',
     // la cause et l'étape que le lanceur a données (SOG-0155) ; sans cause (lanceur plus ancien) la phrase le dit, jamais « corrigez la cause » sans la cause
     text: o.cause ? tt(TX.pubFailedCause, {
-      c: tt(TX.pubCause[o.cause]),
-      s: o.step ? tt(TX.pubStepAt, {
-        s: tt(TX.pubStep[o.step])
-      }) : ''
-    }) : tt(TX.pubFailed)
+        c: tt(TX.pubCause[o.cause]),
+        s: o.step ? tt(TX.pubStepAt, {
+          s: tt(TX.pubStep[o.step])
+        }) : ''
+      }) :
+      `${unknownEnd(TX.unknownEnd.publish)} ${tt(TX.pubKept)}` // sans motif connu : « Rien n'a été publié, et la raison n'est pas connue. Signalez-le… » (l'ergonome, 1er janv. 2027)
   });
   else if (o.kind === 'no-exchange') lines.push({
     key: 'no-exchange',

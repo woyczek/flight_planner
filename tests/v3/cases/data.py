@@ -1074,6 +1074,25 @@ def _readd(c, *zones):
         c.wait(150)
 
 
+def _unknown_end(c, what, lang):
+    """The end of an operation that failed with NO known reason (the ergonomist, 1 Jan 2027), written out per language: « Rien n'a été importé, et la raison n'est pas connue. Signalez-le par « … », en haut de l'écran. »
+    The name of the button is the one the button of the header carries (the frame writes it, `#fSignal`): read from the page and compared with its written-out name; a hidden or absent button: the first sentence alone.
+    `what`: 'import' or 'publish' (a publication adds that nothing is lost)."""
+    head = {'import': {'fr': 'Rien n’a été importé, et la raison n’est pas connue.', 'en': 'Nothing was imported, and the reason is not known.', 'de': 'Es wurde nichts importiert, und der Grund ist nicht bekannt.',
+                       'es': 'No se importó nada y no se conoce el motivo.'},
+            'publish': {'fr': 'Rien n’a été publié, et la raison n’est pas connue.', 'en': 'Nothing was published, and the reason is not known.', 'de': 'Es wurde nichts veröffentlicht, und der Grund ist nicht bekannt.',
+                        'es': 'No se publicó nada y no se conoce el motivo.'}}[what][lang]
+    report = {'fr': 'Signalez-le par « {b} », en haut de l’écran.', 'en': 'Report it with “{b}”, at the top of the screen.', 'de': 'Melden Sie es über „{b}“, oben auf dem Bildschirm.',
+              'es': 'Infórmelo con «{b}», en la parte superior de la pantalla.'}[lang]
+    button = {'fr': 'Signaler un problème ou une demande', 'en': 'Report a problem or make a request', 'de': 'Ein Problem melden oder einen Wunsch äußern',
+              'es': 'Informar de un problema o hacer una petición'}[lang]
+    label = c.js("(() => { const b = document.getElementById('fSignal'); return b && b.getClientRects().length ? b.getAttribute('aria-label') : '' })()")
+    c.ok(label in ('', button), label, 'the button of the header carries its full name in the language of the run')
+    kept = {'fr': 'Rien n’est perdu, les fichiers restent sur le poste.', 'en': 'Nothing is lost, the files stay on this workstation.', 'de': 'Nichts geht verloren, die Dateien bleiben auf dem Rechner.',
+            'es': 'No se pierde nada, los archivos siguen en el equipo.'}[lang]
+    return norm(' '.join([head] + ([report.replace('{b}', button)] if label else []) + ([kept] if what == 'publish' else [])))
+
+
 def _notes_with(c, text):
     """The notifications since the page opened that say `text` (the log keeps them after they fade)."""
     return [n for n in c.note_log() if norm(text) in norm(n)]
@@ -1601,10 +1620,10 @@ def l12(c):
     c.tap('.f-modal [data-ok]')
     c.until("!!document.querySelector('[data-publish-result]')", timeout=8000, what='the failure is drawn')
     s = _publish_state(c)
-    c.eq([s['result'], s['lines'], s['message']], ['failed', [['failed', norm(_trow('pubFailed', lang))]], 0],
+    c.eq([s['result'], s['lines'], s['message']], ['failed', [['failed', _unknown_end(c, 'publish', lang)]], 0],
          'a failure: the sentence (nothing is lost) and nothing the launcher says: its message stays in its console', what='failure')
     c.eq(c.count('#boom') + c.count('[data-publish-result] b#boom'), 0, 'the launcher\'s message is not on the screen at all (not even escaped)', what='no message')
-    c.eq(len(_notes_with(c, _trow('pubFailed', lang))), 1, 'one notification', what='notifications')
+    c.eq(len(_notes_with(c, _unknown_end(c, 'publish', lang))), 1, 'one notification', what='notifications')
     c.eq(s['disabled'], False, 'the button is live again: nothing was lost, the user may try again', what='button')
     doc = c.until_doc('cache/data/journal.json', lambda d: bool(d and any(o.get('verb') == 'publish' and o.get('result') == 'failed' for o in d.get('ops', []))), what='the failure is journaled')
     c.eq([[o['result'], o['committed']] for o in doc['ops'] if o['verb'] == 'publish'][-1], ['failed', 0], 'the journal says failed', what='journal entry')
@@ -5482,7 +5501,7 @@ def l59(c):
     _ask_text(c)
     c.tap('.f-modal [data-ok]')
     c.until("document.querySelector('[data-publish-result]')?.dataset.result === 'failed'", timeout=10000, what='the hostile failure')
-    c.eq(_publish_state(c)['lines'], [['failed', norm(_trow('pubFailed', lang))]], 'an unknown cause is never shown: the sentence says the launcher did not say why', what='hostile')
+    c.eq(_publish_state(c)['lines'], [['failed', _unknown_end(c, 'publish', lang)]], 'an unknown cause is never shown: the sentence says the reason is not known and where to report it', what='hostile')
     c.eq(c.count('[data-publish-result] img'), 0, 'nothing from the report becomes an element', what='escaped')
     c.check_errors()
 
@@ -17238,6 +17257,49 @@ console.log(JSON.stringify({ bad, why: Object.keys(S.why), origin: Object.keys(S
     out = json.loads(r.stdout.strip().splitlines()[-1])
     c.eq(out['bad'], [], 'every text of the row has its four languages, none empty, the same {tokens} in each', what='four languages')
     c.eq([sorted(out['why']), sorted(out['origin'])], [sorted(reasons), sorted(origins)], 'the texts are keyed by the closed lists of scoop.js, no more, no less', what='keys')
+
+
+@case('K3733', 'Données: an import of the route that fails says why when the reason is KNOWN (« Rien n\'a été importé » and its reason, as today) and, when it is not, says so and leads to the report button of the header, whose name is read from the button itself; the publication does the same (K3733, SOG-0997)', 'K', tags=('data',), langs4=True,
+      designs=('standard',), screens=False, night=False,
+      rule='the ergonomist, 1 Jan 2027: « Rien n\'a été importé, et la raison n\'est pas connue. Signalez-le par « {bouton} », en haut de l\'écran. » — the free message of the launcher is never put back on the screen (it may name a folder of the workstation); every unknown reason that comes up through a report becomes a known reason, so the closed list grows. Same for the publication (« Rien n\'a été publié, … »). Fabricated values only.')
+def k3733(c):
+    lang = c.lang
+    _t, cur, prev, _n = _cycles()
+    rad = 'RAD_2611_v1.0.xlsx'
+    files = [{'name': rad, 'size': 1500000, 'kind': 'rad', 'cycle': cur.isoformat(), 'title': 'Rolling RAD'}]
+    plan = _view('done', step='Terminé', result={'ok': True, 'dry': True, 'files': files, 'taken': [], 'failed': [], 'rad': [], 'fra': [], 'commit': None})
+    bare = _view('done', step='Terminé', jid='j2', result={'ok': False, 'dry': False, 'files': files, 'taken': [], 'failed': [], 'rad': [], 'fra': [], 'commit': None, 'message': '<b>C:\\Users\\someone\\secret</b>'})
+    known = _view('done', step='Terminé', jid='j3', result={'ok': False, 'reason': 'no-fra', 'dry': False, 'files': files, 'taken': [], 'failed': [], 'rad': [], 'fra': [], 'commit': None})
+    st = _launcher(c, [plan], verbs=['base/fetch', 'base/build', 'base/purge', 'route/import-rad', 'route/rad-state'])
+    st['rad_state'] = {'ok': True, 'cycle': None, 'current': cur.isoformat(), 'held': [], 'fra': [], 'archive': {'current': False, 'next': False}, 'slots': {}, 'state': None}
+    cfg, _ = _fixture()
+    _open(c, cfg)
+    _all_open(c)
+    c.until("document.querySelector('[data-set=route]')?.dataset.state === 'absent'", timeout=12000, what='the row reads the view of the launcher')
+    c.js("document.querySelector('[data-set=route]').open = true")
+
+    def fail_with(final, jid):
+        st['views'], st['i'] = [plan], 0
+        st['start'] = (200, {'job': 'j1'})
+        c.tap('[data-verb=route-import]')
+        c.until('!!document.querySelector("[data-route-ask]")', timeout=10000, what='the question')
+        st['views'], st['i'] = [final], 0
+        st['start'] = (200, {'job': jid})
+        c.tap('[data-verb=route-yes]')
+        c.until('!!document.querySelector("[data-route-result][data-result=failed]")', timeout=12000, what='the end of the import')
+    # ---- no reason given: the sentence says the reason is not known and where to report it; nothing the launcher wrote is on the screen
+    fail_with(bare, 'j2')
+    want = _unknown_end(c, 'import', lang)
+    c.eq(norm(c.text('[data-route-result] b')), want, 'an import that fails with no known reason says so and leads to the report button (its name read from the button)', what='unknown')
+    c.eq([len(_notes_with(c, want)), c.count('[data-route-why]'), c.js("document.body.innerHTML.includes('secret')")], [1, 0, False], 'one notification says the same; no reason line; nothing of the free message of the launcher', what='notified')
+    c.js("document.querySelector('[data-route-result]').scrollIntoView({ block: 'center' })")
+    if c.width == 390 and lang == 'fr':
+        c.shot('K3733_390_fr_raison_inconnue.png')
+    # ---- a known reason: the sentence of today, and its reason under it
+    fail_with(known, 'j3')
+    c.eq(norm(c.text('[data-route-result] b')), norm(_RT('failed', lang)), 'a known reason keeps the sentence of today', what='known')
+    c.eq([c.count('[data-route-why=no-fra]'), len(_notes_with(c, _RT('failed', lang)))], [1, 1], 'and its reason is said under it', what='why')
+    c.check_errors()
 
 
 @case('L252', 'Données: the « Plans d\'eau hydravions (BASULM) » row (SOG-0846 lot 1) — drawn only with a launcher that knows basulm/import; « Lire l\'export » sends the plan then the take of the file the plan showed; '

@@ -550,6 +550,8 @@ RULES = [
     ('modules/data/screen.js', ['K1813', 'L', 'I'], 'SOG-0929 e: the folded line of a set says « en cours » while its operation runs'),
     ('modules/data/chain.js', ['K1813', 'L', 'I'], 'SOG-0929 e: setRunning, the operation that holds a set'),
     ('modules/data/registry.js', ['K3280', 'L126', 'L127', 'L', 'I'], 'the fold of the French aircraft register has the common line of the four ways: « Prendre le fichier téléchargé » takes export.csv from Downloads (31 Dec 2026)'),
+    ('modules/data/route.js', ['K3733', 'L', 'I'], 'a failed import with no known reason says so and leads to the report button (1 Jan 2027)'),
+    ('modules/data/publish.js', ['K3733', 'L', 'I'], 'a failed publication with no known reason says so and leads to the report button (1 Jan 2027)'),
     ('modules/data/scoop.js', ['K3730', 'K3731', 'L', 'I'], 'the row of the scooping areas: the four ways, plan then take, refusals in words (SOG-0849 lot 2, 1 Jan 2027)'),
     ('modules/data/ways.js', ['K3280', 'K3731', 'L', 'I'], 'the register has its folder way (registry/import) (31 Dec 2026)'),
     ('modules/data/ways_line.js', ['K3280', 'L', 'I'], 'noFileText: the cause of a missing file as a sentence for a notification (31 Dec 2026)'),

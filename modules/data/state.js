@@ -66,6 +66,15 @@ export const tt = (row, v) => v && typeof v === 'object' ? S.ctx.t([agree(S.ctx.
   v); // les marques « (s) » des textes sont résolues par le nombre qui les précède (frame/lib/plural.js)
 /** Langue de l'appli (« fr », « en », « de », « es »). */
 export const lang = () => S.ctx.lang?.() || 'fr';
+/** La fin d'une opération qui a échoué SANS motif connu (l'ergonome, 1er janv. 2027) : « Rien n'a été importé, et la raison n'est pas connue. Signalez-le par « {bouton} », en haut de l'écran. » ; `head` : la première phrase
+ *  (TX.unknownEnd.import, .publish). Le nom du bouton est lu du bouton de l'en-tête lui-même (`#fSignal`, son `aria-label` que le cadre écrit dans la langue), jamais d'une copie ; le bouton caché ou absent : la première phrase seule.
+ *  Le message libre du lanceur n'est jamais dit (il peut nommer un dossier du poste) : un motif inconnu remonte par le signalement et devient un motif connu. */
+export function unknownEnd(head) {
+  const b = document.getElementById('fSignal'),
+    name = b && b.getClientRects().length ? String(b.getAttribute('aria-label') || '').replace(/[\p{Cc}<>]/gu, ' ').replace(/\s+/g, ' ')
+    .trim().slice(0, 80) : '';
+  return name ? `${tt(head)} ${tt(TX.unknownEnd.report, { b: name })}` : tt(head);
+}
 /** Le toucher d'un bouton est-il EN COURS (l'activation transitoire du navigateur) ? Lu à l'ENTRÉE du geste (un clic, avant tout `await`), jamais plus tard : sert au booléen fermé `gesture` de `base/fetch` (« Mettre à jour »
  *  de la France prend alors aussi la liste des hélistations du SIA, AeroDB 0b72afc2e5 ; sans lui, jamais). Un navigateur qui ne dit pas l'activation : faux (la liste ne se prend pas). */
 export const touched = () => window.navigator?.userActivation?.isActive === true;

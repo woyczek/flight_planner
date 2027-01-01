@@ -28,6 +28,7 @@ import {
   refusedText,
   S,
   tt,
+  unknownEnd,
   withSaid
 } from './state.js';
 import {
@@ -123,6 +124,8 @@ function takenText(o) {
   }));
   return bits.join(' · ');
 }
+/** « Rien n'a été importé » : avec son motif connu (`why`, ou les classeurs refusés listés dessous), la phrase d'aujourd'hui ; un échec SANS motif connu dit qu'il n'est pas connu et mène au signalement (l'ergonome, 1er janv. 2027). */
+const failedText = r => r.kind === 'failed' && !r.why && !(r.failed || []).length ? unknownEnd(TX.unknownEnd.import) : tt(TX.route.failed);
 /** La fin de la dernière demande : les phrases du résultat (une première en gras, les classeurs refusés dessous). */
 function resultHtml() {
   const r = S.route.result;
@@ -134,7 +137,7 @@ function resultHtml() {
       w: takenText(r),
       n: count('book', r.failed.length)
     }) : r.kind === 'none' ? tt(TX.route.none) : r.kind === 'cancelled' ? tt(TX.route.cancelled) : r.kind === 'not-shown' ? tt(TX.route
-      .notShown) : r.kind === 'refused' ? refusedText(r) : tt(TX.route.failed);
+      .notShown) : r.kind === 'refused' ? refusedText(r) : failedText(r);
   return `<div data-route-result data-result="${esc(r.kind)}"><p${warn ? ' class="f-warn"' : ''}><b>${esc(head)}</b></p>
     ${r.kind === 'done' || r.kind === 'partial' ? `<p class="f-muted" data-route-cycles>${esc(tt(TX.route.present, { w: presentText(r) }))}${r.commit ? ` · ${esc(tt(TX.route.commit, { c: r.commit }))}` : ''}</p>` : ''}
     ${r.why && M.own(TX.route.failWhy, r.why) ? `<p class="f-muted" data-route-why="${esc(r.why)}">${esc(tt(M.own(TX.route.failWhy, r.why)))}</p>` : ''}${failedHtml(r.failed || [])}</div>`;
@@ -355,7 +358,7 @@ export async function answerRoute(yes) {
     S.route.result = out;
     S.ctx.notify(out.kind === 'done' || out.kind === 'partial' ? tt(TX.route.done, {
       w: takenText(out)
-    }) : tt(TX.route.failed), out.kind === 'done' ? 'ok' : 'err');
+    }) : failedText(out), out.kind === 'done' ? 'ok' : 'err');
     load(true);
   }
   renderBuild();

@@ -3017,11 +3017,24 @@ export const TX = {
       '{n} archivos rechazados: no tienen el formato de un archivo de datos'
     ]
   ],
-  pubFailed: [
-    'La publication a échoué : le lanceur n’a pas dit pourquoi (mettez-le à jour pour le savoir). Rien n’est perdu, les fichiers restent sur le poste.',
-    'The publication failed: the launcher did not say why (update it to find out). Nothing is lost, the files stay on this workstation.',
-    'Die Veröffentlichung ist fehlgeschlagen: Der Starter nennt den Grund nicht (aktualisieren Sie ihn, um ihn zu erfahren). Nichts geht verloren, die Dateien bleiben auf dem Rechner.',
-    'La publicación falló: el lanzador no dijo por qué (actualícelo para saberlo). No se pierde nada, los archivos siguen en el equipo.'
+  // la fin d'un import ou d'une publication qui échoue SANS motif connu (l'ergonome, 1er janv. 2027) : le motif connu garde sa phrase, l'inconnu dit celle-ci (state.js unknownEnd)
+  unknownEnd: {
+    import: ['Rien n’a été importé, et la raison n’est pas connue.', 'Nothing was imported, and the reason is not known.',
+      'Es wurde nichts importiert, und der Grund ist nicht bekannt.',
+      'No se importó nada y no se conoce el motivo.'
+    ],
+    publish: ['Rien n’a été publié, et la raison n’est pas connue.', 'Nothing was published, and the reason is not known.',
+      'Es wurde nichts veröffentlicht, und der Grund ist nicht bekannt.',
+      'No se publicó nada y no se conoce el motivo.'
+    ],
+    report: ['Signalez-le par « {b} », en haut de l’écran.', 'Report it with “{b}”, at the top of the screen.',
+      'Melden Sie es über „{b}“, oben auf dem Bildschirm.',
+      'Infórmelo con «{b}», en la parte superior de la pantalla.'
+    ]
+  },
+  pubKept: ['Rien n’est perdu, les fichiers restent sur le poste.', 'Nothing is lost, the files stay on this workstation.',
+    'Nichts geht verloren, die Dateien bleiben auf dem Rechner.',
+    'No se pierde nada, los archivos siguen en el equipo.'
   ],
   // SOG-0155 : la cause (tools/data_sync.py) dite dans les mots du pilote, et l'étape où l'échange s'est arrêté
   pubFailedCause: ['La publication a échoué : {c}{s}. Rien n’est perdu, les fichiers restent sur le poste.',
