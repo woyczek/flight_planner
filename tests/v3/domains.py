@@ -655,6 +655,8 @@ RULES = [
     ('modules/maps/circuits.js', ['K2181', 'K2182'], 'A track found is drawn by the nature AeroDB serves: a circuit thick under the circuits box, an itinerary thin under the points box, a nature not told never thick'),
     ('shared/aero_sources.js', ['K2411', 'K2403', 'K2737', 'K2738', 'K2801'], 'The airways of a zone that several sources give are the UNION of their segments, never twice (the ergonomist, 22 Dec 2026): by zone, the first source wins, a different value is counted, every segment keeps its source, the HTML alone is flagged, a secondary adds nothing to a route that a primary source gives; the id `sia_eaip_html` is the HTML kind.'),
     ('frame/aerodb/chart_candidates.js', ['K2402', 'K2126'], '`found()` waits for a launcher that is busy (the ergonomist, 22 Dec 2026): no more `busy` after three asks.'),
+    ('tools/charts_queue.py', ['K3718'], 'The card of the queue says the page count of its PDF (`pages`), where the reader of the workstation kept it'),
+    ('frame/aerodb/chart_pages.js', ['K3718'], 'The acceptor of the queue keeps `pages` (an integer from 1 up), drops a card whose `pages` is not one'),
     ('frame/aerodb/chart_candidates.js', ['K2183'], 'The same itinerary read on the VAC and on the VACH is served once: the twin of the VACH (no hand, no runway, same extent under the bound of the recall) is not served'),
     ('frame/aerodb/chart_state.js', ['K2189'], 'approachSummary takes the list of chartOnly the caller has just read: one question to the charts per display'),
     ('frame/lib/pdf_cause.js', ['K2209'], 'REASON[`source-unreadable`]: the word of a reading that fails because a charts folder cannot be listed, four languages, no path'),

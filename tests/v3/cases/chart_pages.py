@@ -14518,3 +14518,24 @@ def k3665(c):
     m = re.search(r"KEPT = \[([^\]]*)\]", js)
     page = re.findall(r"'([a-z-]+)'", m.group(1)) if m else []
     c.eq(sorted(page), sorted(K.KEPT_WORDS), 'the page lets through exactly the words of the launcher (one list, written twice: a word added on one side only is a failure here)', what='page list')
+
+
+@case('K3718', "The card of the queue of the charts says the page count of its PDF (`pages`, an integer from 1 up) when the reader of this workstation kept it, and says nothing when it did not (no key, never 0, never a guess); the other fields of the card are the same. Invented records.",
+      'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="Cartes, 23 Dec 2026 (K2383, K2384: the sheet says « page n » only when its document has several pages; the count must come from the PDF, not from the cards that happen to be listed). The number is the one the reader already keeps (`pages` of its record): no new reading, no reader file touched.")
+def k3718(c):
+    A = _mod()
+    import charts_queue as Q
+    e = lambda page, s: entry(A, **{'sha256': sha(s), 'page': page, 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC', 'titleFrom': 'file', 'genreFrom': 'published', 'georef': None})  # noqa: E731
+    read = {sha('many'): 7, sha('one'): 1}
+    many, one, none = Q.card(e(2, 'many'), read=read), Q.card(e(1, 'one'), read=read), Q.card(e(1, 'unread'), read=read)
+    c.eq((many.get('pages'), one.get('pages'), 'pages' in none), (7, 1, False), 'a page of a PDF of seven pages says 7, of one page says 1, a PDF the reader did not keep says nothing (red before: no `pages`)', what='pages')
+    c.eq(Q.card(e(2, 'many'), read={sha('many')}), {k: v for k, v in many.items() if k != 'pages'}, 'an old shape of `read` (a plain set of hashes) still answers, without the count', what='set')
+    card = dict(many, status='uncalibrated', georef=None)
+    body = ("const mk=(p,x)=>({sha256:%s,page:p,icao:'LFXA',kind:'VAC',status:'uncalibrated',georef:null,...x});"
+            "const q={ok:true,present:true,built:'2026-12-31T10:00:00Z',cards:[mk(1,{pages:7}),mk(2,{pages:0}),mk(3,{pages:'7'}),mk(4,{})],stale:0,truncated:0,verdictsDropped:0,"
+            "delivered:{entries:0,dropped:0,far:0,refused:null}};const a=CP.acceptQueue(q);"
+            "return {state:a.state,dropped:a.cardsDropped,pages:a.cards.map(x=>[x.page,x.pages===undefined?null:x.pages])};") % json.dumps(sha('many'))
+    got = _cp_run(c, body)
+    c.eq((got['pages'], got['dropped']), ([[1, 7], [4, None]], 2), 'the page accepts `pages` (an integer from 1 up) and keeps it; a card with 0 or with a text for it is dropped, as every card with a bad field; a card with none is served as before', what='accepted')
+    c.eq(sorted(set(many) - set(none)), ['cause', 'pages'], 'the count is the ONLY new field besides `cause` (`no-frame`, which a PDF the reader kept already had: its geometry is read and this page has no box)', what='only pages')

@@ -87,13 +87,13 @@ def cause_of(e, kind):
 
 def geometry_of(data):
     """(boxes, read) from ONE reading of the file of local sources (validated as a whole: one bad record, none of it is trusted). `boxes`: { (sha256, page): [x0, y0, x1, y1] }, the visible page (the CropBox cut to the
-    MediaBox, in PDF user space, the frame 'bl') of every page whose geometry the readers kept. `read`: the hashes of the PDFs that kept the geometry of AT LEAST one page: a page of those with no box has NO FRAME
+    MediaBox, in PDF user space, the frame 'bl') of every page whose geometry the readers kept. `read`: { hash: page count } of the PDFs that kept the geometry of AT LEAST one page: a page of those with no box has NO FRAME
     (`no-frame`); a PDF read by older readers, with no box at all, is simply not read yet (the page is read again when it is opened) and says nothing."""
-    boxes, read = {}, set()
+    boxes, read = {}, {}
     for sha, r in L.read_manifest(data)['read'].items():
         for n, g in r['boxes'].items():
             boxes[(sha, int(n))] = [round(float(x), 4) for x in g['crop']]
-            read.add(sha)
+            read[sha] = r['pages']      # the page count of the PDF, as the reader kept it (an integer 1..MAX_PAGE, validated with the record): the card says it (`pages`)
     return boxes, read
 
 
@@ -222,6 +222,8 @@ def card(e, v=None, extra=None, ctx=None, boxes=None, read=None):
             out['box'] = boxes[(e['sha256'], e['page'])]      # a page with no calage: its whole visible page, where the geometry is known, so that the owner can lay it by hand (frame 'bl', in points)
         elif read is not None and e['sha256'] in read and out['status'] in ('uncalibrated', 'nogrid') and 'cause' not in out:
             out['cause'] = 'no-frame'      # a page of a PDF whose geometry the launcher read, with no frame for it: its own closed cause, never an unknown reason (the screen offers « Passer » only)
+    if isinstance(read, dict) and type(read.get(e['sha256'])) is int:
+        out['pages'] = read[e['sha256']]      # the number of pages of the PDF (SOG-0932 / Cartes, 23 Dec 2026): only where the reader kept it, never a guess, never 0
     out.update(extra or {})
     return out
 
