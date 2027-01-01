@@ -1,0 +1,54 @@
+{
+  "id": "rwanda_html",
+  "zone": "rw",
+  "country": "Rwanda",
+  "publisher": "Rwanda Civil Aviation Authority",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "reader": "indsub_package",
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "rwanda_html_{amendment}_{deposit}.geojson",
+  "cases": [],
+  "members": {
+    "cover": "HR-Cover Page-en-GB.html",
+    "gen": "eAIP/HR-GEN 0.1-en-GB.html",
+    "datum": [
+      "eAIP/HR-GEN 2.1-en-GB.html"
+    ],
+    "points": "eAIP/HR-ENR 4.4-en-GB.html",
+    "menu": "eAIP/menu.html",
+    "routes": [
+      "eAIP/HR-ENR 3.1 B527-en-GB.html",
+      "eAIP/HR-ENR 3.1 B531-en-GB.html",
+      "eAIP/HR-ENR 3.1 B607-en-GB.html",
+      "eAIP/HR-ENR 3.1 UB527-en-GB.html",
+      "eAIP/HR-ENR 3.1 UB531-en-GB.html",
+      "eAIP/HR-ENR 3.1 UB607-en-GB.html"
+    ]
+  },
+  "layout": {
+    "routeLayout": "indexed-inline",
+    "coverStyle": "visible-short-airac",
+    "headerStyle": "reference-track",
+    "parts": [
+      "3.1"
+    ],
+    "bounds": [
+      -5,
+      3,
+      28,
+      33
+    ],
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1",
+    "authorityStatement": "The AIP Rwanda is published by the authority of Rwanda Civil Aviation."
+  }
+}

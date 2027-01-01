@@ -129,3 +129,5 @@ documentation | tools/report-vfr/vac_cartographic_symbols.py | changed | Long so
 documentation | tools/report-vfr/vac_embedded_panels.py | new | Embedded hospital-service source diagram: independent sheet and white parent mask, no inferred calage; parent validation/fingerprint/distribution updated, epoch 57 review only.
 
 documentation | tools/report-vfr/vac_cartographic_symbols.py | changed | Intermediate native reference breaks, coloured point enclosures and one redundant vertex; Nice replay and 48-document local survey, known coordinate links preserved. Geographic qualification and unresolved signs remain, LFSB unchanged.
+
+documentation | tools/aip/indexed_inline.py | changed | Shared reference-track headers, numbered visible cover descriptors and separate GEN proofs; Dutch Caribbean and historical Rwanda candidates, source gaps and intake/audit gates, no operational coverage claim.

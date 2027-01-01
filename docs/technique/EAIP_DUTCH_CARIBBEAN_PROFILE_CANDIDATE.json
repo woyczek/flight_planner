@@ -1,0 +1,88 @@
+{
+  "id": "dutch_caribbean_html",
+  "zone": "cw",
+  "country": "Dutch Caribbean",
+  "publisher": "Dutch Caribbean Air Navigation Service Provider",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "airac",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "reader": "indsub_package",
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "dutch_caribbean_html_{amendment}_{deposit}.geojson",
+  "cases": [],
+  "members": {
+    "cover": "Cover Page-en-US.html",
+    "gen": "eAIP/GEN 0.1-en-US.html",
+    "datum": [
+      "eAIP/GEN 2.1.1-en-US.html",
+      "eAIP/GEN 2.1.2-en-US.html",
+      "eAIP/GEN 2.1.3-en-US.html",
+      "eAIP/GEN 2.1.4-en-US.html",
+      "eAIP/GEN 2.1.5-en-US.html",
+      "eAIP/GEN 2.1.6-en-US.html"
+    ],
+    "points": "eAIP/ENR 4.4-en-US.html",
+    "menu": "eAIP/menu.html",
+    "routes": [
+      "eAIP/ENR 3.2 UL219-en-US.html",
+      "eAIP/ENR 3.1 A315-en-US.html",
+      "eAIP/ENR 3.1 A511-en-US.html",
+      "eAIP/ENR 3.1 A516 -en-US.html",
+      "eAIP/ENR 3.1 A554-en-US.html",
+      "eAIP/ENR 3.1 A563-en-US.html",
+      "eAIP/ENR 3.1 A567-en-US.html",
+      "eAIP/ENR 3.1 A574-en-US.html",
+      "eAIP/ENR 3.1 G431-en-US.html",
+      "eAIP/ENR 3.1 G442-en-US.html",
+      "eAIP/ENR 3.1 G446-en-US.html",
+      "eAIP/ENR 3.1 G885-en-US.html",
+      "eAIP/ENR 3.1 M597-en-US.html",
+      "eAIP/ENR 3.1 R568-en-US.html",
+      "eAIP/ENR 3.1 UA315-en-US.html",
+      "eAIP/ENR 3.1 UA511-en-US.html",
+      "eAIP/ENR 3.1 UG444-en-US.html",
+      "eAIP/ENR 3.1 UG885-en-US.html",
+      "eAIP/ENR 3.2 UL216-en-US.html",
+      "eAIP/ENR 3.2 UL220-en-US.html",
+      "eAIP/ENR 3.2 UL304-en-US.html",
+      "eAIP/ENR 3.2 UL325-en-US.html",
+      "eAIP/ENR 3.2 UL332-en-US.html",
+      "eAIP/ENR 3.2 UL335-en-US.html",
+      "eAIP/ENR 3.2 UL339-en-US.html",
+      "eAIP/ENR 3.2 UL342-en-US.html",
+      "eAIP/ENR 3.2 UL450-en-US.html",
+      "eAIP/ENR 3.2 UL468-en-US.html",
+      "eAIP/ENR 3.2 UL674-en-US.html",
+      "eAIP/ENR 3.2 UL793-en-US.html",
+      "eAIP/ENR 3.2 UL795-en-US.html",
+      "eAIP/ENR 3.2 UM525-en-US.html",
+      "eAIP/ENR 3.2 UM576-en-US.html",
+      "eAIP/ENR 3.2 UM597-en-US.html"
+    ]
+  },
+  "layout": {
+    "routeLayout": "indexed-inline",
+    "coverStyle": "visible-hyphen-airac",
+    "headerStyle": "reference-track",
+    "parts": [
+      "3.1",
+      "3.2"
+    ],
+    "bounds": [
+      0,
+      25,
+      -80,
+      -55
+    ],
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1",
+    "authorityStatement": "is published by Dutch Caribbean Air Navigation Service Provider ( DC-ANSP )"
+  }
+}

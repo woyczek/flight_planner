@@ -8,6 +8,7 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
+- Shared IndSub HTML reading: add reference-track declarations for the joint Dutch Caribbean AIP and retained Rwanda conventional routes; preserve separate GEN evidence, bounded source facts, unknown constraints and explicit intake/review gates.
 
 ### V3
 - Data: the « Scooping areas » row, never unfolded, has no badge and says what it contains (« Water areas of the forest-fire operations order ») instead of « Not read yet »; once unfolded it keeps its state even when folded again, until the screen is left; K3730 proves it and writes a 390 capture of the closed row.

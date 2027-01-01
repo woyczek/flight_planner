@@ -6459,3 +6459,62 @@ phase. A newly read point identifier with no qualified same-original coordinate
 remains a named unresolved reference; it does not fall back to approximate
 native-marker geography. Invented colour pairs and original replays protect
 this distinction and preserve previously resolved named links.
+
+
+### Shared indexed reference-track route declarations
+
+The indsub_package indexed-inline family accepts the closed opt-in
+headerStyle=reference-track, paired with coverStyle=visible-hyphen-airac or
+visible-short-airac. The latter selects AIRAC AMDT number/short-year; the former
+selects a hyphen. Positive own descriptor lines start with AIRAC AMDT, contain
+one number/year pair and optionally an opening parenthesis before a separate
+link. One to four identical descriptors are permitted. Descriptive paragraphs
+are not amendment descriptors. Damaged descriptor lines, conflicting numbers,
+unknown dates or publication after effectiveness refuse. Country and publisher
+must be visible in the supplied authority evidence; no clock or filename dates.
+
+Two complete physical headers qualify seven-column conventional and eight-column
+navigation tables. Reference Track MAG / Rev Track MAG / Length owns explicit NM;
+conventional Upper limit / Lower limit / MEA differs from the navigation form.
+Odd/Even subheads, numbering, spans, own route title and source table class must
+agree. A single or double underscore before IndSubTable is a structural class
+delimiter, not an identifier repair. Unsupported classes/titles/headers remain
+refused or counted unread. The declaration supplies no patterns or country code
+branches. Defaults and existing indexed/inline variants retain their grammar.
+
+This variant permits one to eight distinct supplied GEN datum chapters in the
+datum role. Every chapter must be linked by the supplied original menu, qualify
+its own section and print the complete global geographical-coordinate WGS84
+assertion. Single/double/no dash before 1984 and WGS-84/WGS 84 are closed spelling
+variants of that complete statement. An unqualified standalone Datum heading
+is ignored for contradiction detection only when its immediately following line
+is the exact published World Geodetic System -/-- 1984 (WGS-84) is used assertion.
+The original remains intact. Hidden/deleted assertions, contrary/unknown datums,
+duplicate chapters or an unlinked source refuse. No territorial extent, accuracy
+or member freshness is inferred from that statement or from a source menu.
+
+Printed FL and explicit FT AMSL/MSL bounds remain separate from a third minimum
+flight altitude token. CLASS A..G, Class A..G and parenthesized Class A/C-style
+labels are retained raw, never interpreted as layered airspace permission. UNL
+has no fabricated finite ceiling: a known lower bound may survive with null
+upper and vertical-limits review. Amended/unqualified vertical cells stay unknown.
+Unsigned units, surface references and malformed bands are not absolute feet.
+Printed magnetic observations are not true courses; arrows/series alone supply
+direction. Eligibility, availability and operational notes remain incomplete.
+
+Output remains exactly points/segments/extra/integer stats. Each retained leg
+has same-source coordinate-distance agreement, row/column/raw-cell evidence and
+sha256 identities for its supplied datum chapters in htmlSource.datumSources.
+HTML receives no PDF page. datum_chapters is an integer counter. Common conversion
+owns schema, source-read issue and the single indsub_package.READING stamp.
+
+The existing 64 route members per role, 192 aggregate route members, 8-million-byte
+member, 64-million-byte total, 100000 rows/cells, 20000 points, 60000 legs and
+16-million-character retained/full JSON bounds remain. Visible cover/authority/
+GEN preflight has the stricter 524288-byte, 5000 angle/entity marker, depth-64 and
+24-attribute limits of visible_notice, before other identity capture. The first
+exceeded bound refuses, never a successful prefix. Exact/excess chapter, notice,
+route-member and output cases and both flow/position senses are mandatory.
+Readers consume supplied originals/parameters only; no base, previous product,
+IO, network or clock. Candidate declarations do not register an intake, confer
+national completeness, establish currentness or validate an operational route.

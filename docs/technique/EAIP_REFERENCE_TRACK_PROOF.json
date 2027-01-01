@@ -1,0 +1,1742 @@
+{
+  "schema": 1,
+  "reader": {
+    "name": "indsub_package",
+    "version": 5
+  },
+  "state": "author-readable-candidates-not-installed",
+  "corpora": {
+    "caribbean": {
+      "schema": 1,
+      "reader": {
+        "name": "indsub_package",
+        "version": 5
+      },
+      "state": "author-readable-candidate-not-installed",
+      "issue": {
+        "date": "2026-10-01",
+        "amdt": "3/2026"
+      },
+      "routeMembers": 34,
+      "datumChapters": 6,
+      "points": 102,
+      "segments": 198,
+      "joinedRoutes": 34,
+      "directions": {
+        "FB": 190,
+        "B": 3,
+        "F": 5
+      },
+      "readLower": 180,
+      "readUpper": 43,
+      "minimumAltitude": 43,
+      "navSpecs": 107,
+      "stats": {
+        "rows": 702,
+        "cells": 4269,
+        "headers": 2,
+        "routes": 34,
+        "unread": 34,
+        "deleted": 0,
+        "distance_rejected": 1,
+        "published_gaps": 0,
+        "unsupported_tables": 0,
+        "datum_chapters": 6,
+        "conflicting_points": 0,
+        "precision_reconciled": 0,
+        "unjoined": 35
+      },
+      "repeatIdentical": true,
+      "convertedSha256": "4bc3a6c8bb56f2f3410473505272cd4caf2af38e9b4aed01fe1f7bb3a8fcd028",
+      "sources": [
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/default.html",
+          "sha256": "803a659ab1f99b3b8a4aa1a452e51d1a823774a43d36dd2cb8982ff256326010",
+          "bytes": 4798
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/index.html",
+          "sha256": "7e3c6b6bba5dc69e21b56dc23a580d40210cf545aebdc502e85acd3fa03e84eb",
+          "bytes": 1649
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/Cover%20Page-en-US.html",
+          "sha256": "150d2bd16f9f340ef2c93921ba587f59f07a49b0931b7e330658d223ffc4dc24",
+          "bytes": 6809
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/toc-frameset.html",
+          "sha256": "1fff5a6fbcb7da07837725806c7c02ca48f0507ec37bef42af3e263b59448ef4",
+          "bytes": 1029
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/menu.html",
+          "sha256": "383e9a5837914d592487b22ddb2ec1cd4c3584407bf25a65e2c1ea2eb24aa483",
+          "bytes": 517215
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/GEN%200.1-en-US.html",
+          "sha256": "e0ca0cad12e3e478b3a4b6d460fd456f4d9d0f8ef4df42fb321b01c7edc700d6",
+          "bytes": 52748
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/GEN%202.1.3-en-US.html",
+          "sha256": "d47c81408bb7f93a2ae82361b0e8113e6b8f37eb7163e288f8299a68beda9cf1",
+          "bytes": 42644
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%204.4-en-US.html",
+          "sha256": "a7cd614ec32a37d8425381d356f01b13ed378707c9b062e304faf89b5a9ceda1",
+          "bytes": 134326
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UL219-en-US.html",
+          "sha256": "5c9ec96253f9aa9de2881168c9c0927adfa126fdb24f4e62fffc52de46fe134a",
+          "bytes": 48085
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20A315-en-US.html",
+          "sha256": "9782c02b81f73c331deae2e486d155b4957735ab8397d573a9c7ded7ee666980",
+          "bytes": 118867
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/GEN%202.1.1-en-US.html",
+          "sha256": "a2683b43b66c789c9553282ae6019cf0c9b033ad1bb1b696cba8679922c1defa",
+          "bytes": 44074
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/GEN%202.1.2-en-US.html",
+          "sha256": "a2e51b6eb65f2b3ccef4edb706dd0edb86d86df3e06f660a4d7ea05722237371",
+          "bytes": 45673
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/GEN%202.1.4-en-US.html",
+          "sha256": "b235168bc658a34d748cf7bdea47a482fedd30c376d14b5cfd9d7ecc58b6f7c3",
+          "bytes": 41407
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/GEN%202.1.5-en-US.html",
+          "sha256": "a5887db3e3ce6ab075550ca23421fa12be4ad51f6ed010c208fa86f8f9ac4448",
+          "bytes": 41603
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/GEN%202.1.6-en-US.html",
+          "sha256": "40ba57143b7385fae91b4bcc42076989ffe8e03462d9be27d2de340404f1b718",
+          "bytes": 41814
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20A511-en-US.html",
+          "sha256": "2c5614f6ea73dcf7cd750ec1626847f4bf9d9282eb29c3774bdc63e0be3795f8",
+          "bytes": 118678
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20A516%20-en-US.html",
+          "sha256": "4712a0eaa585bcd14c6c7780e89cae892d2ce313bb7ed58cbae486b9369d6b11",
+          "bytes": 76231
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20A554-en-US.html",
+          "sha256": "3157c3f4a7121401507c5010b2210a8a00166bbaaca3d0768b578d5ce2563320",
+          "bytes": 76346
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20A563-en-US.html",
+          "sha256": "8b55e03a8b4f56626d7231b64f21cf3cf83f061b3d0656ffed73ce83e5e5056e",
+          "bytes": 61699
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20A567-en-US.html",
+          "sha256": "da4d3fe1baf98734b290a7f1a25ee091a770d23e5cef02cf4f0db939c1dee739",
+          "bytes": 90226
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20A574-en-US.html",
+          "sha256": "b67ebe1c707467c79c62428e2aae7398e42f7f20be426e2caeb38d6e4cbed7a0",
+          "bytes": 90489
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20G431-en-US.html",
+          "sha256": "44141053f90c5496378c2968befd576f949532be6745b549bff9e380f19bca7a",
+          "bytes": 104589
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20G442-en-US.html",
+          "sha256": "b24951761cbf90dc41a952323f4c23d3401c63d86b70ebc964b0f26c8337e695",
+          "bytes": 90536
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20G446-en-US.html",
+          "sha256": "c82735ee451aeeec9d09d0eeb5257418fc23504053c68c96872c8af50141679e",
+          "bytes": 104710
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20G885-en-US.html",
+          "sha256": "c18ad032102caf3987eb78a3e318dee62f5459e46095f9c54d5b811a1e6d4589",
+          "bytes": 76288
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20M597-en-US.html",
+          "sha256": "efbaff26ae6015078a983fa04c9482d277f13589a2041a9f7eb26462a95294dd",
+          "bytes": 62066
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20R568-en-US.html",
+          "sha256": "e9daa3f962c9c8e857376336f2e00e2f999454916a782def91c3d3c3bbdd4395",
+          "bytes": 46852
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20UA315-en-US.html",
+          "sha256": "eee1ae0fbfa754451d2375d56c5b206ccdabb58b27781ba7cb6d8ceeab02c682",
+          "bytes": 100254
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20UA511-en-US.html",
+          "sha256": "432411c01179f609c27abf3c7e71ff6b62ce2f3161c00465744e09f347552cf4",
+          "bytes": 206741
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20UG444-en-US.html",
+          "sha256": "f89895ffcaaa6568cfc04ad6eb5d590ff76bc6590716edd7d2df059aff4f9018",
+          "bytes": 86518
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.1%20UG885-en-US.html",
+          "sha256": "0ea6e977c1206c74e231a3d73b2a90fa88102688b5f015c30c8a50161349e6e7",
+          "bytes": 86611
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UL216-en-US.html",
+          "sha256": "3b428fc8bc2fd204c640f4d776b47b9164dbe4b7cacf58102942cab33a3bbfc1",
+          "bytes": 102290
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UL220-en-US.html",
+          "sha256": "b46abe3b8ce9a52d07b268ca1975d4bcfad9d75d075f57104cdf778040c9c636",
+          "bytes": 61770
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UL304-en-US.html",
+          "sha256": "13d42bd0018cae6582f05ffbdc835474af65e16cd85568e73a1c7b47066e3114",
+          "bytes": 156568
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UL325-en-US.html",
+          "sha256": "b70f0cdc1f938b8b5e924d16a7351b1002981ea423b81cbb3120ce36e12e8720",
+          "bytes": 102449
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UL332-en-US.html",
+          "sha256": "8d9cf11a323707a95a08be4c429a666b474bc2a9133ef47b47302300ed0d8c21",
+          "bytes": 116189
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UL335-en-US.html",
+          "sha256": "fb1e80821895fdf2a01c226dd807ae82eca815a72315cac8cef567d2ecd81e90",
+          "bytes": 197363
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UL339-en-US.html",
+          "sha256": "0003576ed20e67b371d4d33630a73ebf24c4668259f91912293fc41ee6a444f6",
+          "bytes": 102460
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UL342-en-US.html",
+          "sha256": "4cf744df33bcf1db560dc8953b3e333b707fe91aa0462009ad11ef627d7070f3",
+          "bytes": 129497
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UL450-en-US.html",
+          "sha256": "8556b617f9d059adbc06705bce5cd8af12bbdc0d8a1b71b50bcd36ded7220254",
+          "bytes": 88871
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UL468-en-US.html",
+          "sha256": "25a653c8e723d0c107fa5771b1e0ea384a7cfb7b0af4bbdc111abef628bf97fa",
+          "bytes": 88876
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UL674-en-US.html",
+          "sha256": "5b824db700e63ac46d6144abf64bbe9bf6c2a68c513028782340f5abb5d1ca1f",
+          "bytes": 116029
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UL793-en-US.html",
+          "sha256": "4f6715b3fa6ac1e8436c72409785ef6ad391b61d5f4a8ab4d2c17e404f68e6df",
+          "bytes": 129334
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UL795-en-US.html",
+          "sha256": "e4ebd0ba0c433f157f1ce084b2d7e27a488b0d82350b7d100de8a5b539643600",
+          "bytes": 115929
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UM525-en-US.html",
+          "sha256": "228cd65fd786f1a9bf6aa9a981bd9912288842d94aac2e32effe750025eadb33",
+          "bytes": 102407
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UM576-en-US.html",
+          "sha256": "79a9efd58867ff67c753904ea47f6742e873c7819ac4fea0fae53312a72285f1",
+          "bytes": 75306
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/ENR%203.2%20UM597-en-US.html",
+          "sha256": "d929a178a6a348acdd937f0ae25b618ba94137022dee81f997dd4ebaaa4a60bd",
+          "bytes": 88778
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/AD%202%20TNCC%20-%20CURA%C3%87AO%201-en-US.html",
+          "sha256": "9aac2033540afc6fcea1c345e70c3a8d944fbd3298c7178743f7bb6431ae0c4b",
+          "bytes": 529430
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/AD%202%20TNCA%20-%20ARUBA%201-en-US.html",
+          "sha256": "df7151b09a691394bb2bf784d33224d649a839b050afb2c7810a9f42766df50b",
+          "bytes": 784063
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/AD%202%20TNCB%20-%20BONAIRE%201-en-US.html",
+          "sha256": "a3f0e00f40a089ce7ecd70a0cf75441a34c476688c0ab49e9c0fdb0746660085",
+          "bytes": 495769
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/AD%202%20TNCM%20-%20SINT%20MAARTEN%201-en-US.html",
+          "sha256": "357bf45aeca73a399572efeb18f800d0e1aa0fb8002e51a3720ae5146ea63e98",
+          "bytes": 412293
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/AD%202%20TNCS%20-%20SABA%201-en-US.html",
+          "sha256": "fa215de7d5cefb94db95aef36afb28a55906cd7fb98aad2ececbf1dcea7444bd",
+          "bytes": 350668
+        },
+        {
+          "url": "https://aim.dc-ansp.org/eAIP/AIRAC%20AMDT%2003-26_2026_10_01/eAIP/AD%202%20TNCE%20-%20SINT%20EUSTATIUS%201-en-US.html",
+          "sha256": "f2cec1da9722c4d16925d67cb2b2b0df582a8231d27a6d80cb6e00bd92e00c58",
+          "bytes": 374912
+        }
+      ],
+      "perRoute": [
+        {
+          "name": "eAIP/ENR 3.2 UL219-en-US.html",
+          "sha256": "5c9ec96253f9aa9de2881168c9c0927adfa126fdb24f4e62fffc52de46fe134a",
+          "points": 99,
+          "segments": 2,
+          "routes": [
+            "UL219"
+          ],
+          "stats": {
+            "rows": 110,
+            "cells": 459,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 A315-en-US.html",
+          "sha256": "9782c02b81f73c331deae2e486d155b4957735ab8397d573a9c7ded7ee666980",
+          "points": 99,
+          "segments": 7,
+          "routes": [
+            "A315"
+          ],
+          "stats": {
+            "rows": 120,
+            "cells": 522,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 A511-en-US.html",
+          "sha256": "2c5614f6ea73dcf7cd750ec1626847f4bf9d9282eb29c3774bdc63e0be3795f8",
+          "points": 98,
+          "segments": 7,
+          "routes": [
+            "A511"
+          ],
+          "stats": {
+            "rows": 120,
+            "cells": 522,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 A516 -en-US.html",
+          "sha256": "4712a0eaa585bcd14c6c7780e89cae892d2ce313bb7ed58cbae486b9369d6b11",
+          "points": 99,
+          "segments": 4,
+          "routes": [
+            "A516"
+          ],
+          "stats": {
+            "rows": 114,
+            "cells": 480,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 A554-en-US.html",
+          "sha256": "3157c3f4a7121401507c5010b2210a8a00166bbaaca3d0768b578d5ce2563320",
+          "points": 98,
+          "segments": 4,
+          "routes": [
+            "A554"
+          ],
+          "stats": {
+            "rows": 114,
+            "cells": 480,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 A563-en-US.html",
+          "sha256": "8b55e03a8b4f56626d7231b64f21cf3cf83f061b3d0656ffed73ce83e5e5056e",
+          "points": 100,
+          "segments": 3,
+          "routes": [
+            "A563"
+          ],
+          "stats": {
+            "rows": 112,
+            "cells": 466,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 A567-en-US.html",
+          "sha256": "da4d3fe1baf98734b290a7f1a25ee091a770d23e5cef02cf4f0db939c1dee739",
+          "points": 99,
+          "segments": 5,
+          "routes": [
+            "A567"
+          ],
+          "stats": {
+            "rows": 116,
+            "cells": 494,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 A574-en-US.html",
+          "sha256": "b67ebe1c707467c79c62428e2aae7398e42f7f20be426e2caeb38d6e4cbed7a0",
+          "points": 100,
+          "segments": 5,
+          "routes": [
+            "A574"
+          ],
+          "stats": {
+            "rows": 116,
+            "cells": 494,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 G431-en-US.html",
+          "sha256": "44141053f90c5496378c2968befd576f949532be6745b549bff9e380f19bca7a",
+          "points": 99,
+          "segments": 6,
+          "routes": [
+            "G431"
+          ],
+          "stats": {
+            "rows": 118,
+            "cells": 508,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 G442-en-US.html",
+          "sha256": "b24951761cbf90dc41a952323f4c23d3401c63d86b70ebc964b0f26c8337e695",
+          "points": 99,
+          "segments": 5,
+          "routes": [
+            "G442"
+          ],
+          "stats": {
+            "rows": 116,
+            "cells": 494,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 G446-en-US.html",
+          "sha256": "c82735ee451aeeec9d09d0eeb5257418fc23504053c68c96872c8af50141679e",
+          "points": 99,
+          "segments": 6,
+          "routes": [
+            "G446"
+          ],
+          "stats": {
+            "rows": 118,
+            "cells": 508,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 G885-en-US.html",
+          "sha256": "c18ad032102caf3987eb78a3e318dee62f5459e46095f9c54d5b811a1e6d4589",
+          "points": 99,
+          "segments": 4,
+          "routes": [
+            "G885"
+          ],
+          "stats": {
+            "rows": 114,
+            "cells": 480,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 M597-en-US.html",
+          "sha256": "efbaff26ae6015078a983fa04c9482d277f13589a2041a9f7eb26462a95294dd",
+          "points": 98,
+          "segments": 3,
+          "routes": [
+            "M597"
+          ],
+          "stats": {
+            "rows": 112,
+            "cells": 466,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 R568-en-US.html",
+          "sha256": "e9daa3f962c9c8e857376336f2e00e2f999454916a782def91c3d3c3bbdd4395",
+          "points": 100,
+          "segments": 2,
+          "routes": [
+            "R568"
+          ],
+          "stats": {
+            "rows": 110,
+            "cells": 452,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 UA315-en-US.html",
+          "sha256": "eee1ae0fbfa754451d2375d56c5b206ccdabb58b27781ba7cb6d8ceeab02c682",
+          "points": 99,
+          "segments": 6,
+          "routes": [
+            "UA315"
+          ],
+          "stats": {
+            "rows": 118,
+            "cells": 508,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 UA511-en-US.html",
+          "sha256": "432411c01179f609c27abf3c7e71ff6b62ce2f3161c00465744e09f347552cf4",
+          "points": 98,
+          "segments": 14,
+          "routes": [
+            "UA511"
+          ],
+          "stats": {
+            "rows": 134,
+            "cells": 620,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 UG444-en-US.html",
+          "sha256": "f89895ffcaaa6568cfc04ad6eb5d590ff76bc6590716edd7d2df059aff4f9018",
+          "points": 98,
+          "segments": 5,
+          "routes": [
+            "UG444"
+          ],
+          "stats": {
+            "rows": 116,
+            "cells": 494,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.1 UG885-en-US.html",
+          "sha256": "0ea6e977c1206c74e231a3d73b2a90fa88102688b5f015c30c8a50161349e6e7",
+          "points": 99,
+          "segments": 5,
+          "routes": [
+            "UG885"
+          ],
+          "stats": {
+            "rows": 116,
+            "cells": 494,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UL216-en-US.html",
+          "sha256": "3b428fc8bc2fd204c640f4d776b47b9164dbe4b7cacf58102942cab33a3bbfc1",
+          "points": 98,
+          "segments": 6,
+          "routes": [
+            "UL216"
+          ],
+          "stats": {
+            "rows": 118,
+            "cells": 523,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UL220-en-US.html",
+          "sha256": "b46abe3b8ce9a52d07b268ca1975d4bcfad9d75d075f57104cdf778040c9c636",
+          "points": 100,
+          "segments": 3,
+          "routes": [
+            "UL220"
+          ],
+          "stats": {
+            "rows": 112,
+            "cells": 475,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UL304-en-US.html",
+          "sha256": "13d42bd0018cae6582f05ffbdc835474af65e16cd85568e73a1c7b47066e3114",
+          "points": 98,
+          "segments": 10,
+          "routes": [
+            "UL304"
+          ],
+          "stats": {
+            "rows": 126,
+            "cells": 587,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UL325-en-US.html",
+          "sha256": "b70f0cdc1f938b8b5e924d16a7351b1002981ea423b81cbb3120ce36e12e8720",
+          "points": 99,
+          "segments": 6,
+          "routes": [
+            "UL325"
+          ],
+          "stats": {
+            "rows": 118,
+            "cells": 523,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UL332-en-US.html",
+          "sha256": "8d9cf11a323707a95a08be4c429a666b474bc2a9133ef47b47302300ed0d8c21",
+          "points": 99,
+          "segments": 7,
+          "routes": [
+            "UL332"
+          ],
+          "stats": {
+            "rows": 120,
+            "cells": 539,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UL335-en-US.html",
+          "sha256": "fb1e80821895fdf2a01c226dd807ae82eca815a72315cac8cef567d2ecd81e90",
+          "points": 98,
+          "segments": 13,
+          "routes": [
+            "UL335"
+          ],
+          "stats": {
+            "rows": 132,
+            "cells": 635,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UL339-en-US.html",
+          "sha256": "0003576ed20e67b371d4d33630a73ebf24c4668259f91912293fc41ee6a444f6",
+          "points": 99,
+          "segments": 6,
+          "routes": [
+            "UL339"
+          ],
+          "stats": {
+            "rows": 118,
+            "cells": 523,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UL342-en-US.html",
+          "sha256": "4cf744df33bcf1db560dc8953b3e333b707fe91aa0462009ad11ef627d7070f3",
+          "points": 98,
+          "segments": 8,
+          "routes": [
+            "UL342"
+          ],
+          "stats": {
+            "rows": 122,
+            "cells": 555,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UL450-en-US.html",
+          "sha256": "8556b617f9d059adbc06705bce5cd8af12bbdc0d8a1b71b50bcd36ded7220254",
+          "points": 99,
+          "segments": 5,
+          "routes": [
+            "UL450"
+          ],
+          "stats": {
+            "rows": 116,
+            "cells": 507,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UL468-en-US.html",
+          "sha256": "25a653c8e723d0c107fa5771b1e0ea384a7cfb7b0af4bbdc111abef628bf97fa",
+          "points": 99,
+          "segments": 5,
+          "routes": [
+            "UL468"
+          ],
+          "stats": {
+            "rows": 116,
+            "cells": 507,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UL674-en-US.html",
+          "sha256": "5b824db700e63ac46d6144abf64bbe9bf6c2a68c513028782340f5abb5d1ca1f",
+          "points": 99,
+          "segments": 6,
+          "routes": [
+            "UL674"
+          ],
+          "stats": {
+            "rows": 120,
+            "cells": 539,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 1,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 2
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UL793-en-US.html",
+          "sha256": "4f6715b3fa6ac1e8436c72409785ef6ad391b61d5f4a8ab4d2c17e404f68e6df",
+          "points": 98,
+          "segments": 8,
+          "routes": [
+            "UL793"
+          ],
+          "stats": {
+            "rows": 122,
+            "cells": 555,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UL795-en-US.html",
+          "sha256": "e4ebd0ba0c433f157f1ce084b2d7e27a488b0d82350b7d100de8a5b539643600",
+          "points": 98,
+          "segments": 7,
+          "routes": [
+            "UL795"
+          ],
+          "stats": {
+            "rows": 120,
+            "cells": 539,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UM525-en-US.html",
+          "sha256": "228cd65fd786f1a9bf6aa9a981bd9912288842d94aac2e32effe750025eadb33",
+          "points": 98,
+          "segments": 6,
+          "routes": [
+            "UM525"
+          ],
+          "stats": {
+            "rows": 118,
+            "cells": 523,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UM576-en-US.html",
+          "sha256": "79a9efd58867ff67c753904ea47f6742e873c7819ac4fea0fae53312a72285f1",
+          "points": 99,
+          "segments": 4,
+          "routes": [
+            "UM576"
+          ],
+          "stats": {
+            "rows": 114,
+            "cells": 491,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/ENR 3.2 UM597-en-US.html",
+          "sha256": "d929a178a6a348acdd937f0ae25b618ba94137022dee81f997dd4ebaaa4a60bd",
+          "points": 98,
+          "segments": 5,
+          "routes": [
+            "UM597"
+          ],
+          "stats": {
+            "rows": 116,
+            "cells": 507,
+            "headers": 2,
+            "routes": 1,
+            "unread": 1,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 6,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        }
+      ],
+      "procedures": [
+        {
+          "name": "AD 2 TNCC - CURAÇAO 1-en-US.html",
+          "sha256": "9aac2033540afc6fcea1c345e70c3a8d944fbd3298c7178743f7bb6431ae0c4b",
+          "kind": "SID",
+          "tables": 0,
+          "unreadTables": 73,
+          "repeatIdentical": true,
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCC - CURAÇAO 1-en-US.html",
+          "sha256": "9aac2033540afc6fcea1c345e70c3a8d944fbd3298c7178743f7bb6431ae0c4b",
+          "kind": "STAR",
+          "tables": 0,
+          "unreadTables": 73,
+          "repeatIdentical": true,
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCC - CURAÇAO 1-en-US.html",
+          "sha256": "9aac2033540afc6fcea1c345e70c3a8d944fbd3298c7178743f7bb6431ae0c4b",
+          "kind": "IAC",
+          "tables": 0,
+          "unreadTables": 73,
+          "repeatIdentical": true,
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCA - ARUBA 1-en-US.html",
+          "sha256": "df7151b09a691394bb2bf784d33224d649a839b050afb2c7810a9f42766df50b",
+          "kind": "SID",
+          "refusal": "HTML cell text bound",
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCA - ARUBA 1-en-US.html",
+          "sha256": "df7151b09a691394bb2bf784d33224d649a839b050afb2c7810a9f42766df50b",
+          "kind": "STAR",
+          "refusal": "HTML cell text bound",
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCA - ARUBA 1-en-US.html",
+          "sha256": "df7151b09a691394bb2bf784d33224d649a839b050afb2c7810a9f42766df50b",
+          "kind": "IAC",
+          "refusal": "HTML cell text bound",
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCB - BONAIRE 1-en-US.html",
+          "sha256": "a3f0e00f40a089ce7ecd70a0cf75441a34c476688c0ab49e9c0fdb0746660085",
+          "kind": "SID",
+          "refusal": "HTML unsupported printed datum",
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCB - BONAIRE 1-en-US.html",
+          "sha256": "a3f0e00f40a089ce7ecd70a0cf75441a34c476688c0ab49e9c0fdb0746660085",
+          "kind": "STAR",
+          "refusal": "HTML unsupported printed datum",
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCB - BONAIRE 1-en-US.html",
+          "sha256": "a3f0e00f40a089ce7ecd70a0cf75441a34c476688c0ab49e9c0fdb0746660085",
+          "kind": "IAC",
+          "refusal": "HTML unsupported printed datum",
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCM - SINT MAARTEN 1-en-US.html",
+          "sha256": "357bf45aeca73a399572efeb18f800d0e1aa0fb8002e51a3720ae5146ea63e98",
+          "kind": "SID",
+          "tables": 0,
+          "unreadTables": 52,
+          "repeatIdentical": true,
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCM - SINT MAARTEN 1-en-US.html",
+          "sha256": "357bf45aeca73a399572efeb18f800d0e1aa0fb8002e51a3720ae5146ea63e98",
+          "kind": "STAR",
+          "tables": 0,
+          "unreadTables": 52,
+          "repeatIdentical": true,
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCM - SINT MAARTEN 1-en-US.html",
+          "sha256": "357bf45aeca73a399572efeb18f800d0e1aa0fb8002e51a3720ae5146ea63e98",
+          "kind": "IAC",
+          "tables": 0,
+          "unreadTables": 52,
+          "repeatIdentical": true,
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCS - SABA 1-en-US.html",
+          "sha256": "fa215de7d5cefb94db95aef36afb28a55906cd7fb98aad2ececbf1dcea7444bd",
+          "kind": "SID",
+          "tables": 0,
+          "unreadTables": 52,
+          "repeatIdentical": true,
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCS - SABA 1-en-US.html",
+          "sha256": "fa215de7d5cefb94db95aef36afb28a55906cd7fb98aad2ececbf1dcea7444bd",
+          "kind": "STAR",
+          "tables": 0,
+          "unreadTables": 52,
+          "repeatIdentical": true,
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCS - SABA 1-en-US.html",
+          "sha256": "fa215de7d5cefb94db95aef36afb28a55906cd7fb98aad2ececbf1dcea7444bd",
+          "kind": "IAC",
+          "tables": 0,
+          "unreadTables": 52,
+          "repeatIdentical": true,
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCE - SINT EUSTATIUS 1-en-US.html",
+          "sha256": "f2cec1da9722c4d16925d67cb2b2b0df582a8231d27a6d80cb6e00bd92e00c58",
+          "kind": "SID",
+          "tables": 0,
+          "unreadTables": 52,
+          "repeatIdentical": true,
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCE - SINT EUSTATIUS 1-en-US.html",
+          "sha256": "f2cec1da9722c4d16925d67cb2b2b0df582a8231d27a6d80cb6e00bd92e00c58",
+          "kind": "STAR",
+          "tables": 0,
+          "unreadTables": 52,
+          "repeatIdentical": true,
+          "codingCandidates": []
+        },
+        {
+          "name": "AD 2 TNCE - SINT EUSTATIUS 1-en-US.html",
+          "sha256": "f2cec1da9722c4d16925d67cb2b2b0df582a8231d27a6d80cb6e00bd92e00c58",
+          "kind": "IAC",
+          "tables": 0,
+          "unreadTables": 52,
+          "repeatIdentical": true,
+          "codingCandidates": []
+        }
+      ],
+      "sourceBytesUnchanged": true,
+      "installed": false
+    },
+    "rwanda": {
+      "schema": 1,
+      "reader": {
+        "name": "indsub_package",
+        "version": 5
+      },
+      "state": "author-readable-candidate-not-installed",
+      "issue": {
+        "date": "2025-10-30",
+        "amdt": "2/2025"
+      },
+      "routeMembers": 6,
+      "datumChapters": 1,
+      "points": 38,
+      "segments": 22,
+      "joinedRoutes": 6,
+      "directions": {
+        "FB": 22
+      },
+      "readLower": 13,
+      "readUpper": 0,
+      "minimumAltitude": 0,
+      "navSpecs": 0,
+      "stats": {
+        "rows": 125,
+        "cells": 683,
+        "headers": 2,
+        "routes": 6,
+        "unread": 0,
+        "deleted": 0,
+        "distance_rejected": 5,
+        "published_gaps": 1,
+        "unsupported_tables": 0,
+        "datum_chapters": 1,
+        "conflicting_points": 0,
+        "precision_reconciled": 0,
+        "unjoined": 6
+      },
+      "repeatIdentical": true,
+      "convertedSha256": "b2d9195af135514cd87ca901b69783696b0f3c35d278c981b883a516894d8150",
+      "sources": [
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/index.html",
+          "sha256": "6ba4eb00e314894883358946a038551adf3c3a4b726a353d0eca0ab57319a971",
+          "bytes": 1742
+        },
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/HR-Cover%20Page-en-GB.html",
+          "sha256": "4db3e65d4b493b128715776b32780c95a94a58e02ffc74ac901ae87f39b3db92",
+          "bytes": 2992
+        },
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/toc-frameset.html",
+          "sha256": "0bbaad825a03a097dd423db6e598d6996bc1d3bcf44159dac10b5c5d54c5a9e2",
+          "bytes": 1027
+        },
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/eAIP/menu.html",
+          "sha256": "8021d33ea6757269bb198489c832d05a53d2d0e5a5f90529e8792794cf9349a4",
+          "bytes": 296556
+        },
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/eAIP/HR-GEN%200.1-en-GB.html",
+          "sha256": "0868d6e537dd7296058a3c3393a29f6121c906a8c3421bca240390cf2da23557",
+          "bytes": 29401
+        },
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/eAIP/HR-GEN%202.1-en-GB.html",
+          "sha256": "05e3f1815e08d7da41b9b9d4e3e2c6fd8b3ccac6c4e25670465d1c0bec9e1ade",
+          "bytes": 35009
+        },
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/eAIP/HR-ENR%204.4-en-GB.html",
+          "sha256": "a06a72073d2976b734e991e85c71d5a93af330c5633104c5a8232c212d7eb85e",
+          "bytes": 56857
+        },
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/eAIP/HR-ENR%203.2%20UL432%20%28RNAV10%29-en-GB.html",
+          "sha256": "33fe50627f32a986b03608df90d154e820f28314cd9aebacc610bd7d5381fa32",
+          "bytes": 104157
+        },
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/eAIP/HR-ENR%203.1%20B527-en-GB.html",
+          "sha256": "52078c25c1f95749977dde46faed07df69846a5d365bc4626071e8704250f1ad",
+          "bytes": 65721
+        },
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/eAIP/HR-ENR%203.1%20B531-en-GB.html",
+          "sha256": "f5fea908be90fdf7e935973585bbb427802751cbbd7927648af8a252785ca303",
+          "bytes": 97933
+        },
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/eAIP/HR-ENR%203.1%20B607-en-GB.html",
+          "sha256": "ca84853fdee8af301e360e56a0e3569a4ac078d33ebc0c46372661cc16ac2e73",
+          "bytes": 81990
+        },
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/eAIP/HR-ENR%203.1%20UB527-en-GB.html",
+          "sha256": "bfe68400ba303710ad7d2cbacb0099de09b9d5eca15f32f6ff0a8fa16d254d4b",
+          "bytes": 121186
+        },
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/eAIP/HR-ENR%203.1%20UB531-en-GB.html",
+          "sha256": "3f306fe4f774d5850264c8e01f020de64fff650f285a4110639f1a43a35fa04c",
+          "bytes": 86179
+        },
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/eAIP/HR-ENR%203.1%20UB607-en-GB.html",
+          "sha256": "f5fbb625fc4b7405875c8448ed8a8171d9bd038c417afb6cd04432924e9591ef",
+          "bytes": 72575
+        },
+        {
+          "url": "https://aim.asecna.aero/eAIP_Rwanda/02-25_2025_10_30/eAIP/HR-AD%202%20HRYR-en-GB.html",
+          "sha256": "9848624fe2641d4a35ddd1d54a92eba5ccd85d642a21f17b5ba44357181f3a1c",
+          "bytes": 534894
+        }
+      ],
+      "perRoute": [
+        {
+          "name": "eAIP/HR-ENR 3.1 B527-en-GB.html",
+          "sha256": "52078c25c1f95749977dde46faed07df69846a5d365bc4626071e8704250f1ad",
+          "points": 37,
+          "segments": 1,
+          "routes": [
+            "B527"
+          ],
+          "stats": {
+            "rows": 49,
+            "cells": 216,
+            "headers": 2,
+            "routes": 1,
+            "unread": 0,
+            "deleted": 0,
+            "distance_rejected": 2,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 1,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 2
+          }
+        },
+        {
+          "name": "eAIP/HR-ENR 3.1 B531-en-GB.html",
+          "sha256": "f5fea908be90fdf7e935973585bbb427802751cbbd7927648af8a252785ca303",
+          "points": 38,
+          "segments": 5,
+          "routes": [
+            "B531"
+          ],
+          "stats": {
+            "rows": 53,
+            "cells": 244,
+            "headers": 2,
+            "routes": 1,
+            "unread": 0,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 1,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 0
+          }
+        },
+        {
+          "name": "eAIP/HR-ENR 3.1 B607-en-GB.html",
+          "sha256": "ca84853fdee8af301e360e56a0e3569a4ac078d33ebc0c46372661cc16ac2e73",
+          "points": 37,
+          "segments": 3,
+          "routes": [
+            "B607"
+          ],
+          "stats": {
+            "rows": 51,
+            "cells": 230,
+            "headers": 2,
+            "routes": 1,
+            "unread": 0,
+            "deleted": 0,
+            "distance_rejected": 1,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 1,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        },
+        {
+          "name": "eAIP/HR-ENR 3.1 UB527-en-GB.html",
+          "sha256": "bfe68400ba303710ad7d2cbacb0099de09b9d5eca15f32f6ff0a8fa16d254d4b",
+          "points": 37,
+          "segments": 5,
+          "routes": [
+            "UB527"
+          ],
+          "stats": {
+            "rows": 58,
+            "cells": 279,
+            "headers": 2,
+            "routes": 1,
+            "unread": 0,
+            "deleted": 0,
+            "distance_rejected": 1,
+            "published_gaps": 1,
+            "unsupported_tables": 0,
+            "datum_chapters": 1,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 2
+          }
+        },
+        {
+          "name": "eAIP/HR-ENR 3.1 UB531-en-GB.html",
+          "sha256": "3f306fe4f774d5850264c8e01f020de64fff650f285a4110639f1a43a35fa04c",
+          "points": 38,
+          "segments": 5,
+          "routes": [
+            "UB531"
+          ],
+          "stats": {
+            "rows": 53,
+            "cells": 244,
+            "headers": 2,
+            "routes": 1,
+            "unread": 0,
+            "deleted": 0,
+            "distance_rejected": 0,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 1,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 0
+          }
+        },
+        {
+          "name": "eAIP/HR-ENR 3.1 UB607-en-GB.html",
+          "sha256": "f5fbb625fc4b7405875c8448ed8a8171d9bd038c417afb6cd04432924e9591ef",
+          "points": 37,
+          "segments": 3,
+          "routes": [
+            "UB607"
+          ],
+          "stats": {
+            "rows": 51,
+            "cells": 230,
+            "headers": 2,
+            "routes": 1,
+            "unread": 0,
+            "deleted": 0,
+            "distance_rejected": 1,
+            "published_gaps": 0,
+            "unsupported_tables": 0,
+            "datum_chapters": 1,
+            "conflicting_points": 0,
+            "precision_reconciled": 0,
+            "unjoined": 1
+          }
+        }
+      ],
+      "procedures": [
+        {
+          "name": "HR-AD 2 HRYR-en-GB.html",
+          "sha256": "9848624fe2641d4a35ddd1d54a92eba5ccd85d642a21f17b5ba44357181f3a1c",
+          "kind": "SID",
+          "refusal": "HTML prose text bound",
+          "codingCandidates": []
+        },
+        {
+          "name": "HR-AD 2 HRYR-en-GB.html",
+          "sha256": "9848624fe2641d4a35ddd1d54a92eba5ccd85d642a21f17b5ba44357181f3a1c",
+          "kind": "STAR",
+          "refusal": "HTML prose text bound",
+          "codingCandidates": []
+        },
+        {
+          "name": "HR-AD 2 HRYR-en-GB.html",
+          "sha256": "9848624fe2641d4a35ddd1d54a92eba5ccd85d642a21f17b5ba44357181f3a1c",
+          "kind": "IAC",
+          "refusal": "HTML prose text bound",
+          "codingCandidates": []
+        }
+      ],
+      "sourceBytesUnchanged": true,
+      "installed": false
+    }
+  },
+  "verification": {
+    "unit": {
+      "tests": 141,
+      "modules": [
+        {
+          "module": "test_reference_track_reuse.py",
+          "tests": 18,
+          "returncode": 0
+        },
+        {
+          "module": "test_rwanda_reference_declaration.py",
+          "tests": 9,
+          "returncode": 0
+        },
+        {
+          "module": "test_indexed_inline.py",
+          "tests": 31,
+          "returncode": 0
+        },
+        {
+          "module": "test_indsub_sections.py",
+          "tests": 27,
+          "returncode": 0
+        },
+        {
+          "module": "test_banded_inline_reuse.py",
+          "tests": 31,
+          "returncode": 0
+        },
+        {
+          "module": "test_poland_indsub_candidate.py",
+          "tests": 4,
+          "returncode": 0
+        },
+        {
+          "module": "test_package_byte_provenance.py",
+          "tests": 5,
+          "returncode": 0
+        },
+        {
+          "module": "test_reader_reuse_usage.py",
+          "tests": 8,
+          "returncode": 0
+        },
+        {
+          "module": "test_procedure_delivery_contract.py",
+          "tests": 8,
+          "returncode": 0
+        }
+      ],
+      "noreg": false,
+      "browser": false,
+      "afterRebase": "f34394e2a2b5bda36cfc7cbcb56be8da5e68a119"
+    },
+    "existingOriginalPreservation": [
+      {
+        "state": "saudi",
+        "points": 561,
+        "segments": 1038,
+        "equalHoldingOwnerStamp": true,
+        "sha256": "568be7fb66389898dff90c18ac736793ba624dceeccdc7494a2fb69ab0343490"
+      },
+      {
+        "state": "taipei",
+        "points": 170,
+        "segments": 170,
+        "equalHoldingOwnerStamp": true,
+        "sha256": "a0f9eb910129cd7bc7098bce6ffde95209cd47cf8d3d3bdb5fbce23d3d3efe3d"
+      }
+    ],
+    "audit": [
+      {
+        "point": "G1",
+        "status": "held"
+      },
+      {
+        "code": "to-read",
+        "point": "G2",
+        "status": "human",
+        "topic": "own-output"
+      },
+      {
+        "point": "G3",
+        "status": "held"
+      },
+      {
+        "point": "G4",
+        "status": "held"
+      },
+      {
+        "point": "G5",
+        "status": "held"
+      },
+      {
+        "code": "to-read",
+        "point": "G6",
+        "status": "human",
+        "topic": "closed-verdicts"
+      },
+      {
+        "code": "to-read",
+        "point": "G7",
+        "status": "human",
+        "topic": "proofs"
+      },
+      {
+        "point": "G8",
+        "status": "held"
+      },
+      {
+        "point": "G9",
+        "status": "held"
+      },
+      {
+        "point": "G10",
+        "status": "held"
+      },
+      {
+        "point": "E1",
+        "status": "held"
+      },
+      {
+        "point": "E2",
+        "status": "held"
+      },
+      {
+        "code": "to-read",
+        "point": "E3",
+        "status": "human",
+        "topic": "nothing-printed-lost"
+      },
+      {
+        "code": "existing-module",
+        "point": "E4",
+        "status": "broken"
+      },
+      {
+        "code": "to-read",
+        "point": "E5",
+        "status": "human",
+        "topic": "durable-rule"
+      },
+      {
+        "summary": {
+          "broken": 1,
+          "held": 9,
+          "human": 5
+        }
+      }
+    ],
+    "caseAllocationPending": true,
+    "freshnessNotCertified": true,
+    "vacReaderChanged": false,
+    "push": false,
+    "installed": false
+  },
+  "implementationSha256": {
+    "tools/aip/indexed_inline.py": "1ac5cde971e21841816588e144440659146d7bc88c3df82e7e33701e2c42cb70",
+    "tools/aip/readers/indsub_package.py": "12d71c31656454d94c0a93fd93ce30b85f207ca14b7a6a0915856442666307ef"
+  },
+  "rebaseBase": "f34394e2a2b5bda36cfc7cbcb56be8da5e68a119"
+}

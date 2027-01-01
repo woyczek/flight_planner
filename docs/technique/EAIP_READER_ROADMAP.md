@@ -1,5 +1,24 @@
 # eAIP reader roadmap and session handoff
 
+## Current expansion: shared reference-track AWY declarations
+
+| Source scope | AWY / points | SID | STAR | APP | Watch / next |
+| --- | --- | --- | --- | --- | --- |
+| Dutch Caribbean joint AIP, 1 Oct 2026 | 1-I: 198 legs, 34 joined route labels, 102 point records; all directions read | 0 gained | 0 gained | 0 gained | One distance rejection, 34 unread; 180 lower / 43 finite upper bounds. Six separate GEN chapters; joint scope is not six national extracts. Integration/cases pending. |
+| Rwanda conventional ENR 3.1, archive 30 Oct 2025 | 1-I: 22 legs, six labels, 38 point records; all FB | 0 gained | 0 gained | 0 gained | Historical edition; five distance rejects and one gap; 13 lower bounds, nine amended band cells unknown. RNAV classes/typed cells outside declaration. Obtain current original. |
+
+[Per-source evidence, tests and next actions](EAIP_REFERENCE_TRACK_REUSE.md).
+141 invented tests pass (27 new); complete Saudi/Taipei originals preserve identity,
+facts and common conversion with the reading stamp held equal. Seven AD originals
+assessed, no procedure reuse credited. Sole IndSub reading epoch 5, generic existing
+module; audit E4 existing-module still needs review. Candidate cases=[] is an explicit
+schema/intake gate, not a passing country registration. No copied national parser,
+AeroDB wiring, install, noreg, browser or push. Clone Codex only, E:/DEFA-new read-only.
+VAC panel not replayed; previous statuses remain. LFSB stays technical debt.
+Next: owner integration gates, current Rwanda original/RNAV grammar, then source
+procedure coding matching an existing family; keep AWY source gaps counted.
+
+
 ## Current correction: common cartographic reference families
 
 The shared source reader handles four/six alternations, one redundant collinear
@@ -61,11 +80,14 @@ remaining RF/formal source shapes. Keep uncertain results in doubt.
 
 ## Author branch rebase handoff
 
-The branch follows origin/v3 dd63c0c59577996b6f95dd59d6af503985bbfc40. The
-Saudi/Taipei, Vietnam and Albania author lots have already been incorporated
-upstream; their older rebased copies must not be integrated again. The Bermuda, valueless-class, lower-VACH-inset and Estonia lots are already
-upstream; their rebased copies were omitted after exact functional comparisons.
-Netherlands is now fbde3f966, replacing its pre-rebase SHA 7fe9b9436. No push or common-worktree write is performed.
+The branch follows origin/v3 f34394e2a2b5bda36cfc7cbcb56be8da5e68a119.
+The earlier Netherlands and three VAC/reference author commits have already been
+incorporated upstream: their 33-file perimeter was compared before rebasing;
+remaining differences are upstream documentation/distributor/consumer additions.
+Do not reintegrate fbde3f966, f1ef350e5, 63d9a4296 or b3d8581ce. The former head
+is preserved on archive/reader-before-origin-f34394e2. The new reference-track
+lot is the only new author delivery. No E:/DEFA-new write or push.
+
 
 ## Current lot: shared reading, VACH inset and class-attribute fix
 
