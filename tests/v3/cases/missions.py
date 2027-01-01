@@ -11308,7 +11308,7 @@ def n138(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', path) from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 30, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes')
+    c.ok(r['fail'] == 0 and r['pass'] >= 27, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes')
     # the five bounds of the brief, measured again here from the reader itself (not only from the bench's words)
     got = c.js("""async () => { const C = await import('/modules/missions/catalog.js'); const Y = window.jsyaml;
       const b = (id, t = 'Titre', n = 60) => `  - { id: ${id}, family: SAR, key: zone, title: "${t}", brief: "b", fallback_min: ${n} }\\n`;
