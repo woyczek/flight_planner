@@ -1631,6 +1631,9 @@
     // il cède à la place (render_route.js routeLabels) ; null : aucun mot
     closedWord = null,
     dim = 0,
+    // routeFade (0 à 1) : la part dont la route du vol et ses noms s'estompent, pendant que Carburant écrit une route dans son champ (SOG-1029,
+    // l'ergonome : la trace d'avant s'efface derrière la route du champ) ; 0 : entière
+    routeFade = 0,
     // plan : [{ name, q, w, along(d) }] — TOC et TOD de la coupe à leur place sur la carte ; along(d) : le point de la trace à d px
     // (signé) de q, null hors de la trace ; leur nom est une demande de la passe (rang route), l'écran peint losange et nom
     plan = null,
@@ -1962,9 +1965,14 @@
       }, {
         id: 'route',
         bare: true,
-        paint: c => PR.drawRoute(c, route, toC, scale, labels, {
-          lines
-        }, env)
+        paint: c => {
+          c.save();
+          if (routeFade > 0) c.globalAlpha = 1 - Math.min(1, routeFade);
+          PR.drawRoute(c, route, toC, scale, labels, {
+            lines
+          }, env);
+          c.restore();
+        }
       }, {
         id: 'directsDct', // le direct lui-même, plein, d'une teinte à lui, avec « DCT » (SOG-0326)
         bare: true,

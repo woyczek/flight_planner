@@ -25779,9 +25779,10 @@ def k3697(c):
     c.check_errors()
 
 
-@case('K3700', 'Route helper at 390 px: the route field does not move when the « Vol Y / Vol Z » buttons stop being offered', 'F',
-      tags=('fuel', 'aerodb', 'layout'), designs=('standard',), screens=False, langs4=False,
-      rule='The relay, 31 Dec 2026: the field jumped by 52 px when the row of the skeletons left; red before: it moves up')
+@case('K3700', 'Route helper at 390 px: when the « Vol Y / Vol Z » buttons stop being offered, their row takes no height: the field '
+      'comes up by the row, no more', 'F', tags=('fuel', 'aerodb', 'layout'), designs=('standard',), screens=False, langs4=False,
+      rule='The relay, 31 Dec 2026, kept the row in place (the field did not move); the ergonomist, 1 Jan 2027 (SOG-1029, second pass), '
+      'wants the empty row without height: the field comes up by the height of the row and nothing else moves')
 def k3698(c):
     c.page.set_viewport_size({'width': 390, 'height': 844})
     _rh_open(c)
@@ -25790,11 +25791,14 @@ def k3698(c):
     c.until(f"window.__t.shown(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))", timeout=8000, what='the skeleton is offered')
     c.settle()
     before = c.js(top)
+    # the row with its margin: from its top to the top of the field's row
+    row = c.js(f"(s => Math.round(s.nextElementSibling.getBoundingClientRect().top - s.getBoundingClientRect().top))(document.querySelector('{FUEL} [data-rstrip]'))")
     _rh_fill(c, 'LFXC VALPE LFXD')
     c.page.locator(_RH_FIELD).blur()
     c.until(f"!window.__t.shown(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))", timeout=8000, what='no longer offered')
     c.settle()
-    c.eq(c.js(top), before, 'the field stays where it was', what='no jump')
+    c.ok(row > 0 and abs(before - c.js(top) - row) <= 1, [before, c.js(top), row], 'the field comes up by the row, no more', what='row gone')
+    c.eq(c.js(f"Math.round(document.querySelector('{FUEL} [data-rstrip]').getBoundingClientRect().height)"), 0, 'the empty row takes no height', what='empty row')
     c.check_errors()
 
 
@@ -25977,4 +25981,45 @@ def k3720(c):
     c.shot(f'K3720_{c.design}_1440_{c.lang}_trace.png')   # for the ergonomist: the draft on the Map beside
     c.page.locator(_RH_FIELD).blur()
     c.until("() => window.__mp.S.draft === null", timeout=4000, what='the field left: the draft is gone')
+    c.check_errors()
+
+
+@case('K3722', 'Route helper with the Map beside (1440): while typing, the flight’s previous route fades behind the route of the field, '
+      'without its TOC and TOD; the field left, it is whole again with them; with a route written, the empty row of the Y / Z skeletons '
+      'takes no height under « Route »', 'F', tags=('fuel', 'maps', 'aerodb'), designs=('standard',), screens=True, phone=False, night=False,
+      langs4=False,
+      rule='SOG-1029, second pass (the ergonomist, 1 Jan 2027, on the K3720 capture): the old route stayed drawn under the one being typed, '
+      'in the same style, with its TOC and TOD; an empty row of some sixty pixels under « Route »; red before: routeFade 0, TOC and TOD '
+      'written while typing, the row 50 px high. Also writes the phone at 390 with the list alone (invented places)')
+def k3722(c):
+    c.page.set_viewport_size({'width': 1440, 'height': 900})
+    _rh_open(c, target='fuel?with=maps')
+    c.until("!!document.querySelector('.f-pane [data-module=maps] .maplibregl-canvas')", timeout=20000, what='the Map beside Fuel')
+    c.js("async () => { window.__mp = await import('/modules/maps/state.js'); return true }")
+    c.until("() => !!window.__mp.S?.toC && !!window.__mp.S?.map", timeout=15000, what='the Map drawn')
+    c.settle()
+    # the options of the Map's drawing pass, as draw.js gives them (the route's fade)
+    c.js("""() => { const R = window.MapsRender, od = R.draw; window.__fade = [];
+      R.draw = function (ctx, o) { window.__fade.push(+(o && o.routeFade) || 0); return od.apply(this, arguments) }; return true }""")
+    c.until("() => (window.__mp.S.planNames || []).some(n => /TOC/.test(n))", timeout=10000, what='TOC written on the flight before typing')
+    _rh_type(c, 'LFXC VALPE ')
+    c.until(f"({_RH_TOKENS}).includes('BELUN')", timeout=6000, what='the list after VALPE')
+    c.until("() => !!window.__mp.S.draft && window.__fade.at(-1) > 0", timeout=6000, what='the previous route faded while typing')
+    c.eq(c.js(f"Math.round(document.querySelector('{FUEL} [data-rstrip]').getBoundingClientRect().height)"), 0,
+         'a route is being written (no skeleton offered): the row of the skeletons takes no height', what='empty row')
+    c.ok(0 < c.js("() => window.__fade.at(-1)") < 1, c.js("() => window.__fade.at(-1)"), 'faded, not gone', what='fade')
+    c.eq(c.js("() => window.__mp.S.planNames"), [], 'neither TOC nor TOD on the faded route', what='TOC / TOD')
+    c.shot(f'K3722_{c.design}_1440_{c.lang}_estompee.png')   # for the ergonomist: the Map beside, the old route faded
+    c.page.locator(_RH_FIELD).blur()
+    c.until("() => window.__mp.S.draft === null", timeout=4000, what='the field left: the draft is gone')
+    c.until("() => window.__fade.at(-1) === 0 && (window.__mp.S.planNames || []).some(n => /TOC/.test(n))", timeout=6000,
+            what='the route whole again, with its TOC')
+    c.check_errors()
+    # the phone: the list alone, no Map beside
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    _rh_open(c)
+    _rh_type(c, 'LFXC VALPE ')
+    c.until(f"({_RH_TOKENS}).includes('BELUN')", timeout=6000, what='the list after VALPE (phone)')
+    c.wait(300)
+    c.shot(f'K3722_{c.design}_390_{c.lang}_liste.png')
     c.check_errors()

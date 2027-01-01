@@ -8,8 +8,11 @@
 //     airway: [[a, b]] }   from: the point the list starts from (the last one typed before the cursor)
 //     the event's detail, bounded and checked (an event is an input like any other: a bad entry is left, never repaired)
 //   drawDraft(ctx, toC, draft, theme, W, H, named) -> the number of lines of the list drawn (the view W × H, in the canvas's pixels;
-//     named: the identifiers the Map already writes, those of the flight, not written twice)
+//     named: the identifiers the Map already writes, those of the flight, not written twice); meanwhile the flight's route is faded by
+//     DRAFT_FADE, without TOC nor TOD (draw.js, the ergonomist)
+//   DRAFT_FADE: the part by which the flight's route fades while a route is typed
 
+export const DRAFT_FADE = .65;
 const MAX_ROUTE = 200,
   MAX_CANDS = 12,
   MAX_SEGS = 400;

@@ -13,7 +13,7 @@ const esc = globalThis.FrameEsc;
 
 const STYLE = `[data-rstrip] .fu-rsbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
 [data-rstrip] .fu-rsbar button{min-height:var(--sog-touch,44px)}
-[data-rstrip] [data-tpl][data-off]{visibility:hidden}`;
+[data-rstrip] .fu-rsbar[data-off]{display:none}`;
 
 export function createRouteStrip(element, host) {
   const say = key => host.t(TX[key]);
@@ -28,9 +28,10 @@ export function createRouteStrip(element, host) {
   element.addEventListener('mousedown', keep);
   element.addEventListener('click', click);
   return {
-    /** The skeletons shown or not (the page says when no route is written); their row keeps its place: the field does not move. */
+    /** The skeletons shown or not (the page says when no route is written); without them the row takes no height (the ergonomist,
+     *  SOG-1029: an empty row left some sixty pixels blank under « Route »). */
     templates(on) {
-      for (const b of element.querySelectorAll('[data-tpl]')) b.toggleAttribute('data-off', !on);
+      element.querySelector('.fu-rsbar')?.toggleAttribute('data-off', !on);
     },
     destroy() {
       element.removeEventListener('mousedown', keep);

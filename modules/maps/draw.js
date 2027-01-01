@@ -100,7 +100,8 @@ import {
   drawWinds
 } from './tips.js';
 import {
-  drawDraft
+  drawDraft,
+  DRAFT_FADE
 } from './route_draft.js'; // SOG-1029 : la route écrite dans Carburant, pendant la frappe
 import {
   groundLayout,
@@ -1023,6 +1024,7 @@ function draw() {
     toC); // SOG-0381 : la bande des périmètres tenus, sous les objets de la carte (plus légère que la route)
   onCanvas();
   S.trkLab = []; // les places des étiquettes des tracés VFR de CE dessin (vfr.js vfrTags) : rien d'un dessin précédent
+  const typing = !mission && !pick && !!S.draft; // Carburant écrit une route dans son champ (SOG-1029, route_draft.js)
   S.ctlBoxes = controlBoxes(); // les boutons flottants de CE dessin (px de la vue) : leur place réservée avant toute étiquette
   const got0 = MapsRender.draw(ctx, {
     toC: toCs,
@@ -1066,6 +1068,7 @@ function draw() {
     reserve: pick ? pl => pick.reserve(viewPlacer(pl, mx, my)) : procs ? pl => procs.reserve(viewPlacer(pl, mx, my)) : null,
     legs: mission || pick ? null : S.route?.path || null,
     dim: pick ? DIM : 0,
+    routeFade: typing ? DRAFT_FADE : 0, // SOG-1029 : la route d'avant estompée derrière celle que Carburant écrit
     natFlight: mission || pick || !S.profile?.elements?.natTracks ? null : natFlightOf(),
     // SOG-0954 (l'ergonome, 18/12) : la route prise d'un calcul sans classeur RAD (Carburant : route.noRad, vrai seulement si vrai — une
     // entrée de data/) porte sa marque à côté d'elle, jusqu'à ce qu'elle soit recalculée
@@ -1121,7 +1124,7 @@ function draw() {
     adName: !mission && !pick && zReal >= S.runwayZoom ? a => adTitle(a, a.icao) : null,
     top: screen(pick ? c => pick.top(c) : procs ? c => drawProcLabels(c, procs) : null),
     // TOC et TOD : leurs noms dans la passe (rang route), glissés le long de la trace ; pas pendant le choix sur la carte
-    plan: pick ? null : planMarks(ctx, toCs),
+    plan: pick || typing ? null : planMarks(ctx, toCs), // ni TOC ni TOD sur une route estompée (SOG-1029)
     // les terrains de la route et le dégagement : leur nom est la seule boîte de leur point (SPEC § 3)
     onRoute: [...route.map(p => p.id), altn?.id],
     // les terrains gardés : dessinés et prenables quels que soient leur genre et les calques (l'ergonome, 16 déc. 2026)
@@ -1174,10 +1177,11 @@ function draw() {
   inView();
   // mode choix : rien par-dessus les procédures à choisir (ni dégagement, ni TOC / TOD, ni points de report, ni vents, ni position)
   if (altn && !pick) drawAltn(ctx, toC, altn, true, !S.adHits.some(h => h.a.icao === altn.id));
-  if (!pick) drawPlanOnMap(ctx, toC, (got0.plan || []).map(p => ({
+  if (!pick && !typing) drawPlanOnMap(ctx, toC, (got0.plan || []).map(p => ({
     ...p,
     r: p.r && moved(p.r, mx, my)
   }))); // TOC / TOD : leurs noms là où la passe les a posés
+  else if (typing) S.planNames = []; // une route estompée : ni TOC ni TOD (SOG-1029)
   // les cartouches des numéros de piste écrits à ce tour (px de la vue) : la pointe d'un tracé trouvé n'y tombe pas (circuits.js, trace_paint.js headAt)
   S.rwClear = numberBoxes(rwys);
   // l'ergonome, 18 déc. 2026 (K2007_real, K2011) : un tour de piste finit toujours près d'un seuil — les numéros de piste repeints au-dessus des tracés VFR, à la place
@@ -1206,7 +1210,7 @@ function draw() {
   S.atcHits = !mission && !pick && L.atc ? drawAtc(ctx, toC) : []; // les contrôleurs en ligne, une teinte par réseau (SOG-0094)
   S.atcLabels = !mission && !pick && L.atc ? drawAtcLabels(ctx, toC) : []; // SOG-0381 : la ligne du contrôleur sous le nom de son espace
   if (S.windHits
-    .length) { // les libellés de la route se lisent : redessinés par-dessus les barbules, avec leur halo (SOG-0243)
+    .length && !typing) { // les libellés de la route se lisent : redessinés par-dessus les barbules, avec leur halo (SOG-0243)
     const col = MapsRender.palette(!!S.theme?.dark).route;
     ctx.save();
     for (const l of got0.routeLabelDraws || []) MapsRender.kit.halo(ctx, l.text, l.x, l.y, l.size, l.color || col, l.align);
@@ -1231,8 +1235,8 @@ function draw() {
   }
   if (!mission && !pick && S.hlPoint) drawPointHl(ctx,
     toC); // un point de la route survolé ailleurs : lui et ses tronçons, sans recadrer (SOG-0321)
-  if (!mission && !pick && S.draft) drawDraft(ctx, toC, S.draft, t, W, H, new Set(route.map(p => String(p.id || '').toUpperCase())));
-  // ↑ la route que Carburant écrit, sans recadrer (SOG-1029) ; les noms que le vol écrit déjà ne le sont pas deux fois
+  if (typing) drawDraft(ctx, toC, S.draft, t, W, H, new Set(route.map(p => String(p.id || '').toUpperCase())));
+  // ↑ la route que Carburant écrit, sans recadrer (SOG-1029) ; les noms que le vol écrit déjà (estompés) ne le sont pas deux fois
   if (!mission && !pick && isStarted(S.route.flight)) drawProgress(ctx, toC);
   S.toC = toC;
   S.liveMove?.();

@@ -269,7 +269,8 @@ keeps the module and fuel scrolls to that step).
   (the route as typed, the lines of its open list, `hi` the one reached with the arrows, `from` the point the list starts from, the ray of a bearing and distance, the airway of
   the list), `null` once the field is left. `route_draft.js` bounds it (`draftOf`: at most 200 points, 12 lines, 400 segments, names of
   40 characters, positions checked; a bad entry is left) and draws it over the layers (`drawDraft`, in the route's style); **the Map
-  never frames nor zooms for it**, and a line outside the view is not drawn. Nothing is read, asked or written for it. The sibling of
+  never frames nor zooms for it**, and a line outside the view is not drawn. Meanwhile the flight's route is faded (`routeFade` of
+  the drawing pass, `DRAFT_FADE`) and written without TOC nor TOD; `null`, it is whole again (the ergonomist, second pass; K3722). Nothing is read, asked or written for it. The sibling of
   `route-point-hover` (SOG-0321), listened to and removed with it.
 
 ## 5. Costs (measured, see DECISIONS.md)
