@@ -15167,7 +15167,8 @@ def n221(c):
          ['!', 'clé : objet à trouver · à placer'], 'the line of the drawer says the key of its sheet, the object to place (lot 5: « à placer », never « à poser »), with « ! »', what='the key line')
     ed_leave(c)
     c.js(_REG_CLEAR)
-    src = open(EDTX_FILE, encoding='utf-8').read()
+    from lib import ROOT
+    src = (ROOT / EDTX_FILE).read_text(encoding='utf-8')
     for sentence in ('Aucune zone pour cette clé.', 'No zone for this key.', 'Keine Zone für diesen Schlüssel.', 'Ninguna zona para esta llave.',
                      'Aucun objet pour cette clé.', 'No object for this key.', 'Kein Objekt für diesen Schlüssel.', 'Ningún objeto para esta llave.'):
         c.ok(sentence in src, sentence, 'the sentence of a key with nothing to choose names its gesture, in this language')
