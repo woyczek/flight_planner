@@ -21178,7 +21178,17 @@ def k3732(c):
     got = norm(c.js("document.querySelector('[data-cov-zone=zz] th [data-cov-row]').textContent"))
     c.eq(got, want, 'a zone with no known name is said by the one text of the module, the code as a datum, never the bare code', what='unnamed row')
     c.eq(norm(c.js("document.querySelector('[data-cov-zone=fr] th [data-cov-row]').textContent")), {'fr': 'France', 'en': 'France', 'de': 'Frankreich', 'es': 'Francia'}[lang], 'a zone with a name is said by its name', what='named row')
-    c.js("document.querySelector('[data-cov-zone=zz]').scrollIntoView({ block: 'center' })")
+    # at 390 the table is replaced by a list (covtable.js): the row that is SEEN is the list item, the table row is hidden and scrolling to it moves nothing
+    c.eq(c.js("(() => { const e = [...document.querySelectorAll('[data-cov-item=zz], [data-cov-zone=zz]')].find(x => x.offsetParent !== null); if (!e) return ''; e.scrollIntoView({ block: 'center' }); return e.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40) })()").startswith(want), True,
+         'the row that is on the screen says the same sentence, and it is scrolled to the middle of the view before the capture', what='seen')
     if c.width == 390 and lang == 'fr':
         c.shot('K3732_390_fr_zone_sans_nom.png')
+    # the other half, the zone said in WORDS: a running operation that carries its zones is named with them in the grey reason of the sheet (K2835), drawn here on the real screen
+    c.js("""async () => { const St = await import('/modules/data/state.js'), P = await import('/modules/data/panels.js'); St.S.run = { phase: 'running', set: 'proc', verb: 'fetch', args: { zones: ['fr', 'gb'] } }; P.renderBuild() }""")
+    c.until("!!document.querySelector('[data-update-reason=busy]')", timeout=8000, what='the grey reason of the sheet')
+    words = {'fr': 'France, Royaume-Uni', 'en': 'France, United Kingdom', 'de': 'Frankreich, Vereinigtes Königreich', 'es': 'Francia, Reino Unido'}[lang]
+    c.ok(words in norm(c.text('[data-update-reason=busy]')), c.text('[data-update-reason=busy]'), 'the operation is named with its countries in words, never their codes (K2835)')
+    c.js("document.querySelector('[data-update-reason=busy]').scrollIntoView({ block: 'center' })")
+    if c.width == 390 and lang == 'fr':
+        c.shot('K3732_390_fr_zone_dite.png')
     c.check_errors()
