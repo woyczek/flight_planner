@@ -190,9 +190,15 @@ what depends on the device stays in `@media`: the bottom tab bar (the rail on a 
 - **The missions dressing** in `aqua` and `flightlog` (the user, 1 Jan 2027: « habillage des missions elles mêmes »,
   « habillage du registre des missions »). It is backgrounds only, on the classes the missions module already has: same
   elements, same gestures.
-  - The reader's envelope (`[data-reader] .rd-env`) is the V2 sealed fold, `pli-sealed.webp`. The module's drawn seal and
-    flap are hidden, because the image has its own. The label sits on a plain paper band under the image, never on the
-    image.
+  - The reader's envelope (`[data-reader] .rd-env`) is the V2 sealed fold, `pli-sealed.webp`, 270 px wide in both
+    designs. The module's drawn seal and flap are hidden, because the image has its own. The label is a plain paper band
+    as wide as the fold, glued under the image, never on it.
+  - Two pages side by side form a book: an inner shadow on the edges where two `.rd-page` touch (sibling selectors). A
+    page shown alone has none.
+  - The page-turn signs ‹ › are drawn larger and bold: active 12.2:1 by day and 10:1 at night, inactive 3.3:1 by day and
+    4.2:1 at night, measured on screen pixels.
+  - In `flightlog`, the paper of the registry and the workshop keeps the stitch and screws (`--fl-stitch`), like every card
+    on the screen. The screws are brass heads with a slot, 12 px.
   - By day, the pages (`.rd-page`) are `mission-page.webp` under a veil. The registry card
     (`.f-card[data-pane="registry"]`) and the workshop sheet (`.ms-atsheet`) are `sheet-paper.webp`.
   - At night, forced or from the system, there is no light paper: the design's surface.

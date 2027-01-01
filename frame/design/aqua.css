@@ -188,30 +188,52 @@
     background-image: repeating-linear-gradient(0deg, #ffffff08 0 2px, #ffffff00 2px 4px)
   }
 
-  /* ---- missions (l'utilisateur, 01/01/2027 : « habillage des missions elles mêmes », « habillage du registre des missions ») : le pli
-     scellé du lecteur en image (le sceau et le rabat sont dans l'image : le cercle et les traits dessinés par le module s'effacent ;
-     l'étiquette garde un bandeau de papier uni sous l'image, son texte n'est jamais posé dessus) ; de jour, les pages de la mission, la
-     feuille du registre et celle de l'atelier en papier ; la nuit, pas de papier clair (le texte clair du design resterait
-     illisible) : la surface du design. Mêmes éléments, mêmes gestes : rien que des fonds (CREDITS.md) */
+  /* ---- missions (l'utilisateur, 01/01/2027 : « habillage des missions elles mêmes », « habillage du registre des missions ») :
+     - le pli scellé du lecteur en image, de la même taille dans Aqua et le Carnet de vol (270 px de large, l'image en entier en
+       haut de la boîte) ; le sceau et le rabat dessinés par le module s'effacent (l'image porte les siens) ; l'étiquette est un
+       bandeau de papier uni de la largeur du pli, collé sous l'image (270 px × la proportion de l'image) : son texte n'est jamais posé sur l'image ;
+     - de jour, les pages de la mission, la feuille du registre et celle de l'atelier en papier ; la nuit, pas de papier clair
+       (l'encre claire du design y serait illisible) : la surface du design ;
+     - les deux pages côte à côte forment un livre : une gouttière d'ombre sur le bord où elles se touchent (frères .rd-page,
+       sans accroche) ; une page seule n'en a pas ;
+     - le tourne-page : un signe ‹ › lisible (le glyphe de la police à la taille du texte se perdait sur sa plaque).
+     Mêmes éléments, mêmes gestes : des fonds et des tailles de signes seulement (CREDITS.md) */
   html.f-desk[data-design="aqua"] [data-reader] .rd-env {
+    width: min(270px, 100%);
+    height: 256px;
     border-color: transparent;
-    background: url("aqua/pli-sealed.webp") center 4px / auto 58% no-repeat
+    background: url("aqua/pli-sealed.webp") center top / 100% auto no-repeat
   }
   html.f-desk[data-design="aqua"] [data-reader] .rd-env::before,
   html.f-desk[data-design="aqua"] [data-reader] .rd-seal {
     visibility: hidden
   }
   html.f-desk[data-design="aqua"] [data-reader] .rd-lab {
-    padding: 4px 8px;
+    left: 0;
+    right: 0;
+    top: 177px;
+    bottom: auto;
+    padding: 6px 10px;
     background: #ffffff;
-    color: #1c2733
+    color: #1c2733;
+    box-shadow: 0 1px 3px #0000002e
   }
-  html.f-desk[data-design="aqua"]:not([data-tone="night"]) [data-reader] .rd-page,
-  html.f-desk[data-design="aqua"]:not([data-tone="night"]) [data-module="missions"] :is(.f-card[data-pane="registry"], .ms-atsheet) {
-    background: linear-gradient(#ffffff80, #ffffff80), url("aqua/sheet-paper.webp") center/512px
+  html.f-desk[data-design="aqua"] [data-reader] .rd-page:has(+ .rd-page) {
+    box-shadow: inset -16px 0 14px -12px #28466e40
+  }
+  html.f-desk[data-design="aqua"] [data-reader] .rd-page + .rd-page {
+    box-shadow: inset 16px 0 14px -12px #28466e40
+  }
+  html.f-desk[data-design="aqua"] [data-reader] .rd-pager button {
+    font-size: 1.6em;
+    font-weight: 700;
+    line-height: 1
   }
   html.f-desk[data-design="aqua"]:not([data-tone="night"]) [data-reader] .rd-page {
     background: linear-gradient(#ffffff80, #ffffff80), url("aqua/mission-page.webp") center/100% 100% no-repeat
+  }
+  html.f-desk[data-design="aqua"]:not([data-tone="night"]) [data-module="missions"] :is(.f-card[data-pane="registry"], .ms-atsheet) {
+    background: linear-gradient(#ffffff80, #ffffff80), url("aqua/sheet-paper.webp") center/512px
   }
 }
 

@@ -510,3 +510,10 @@ The user, Metro: « les icônes actives non centrées. peut-être même les inac
   - **The opening of the fold**: a state attribute on `.rd-envwrap` (`data-opening`) kept for 300 ms before the pages replace it (`reader_view.js`, the `[data-rd-open]` handler). This must never delay the gesture: the pages are rendered at once, and the attribute only dresses the way out.
   - **The clip and string of the registry, the pieces laid on it**: a container around the registry table (`modules/missions/module.js`, `.ms-regwrap`) with a child per piece (`.ms-regdeco`), or a `data-sheet-kind` to hang pseudo-elements on. The module's `::before` / `::after` on `.ms-regwrap` are free today, but unowned pseudo-elements could be taken later by the module.
 
+## 1 January 2027 — The missions dressing, corrected after the ergonomist's reading
+
+- **Envelope.** It is the same size in both designs: 270 px wide, the whole image at the top of the box. The label is a band as wide as the fold and glued under it. In Aqua it used to cover the lower half of the image, and in the logbook design it was wider than the image.
+- **Pager.** The ‹ › glyph at text size was lost on its plate. It is now larger and bold: active 12.2:1, inactive 3.3:1, still readable as inactive.
+- **Stitch and screws: on every card or on none.** The registry lost them because its paper background was a shorthand that replaced `--sog-card-bg`. The stitch is now a token of its own (`--fl-stitch`) laid over the paper. The 5 px dots read as a rendering defect, so the screws are now 12 px brass heads with a slot. Aqua has neither, on any card.
+- **Book spine (path b, no hook).** It is an inner shadow on the edges where two `.rd-page` touch (`:has(+ .rd-page)` and `+`). It holds on the odd last page, shown alone with no shadow. A narrow window leaves the computer design, so the standard design applies there. It is kept.
+
