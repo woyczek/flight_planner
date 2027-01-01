@@ -3,6 +3,7 @@
 Pure functions, standard library only, no file, no network. `tools/aero_charts.py` is the one reader of the chart file and calls `check` from `check_entry`; the verdicts, the export, the queue
 read the key from there (`AC.key_of`). Kept apart so that the reader stays under its line ceiling and the contract reads in one place."""
 
+import math
 import re
 
 DRAWINGS = ('plan',)      # a drawing of a page other than the page itself. ABSENT = the page
@@ -20,6 +21,47 @@ def key_of(e):
 def order_of(e):
     """The order of the file: the aerodrome, the PDF, the page, then the page itself before its plan."""
     return (e['aerodrome'], e['sha256'], e['page'], e.get('drawing', ''))
+
+
+GAP_PT = 3.0      # the gap, in POINTS OF THE PAGE, between the calage of the publisher and another of the same page above which the page says it (SOG-1039, the ergonomist, 1 Jan 2027): the tolerance that the reader of the plans of a VAC accepts (plan_fit.TOLERANCE_PT) and the unit that the screen of the charts already uses for every gap; a gap in metres would let a taxiway pass on a chart of the ground and send every chart at 1:250 000 out
+MAX_GAP = 100_000.0
+
+
+def _at(g, x, y):
+    """The [longitude, latitude] of the point (x, y) of the page (PDF user space) by the calage `g` (its frame: the corners of `box`, an affine map, exact at any point)."""
+    x0, y0, x1, y1 = g['box']
+    s, t = (x - x0) / (x1 - x0), (y - y0) / (y1 - y0)
+    c0, c1, c2, c3 = g['corners']
+    return [(1 - s) * (1 - t) * c0[i] + s * (1 - t) * c1[i] + s * t * c2[i] + (1 - s) * t * c3[i] for i in (0, 1)]
+
+
+def _where(g, lon, lat):
+    """The point (x, y) of the page where the calage `g` puts the position (lon, lat): the inverse of `_at` (an affine map of the page into degrees: the three first corners fix it)."""
+    x0, y0, x1, y1 = g['box']
+    c0, c1, _c2, c3 = g['corners']
+    a, b, c, d = c1[0] - c0[0], c3[0] - c0[0], c1[1] - c0[1], c3[1] - c0[1]
+    det = a * d - b * c
+    s, t = ((lon - c0[0]) * d - (lat - c0[1]) * b) / det, ((lat - c0[1]) * a - (lon - c0[0]) * c) / det
+    return x0 + s * (x1 - x0), y0 + t * (y1 - y0)
+
+
+def gap_of(ours, kept):
+    """How far OUR calage puts the page from the calage that is KEPT (the publisher's), in points of the page: `(gap, apart)`. `gap` is the WORST of five points (the centre of the area that the two frames share, and its four corners: the centre alone would hide a turn or a wrong scale) of the distance, on the kept calage's page, between the point and where our calage sends it; `apart` is true when the two frames share no area (the calage ours gives is elsewhere: the largest disagreement, it is said); `(None, False)` when they cannot be compared (one has no frame)."""
+    try:
+        ax0, ay0, ax1, ay1 = ours['box']
+        bx0, by0, bx1, by1 = kept['box']
+        ours['corners'], kept['corners']
+        x0, y0, x1, y1 = max(ax0, bx0), max(ay0, by0), min(ax1, bx1), min(ay1, by1)
+        if not (x1 - x0 >= 1 and y1 - y0 >= 1):
+            return None, True
+        worst = 0.0
+        for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1), ((x0 + x1) / 2, (y0 + y1) / 2)):
+            lon, lat = _at(ours, x, y)
+            qx, qy = _where(kept, lon, lat)
+            worst = max(worst, math.hypot(qx - x, qy - y))
+        return worst, False
+    except (KeyError, TypeError, ValueError, ZeroDivisionError, IndexError):
+        return None, False
 
 
 NAME = re.compile(r'[A-Z0-9]{2,8}')      # the name of a point of the base: letters and figures

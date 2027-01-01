@@ -1493,8 +1493,6 @@ def entries(rows, read, frames, runways=None, whys=None):
         for page in range(1, total + 1):
             e = {'sha256': sha, 'page': page, 'aerodrome': icao, 'genres': [kind], 'title': title, 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'georef': None, 'cycle': cycle}
             a = auto.get(page)
-            if kind == 'ADC' and (r.get('native') or {}).get(str(page)) is not None:
-                a = None      # a GeoPDF of the publisher keeps its page: the ADC has no calage of ours beside it (merge would drop both, `georef-conflict`)
             if a and a.get('scale') is not None:
                 e['scale'] = a['scale']      # printed on the page: a fact of the page, with or without a calage
             if a and a.get('sight') is not None:

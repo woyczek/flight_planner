@@ -391,8 +391,8 @@ def k1444(c):
         nat = {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84'}
         r = A.build(d.root, native={(sha('x'), 1): nat})
         e = A.pages(d.root, 'LFAA')['pages'][0]
-        c.eq((e['georef'], e['genres'], e['genreFrom']), (None, ['SID', 'ADC'], 'catalogue'), 'native AND automatic on one page: null (never a pick); ADC from the catalogue and SID from the review: both genres, in the order of the closed list, one entry', what='union')
-        c.eq(sorted((x['code'], x['count']) for x in r['refused']), [('georef-conflict', 1)], 'the calage conflict is counted; there is no genre conflict any more', what='counts')
+        c.eq((e['georef']['origin'], e['genres'], e['genreFrom']), ('native', ['SID', 'ADC'], 'catalogue'), 'native AND automatic on one page: the publisher\'s (SOG-1039: never a page with no calage); ADC from the catalogue and SID from the review: both genres, in the order of the closed list, one entry', what='union')
+        c.eq(sorted((x['code'], x['count']) for x in r['refused']), [], 'nothing is counted: there is no calage conflict any more, and no genre conflict', what='counts')
         catalogue(A, d, [row('LFAA', 'Plain chart', 'x')])
         review_tree(A, d, [task('x', family='IAC', title='IAC LFAA')])
         r = A.build(d.root)
@@ -4485,9 +4485,166 @@ def k1830(c):
         d.close()
 
 
+@case('K3775', "SOG-1039, a page that a GeoPDF of the publisher calibrates and that we calibrate too (`aero_charts.merge`): the word of a person first (a calage laid by hand stays, nothing is dropped), else the publisher's, else ours, and NEVER a page with no calage when a valid one exists (before: two calages of one page were two « origins », the page lost both and counted `georef-conflict`, even when they agree); "
+      "how far OURS is from the publisher's is kept beside the publisher's calage, in POINTS OF THE PAGE (the WORST of the centre and the four corners of the area that the two frames share, at the scale of the calage kept): `gap` over `aero_charts_plan.GAP_PT` (3 pt) only, `apart` when the two frames share no area; the calage staying laid; "
+      "under the threshold, or with no frame of ours: nothing; `gap` and `apart` are valid beside a native calage only, never together", 'K', tags=('chart-pages',), static=True,
+      rule="the ergonomist (1 Jan 2027, SOG-1039): « la parole d'une personne gagne ; sinon le calage de l'éditeur ; sinon le nôtre ; plus jamais une page sans calage quand il en existe un valide » and « 3 pt de la page — la tolérance que ton lecteur des plans de VAC accepte déjà, et l'unité que l'écran Cartes emploie pour tous ses écarts ; cadres sans recouvrement : le plus grand désaccord, il se dit » — and the test did not tell a calage laid by hand from another either")
+def k3775(c):
+    A = _mod()
+    import aero_charts_plan as PLAN
+    box = [0.0, 0.0, 420.0, 595.0]
+    at = lambda dlon=0.0, dlat=0.0: [[1.0 + dlon, 48.0 + dlat], [1.01 + dlon, 48.0 + dlat], [1.01 + dlon, 48.0075 + dlat], [1.0 + dlon, 48.0075 + dlat]]      # noqa: E731
+    geo = lambda origin, method, **kw: {'origin': origin, 'method': method, 'datum': 'WGS84', 'frame': 'bl', 'box': box, 'corners': at(**kw)}      # noqa: E731
+    nat = lambda **kw: geo('native', 'four-corner-geographic-affine', **kw)      # noqa: E731
+    auto = lambda **kw: geo('automatic', 'automatic_graticule_fit', **kw)      # noqa: E731
+    hand = lambda **kw: geo('manual', 'manual-references', **kw)      # noqa: E731
+    key = (sha('p'), 1)
+    page = lambda g, **kw: entry(A, sha256=sha('p'), page=1, aerodrome='LFXC', genres=['ADC'], title='ADC LFXC', titleFrom='page', genreFrom='published', georef=g, **kw)      # noqa: E731
+
+    def run(ours, theirs, source='local'):
+        counts = A.Counts()
+        got = A.merge([], [page(ours)] if source == 'review' else [], {key: theirs} if theirs else {}, counts, [page(ours)] if source == 'local' else [])[key]
+        return got, counts.listing()
+    want = lambda got: (got['georef']['origin'], got.get('gap'), got.get('apart'))      # noqa: E731
+    got, listed = run(auto(), nat())
+    c.eq((want(got), listed), (('native', None, None), []), 'the publisher and our graticule agree: the publisher\'s calage is the page\'s, no gap, nothing counted (before: no calage at all and a conflict counted)', what='agree')
+    got, listed = run(auto(dlon=0.00005), nat())
+    c.eq((want(got), listed), (('native', None, None), []), 'under the threshold (2.1 pt): the publisher\'s, nothing said', what='under')
+    got, listed = run(auto(dlon=0.0001), nat())
+    c.eq((want(got), got['georef']['corners'] == nat()['corners'], listed), (('native', 4.2, None), True, []), 'over it (4.2 pt of the page): the publisher\'s calage stays laid and the gap is kept, in points', what='over')
+    got, _ = run(auto(dlat=0.0001), nat())
+    c.eq(got['gap'], 7.9, 'a gap of latitude is measured too, at the scale of the page', what='lat')
+    turned = auto()
+    turned['corners'] = [turned['corners'][0], turned['corners'][1], [1.013, 48.0065], turned['corners'][3]]
+    got, _ = run(turned, nat())
+    c.eq(got['gap'] > 100, True, 'one corner that is off (a wrong scale or a turn) is seen by the corners', what='corner')
+    got, listed = run(hand(dlon=0.003), nat())
+    c.eq((want(got), got['georef']['corners'] == hand(dlon=0.003)['corners'], listed), (('manual', None, None), True, []), 'a calage laid by hand stays over the publisher\'s, at any distance: no conflict, nothing dropped, no gap said', what='manual')
+    got, listed = run(hand(), nat(), 'review')
+    c.eq((want(got), listed), (('manual', None, None), []), 'the same from the reviewed source of the author', what='review')
+    bare = {'origin': 'automatic', 'method': 'automatic_graticule_fit', 'datum': 'WGS84'}
+    got, _ = run(bare, nat())
+    c.eq(want(got), ('native', None, None), 'our calage has no frame (it cannot be compared): the publisher\'s, nothing said', what='unframed')
+    apart = auto()
+    apart['box'] = [1000.0, 1000.0, 1200.0, 1200.0]
+    got, _ = run(apart, nat())
+    c.eq((want(got), got['georef']['corners'] == nat()['corners']), (('native', None, True), True), 'the two frames share no area: the publisher\'s calage, `apart` (ours puts the chart elsewhere: the largest disagreement, it is said)', what='apart')
+    got, _ = run(auto(dlon=0.003), None)
+    c.eq(want(got), ('automatic', None, None), 'no publisher\'s calage: ours, as before', what='ours')
+    got, _ = run(None, nat())
+    c.eq(want(got), ('native', None, None), 'the publisher\'s alone, as before', what='alone')
+    A.check_entry(page(nat(), gap=4.2))
+    A.check_entry(page(nat(), apart=True))
+    bad = {}
+    for name, e in (('gap beside ours', page(auto(), gap=4.2)), ('gap under 3', page(nat(), gap=2.9)), ('gap 0', page(nat(), gap=0)), ('gap a text', page(nat(), gap='4.2')), ('gap beside nothing', page(None, gap=4.2)), ('gap over the bound', page(nat(), gap=PLAN.MAX_GAP + 1)),
+                    ('apart beside ours', page(auto(), apart=True)), ('apart false', page(nat(), apart=False)), ('apart 1', page(nat(), apart=1)), ('both', page(nat(), gap=4.2, apart=True))):
+        try:
+            A.check_entry(e)
+            bad[name] = 'accepted'
+        except Exception as x:      # noqa: BLE001
+            bad[name] = type(x).__name__
+    c.eq(sorted(set(bad.values())), ['Refused'], 'a gap or an `apart` beside our calage, beside nothing, under the threshold, a text, over the bound, false, a number, or both together: refused', what='shape')
+    c.eq(((round(PLAN.gap_of(nat(), nat())[0], 6), False), PLAN.gap_of(nat(), {'origin': 'automatic'}), PLAN.gap_of({'origin': 'automatic'}, nat()), PLAN.gap_of(apart, nat())), ((0.0, False), (None, False), (None, False), (None, True)),
+         'the measure: zero for the same calage; None for a calage with no frame, on either side; `apart` for frames that share no area', what='measure')
+
+
+@case('K3776', "SOG-1039, the word of a person over the publisher's calage, through a whole reading: a page whose calage the owner judged « good » and a page where he laid a calage by hand keep THAT calage when a GeoPDF of the publisher arrives with another (neither the publisher's nor ours overwrites it, no `gap` is left beside a calage that is not the publisher's, the file stays valid); "
+      "a page nobody judged takes the publisher's calage and says the gap above the threshold, on the card of the queue (`gapPt`, beside `method: publisher`) and only there: the page that the map reads does not carry it, and ANY verdict takes it off the card (a page judged is not questioned again because a calculation differs from it)", 'K', tags=('chart-pages',), static=True,
+      rule="the ergonomist (1 Jan 2027, SOG-1039): « la parole d'une personne gagne : un calage à la main, puis un automatique qu'elle a confirmé ; ni l'éditeur ni nous ne l'écrasons » — invented pages, the reader and the publisher's calage are stubs")
+def k3776(c):
+    A = _mod()
+    import charts_queue as Q
+    import charts_verdict as CV
+    import chart_keep as K
+    import charts_delivery as D
+    L = _local()
+    V = _vac_child()
+    root = tempfile.mkdtemp()
+    saved, D.ROOT = D.ROOT, root
+    real_position, D.position = D.position, lambda *a: None
+    d = Data()
+    cal = {'lon': [100.0, -1.5, 300.0, -1.0], 'lat': [100.0, 48.5, 500.0, 48.0], 'residual': 0.8}
+    box = {'media': [0.0, 0.0, 420.0, 595.0], 'crop': [0.0, 0.0, 420.0, 595.0], 'rotate': 0}
+    names = {'LFZZ': 'AD-2.LFZZ.pdf', 'LFXC': 'AD-2.LFXC.pdf', 'LFXD': 'AD-2.LFXD.pdf'}
+    natives = {}
+
+    def reader(originals, cancelled, save=None):
+        return {'native': dict(natives), 'pages': {s: 1 for s in originals}, 'geometry': {(s, 1): box for s in originals}, 'counts': []}
+
+    def auto(vacs, cancelled, save=None):
+        out = {}
+        for s, p in vacs.items():
+            icao = [k for k, n in names.items() if Path(p).name == n][0]
+            r = V.circuits_of({'circuits': [_circuit_row('05', 'MG', 1, s, id=f'{icao}:05:MG:auto-p1')]}, 1)
+            r['rows'] = [{**x, 'sha256': s, 'page': 1} for x in r['rows']]
+            out[s] = [{'page': 1, 'size': [420.0, 595.0], 'cal': cal, 'circuits': r}]
+        return out, []
+    try:
+        os.makedirs(os.path.dirname(D.suite_path()))
+        with open(D.suite_path(), 'wb') as f:
+            f.write(D.body_of({}))
+        K._WANT.clear()
+        folder = Path(d.root) / 'local' / 'vac' / '2026-11-26'
+        folder.mkdir(parents=True, exist_ok=True)
+        for n in names.values():
+            (folder / n).write_bytes(b'%PDF-1.4 invented ' + n.encode())
+        base = Path(d.root) / Path(*A.REVIEW) / 'base'
+        base.mkdir(parents=True, exist_ok=True)
+        c.eq(K.add(d.root, reader, auto, again=True).get('ok'), True, 'the three charts of the workstation are read (ours only: the premise)', what='first read')
+        chart = os.path.join(d.root, *A.FOLDER)
+        page = lambda icao: [e for e in A.parse(open(os.path.join(chart, A.NAME), 'rb').read())['pages'] if e['aerodrome'] == icao and e['page'] == 1][0]
+        card = lambda icao: next(x for x in Q.queue(d.root)['cards'] if x['page'] == 1 and x['icao'] == icao)
+        corners = lambda e: (e['georef'] or {}).get('corners')
+        ours = {i: corners(page(i)) for i in names}
+        c.eq([page(i)['georef']['origin'] for i in names], ['automatic'] * 3, 'the three are calibrated by us (the premise)', what='premise')
+        c.eq(CV.run(_Job(), CV.check({'action': 'set', 'sha256': page('LFZZ')['sha256'], 'page': 1, 'icao': 'LFZZ', 'print': card('LFZZ')['print'], 'verdict': 'good'}), {'data': d.root}).get('ok'), True, 'the calage of the first is judged « good »', what='good')
+        hand = {'frame': 'bl', 'box': box['media'], 'corners': [[-1.0, 48.3], [-0.8, 48.3], [-0.8, 48.1], [-1.0, 48.1]]}
+        c.eq(CV.run(_Job(), CV.check({'action': 'set', 'sha256': page('LFXC')['sha256'], 'page': 1, 'icao': 'LFXC', 'print': card('LFXC')['print'], 'verdict': 'manual', 'georef': hand}), {'data': d.root}).get('ok'), True, 'a calage is laid by hand on the second', what='manual')
+        far = [[-2.0, 47.0], [-1.0, 47.0], [-1.0, 48.0], [-2.0, 48.0]]      # a GeoPDF that puts each page far from ours (tens of kilometres)
+        for i in names:
+            natives[(page(i)['sha256'], 1)] = {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'frame': 'bl', 'box': box['media'], 'corners': far}
+        built = A.build(d.root, cancelled=lambda: False, reader=reader, auto=auto)
+        c.eq(bool(built and built.get('ok')), True, 'the reading ran to its end with the publisher\'s calage of each page (the file is valid: a `gap` left beside a calage that is not the publisher\'s would refuse it)', what='built')
+        c.eq((corners(page('LFZZ')), card('LFZZ')['status'], 'gapPt' in card('LFZZ'), 'gap' in page('LFZZ')), (ours['LFZZ'], 'verified', False, False), 'the calage judged « good » is still the page\'s, not the publisher\'s', what='good kept')
+        served = CV.overlay_pages(A.pages(d.root, 'LFXC'), d.root)['pages'][0]
+        c.eq((corners(card('LFXC')), card('LFXC')['method'], 'gapPt' in card('LFXC'), served['georef']['corners'], 'gap' in served), (hand['corners'], 'manual', False, hand['corners'], False), 'the calage laid by hand is what the card shows and what the map reads, with no gap beside it', what='manual kept')
+        free = page('LFXD')
+        k = card('LFXD')
+        c.eq((free['georef']['origin'], corners(free), free['gap'] > 100, k['status'], k['method'], k['gapPt'] == free['gap']), ('native', far, True, 'pending', 'publisher', True), 'the page nobody judged takes the publisher\'s calage, laid, with the gap to ours on its card (hundreds of points here)', what='free')
+        c.eq(any(x in CV.overlay_pages(A.pages(d.root, 'LFXD'), d.root)['pages'][0] for x in ('gap', 'gapPt')), False, 'the page that the map reads carries no gap', what='served')
+        c.eq(CV.run(_Job(), CV.check({'action': 'set', 'sha256': free['sha256'], 'page': 1, 'icao': 'LFXD', 'print': k['print'], 'verdict': 'good'}), {'data': d.root}).get('ok'), True, 'the owner judges it « good »', what='judge')
+        c.eq((card('LFXD')['status'], 'gapPt' in card('LFXD')), ('verified', False), 'a « good » judges the publisher\'s calage and the gap leaves its card (a calage judged is not questioned again)', what='judged')
+    finally:
+        K._QUEUE['thread'] = None
+        K._LAST.clear()
+        D.ROOT, D.position = saved, real_position
+        d.close()
+
+
+@case('K3777', "SOG-1039, the gap reaches the screen's reader: the card of the queue that the PRODUCER makes (`charts_queue.card`) for a page with the publisher's calage and a gap carries `gapPt` (points of the page, over 3) or `apart: true` (the frames share no area) beside `method: publisher`, on a card nobody judged, and the reader of the page (`chart_pages.js` `acceptQueue`, under node) takes it; "
+      "either beside another method, on a page with no calage or on a card with a verdict, a gap under 3, a text, both together or `apart` false is refused; no gap, no field", 'K', tags=('chart-pages',), static=True,
+      rule="the ergonomist (1 Jan 2027, SOG-1039): the gap is said on the card; the words come later and are hers — the DATA reaches the page now, validated like every field of the queue")
+def k3777(c):
+    A = _mod()
+    import charts_queue as Q
+    box = [0.0, 0.0, 420.0, 595.0]
+    nat = {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'frame': 'bl', 'box': box, 'corners': [[1.0, 48.0], [1.01, 48.0], [1.01, 48.0075], [1.0, 48.0075]]}
+    e = lambda g, **kw: entry(A, sha256=sha('g'), page=1, aerodrome='LFXC', genres=['ADC'], title='ADC LFXC', titleFrom='page', genreFrom='published', georef=g, **kw)      # noqa: E731
+    with_gap, apart, without = Q.card(e(nat, gap=4.2)), Q.card(e(nat, apart=True)), Q.card(e(nat))
+    c.eq((with_gap['status'], with_gap['method'], with_gap['gapPt'], 'gapPt' in without, apart['apart'], 'gapPt' in apart, 'apart' in without), ('pending', 'publisher', 4.2, False, True, False, False), 'the producer: `gapPt` or `apart` beside the publisher\'s calage, and only when the page has it', what='producer')
+    judged = {**with_gap, 'verdict': 'good', 'source': 'local', 'delivery': 'exported', 'verdictAt': '2026-12-15T10:00:00Z', 'status': 'verified'}
+    cards = {'good': with_gap, 'apart': apart, 'plain': without, 'grid': {**with_gap, 'method': 'grid'}, 'under': {**with_gap, 'gapPt': 2.9}, 'zero': {**with_gap, 'gapPt': 0}, 'text': {**with_gap, 'gapPt': '4.2'}, 'both': {**with_gap, 'apart': True},
+             'apart false': {**apart, 'apart': False}, 'judged': judged, 'huge': {**with_gap, 'gapPt': 100001},
+             'nogrid': {**{k: v for k, v in with_gap.items() if k not in ('method', 'print')}, 'status': 'uncalibrated', 'georef': None}}
+    body = ("const ok=cards=>({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards,stale:0,truncated:0,verdictsDropped:0,delivered:{entries:0,dropped:0,far:0,refused:null}});const all=" + json.dumps(cards) +
+            ";return Object.fromEntries(Object.entries(all).map(([k,x])=>{const r=CP.acceptQueue(ok([x]));return [k,r.cards?r.cards.length:0];}));")
+    got = _cp_run(c, body)
+    c.eq(got, {'good': 1, 'apart': 1, 'plain': 1, 'grid': 0, 'under': 0, 'zero': 0, 'text': 0, 'both': 0, 'apart false': 0, 'judged': 0, 'huge': 0, 'nogrid': 0}, 'the page takes a gap over 3 pt or `apart` of the publisher\'s calage, on a card nobody judged, and nothing else', what='reader')
+
+
 @case('K3771', "SOG-0932 (a), the aerodrome chart: an ADC goes through the reader of the graticule as the SID and the STAR do — asked of it, calibrated by the graduations of its plan (letters of the hemisphere taken "
       "from the position of the aerodrome), a plan with no graduated frame says `few-graduations`, a base not built says `no-base`; no named-points fit is tried for it (an ADC names no waypoint); a GeoPDF of the publisher "
-      "keeps its page (no calage of ours beside it, no `georef-conflict`); APDC and GMC still have no reader", 'K', tags=('chart-pages',), static=True,
+      "is the publisher's, whatever kind (SOG-1039, K3775); APDC and GMC still have no reader", 'K', tags=('chart-pages',), static=True,
       rule="the relay, 1 Jan 2027 (SOG-0932, the user's question of 16 Dec 2026: « pourquoi ne peut-on pas caler les cartes ADC ? »): the ADC of the SIA prints lat/lon graduations without their letters, which the reader of the IAC "
            "reads as they are; APDC and GMC only if a measure shows a reader for them. Invented pages (LFXC, LFXD), nothing of the user's station")
 def k3771(c):
@@ -4528,10 +4685,8 @@ def k3771(c):
         kept = L.entries(adc, own, {})[0]
         counts = A.Counts()
         merged = A.merge([], [], {(sha('ADC'), 1): nat}, counts, [kept])
-        c.eq((kept['georef'], 'why' in kept, merged[(sha('ADC'), 1)]['georef']['origin'], counts.listing()), (None, False, 'native', []),
-             'a page that a GeoPDF of the publisher calibrates keeps it: no calage of ours beside it, so no `georef-conflict` and nothing is dropped', what='native')
-        sid = L.entries([r for r in rows if r[2] == 'SID'], {sha('SID'): {'pages': 1, 'boxes': {}, 'native': {'1': nat}, 'iac': {'sig': '0' * 16, 'pages': [page]}}}, {})[0]
-        c.eq(sid['georef'] is not None, True, 'the rule is the ADC\'s own: the SID keeps the reading it has (a native and an automatic calage of one page still meet in `merge`, as the SPEC says)', what='sid')
+        c.eq((kept['georef'] is not None, merged[(sha('ADC'), 1)]['georef']['origin'], counts.listing()), (True, 'native', []),
+             'a page that a GeoPDF of the publisher calibrates keeps the publisher\'s calage, like every kind (SOG-1039: the two no longer meet as a conflict, K3775), nothing is counted', what='native')
     finally:
         d.close()
 

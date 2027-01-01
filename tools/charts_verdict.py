@@ -299,7 +299,7 @@ def keep_judged(data, previous, derived, listed):
         elif not blind and applies(new, v):
             continue
         else:
-            calage = ('georef', 'why', 'confirmed', 'facts')      # what the print is made of, and what belongs to that calage
+            calage = ('georef', 'why', 'confirmed', 'facts', 'gap', 'apart')      # what the print is made of, and what belongs to that calage
             derived[key] = {k: x for k, x in new.items() if k not in calage} | {k: e[k] for k in calage if k in e} | {'aerodrome': e['aerodrome']}
         kept += 1
     return kept
@@ -317,7 +317,7 @@ def overlay_pages(got, data):
     said = bool(ctx['local'] or ctx['delivered'])
     judged = ctx['tracks']      # the verdict of the tracks found on a page (SOG-0960): apart from the calage, a mark on the row
     bare = lambda e: {k: x for k, x in e.items() if k not in ('why', 'confirmed', 'facts')}
-    served = lambda e: {k: x for k, x in e.items() if k not in ('facts', 'scale')}      # the page reads neither: its entry has a closed list of keys, and a key more refuses the aerodrome's WHOLE answer (SOG-0948)
+    served = lambda e: {k: x for k, x in e.items() if k not in ('facts', 'scale', 'gap', 'apart')}      # the page reads neither: its entry has a closed list of keys, and a key more refuses the aerodrome's WHOLE answer (SOG-0948)
     rows = []
     for e in got['pages']:
         t = {'tracks': judged[(e['sha256'], e['page'])]} if (e['sha256'], e['page']) in judged else {}

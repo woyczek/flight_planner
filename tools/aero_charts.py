@@ -227,9 +227,14 @@ SIGHTS = ('landing', 'approach')      # the attribute of a VAC page (absent = no
 
 
 def check_entry(e):
-    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle', 'why', 'confirmed', 'facts', 'scale', 'sight', 'drawing', 'drawingBox', 'dropped', 'droppedWhy', 'tried'))
+    _exact(e, ('sha256', 'page', 'aerodrome', 'genres', 'title', 'titleFrom', 'genreFrom', 'state', 'georef'), ('runway', 'bytes', 'cycle', 'why', 'confirmed', 'facts', 'scale', 'sight', 'drawing', 'drawingBox', 'dropped', 'droppedWhy', 'tried', 'gap', 'apart'))
     if 'sight' in e and (type(e['sight']) is not str or e['sight'] not in SIGHTS):
         raise Refused('bad-value')
+    if 'gap' in e or 'apart' in e:       # how far OUR calage is from the publisher's, beside a NATIVE calage only (SOG-1039): `gap`, in points of the page, over PLAN.GAP_PT; or `apart: true`, the two frames share no area (the one or the other, never both; absent = not measured, or under the threshold)
+        if 'gap' in e and 'apart' in e or 'apart' in e and e['apart'] is not True or not isinstance(e['georef'], dict) or e['georef'].get('origin') != 'native':
+            raise Refused('bad-value')
+        if 'gap' in e:
+            _number(e['gap'], PLAN.GAP_PT, PLAN.MAX_GAP)
     if 'scale' in e:                     # the scale printed on the page: a fact, the starting size of a hand calage (500 to 2 000 000)
         _int(e['scale'], 500, 2_000_000)
     if 'why' in e and (type(e['why']) is not str or e['why'] not in CALAGE_WHY or e['georef'] is not None):
@@ -903,12 +908,19 @@ def merge(catalogue, review, native, counts, local=()):
         a = pages[key]
         if a['georef'] is None:
             a['georef'] = dict(g)
-        elif a['georef'] != g:
-            a['georef'] = None
-            counts.add('native', 'georef-conflict')
+        elif a['georef'] != g and a['georef']['origin'] != 'manual':      # the word of a person wins (a calage laid by hand stays); else the publisher's; else ours, never a page with none (SOG-1039)
+            gap, apart = PLAN.gap_of(a['georef'], g)
+            a['georef'] = dict(g)
+            if apart:
+                a['apart'] = True      # the page says it, the calage stays laid
+            elif gap is not None and gap > PLAN.GAP_PT:
+                a['gap'] = round(min(gap, PLAN.MAX_GAP), 1)
     for a in pages.values():
         if a['georef'] is not None:
             a.pop('why', None)
+        if not a['georef'] or a['georef']['origin'] != 'native':
+            a.pop('gap', None)
+            a.pop('apart', None)
         if not a['georef'] or a['georef']['origin'] != 'automatic':
             a.pop('confirmed', None)
         if 'facts' in a and (not a['georef'] or a['georef'].get('method') != 'automatic_points_fit'):

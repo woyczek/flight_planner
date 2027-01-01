@@ -1026,7 +1026,7 @@
       'verdict', 'source', 'delivery',
       'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale', 'titleFrom', 'tracks', 'drawing',
       'tracksNotApplied', 'tracksFound', 'tracksPrint', 'tracksWas', 'tracksWhy', 'control', 'dropped', 'droppedWhy', 'tried',
-      'positionUnchecked', 'pages'
+      'positionUnchecked', 'pages', 'gapPt', 'apart'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
@@ -1077,6 +1077,10 @@
     if (own(c, 'points') && !int(c.points, 0, 5000)) return null;
     if (own(c, 'pages') && !int(c.pages, 1, MAX_PAGE))
       return null; // le nombre de pages du PDF, tel que le lecteur du poste l'a gardé (l'entier de 1 à MAX_PAGE, jamais 0)
+    if ((own(c, 'gapPt') || own(c, 'apart')) && (own(c, 'gapPt') && own(c, 'apart') || own(c, 'apart') && c.apart !== true || own(c,
+          'gapPt') &&
+        !num(c.gapPt, 3, 100000) || c.method !== 'publisher' || own(c, 'verdict')))
+      return null; // notre calage s'écarte de celui de l'éditeur de tant de points de la page (au-delà de 3), ou place la carte ailleurs (cadres sans recouvrement) : sur une carte non jugée seulement (SOG-1039)
     if (own(c, 'printedScale') && !int(c.printedScale, 500, 2000000))
       return null; // l'échelle imprimée sur la page (1:n) : la taille de départ d'un calage à la main, jamais un calage
     // la mesure d'un calage par les points nommés (tools/iac_graticule.py fit_points), à côté de ce calage seulement : mètres du terrain par point de la page, virage (degrés), plus grand écart et décalage moyen des mots (points)
@@ -1110,7 +1114,7 @@
       return null; // sans calage, la boîte est la page entière (repère « bl », en points), pour la poser à la main ; elle ne dépend jamais du verdict (une page écartée la garde)
     if (Q_JUDGED.includes(c.status) ? !own(c, 'method') || c.georef === null : own(c, 'method') || c.georef !== null || own(c,
         'controlled') || own(c,
-        'points')) return null;
+        'points') || own(c, 'gapPt') || own(c, 'apart')) return null;
     // le verdict qui s'applique : sa nature, d'où il vient (`source`, FERMÉ : jamais déduit par l'écran) et où il en est de sa livraison ; un verdict livré est livré
     if (own(c, 'verdict') !== own(c, 'source') || own(c, 'verdict') !== own(c, 'delivery') || own(c, 'verdict') && (!Q_KINDS.includes(c
         .verdict) || !['local',

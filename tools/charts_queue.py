@@ -179,6 +179,10 @@ def card(e, v=None, extra=None, ctx=None, boxes=None, read=None):
                 out['residualPt'] = g['residual']
         if 'confirmed' in e:
             out['points'] = e['confirmed']
+        if 'gap' in e:
+            out['gapPt'] = e['gap']      # the publisher's calage is laid and ours differs from it by this many POINTS of the page (over aero_charts_plan.GAP_PT): the page says it (SOG-1039)
+        if 'apart' in e:
+            out['apart'] = True      # the publisher's calage is laid and ours puts the chart elsewhere (the two frames share no area)
         if 'facts' in e:      # the measure of a calage by the named points, beside it (the owner reads « écart restant » from it)
             out['facts'] = e['facts']
             if 'dropped' in e['facts']:
@@ -197,6 +201,8 @@ def card(e, v=None, extra=None, ctx=None, boxes=None, read=None):
         if 'tried' in e:
             out['tried'] = e['tried']      # the named points were tried beside the cause of the grid: { n recognised, need, close }
     if v is not None:
+        out.pop('gapPt', None)      # a card that a person has judged is not questioned again because a calculation differs from it (the ergonomist, SOG-1039): the gap is said on a card nobody judged
+        out.pop('apart', None)
         if v.get('at'):
             out['verdictAt'] = v['at']
         if v['verdict'] == 'manual':      # the owner's own calage: what the index said (a method, a residual, a cause) is no longer the card's
