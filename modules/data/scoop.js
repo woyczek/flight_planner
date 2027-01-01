@@ -45,10 +45,8 @@ import {
 } from './ways_line.js'; // les quatre voies de la source : le gabarit commun (ways.js), les mots de l'écran et d'AeroDB
 
 export const SCOOP_JOB = Object.freeze({
-  set: 'scoop',
-  verb: 'import',
   key: 'scoop/import'
-});
+}); // le verbe du lanceur (l'appel de runJob écrit `set: 'scoop'`, `verb: 'import'` en clair : la garde K2827 lit des littéraux)
 const MAX_BYTES = 30 * 1048576; // le plafond du lecteur (tools/regen/scoop.py MAX_BYTES) : un fichier plus gros n'est pas envoyé
 /** Les refus que la ligne sait dire (liste fermée de scoop/import) ; tout autre : « failed ». */
 const REASONS = ['no-file', 'too-large', 'no-annex', 'too-many', 'pdf', 'not-shown', 'changed', 'failed'];
@@ -234,8 +232,8 @@ export function renderScoop() {
 /** Lance le travail du lanceur pour `args` et le suit ; rend la vue finale, ou la réponse d'un refus. */
 function runJob(args) {
   return S.ctx.launcher.job(ROUTE, {
-    set: SCOOP_JOB.set,
-    verb: SCOOP_JOB.verb,
+    set: 'scoop',
+    verb: 'import',
     args
   }, {
     onProgress: v => {
