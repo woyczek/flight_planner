@@ -11308,7 +11308,7 @@ def n138(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', path) from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 27, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes')
+    c.ok(r['fail'] == 0 and r['pass'] >= 30, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes')
     # the five bounds of the brief, measured again here from the reader itself (not only from the bench's words)
     got = c.js("""async () => { const C = await import('/modules/missions/catalog.js'); const Y = window.jsyaml;
       const b = (id, t = 'Titre', n = 60) => `  - { id: ${id}, family: SAR, key: zone, title: "${t}", brief: "b", fallback_min: ${n} }\\n`;
@@ -23943,7 +23943,7 @@ def n436(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/day.html') from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 27, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (27 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 30, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (30 at least)')
 
 
 @case('N437', 'Coordination › Semaine on a wide screen: the head of a day is a button with what is left to settle; it opens the day in place of the table — « À régler (5) », one line per state, the two '
@@ -24059,7 +24059,11 @@ def n440(c):
     day = f'cpco?view=week&day={_DJ_DAY}'
     mno = 'disponibilites/MNO/2026-W52.json'
     try:
-        hostile = {**_DJ_INDEX, 'assignments': [{**_DJ_INDEX['assignments'][0], 'title': '<img src=x onerror="window.__pwn=1">'}]}
+        bad = {'toString': 1}  # not a text: read as one, it raises
+        hostile = {**_DJ_INDEX, 'assignments': [
+            {**_DJ_INDEX['assignments'][0], 'title': '<img src=x onerror="window.__pwn=1">'},
+            _dj_line('X-908A', 'STU', '15:00', 'Essai', reg='F-ZXCF', ferry={**_dj_ferry('14:00', 'STU'), 'takeoff': bad}),
+            {**_dj_line('X-909A', 'STU', '15:00', 'Essai', status='annulée'), 'aircraft': {'type': 'EC25', 'registration': bad}}]}
         _dj_open(c, day, index=hostile)
         c.until(f"document.querySelectorAll('{D} .cd-todo li').length === 1", what='MNO has declared nothing')
         c.eq([c.count(f'{D} .cd img'), c.js('window.__pwn ?? null'), '<img' in c.text(f'{D} .cd-m a')], [0, None, True], 'a text, as it is', what='hostile')

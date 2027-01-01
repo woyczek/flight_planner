@@ -67,10 +67,11 @@ function linesIn(doc) {
 /** Le convoyage que porte une ligne de mission, ou sa ligne à part ; null sans convoyage. */
 function ferryOf(line, convoys) {
   const f = own(line.raw, 'ferry'),
-    pilot = triOf(own(f, 'pilot')) || convoys[0]?.pilot || '';
+    pilot = triOf(own(f, 'pilot')) || convoys[0]?.pilot || '',
+    at = own(f, 'takeoff');
   return pilot || line.l.ferryOpen ? {
     pilot,
-    takeoff: own(f, 'takeoff') ?? convoys[0]?.l.takeoff ?? null,
+    takeoff: typeof at === 'string' ? at : convoys[0]?.l.takeoff ?? null,
     from: adOf(own(f, 'from')),
     to: adOf(own(f, 'to')) || line.l.departure
   } : null;

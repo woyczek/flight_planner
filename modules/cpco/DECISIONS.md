@@ -170,3 +170,6 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   leaves, not on the day of its mission; a pair across midnight is said on both days.
 - **1 Jan 2027 — a file written on purpose does not freeze the day** (the precedent of the security session on the drafts): an aircraft is compared with the lines of its
   hours only (`drafts.js` near), a list draws 100 lines and says how many more there are. 2,000 lines at one hour: 4.5 s before, 0.4 s now.
+- **1 Jan 2027 — a field of the assignments that is not a text is nobody's** (the security session on SOG-1018): a registration or the hour of a ferry written as an
+  object made the whole rule raise, for every pilot. `drafts.js` and `day.js` take a text only. Every field of a line was tried with eleven bad values: nothing
+  raises here any more. Left to Missions (`assigned.js`): `pilot`, `ferry.pilot` and `for_pilot`, where one such line empties the occupations of everyone.

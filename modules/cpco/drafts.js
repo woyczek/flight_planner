@@ -168,7 +168,8 @@ function ruleOf({
    *  exprès. Rangées par immatriculation et par heure ; NEAR_MAX suffisent, elle n'en dit que cinq. */
   let shelf = null;
   const HOUR = 36e5,
-    shelfKey = (reg, h) => `${String(reg).toUpperCase().replace(/[^A-Z0-9]/g, '')}|${h}`,
+    // une immatriculation qui n'est pas un texte n'est celle de personne : l'index est écrit par n'importe quel pilote
+    shelfKey = (reg, h) => `${(typeof reg === 'string' ? reg : '').toUpperCase().replace(/[^A-Z0-9]/g, '')}|${h}`,
     near = (reg, hours) => {
       if (!shelf) {
         shelf = new Map();
@@ -231,7 +232,7 @@ function ruleOf({
       }
     }
 
-    const ferryAt = Date.parse(v.ferry?.takeoff ?? '');
+    const ferryAt = Date.parse(typeof v.ferry?.takeoff === 'string' ? v.ferry.takeoff : '');
     if (v.registration)
       for (const a of aircraftTakenOn(near(v.registration, [at, ferryAt]), v.registration, at, {
           mission: m,

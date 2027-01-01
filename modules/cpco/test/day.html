@@ -337,6 +337,48 @@
     true, true, 'Et 1900 autres.'
   ]);
 
+  // ---- une seule ligne dont un champ n'est pas un texte : rien ne lève, et les autres lignes disent la même chose qu'avant
+  const Z = {
+      toString: 1
+    },
+    sane = [line('X-901A', 'ABC', at(23, '19:00'), 'F-ZXCA'), line('X-902A', 'GHI', at(23, '20:00'), 'F-ZXCA')],
+    told = list => days(list)[2].todo.filter(r => r.m !== 'X-950A').map(r => [r.k, r.m, r.who || r.p]),
+    sick = extra => told([{
+      ...line('X-950A', 'DEF', at(23, '21:00'), 'F-ZXCE'),
+      ...extra
+    }, ...sane]);
+  for (const [name, extra] of [
+      ['l’heure du convoyage', {
+        ferry: {
+          from: 'LFXD',
+          to: 'LFXC',
+          pilot: 'DEF',
+          takeoff: Z
+        }
+      }],
+      ['l’immatriculation', {
+        aircraft: {
+          type: 'EC25',
+          registration: Z
+        }
+      }],
+      ['l’immatriculation d’une ligne annulée', {
+        status: 'annulée',
+        aircraft: {
+          type: 'EC25',
+          registration: Z
+        }
+      }]
+    ]) {
+    let got;
+    try {
+      got = sick(extra);
+    } catch (e) {
+      got = String(e);
+    }
+    is(`un champ qui n’est pas un texte, ${name} : les autres lignes sont jugées`, [got, told(sane).some(r => r[0] === 'twice')], [told(sane), true]);
+  }
+
   const n = rows.filter(r => !r.ok).length;
   window.__bench = {
     done: true,
