@@ -72,8 +72,9 @@ import {
   readDocs
 } from '../cpco/week_read.js'; // les disponibilités d'une semaine, et qui n'a pas pu être lu (SOG-1022, Coordination)
 import {
-  unreadText
-} from '../cpco/register.js'; // la phrase qui nomme ces pilotes
+  unreadHtml,
+  UNREAD_STYLE
+} from '../cpco/register.js'; // la phrase qui nomme ces pilotes, dessinée comme un état
 import * as F from '../cpco/free.js'; // SOG-0826 L3 : « libre » un jour donné, la règle de la Semaine de Coordination (un contrat)
 
 export const TX = {
@@ -248,6 +249,7 @@ const STYLE = `[data-module="missions"] [data-pane="mission"].ms-sheet[data-assi
 [data-module="missions"] .ms-asfrg{border-left:4px solid var(--as-c,var(--sog-muted));padding-left:6px;white-space:nowrap}
 [data-module="missions"] .ms-asfnone,[data-module="missions"] .ms-asfnote{margin:4px 0;font-size:var(--sog-size-s,.875rem)}
 [data-module="missions"] .ms-asfnote{color:var(--sog-muted)}
+[data-module="missions"] .ms-asfree .cu-un{margin:8px 0}
 [data-module="missions"] .ms-astaken{grid-column:1/-1;margin:-4px 0 8px}
 [data-module="missions"] .ms-astaken>p{margin:0}
 [data-module="missions"] .ms-ascheck{grid-column:1/-1;margin:0 0 4px}
@@ -344,7 +346,7 @@ export function show(host, {
   if (!document.getElementById('asStyle')) {
     const st = document.createElement('style');
     st.id = 'asStyle';
-    st.textContent = STYLE + FL.STYLE;
+    st.textContent = STYLE + FL.STYLE + UNREAD_STYLE;
     document.head.append(st);
   }
   let b = slot.querySelector(':scope > [data-as-open]');
@@ -750,8 +752,7 @@ function freeHtml(w, v) {
   }))) + (off.length ? groupHtml(w, w.tt(TX.freeOther), off, picked, true) : '');
 
   // un fichier qui ne se lit pas : ce pilote manque à la liste, elle le dit (SOG-1022)
-  const unread = unreadText(w.tt, w.free.unread);
-  return `<section class="ms-asfree" data-as-free-list>${body}${unread ? `<p class="ms-asfnone" data-unread-week>${esc(unread)}</p>` : ''}<p class="ms-asfnote">${esc(w.tt(TX.freeNote))}</p></section>`;
+  return `<section class="ms-asfree" data-as-free-list>${body}${unreadHtml(w.tt, w.free.unread)}<p class="ms-asfnote">${esc(w.tt(TX.freeNote))}</p></section>`;
 }
 
 /** La liste des pilotes libres redessinée sur place (la date ou l'heure a changé, la semaine est lue) : les champs ne sont pas touchés,
