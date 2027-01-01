@@ -83,15 +83,30 @@ def shape_of(pts, linewidth=None):
     return point(lo), point(hi), side
 
 
-def strips_of(objects, frame):
-    """The runway strips drawn in `frame` ([x0, top, x1, bottom]): [{ a: [x, y], b: [x, y], width }], the two ends of the axis of each. A strip is a BLACK object, filled or stroked wide, whose points all stand in the frame, at least
-    STRIP_SLENDER times longer than wide; two objects that draw the same strip (a fill and its outline) are one."""
+ADC_GREY = (0.40, 0.65)      # an aerodrome chart (ADC) of the SIA draws the pavement of a runway as a flat MID grey (a 50 % black): the light grey of the aprons and the taxiways (20 to 30 %) and the black of the lines stay out of it
+ADC_CHROMA = 0.20            # and a grey has no colour: the three components of its RGB are this close at most
+ADC_INSIDE_PT = 40.0         # the number of a runway on an ADC is printed over the pavement, this far inside its end at most (a plan of a VAC prints it beyond the end)
+
+
+def pavement(c):
+    """A colour that prints as the mid grey of a runway of an ADC: grey, RGB or CMYK components in 0..1, a mean level between ADC_GREY[0] and ADC_GREY[1] and no colour to speak of."""
+    if type(c) in (int, float):
+        c = [c]
+    if not isinstance(c, (list, tuple)) or len(c) not in (1, 3, 4) or any(type(v) not in (int, float) or not 0 <= v <= 1 for v in c):
+        return False
+    rgb = [c[0]] * 3 if len(c) == 1 else list(c) if len(c) == 3 else [(1 - c[i]) * (1 - c[3]) for i in range(3)]
+    return ADC_GREY[0] <= sum(rgb) / 3 <= ADC_GREY[1] and max(rgb) - min(rgb) <= ADC_CHROMA
+
+
+def strips_of(objects, frame, tone=black):
+    """The runway strips drawn in `frame` ([x0, top, x1, bottom]): [{ a: [x, y], b: [x, y], width }], the two ends of the axis of each. A strip is an object of the colour `tone` (BLACK: a plan of a VAC; `pavement`: an ADC),
+    filled or stroked wide, whose points all stand in the frame, at least STRIP_SLENDER times longer than wide; two objects that draw the same strip (a fill and its outline) are one."""
     out = []
     for o in objects[:MAX_OBJECTS]:
         if not isinstance(o, dict):
             continue
-        wide = o.get('stroke') and not o.get('fill') and type(o.get('linewidth')) in (int, float) and 2 <= o['linewidth'] <= 8 and black(o.get('stroking_color'))
-        filled = o.get('fill') and black(o.get('non_stroking_color'))
+        wide = o.get('stroke') and not o.get('fill') and type(o.get('linewidth')) in (int, float) and 2 <= o['linewidth'] <= 8 and tone(o.get('stroking_color'))
+        filled = o.get('fill') and tone(o.get('non_stroking_color'))
         if not (wide or filled):
             continue
         pts = points_of(o)
@@ -165,6 +180,32 @@ def axes_of(strips, labels):
     return axes
 
 
+def adc_axes_of(strips, labels):
+    """[{ ends: [{ runway, xy }, { runway, xy }], width }] of an ADC: the strips whose two ends each have, within reach (beyond the end by LABEL_REACH_PT, inside it by ADC_INSIDE_PT, and within LABEL_SIDE_PT of the axis), numbers of which
+    EXACTLY ONE pair is reciprocal. The ADC prints over the pavement, beside the number of the runway, other numbers of the same size (the elevation of the threshold, « 11 »): a number does not stand for an end by being the
+    nearest, a PAIR does by being reciprocal, and a strip with two such pairs, or none, says nothing. The same number at two ends of the page: nothing is read at all. The ends are given in the order of their numbers."""
+    axes = []
+    for s in strips:
+        u = [s['b'][0] - s['a'][0], s['b'][1] - s['a'][1]]
+        n = math.hypot(*u)
+        u = [u[0] / n, u[1] / n]
+        held = [set(), set()]
+        for e, (end, out) in enumerate(((s['a'], [-u[0], -u[1]]), (s['b'], u))):
+            for lab in labels:
+                d = [lab['at'][0] - end[0], lab['at'][1] - end[1]]
+                beyond, side = d[0] * out[0] + d[1] * out[1], abs(-d[0] * out[1] + d[1] * out[0])
+                if -ADC_INSIDE_PT <= beyond <= LABEL_REACH_PT and side <= LABEL_SIDE_PT + s['width'] / 2:
+                    held[e].add(lab['name'])
+        pairs = [(x, y) for x in sorted(held[0]) for y in sorted(held[1]) if reciprocal(x) == y]
+        if len(pairs) == 1:
+            ends = sorted([{'runway': pairs[0][0], 'xy': [round(v, 2) for v in s['a']]}, {'runway': pairs[0][1], 'xy': [round(v, 2) for v in s['b']]}], key=lambda e: e['runway'])
+            axes.append({'ends': ends, 'width': round(s['width'], 2)})
+    names = [e['runway'] for a in axes for e in a['ends']]
+    if len(axes) > MAX_AXES or len(set(names)) != len(names):
+        return []
+    return axes
+
+
 MAX_CAPTIONS = 4      # more captions « 0 500 m » (or words « N ») than this in the frame: not a plan that reads (nothing is read, and the time is not proportional to the product of the words and the objects)
 
 
@@ -228,6 +269,26 @@ def read_frame(objects, records, frame):
     if not axes:
         return {'axes': [], 'why': 'no-pair'}
     return {'axes': axes, **{k: v for k, v in (('bar', bar_of(objects, records, frame)), ('north', north_of(objects, records, frame))) if v}}
+
+
+def read_adc_page(plumber_page, records):
+    """The plan of an ADC, { frame, axes, bar?, north? } or { why }: the whole page is the frame (an aerodrome chart is the plan), the strips are the mid grey flats of the pavement (`pavement`), the numbers are paired by
+    reciprocity (`adc_axes_of`); the graphic scale and the north arrow are read as on a plan of a VAC. Never raises on a page it cannot read."""
+    try:
+        objects = [dict(o) for o in itertools.islice(itertools.chain(plumber_page.curves, plumber_page.lines, plumber_page.rects), MAX_OBJECTS)]
+        frame = [0.0, 0.0, float(plumber_page.width), float(plumber_page.height)]
+        strips = strips_of(objects, frame, pavement)
+        if not strips:
+            return {'why': 'no-strip'}
+        labels = labels_of(records, frame)
+        if not labels:
+            return {'why': 'no-number'}
+        axes = adc_axes_of(strips, labels)
+        if not axes:
+            return {'why': 'no-pair'}
+        return {'frame': [round(v, 2) for v in frame], 'axes': axes, **{k: v for k, v in (('bar', bar_of(objects, records, frame)), ('north', north_of(objects, records, frame))) if v}}
+    except (AttributeError, TypeError, ValueError):
+        return {'why': 'unreadable'}
 
 
 def read_page(plumber_page, records, frames):

@@ -8925,7 +8925,7 @@ _NN_LOCAL = ('outbound', 'aero_fetch', 'net_hosts', 'net_guard', 'net_relay', 'd
 _NN_CALLS = ('urlopen', 'build_opener', 'install_opener', 'urlretrieve', 'create_connection', 'create_default_context', 'wrap_socket', 'HTTPConnection', 'HTTPSConnection', 'getaddrinfo', 'gethostbyname', 'gethostbyname_ex', 'SMTP', 'SMTP_SSL', 'FTP', 'FTP_TLS')
 _NN_DYNAMIC = ('__import__', 'import_module', 'run_path', 'run_module')
 _NN_CHAIN = ('regen/base_charts.py', 'aero_charts.py', 'aero_chart_local.py', 'aero_chart_native.py', 'aip_capture.py', 'pdf_guard.py', 'pdf_pool.py', 'aero_traces.py', 'eaip_fr_package.py', 'chart_commit.py', 'charts_queue.py',
-             'chart_keep.py', 'pdf_vac_child.py', 'pdf_iac_child.py', 'pdf_geo_child.py', 'pdf_child.py')      # the chain of base/charts-build (regen/base_charts.build), by the names of the brief; TOOL_FILES (aero_chart_local) is added to it
+             'chart_keep.py', 'pdf_vac_child.py', 'pdf_iac_child.py', 'pdf_adc_child.py', 'pdf_geo_child.py', 'pdf_child.py')      # the chain of base/charts-build (regen/base_charts.build), by the names of the brief; TOOL_FILES (aero_chart_local) is added to it
 # The modules that import a network module (or a dynamic import: proc_pdf) and that the chain reaches for PURE things only: { module: (the files that may import it, the attributes they may take) }. Each attribute is checked pure in the module itself (no network name
 # in its code nor in what it calls in the same module). chart_keep takes three names of chart_cache and nothing else: the rest of chart_cache (prepare, serve, post: the gestures of the click and of the download) is never reached.
 _NN_GATES = {'chart_cache': ({'chart_keep'}, {'split', 'FILE_MAX', 'FREE_MIN'}),

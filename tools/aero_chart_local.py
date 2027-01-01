@@ -68,6 +68,7 @@ BLANK_INSIDE_MAX = 0.5          # the share of the frame of the map that the bla
 BLANK_FOOTER, BLANK_SIDE = 24, 59          # the two bounds of a rectangle to blank that the parent checks (the reader keeps 25 and 60)
 CHILD = os.path.join(TOOLS, 'pdf_vac_child.py')
 IAC_CHILD = os.path.join(TOOLS, 'pdf_iac_child.py')      # the graticule labels and the waypoint symbols of the plan of an approach chart (iac_graticule.read)
+ADC_CHILD = os.path.join(TOOLS, 'pdf_adc_child.py')      # the same reading, and the runways that the plan of an aerodrome chart draws (vac_plan_facts.read_adc_page)
 IAC_PAGES = 2                            # pdf_iac_child.IAC_PAGES: the plan of an approach chart is on its first pages
 MAX_IAC_TEXT = 100_000                   # one page of that child: 100 labels of each kind and 600 symbols at most
 TIMEOUT = 120                          # seconds for ONE VAC (the child of one PDF)
@@ -94,7 +95,7 @@ CIRCUIT_ID = re.compile(r'[A-Z0-9]{4}:(0[1-9]|[12][0-9]|3[0-6])[LRC]?:M[GD]:auto
 # do not change what a PDF says. tests/v3 case K1583 keeps this list at least as big as the import closure of the children.
 TOOL_FILES = (('report-vfr', 'vac_auto.py'), ('report-vfr', 'vac_auxiliary_entries.py'), ('report-vfr', 'vac_parser.py'), ('report-vfr', 'vac_source_contract.py'), ('report-vfr', 'vac_trace_geometry.py'), ('report-vfr', 'vac_reviewed.py'), ('report-vfr', 'vac_font_labels.py'), ('report-vfr', 'vac_runway_table.py'), ('report-vfr', 'vac_circuit_indications.py'), ('report-vfr', 'vac_runway_axes.py'), ('report-vfr', 'vac_aircraft_glyphs.py'), ('report-vfr', 'vac_pictogram_paths.py'), ('report-vfr', 'vac_published_turns.py'), ('report-vfr', 'vac_arrow_path_turns.py'), ('report-vfr', 'vac_stroke_hand_evidence.py'), ('report-vfr', 'vac_return_loops.py'), ('report-vfr', 'vac_caption_mask_turns.py'), ('report-vfr', 'vac_family_directions.py'), ('report-vfr', 'vac_glider_glyphs.py'), ('report-vfr', 'vac_map_observations.py'), ('report-vfr', 'vac_source_frames.py'), ('report-vfr', 'vac_trace_roles.py'), ('report-vfr', 'vac_circuit_text.py'), ('report-vfr', 'vac_drawing_conventions.py'), ('report-vfr', 'vac_endpoint_turns.py'), ('report-vfr', 'vac_forward_categories.py'), ('report-vfr', 'vac_heading_overprints.py'), ('report-vfr', 'vac_route_legends.py'), ('report-vfr', 'vac_drawn_tracks.py'), ('report-vfr', 'vac_trace_capture.py'), ('report-vfr', 'vac_track_geometry.py'), ('report-vfr', 'vac_track_metadata.py'), ('report-vfr', 'vac_track_words.py'), ('report-vfr', 'vac_cartographic_symbols.py'), ('report-vfr', 'vac_embedded_panels.py'), ('report-vfr', 'vac_named_references.py'), ('chart_reference_facts.py',), ('report-vfr', 'vac_reference_pair.py'), ('report-vfr', 'vac_graticule_labels.py'), ('pdf_vac_child.py',), ('pdf_geo_child.py',), ('pdf_child.py',), ('aero_chart_native.py',), ('aero_chart_local.py',),
               ('ground_geo.py',), ('pdf_guard.py',), ('pdf_pool.py',), ('low_priority.py',), ('optional_libs.py',), ('state_home.py',), ('safe_json.py',),
-              ('iac_graticule.py',), ('pdf_iac_child.py',), ('vac_plan_facts.py',), ('plan_fit.py',), ('chart_points.py',))
+              ('iac_graticule.py',), ('pdf_iac_child.py',), ('pdf_adc_child.py',), ('vac_plan_facts.py',), ('plan_fit.py',), ('chart_points.py',))
 
 
 def tool_print():
@@ -429,9 +430,22 @@ def check_plan(plan, size, cal):
     """The facts that the child read on the PLAN of a page, { frame, axes: [{ ends: [{ runway, xy }, { runway, xy }], width }] }: revalidated on what the child says (SOG-0947). The frame is one of the rectangles that the author's
     reader found under the map (`cal['blank']`), every end stands in it, the two numbers of an axis are reciprocal, no number is printed at two ends, at most PF.MAX_AXES axes, a strip is longer than PF.STRIP_LENGTH_PT[0]."""
     A._exact(plan, ('frame', 'axes'), ('bar', 'north'))
-    frame, axes = plan['frame'], plan['axes']
+    frame = plan['frame']
     if cal is None or 'blank' not in cal or not A._finite(frame, 4) or not any(all(abs(a - b) <= .05 for a, b in zip(frame, r)) for r in cal['blank']):
         raise A.Refused('bad-value')
+    return _check_plan_body(plan)
+
+
+def check_page_plan(plan, size):
+    """The facts that the child read on the plan of an ADC (`vac_plan_facts.read_adc_page`): the same closed form as the plan of a VAC, whose frame is the WHOLE page (`size`)."""
+    A._exact(plan, ('frame', 'axes'), ('bar', 'north'))
+    if not A._finite(plan['frame'], 4) or not A._finite(size, 2) or any(abs(a - b) > .05 for a, b in zip(plan['frame'], [0.0, 0.0, size[0], size[1]])):
+        raise A.Refused('bad-value')
+    return _check_plan_body(plan)
+
+
+def _check_plan_body(plan):
+    frame, axes = plan['frame'], plan['axes']
     if not isinstance(axes, list) or not 1 <= len(axes) <= PF.MAX_AXES:
         raise A.Refused('bad-shape')
     names = []
@@ -1286,8 +1300,13 @@ def iac_of(text):
     if not isinstance(text, str) or len(text) > MAX_IAC_TEXT:
         raise ValueError('page')
     doc, why = safe_json.loads(text)
-    if why or not isinstance(doc, dict) or set(doc) not in ({'size', 'lats', 'lons', 'marks', 'skew', 'frame', 'uses', 'near', 'notScale', 'scale', 'breaks'}, {'size', 'lats', 'lons', 'marks', 'skew', 'frame', 'uses', 'near', 'notScale', 'scale', 'breaks', 'pointReferences'}):
+    if why or not isinstance(doc, dict) or set(doc) - {'plan'} not in ({'size', 'lats', 'lons', 'marks', 'skew', 'frame', 'uses', 'near', 'notScale', 'scale', 'breaks'}, {'size', 'lats', 'lons', 'marks', 'skew', 'frame', 'uses', 'near', 'notScale', 'scale', 'breaks', 'pointReferences'}):
         raise ValueError('page')
+    if 'plan' in doc:      # the runways of the plan of an ADC (its own child): revalidated as the plan of a VAC, whose frame is here the whole page
+        try:
+            check_page_plan(doc['plan'], doc['size'])
+        except (A.Refused, TypeError, KeyError, ValueError):
+            raise ValueError('page') from None
     if not A._finite([doc['skew']], 1) or not 0 <= doc['skew'] <= 100:
         raise ValueError('page')
     if not A._finite(doc['size'], 2) or min(doc['size']) < 1 or not all(isinstance(doc[k], list) for k in ('lats', 'lons', 'marks')):
@@ -1321,7 +1340,7 @@ def iac_of(text):
     return doc
 
 
-def iac_page(number, doc, points, arp, matches=None):
+def iac_page(number, doc, points, arp, matches=None, ends=None):
     """The stored record of one page: the calage of its graticule, refused when the published points contradict it (tools/iac_graticule.py), and how many of them are on their symbol. A page that the
     graticule does not calibrate (no graduated frame: the causes of GRID_OPEN) gets the calage by its NAMED POINTS when `matches` is given (`fit_points`; record `by: 'points'`, `n` the points it rests on,
     `facts` the scale, the turn, the offset of the words from their symbols: shown with the page so that the owner sees the measure). Too few matches leave the cause of the grid; a page that the published points
@@ -1336,6 +1355,12 @@ def iac_page(number, doc, points, arp, matches=None):
         found = G.contradiction(G.framed(G.laid(cal, points, doc['size']), doc['frame']), doc['marks'], G.scale(cal))
         why = G.refused(found)
         cal, on = (None, 0) if why else (cal, found['on'])
+    if cal is not None and doc.get('plan') and ends:      # an ADC: the runway ends that the plan draws against the published thresholds laid by the graticule (SOG-0932): a calage that puts them far off is refused, nothing corrected
+        seen = PFIT.witness(cal, doc['plan'], ends)
+        if seen is not None and seen['mean'] > PFIT.WITNESS_M:
+            cal, on, why = None, 0, 'contradicted'
+        elif seen is not None:
+            on += seen['on']
     rec = {'page': number, 'size': [float(v) for v in doc['size']], 'cal': cal, 'why': why, 'on': on}
     if 'pointReferences' in doc:
         import chart_reference_facts as R
@@ -1368,7 +1393,7 @@ def iac_page(number, doc, points, arp, matches=None):
 
 
 def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=None, clock=None, progress=None, workers=None, checkpoint=None):
-    """({ sha256: { sig, pages } }, [(source, code, n)]): the calage of every approach chart of `todo`, { sha256: (path, { id: (lon, lat) }, sig, arp) }. Each PDF is read in a bounded child (pdf_guard,
+    """({ sha256: { sig, pages } }, [(source, code, n)]): the calage of every approach chart of `todo`, { sha256: (path, { id: (lon, lat) }, sig, arp, matches, kind, ends) }. Each PDF is read in a bounded child (pdf_guard,
     an owned hashed copy), what it says is revalidated, the fit and its witness are pure; a PDF that cannot be read is counted and not stored (it is read again next time). Up to `pdf_pool.size()` children
     at once (SOG-0903 lot 4), the answers taken one at a time here; no limit of time (see auto_read); `deadline` / `clock` / `workers` are for the cases."""
     import aero_chart_native as N
@@ -1388,13 +1413,13 @@ def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=
     shas = sorted(todo)
 
     def one(sha, cancel):
-        path, points, sig, arp, matches = todo[sha]
+        path, points, sig, arp, matches, kind, ends = todo[sha]
         body = N._bytes(path, sha)
         if not body:
             return ('count', 'original-mismatch' if body == b'' else 'auto-unreadable')
         try:
             with aip_capture.staged_pdf(body, data) as (root, staged):
-                res = pdf_guard.read_many(str(root), [str(staged)], pack=1, timeout=TIMEOUT, child=child or IAC_CHILD, versions_of=versions_of, cancel=cancel)[0]
+                res = pdf_guard.read_many(str(root), [str(staged)], pack=1, timeout=TIMEOUT, child=child or (ADC_CHILD if kind == 'ADC' else IAC_CHILD), versions_of=versions_of, cancel=cancel)[0]
         except pdf_guard.PdfError as e:
             if e.reason in ('missing', 'version', 'failed'):
                 return ('stop', 'auto-unavailable')
@@ -1414,7 +1439,7 @@ def iac_read(data, todo, cancelled=None, versions_of=None, child=None, deadline=
                 if 'pointReferences' in doc:
                     import chart_reference_facts as R
                     R.check(doc['pointReferences'], sha256=sha, page=number)
-                pages.append(iac_page(number, doc, points, arp, matches))
+                pages.append(iac_page(number, doc, points, arp, matches, ends))
             except ValueError:
                 bad += 1
         return ('read', {'sig': sig, 'pages': pages}, bad)

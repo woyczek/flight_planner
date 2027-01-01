@@ -86,6 +86,28 @@ def _bar_miss(a, bar):
     return abs(bar['metres'] / abs(a) - bar['pt']), max(BAR_TOLERANCE[0], BAR_TOLERANCE[1] * bar['pt'])
 
 
+WITNESS_M = 150.0      # PROVISIONAL (the owner's eye sets it, in Maintenance › Cartes): a calage by the graduations of an ADC is refused when the published runway ends that it lays are this far, on average, from the ends drawn. Its reason: the
+#                        pavement drawn and the threshold published differ by a stopway, a clearway or a displaced threshold, which moves ONE end by a hundred metres or more and never all of them the same way; a calage that is WRONG moves
+#                        them all the same way, and a mean above this is a shift of the whole chart, not of one end
+
+
+def witness(cal, plan, runways):
+    """{ checked, on, mean } or None: a calage by graduations `cal` ({ lon: [x0, lon0, x1, lon1], lat: [y0, lat0, y1, lat1] }, the axes of `iac_graticule.fit`) judged by the runway ends that the plan of an ADC draws (`plan`, the facts of
+    `vac_plan_facts.read_adc_page`) against the published ends `runways` (`paired`: the THR, never `dthr`, never an `approx` record). `checked` ends were paired; `on` of them lie within TOLERANCE_PT of the place that the calage gives them
+    (a fact beside the calage, as the symbols of the published points are for an approach chart); `mean` is the mean distance, in metres of the ground, of every paired end to that place. None when the plan draws nothing that is paired
+    (neither confirmed nor refused). It corrects nothing."""
+    if not isinstance(plan, dict) or not plan.get('axes') or not runways:
+        return None
+    pts = paired(plan, runways)
+    if not pts:
+        return None
+    (x0, lon0, x1, lon1), (y0, lat0, y1, lat1) = cal['lon'], cal['lat']
+    kx, ky = (x1 - x0) / (lon1 - lon0), (y1 - y0) / (lat1 - lat0)      # points of the page for one degree
+    metres = M_PER_DEG / abs(ky)
+    gaps = [math.dist(p['xy'], (x0 + (p['at'][0] - lon0) * kx, y0 + (p['at'][1] - lat0) * ky)) for p in pts]
+    return {'checked': len(pts), 'on': sum(g <= TOLERANCE_PT for g in gaps), 'mean': round(sum(gaps) / len(gaps) * metres, 1)}
+
+
 def fit(plan, runways, size):
     """({ lon, lat, lonV, latU, residual, facts }, None) or (None, why): the calage of the plan of a page of `size` [w, h] (points, from the top-left) by the thresholds of `runways`. `lon` and `lat` are the two axis fits
     of the author's calages (`[0, value at 0, size, value at size]`) with the cross terms of a turned drawing (`lonV`, `latU`): longitude = lon(x) + lonV * y, latitude = lat(y) + latU * x, the form of

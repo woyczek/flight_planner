@@ -3062,7 +3062,7 @@ def k1583(c):
     c.eq([p for p in L.TOOL_FILES if not (tools.joinpath(*p)).is_file()], [], 'every file of the print exists', what='exists')
     local = lambda name: next((tools / d / f'{name}.py' for d in ('', 'report-vfr') if (tools / d / f'{name}.py').is_file()), None)
     stop = {'aero_charts', 'aip_capture', 'chart_catalogue', 'proc_sia', 'aero_cycles'}      # the builder, the staging copy, the catalogue, the folder picking and the calendar: none of them changes what a PDF says
-    seen, todo = {}, [tools / n for n in ('pdf_vac_child.py', 'pdf_iac_child.py', 'pdf_geo_child.py', 'aero_chart_native.py', 'aero_chart_local.py', 'pdf_guard.py')]
+    seen, todo = {}, [tools / n for n in ('pdf_vac_child.py', 'pdf_iac_child.py', 'pdf_adc_child.py', 'pdf_geo_child.py', 'aero_chart_native.py', 'aero_chart_local.py', 'pdf_guard.py')]
     while todo:
         f = todo.pop()
         if f in seen:
@@ -4419,7 +4419,7 @@ def k1731(c):
 
         def iac(todo, cancelled):
             asked.append(len(todo))
-            return {s: {'sig': sig, 'pages': [L.iac_page(1, on, points, where)]} for s, (_p, points, sig, where, _m) in todo.items()}, []
+            return {s: {'sig': sig, 'pages': [L.iac_page(1, on, points, where)]} for s, (_p, points, sig, where, _m, _k, _e) in todo.items()}, []
         now = datetime.datetime(2026, 12, 9, 8, 0, tzinfo=datetime.timezone.utc)
 
         def chart():
@@ -4530,6 +4530,120 @@ def k3771(c):
         c.eq(sid['georef'] is not None, True, 'the rule is the ADC\'s own: the SID keeps the reading it has (a native and an automatic calage of one page still meet in `merge`, as the SPEC says)', what='sid')
     finally:
         d.close()
+
+
+@case('K3772', "SOG-0932 (b), the runways of an ADC: the reader of the plan (tools/vac_plan_facts.py `read_adc_page`) takes the whole page as the plan, the runway as a MID GREY flat (the SIA prints the pavement of an ADC at 50 %, "
+      "never black), the numbers printed OVER the pavement near its ends, and pairs them by RECIPROCITY (the elevation of the threshold, « 11 », is printed beside the number of the runway and is not taken for it); the graphic scale "
+      "and the north arrow are read as on a VAC; a light grey (apron), a black line, a strip with two reciprocal pairs or with none, the same number at two strips: no axis; the reader of a VAC is unchanged", 'K', tags=('chart-pages',), static=True,
+      rule="the relay, 1 Jan 2027 (SOG-0932): « si l'ADC imprime des graduations, elles servent de contrôle, ou de voie première : à toi de juger sur pièces » — measured on pieces: the pavement is a 50 % grey, the numbers stand inside the ends. Invented pages (LFXC, LFXD)")
+def k3772(c):
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import vac_plan_facts as F
+    grey = lambda g: (0.0, 0.0, 0.0, g)
+    flat = lambda a, b, w, tone: {'fill': True, 'stroke': False, 'non_stroking_color': tone, 'pts': [(a[0] - w / 2, a[1]), (b[0] - w / 2, b[1]), (b[0] + w / 2, b[1]), (a[0] + w / 2, a[1])]}
+    word = lambda s, x, y, size=8.0: {'text': s, 'x': x - .3 * size * len(s), 'y': y + .35 * size, 'size': size}      # `x`, `y`: the middle of the word, as `labels_of` puts it
+
+    class Page:
+        width, height = 595.0, 842.0
+
+        def __init__(self, objects):
+            self.curves, self.lines, self.rects = objects, [], []
+    # a runway 09 / 27 drawn west to east as a 8-point-wide vertical-axis strip rotated: keep it simple and axis-aligned (x from 100 to 460 at y = 300)
+    strip = {'fill': True, 'stroke': False, 'non_stroking_color': grey(0.5), 'pts': [(100.0, 296.0), (460.0, 296.0), (460.0, 304.0), (100.0, 304.0)]}
+    numbers = [word('09', 118.0, 300.0), word('27', 442.0, 300.0)]      # printed over the pavement, 18 points inside each end
+    got = F.read_adc_page(Page([strip]), numbers)
+    c.eq([[e['runway'] for e in a['ends']] for a in got.get('axes', [])], [['09', '27']], 'a 50 % grey flat with « 09 » and « 27 » printed over its ends: one axis, the lower number first', what='axis')
+    c.eq((got.get('frame'), got['axes'][0]['ends'][0]['xy'], got['axes'][0]['ends'][1]['xy']), ([0.0, 0.0, 595.0, 842.0], [100.0, 300.0], [460.0, 300.0]), 'the whole page is the frame, the ends are those of the pavement', what='ends')
+    both = F.read_adc_page(Page([strip]), numbers + [word('11', 112.0, 300.0), word('11', 449.0, 300.0)])
+    c.eq([[e['runway'] for e in a['ends']] for a in both.get('axes', [])], [['09', '27']], 'the elevation of the threshold (« 11 ») printed beside the number is not taken for it: the pair that is reciprocal is the runway', what='elevation')
+    c.eq(F.read_adc_page(Page([strip]), numbers + [word('18', 112.0, 300.0), word('36', 449.0, 300.0)]), {'why': 'no-pair'}, 'two reciprocal pairs at the ends of one strip (09 / 27 and 18 / 36): not a number is chosen', what='two pairs')
+    c.eq(F.read_adc_page(Page([strip]), numbers[:1]), {'why': 'no-pair'}, 'a number at one end only: no axis', what='one number')
+    c.eq(F.read_adc_page(Page([strip]), []), {'why': 'no-number'}, 'no number on the page', what='no number')
+    c.eq([F.read_adc_page(Page([{**strip, 'non_stroking_color': grey(g)}]), numbers) for g in (0.2, 0.9, 1.0)], [{'why': 'no-strip'}] * 3, 'a light grey (an apron, a taxiway), a near white and a black flat are no runway of an ADC', what='tones')
+    c.eq(F.read_adc_page(Page([{**strip, 'non_stroking_color': (1.0, 0.0, 0.0, 0.0)}]), numbers), {'why': 'no-strip'}, 'a flat with a colour is none', what='colour')
+    c.eq(F.read_adc_page(Page([strip, {**strip, 'pts': [(100.0, 326.0), (460.0, 326.0), (460.0, 334.0), (100.0, 334.0)]}]), numbers + [word('09', 118.0, 330.0), word('27', 442.0, 330.0)]), {'why': 'no-pair'}, 'the same numbers at two strips: nothing can be trusted', what='twice')
+    second = {**strip, 'pts': [(100.0, 396.0), (460.0, 396.0), (460.0, 404.0), (100.0, 404.0)]}
+    two = F.read_adc_page(Page([strip, second]), numbers + [word('09L', 118.0, 400.0)])
+    c.eq(len(two.get('axes', [])), 1, 'a strip with a number at one end only beside one that has its pair: one axis, the other strip says nothing', what='one of two')
+    c.eq(len(F.read_adc_page(Page([strip, second]), [word('09L', 118.0, 300.0), word('27R', 442.0, 300.0), word('09R', 118.0, 400.0), word('27L', 442.0, 400.0)]).get('axes', [])), 2, 'two parallel runways: two axes', what='parallel')
+    stroke = lambda *pts: {'stroke': True, 'fill': False, 'stroking_color': (0.0, 0.0, 0.0, 1.0), 'linewidth': 0.4, 'pts': list(pts)}
+    full = F.read_adc_page(Page([strip, stroke((290.0, 652.0), (290.0, 654.5), (337.0, 654.5), (337.0, 652.0)), stroke((500.0, 735.0), (491.0, 688.0))]), numbers + [{'text': '0 500 m', 'x': 290.2, 'y': 651.0, 'size': 8.0}, {'text': 'N', 'x': 487.0, 'y': 676.0, 'size': 8.0}])
+    c.eq((full['bar']['metres'], full['bar']['pt'], sorted(full['north'])), (500, 47.0, ['head', 'tail']), 'the graphic scale and the north arrow are read as on a plan of a VAC', what='bar north')
+    c.eq(F.read_adc_page(object(), numbers), {'why': 'unreadable'}, 'a page that cannot be read says so, never raises', what='unreadable')
+    c.eq(F.strips_of([strip], [0.0, 0.0, 595.0, 842.0]), [], 'the reader of a VAC still takes a BLACK flat only: the 50 % grey is not its strip', what='vac unchanged')
+    c.eq(len(F.strips_of([strip], [0.0, 0.0, 595.0, 842.0], F.pavement)), 1, 'and the same flat is the strip of an ADC', what='adc strip')
+
+
+@case('K3773', "SOG-0932 (b), the runway ends judge the calage of an ADC: the child of an ADC gives the runways of its plan beside the graticule (`plan`, revalidated as the plan of a VAC with the whole page as its frame); "
+      "the published thresholds laid by the graticule are compared with the runway ends drawn — near (1 point): `on` grows by the ends that agree, the calage stands; far (over 150 m on average): `contradicted`, no calage, "
+      "nothing corrected; a plan that pairs with no published threshold (an `approx` record, another number, none) neither confirms nor refuses; a hostile plan (another frame, another key, an end off the page) refuses the page", 'K', tags=('chart-pages',), static=True,
+      rule="the relay, 1 Jan 2027 (SOG-0932): « si l'ADC imprime des graduations, elles servent de contrôle » — on pieces (read-only) the two routes agree to a few points for most runway ends, and a calage shifted as a whole is what a witness must catch. Invented data only (LFXC)")
+def k3773(c):
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import iac_graticule as G
+    import plan_fit as PF
+    L = _local()
+    arp = (1.5, 48 + 7 / 12)
+    on = G.read(_graticule_page())
+    cal, _why = G.fit(on, arp)
+    at = lambda x, y: dict(zip(('lon', 'lat'), _graticule_point(x, y)))      # noqa: E731
+    ends = {'09': at(150, 300), '27': at(450, 300)}
+    plan = lambda dx=0.0: {'frame': [0.0, 0.0, 595.0, 842.0], 'axes': [{'ends': [{'runway': '09', 'xy': [150.0 + dx, 300.0]}, {'runway': '27', 'xy': [450.0 + dx, 300.0]}], 'width': 8.0}]}      # noqa: E731
+    c.eq(PF.witness(cal, plan(), ends), {'checked': 2, 'on': 2, 'mean': 0.0}, 'the runway ends drawn where the calage lays the published ones: two checked, two on, no distance', what='agree')
+    near, far = PF.witness(cal, plan(1.0), ends), PF.witness(cal, plan(4.0), ends)
+    c.eq((near['on'], near['mean'] <= PF.WITNESS_M, far['on'], far['mean'] > PF.WITNESS_M), (2, True, 0, True), 'one point off (a stopway): still on (3 pt) and under 150 m; four points off (490 m at this scale): not on, over 150 m', what='distance')
+    c.eq([PF.witness(cal, p, e) for p, e in ((plan(), {}), (plan(), {'09': {**ends['09'], 'approx': True}, '27': {**ends['27'], 'approx': True}}), (plan(), {'10': ends['09']}), ({'axes': []}, ends), (None, ends))], [None] * 5,
+         'no published end, only approximated ones, another number, no axis, no plan: nothing paired, nothing judged', what='none')
+    good = L.iac_page(1, {**on, 'plan': plan()}, {}, arp, None, ends)
+    c.eq((good['cal'] is not None, good['why'], good['on']), (True, None, 2), 'a graticule calage the runway ends agree with stands, and says how many ends are on', what='good')
+    bad = L.iac_page(1, {**on, 'plan': plan(4.0)}, {}, arp, None, ends)
+    c.eq((bad['cal'], bad['why'], bad['on']), (None, 'contradicted', 0), 'the same calage with the ends drawn 490 m off: refused, `contradicted`, and nothing corrected', what='bad')
+    c.eq(L.iac_page(1, {**on, 'plan': plan(1.0)}, {}, arp, None, ends)['cal'] is not None, True, 'a stopway (one point) does not refuse it', what='stopway')
+    for why, e in (('no ends', {}), ('approx', {'09': {**ends['09'], 'approx': True}})):
+        got = L.iac_page(1, {**on, 'plan': plan(9.0)}, {}, arp, None, e)
+        c.eq((got['cal'] is not None, got['on']), (True, 0), f'{why}: nothing to judge by, the calage stands as it was read', what=why)
+    c.eq(L.iac_page(1, on, {}, arp, None, ends)['on'], 0, 'a page with no plan (an IAC, a SID, an ADC whose plan read nothing): as before', what='no plan')
+    ok = L.iac_of(json.dumps({**on, 'plan': plan()}))
+    c.eq(ok['plan'], plan(), 'the plan of the child is kept whole', what='kept')
+    bar = {'metres': 500, 'pt': 47.0, 'xy': [290.0, 554.5]}
+    north = {'tail': [353.0, 535.0], 'head': [344.0, 488.0]}
+    c.eq(L.iac_of(json.dumps({**on, 'plan': {**plan(), 'bar': bar, 'north': north}}))['plan']['bar'], bar, 'with its graphic scale and its north arrow', what='bar')
+    hostile = []
+    for name, p in (('frame', {**plan(), 'frame': [0.0, 0.0, 300.0, 400.0]}), ('key', {**plan(), 'extra': 1}), ('off page', {'frame': plan()['frame'], 'axes': [{'ends': [{'runway': '09', 'xy': [150.0, 300.0]}, {'runway': '27', 'xy': [9000.0, 300.0]}], 'width': 8.0}]}),
+                    ('not reciprocal', {'frame': plan()['frame'], 'axes': [{'ends': [{'runway': '09', 'xy': [150.0, 300.0]}, {'runway': '26', 'xy': [450.0, 300.0]}], 'width': 8.0}]}), ('no axes', {'frame': plan()['frame'], 'axes': []})):
+        try:
+            L.iac_of(json.dumps({**on, 'plan': p}))
+            hostile.append(name)
+        except ValueError:
+            pass
+    c.eq(hostile, [], 'a plan with another frame, a key more, an end off the page, numbers that are not reciprocal, no axis: the page is refused', what='hostile')
+    A = _mod()
+    d = Data()
+    try:
+        rows = [(sha(k), 'LFXC', k, 'T ' + k, str(Path(d.root) / (k + '.pdf')), '2026-11-26') for k in ('IAC', 'ADC')]
+        read = {r[0]: {'pages': 1, 'boxes': {}, 'native': {}} for r in rows}
+        todo = A.iac_todo(d.root, rows, read)
+        c.eq([(todo[sha(k)][5], todo[sha(k)][6]) for k in ('IAC', 'ADC')], [('IAC', {}), ('ADC', {})], 'the todo carries the kind (it chooses the child) and the published ends (empty where the base has none)', what='todo')
+        d.write_json(('proc', '2026-11-26', 'LFXC.json'), {'runways': [{'id': 'RW09', 'lon': 1.0, 'lat': 48.0}, {'id': 'RW27', 'lon': 1.02, 'lat': 48.0}], 'points': []})
+        again = A.iac_todo(d.root, rows, read)
+        c.eq((sorted(again[sha('ADC')][6]), again[sha('ADC')][2] != todo[sha('ADC')][2], again[sha('IAC')][2] == todo[sha('IAC')][2], again[sha('IAC')][6]), (['09', '27'], True, True, {}),
+             'the published ends of the aerodrome reach the ADC and change its signature (another set of thresholds: read again); the IAC keeps its own', what='ends')
+    finally:
+        d.close()
+    # the child, end to end on a PDF: the graticule reader and the runways of the plan
+    try:
+        import pdfplumber  # noqa: F401
+        import pypdf
+    except ImportError:
+        c.skip('pdfplumber is not here')
+    import pdf_adc_child as K
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / 'adc.pdf'
+        path.write_bytes(_plan_pdf([], [('09', 64, 304), ('27', 330, 304), ('11', 70, 304)], gray=[(60, 296, 300, 8)]).replace(b'0.7 g', b'0.5 g'))
+        total, texts = K.read_one(pypdf.PdfReader, str(path), 100_000)
+    doc = json.loads(texts[0])
+    c.eq((total, [[e['runway'] for e in a['ends']] for a in doc['plan']['axes']], doc['plan']['frame']), (1, [['09', '27']], [0.0, 0.0, 420.0, 600.0]), 'on a PDF: the child gives the graticule of its page and the runway that its plan draws, the elevation printed beside the number left aside', what='child')
+    c.eq(L.iac_of(texts[0])['plan']['axes'][0]['width'], 8.0, 'and the parent accepts it', what='parent')
 
 
 @case('K1727', 'What the screen of the approach charts reads (SOG-0843): a page without a calage says why from a closed list, a calage is automatic and its confirmation by the published points a fact beside it, and a chart listed as « chart only » or named by a record is offered when one current calibrated page of the index is that chart', 'K',

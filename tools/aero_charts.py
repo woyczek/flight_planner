@@ -1007,7 +1007,7 @@ def _replace(temp, target, cancelled):
 
 
 def iac_todo(data, rows, read):
-    """{ sha256: (path, points, sig, arp, matches) } of the charts read for their graticule (IAC, SID, STAR, ADC: `aero_chart_local.IAC_KINDS`) of `rows` whose graticule is to be read: never read, or judged with other published points or another aerodrome position. An
+    """{ sha256: (path, points, sig, arp, matches, kind, ends) } of the charts read for their graticule (IAC, SID, STAR, ADC: `aero_chart_local.IAC_KINDS`) of `rows` whose graticule is to be read: never read, or judged with other published points or another aerodrome position. An
     aerodrome with no published point is calibrated all the same (nothing contradicts it)."""
     import aero_chart_local as L
     import chart_points
@@ -1032,9 +1032,10 @@ def iac_todo(data, rows, read):
         unbuilt = not bases[cycle] and (isinstance(match, dict) or blind)      # no aerodrome position at all: the SIA base of this cycle is not built here (the pages then say `no-base`, not a cause of reading)
         if unbuilt:
             match = chart_points.Unbuilt(match or {})
-        sig = hashlib.sha256(repr((psig, arp, msig) + (('unbuilt',) if unbuilt else ())).encode('utf-8')).hexdigest()[:16]      # the word only when said: a station with a base keeps its signatures
+        ends, esig = chart_points.runways(data, icao, cycle) if kind == 'ADC' else ({}, '')      # an ADC is judged by the runway ends that its plan draws against the published thresholds: another set of thresholds, the chart is read again
+        sig = hashlib.sha256(repr((psig, arp, msig) + (('unbuilt',) if unbuilt else ()) + (('ends', esig) if kind == 'ADC' else ())).encode('utf-8')).hexdigest()[:16]      # the word only when said: a station with a base keeps its signatures
         if (read[s].get('iac') or {}).get('sig') != sig:
-            todo[s] = (path, points, sig, arp, match)
+            todo[s] = (path, points, sig, arp, match, kind, ends)
     return todo
 
 
