@@ -26262,3 +26262,33 @@ def k3787(c):
     c.settle()
     c.shot(f'K3787_{c.width}.png')
     c.check_errors()
+
+
+# every figure of the rows of the routes, sampled at each frame from the opening: [ms, index, the text of its figures]
+_FIG_WATCH = """(() => { window.__figs = []; const t0 = performance.now(), last = new Map();
+  const tick = () => { for (const e of document.querySelectorAll('[data-module="fuel"] [data-altlist] [data-alt]')) {
+      const f = [...e.querySelectorAll('.fu-rfigs')].map(x => x.textContent.replace(/\\s+/g, ' ').trim()).join(' | ');
+      if (f && f !== last.get(e.dataset.alt)) { last.set(e.dataset.alt, f); window.__figs.push([Math.round(performance.now() - t0), e.dataset.alt, f]) } }
+    requestAnimationFrame(tick) };
+  requestAnimationFrame(tick) })()"""
+
+
+@case('K3792', 'SOG-1034 (F215): the figures of a route of « Calculer » (distance, time, fuel) are shown once, with the legs of its points: never a first figure without '
+      'them replaced a moment later (3 407 then 3 406 kg)', 'F', tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='The relay, 1 Jan 2027 (F215: 3 406 against 3 407 kg on a reopened proposed route); found: the rows were drawn before altsPublish read their points, '
+           'routeFigures then counted the route without its legs; red before: the fuel of the second route changes once, 100 ms after it is shown')
+def k3792(c):
+    c.page.add_init_script(_FIG_WATCH)
+    _route_launcher(c, ['route/compute'])
+    open_proc(c)
+    c.until(f"!!document.querySelector('{FUEL} [data-reng]:not([hidden]) [data-do=rcompute]')", timeout=10000, what='the two buttons')
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    c.until(f"document.querySelectorAll('{FUEL} [data-altlist] [data-alt]').length === 3", what='three routes')
+    c.wait(2500)
+    seen = c.js("window.__figs")
+    by = {}
+    for _, i, f in seen:
+        by.setdefault(i, []).append(f)
+    c.ok(len(by) == 3 and all(by.values()), str(seen), 'the three routes show their figures')
+    c.eq({i: len(v) for i, v in by.items()}, {i: 1 for i in by}, 'each route\'s figures written once, never changed after (red before: two for the second)', what='changes')
+    c.check_errors()

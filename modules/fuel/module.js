@@ -3884,9 +3884,9 @@ async function routeAskRun(s, act, r, o, box, retry) {
     }), 'info');
   }
   s.rtime.t3 = performance.now(), routeTiming(s, false); // § 3.14 : « Calculé en x s » dès la tête
-  routeAltsDraw();
   noProcPaint(); // SOG-0613 : la réponse dit si le départ est au-delà de la limite
-  altsPublish('compute', S.ralts.list); // pour la Carte (INTEGRATION § 3 bis)
+  // SOG-1034 (F215): the rows drawn once their points are read (their legs in the figures: never 3 407 kg, then 3 406)
+  altsPublish('compute', S.ralts.list).finally(routeAltsDraw); // pour la Carte (INTEGRATION § 3 bis)
   S.ralts.fl = okFl(args.fl) ? args.fl : null; // SOG-0533 : le niveau de CE calcul (une route prise le garde)
   if (S.ralts.more === 'busy') altsMore(s, args); // SOG-0296 : la seconde demande, sans attendre
   return routeDrawn(s);
@@ -4040,8 +4040,7 @@ async function altsMore(s, args) {
   };
   R.more = !add.length ? 'none' : n.cache?.hit ? 'cache' : '';
   R.moreCache = n.cache;
-  routeAltsDraw();
-  altsPublish('compute', R.list);
+  altsPublish('compute', R.list).finally(routeAltsDraw); // SOG-1034 (F215), see above
 }
 /** SOG-0296 : arrête la seconde demande en cours (s'il y en a une) et attend sa fin (le poste libéré avant une autre demande). */
 async function altsMoreStop() {
@@ -4275,8 +4274,7 @@ function natDrop(d, from) {
   R.natDropped = {
     d
   };
-  routeAltsDraw();
-  altsPublish('compute', R.list);
+  altsPublish('compute', R.list).finally(routeAltsDraw); // SOG-1034 (F215), see above
   return true;
 }
 /** SOG-0352 : « Lire les routes NAT du jour » — le travail du lanceur (aerodb.natEnsure : base/update zones nat), puis la ligne relue ;
@@ -5948,8 +5946,7 @@ function reviewOpen() {
     ...K.R,
     chosen: K.i
   };
-  routeAltsDraw();
-  altsPublish('compute', S.ralts.list);
+  altsPublish('compute', S.ralts.list).finally(routeAltsDraw); // SOG-1034 (F215), see above
 }
 /** SOG-0545 : le vol a changé depuis le choix — plus de « Revoir les propositions ». */
 function reviewSync() {
