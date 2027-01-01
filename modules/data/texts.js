@@ -2077,6 +2077,9 @@ export const TX = {
       'Lista leída: {n} superficie(s) de agua{ed}.'
     ],
     // SOG-1031 : les lignes non lues, DITES (page de l'annexe, rang dans la page, département de notre table ; jamais un mot du PDF), sous un pli fermé de la ligne quand la liste est celle du poste
+    unavailable: ['{n} indisponible(s), non dessiné(s)', '{n} unavailable, not drawn', '{n} nicht verfügbar, nicht dargestellt',
+      '{n} no disponible(s), no dibujada(s)'
+    ], // les plans d'eau que le document marque INDISPONIBLE : jamais dessinés, leur compte se lit ici
     whereOne: ['{k} n’a pas pu être lu : la ligne dit à quelle page le chercher.',
       '{k} could not be read: the row says which page to look at.',
       '{k} konnte nicht gelesen werden: die Zeile nennt die Seite, auf der Sie suchen.',
@@ -4259,10 +4262,11 @@ export const TX = {
     ],
     publishDots: ['Publier…', 'Publish…', 'Veröffentlichen…', 'Publicar…'],
     planReason: {
-      'merge-pending': ['Une synchronisation interrompue attend dans le dépôt des données : « Synchroniser » la règle, puis publier.',
-        'An interrupted synchronisation is waiting in the data repository: “Synchronise” settles it, then publish.',
-        'Im Datenrepository wartet eine unterbrochene Synchronisierung: „Synchronisieren“ erledigt sie, danach veröffentlichen.',
-        'Una sincronización interrumpida espera en el repositorio de datos: «Sincronizar» la resuelve, luego publique.'
+      'merge-pending': [
+        'Une synchronisation interrompue attend dans le dépôt des données : terminez-la dans Réglages › Synchronisation, puis publiez.',
+        'An interrupted synchronisation is waiting in the data repository: finish it in Settings › Synchronisation, then publish.',
+        'Im Datenrepository wartet eine unterbrochene Synchronisierung: schließen Sie sie unter Einstellungen › Synchronisierung ab, danach veröffentlichen.',
+        'Una sincronización interrumpida espera en el repositorio de datos: resuélvala en Ajustes › Sincronización, luego publique.'
       ],
       'bad-zone': ['Le plan de l’envoi ne peut pas être établi pour cette zone.', 'The plan of the upload cannot be made for this zone.',
         'Der Versandplan kann für diese Zone nicht erstellt werden.', 'No se puede preparar el plan del envío para esta zona.'

@@ -437,7 +437,7 @@ def l2(c):
     # c43ce146fa (AeroDB, the user's word of 22 Dec 2026): the SIA list of the hospital heliports (`sia_helistations`, used, feeds France, which is in the coverage of this case) is a set of the base like the others: it has its row, so six under the fold
     c.eq(g['sources']['more']['text'], norm(tx(TX, 'moreSets', lang).replace('{n}', '6')), 'six more under the fold: the six used sets (Naviair, used since the lot A, feeds no zone of this coverage: no row; the SIA list of the heliports feeds France: a row)', what=f"base fold {g['sources']['more']['rows']}")
     c.ok(sum(r.endswith(':used') for r in g['sources']['more']['rows']) == 6 and all(r.endswith((':used', ':candidate')) for r in g['sources']['more']['rows']), g['sources']['more']['rows'], 'the surplus of the base: the used sets, then the candidates after them (Naviair is a candidate of the catalogue)')
-    c.eq(g['proc']['visible'], ['eaip', 'cifp', 'route'], 'procedures: eAIP and CIFP visible, then the route row (SOG-0125: one row more)', what='proc rows')
+    c.eq(g['proc']['visible'], ['eaip', 'cifp', 'route', 'scoop'], 'procedures: eAIP and CIFP visible, then the route row (SOG-0125: one row more), then the scooping areas (SOG-0849: a line of its own, read from the list delivered with the suite)', what='proc rows')
     c.eq(g['proc']['more']['rows'], ['ead:candidate', 'xpcifp:candidate', 'eurocontrol:abandoned'], 'candidates, then set-aside sources: only in the fold, no state', what='proc fold')
     # the states of the rows (stale base for France, the parser constant 3 against UK zone at 2)
     allst = {}
@@ -543,7 +543,7 @@ def l4(c):
     c.eq([c.count('[data-error="publication"]'), c.count('[data-error="zones"]'), c.count('[data-error="states"]')], [1, 1, 1], 'one line per failed call', what='error lines')
     c.eq(norm(c.text('[data-error="publication"]')), norm(tx(TX, 'pubError', c.lang)), 'worded in the language of the run', what='publication error')
     c.eq(c.count('details.f-group'), 5, 'the five folds (procedures, VFR points, aircraft, weather, sources) are still drawn (names and links)', what='groups')
-    c.eq(c.count('[data-set]:not([data-set=route]):not([data-set=world])[data-state]'), 0, 'no state is invented without a publication (the route and world rows take their own from the workstation: its route/rad-state view, and its weather/world status, SOG-0138)', what='states')
+    c.eq(c.count('[data-set]:not([data-set=route]):not([data-set=world]):not([data-set=scoop])[data-state]'), 0, 'no state is invented without a publication (the route and world rows take their own from the workstation: its route/rad-state view, and its weather/world status, SOG-0138; the scooping areas row from the list delivered with the suite: it is no cycle state)', what='states')
     c.eq(c.doc('cache/data/coverage.json'), None, 'a degraded read writes no coverage', what='coverage.json')
     c.eq(c.js("[...document.querySelectorAll('[data-build] [data-verb]:not([data-verb=pickup]):not([data-verb=update]):not([data-verb=all]):not([data-verb^=select]), [data-publish] [data-verb]')].map(b => b.dataset.verb + (b.disabled ? ':off' : ''))"), ['download:off', 'build:off', 'purge:off', 'publish:off'], 'Télécharger, Construire, Purger and Publier, grey', what='[data-verb]')
     c.check_errors()
@@ -558,7 +558,7 @@ def l5(c):
     _open(c, cfg)
     c.eq(c.count('[data-coverage], [data-states]'), 0, 'the old States list went with the « Couverture » card (D4): no line with the prefixes any more', what='no states list')
     c.eq(c.count('[data-set][data-state="parser"]'), 0, 'without the parser constant no row is ever "old parser" (the UK zone is at version 18)', what='parser pills')
-    c.eq(c.count('[data-set]:not([data-set=route]):not([data-set=world])[data-state]'), c.count('[data-set][data-state="ok"], [data-set][data-state="stale-cycle"], [data-set][data-state="stale-age"]'),
+    c.eq(c.count('[data-set]:not([data-set=route]):not([data-set=world]):not([data-set=scoop])[data-state]'), c.count('[data-set]:not([data-set=scoop])[data-state="ok"], [data-set][data-state="stale-cycle"], [data-set][data-state="stale-age"]'),
          'the other states are the cycle ones', what='states without the constant')
     # aerodb announces { coverage: true }: nothing is redrawn that does not exist any more, nothing throws
     c.js("() => { document.querySelector('[data-set=sia]').dataset.keep = '1' }")
@@ -11812,7 +11812,7 @@ def l169(c):
     c.check_errors()
     # ---- 6. last: the contract of the common fold — each fold above carries data-fold with its key, every key is unique, the folds without a state carry none
     pairs = c.js(_L169_KEYS, _L169_LEGACY)
-    c.eq(c.count('details.d-more[data-fold], details.f-card[data-set][data-fold], details.d-todo-done[data-fold]'), 0, 'the lines of the sets, « n autres » and « Déjà faits » have no state: no key', what='stateless')
+    c.eq(c.count('details.d-more[data-fold], details.f-card[data-set]:not([data-set=scoop])[data-fold], details.d-todo-done[data-fold]'), 0, 'the lines of the sets, « n autres » and « Déjà faits » have no state: no key (the scooping areas row has one, with no state kept: it reads its list when it is unfolded, and only then)', what='stateless')
     c.eq([[k, f] for k, f in pairs if f != k], [], 'each fold carries data-fold with its key', what='data-fold')
     c.eq(len({f for _, f in pairs}), len(pairs), 'the keys are unique on the screen', what='unique')
     c.eq(c.count('[data-module=data] details[data-fold]'), len(pairs), 'no other fold of the screen carries a key', what='no other key')
@@ -17158,7 +17158,7 @@ def k3730(c):
     lang = c.lang
     cfg, _ = _fixture()
     sites = [{'zone': 'Z%d' % i, 'dept': '00', 'listedDept': '00', 'deptName': 'Fictif', 'name': 'Lac fictif %d' % i, 'lat': 45.0 + i / 10, 'lon': 3.0 + i / 10, 'toTest': False} for i in range(3)]
-    cfg['scoop'] = {'ok': True, 'origin': 'delivered', 'edition': '2024', 'readAt': '2026-12-20', 'counts': {'read': 3}, 'sites': sites}
+    cfg['scoop'] = {'ok': True, 'origin': 'delivered', 'edition': '2024', 'readAt': '2026-12-20', 'counts': {'read': 3, 'unavailable': 6}, 'sites': sites}
     FILE = {'name': 'ONO-fictif.pdf', 'size': 4321, 'sha256': 'a' * 64}
     plan = _view('done', step='Terminé', result={'ok': True, 'dry': True, 'counted': False, 'file': FILE, 'read': 0, 'sites': 0})
     take = _view('done', step='Terminé', jid='j2', result={'ok': True, 'dry': False, 'file': FILE, 'read': 4, 'sites': 4, 'unavailable': 0, 'other': 0, 'unreadable': 1, 'invalid': 0, 'unsplit': 0, 'duplicate': 0,
@@ -17197,8 +17197,9 @@ def k3730(c):
     c.wait(300)
     c.eq(c.js("window.__stub.calls.scoopZones"), 1, 'and unfolded again, still ONE read', what='still one')
     NAME = {'fr': 'Zones d’écopage', 'en': 'Scooping areas', 'de': 'Wasserentnahmestellen', 'es': 'Zonas de toma de agua'}[lang]
-    DELIVERED = {'fr': 'Livrée avec la suite : 3 plans d’eau, édition 2024', 'en': 'Delivered with the suite: 3 water areas, edition 2024', 'de': 'Mit der Suite geliefert: 3 Gewässer, Ausgabe 2024',
-                 'es': 'Entregada con la suite: 3 superficies de agua, edición 2024'}[lang]
+    # the water areas the document marks UNAVAILABLE are not drawn, and their count is read here (nothing when it is nil: the state read on this workstation, below, says none)
+    DELIVERED = {'fr': 'Livrée avec la suite : 3 plans d’eau, édition 2024 · 6 indisponibles, non dessinés', 'en': 'Delivered with the suite: 3 water areas, edition 2024 · 6 unavailable, not drawn',
+                 'de': 'Mit der Suite geliefert: 3 Gewässer, Ausgabe 2024 · 6 nicht verfügbar, nicht dargestellt', 'es': 'Entregada con la suite: 3 superficies de agua, edición 2024 · 6 no disponibles, no dibujadas'}[lang]
     c.eq(c.js("(() => { const r = document.querySelector('[data-set=scoop]'); return [r.dataset.state, r.dataset.origin, r.closest('details.f-group').dataset.group] })()"), ['ok', 'delivered', 'proc'],
          'one more row in the procedures group, read from aerodb: the list delivered with the suite', what='row')
     c.eq([norm(c.text('[data-set=scoop] summary b')), norm(c.text('[data-scoop-meta]'))], [norm(NAME), norm(DELIVERED)], 'its name and where the list comes from, with its size and its edition', what='name')
@@ -21534,8 +21535,11 @@ def k3734(c):
          'one line per entry: the page of the annex, the line of the page, the department; only the second reason is written (« illisible » is the title)', what='rows')
     c.ok('37' not in c.text('[data-scoop-unread]') and 'unreadable' not in c.text('[data-scoop-unread]') and 'invalid' not in c.text('[data-scoop-unread]'), c.text('[data-scoop-unread]'),
          'the rank in the whole annex and the codes of the launcher are never shown')
-    c.js("(() => { const r = document.querySelector('[data-scoop-unread]'); r.style.scrollMarginTop = '80px'; r.scrollIntoView({ block: 'start' }) })()")
-    c.wait(200)
+    # the capture shows the OPEN fold and its two lines (the ergonomist reads them on the image): scrolled to the centre, and proved to be inside the window
+    c.js("document.querySelector('[data-scoop-unread]').scrollIntoView({ block: 'center' })")
+    c.wait(400)
+    c.ok(c.js("(() => { const r = document.querySelector('[data-scoop-unread]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight })()"), c.js("JSON.stringify(document.querySelector('[data-scoop-unread]').getBoundingClientRect())"),
+         'the open fold and its two lines are inside the window when the capture is written')
     c.shot(f'K3734_non_lus_{c.width}_{lang}.png')
     # ---- a file older than the field (line 0) and a department not in our table: the page alone, or the page and the department alone
     show(mine({'unreadable': 2}, 'workstation', [U(4, 0, '', '', 'unreadable'), U(1, 0, '2A', 'Corse-du-Sud', 'unreadable')]))

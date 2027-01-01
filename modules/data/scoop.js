@@ -88,11 +88,12 @@ export function refusalText(r) {
 /** Ce que dit l'état lu : « Livrée avec la suite : 138 sites, édition 2024 », « Publiée dans le dépôt des données : … », « Lue sur ce poste : … » ; « Aucune liste lue » sans. */
 export function stateText(st) {
   if (!st?.ok || !ORIGINS.includes(st.origin)) return tt(TX.scoop.none);
+  const off = int(st.counts?.unavailable) ?? 0;
   return tt(TX.scoop.state, {
     origin: tt(TX.scoop.origin[st.origin]),
     n: Array.isArray(st.sites) ? st.sites.length : int(st.counts?.read) ?? 0,
     ed: editionOf(st.edition)
-  });
+  }) + (off > 0 ? ` · ${tt(TX.scoop.unavailable, { n: off })}` : '');
 }
 /** Les lignes non lues d'une liste (entrée non fiable : bornée à 40, page 1…12, rang dans la page 1…1000 ou 0 = inconnu, département de notre table) : jamais un mot du PDF, jamais le rang dans toute l'annexe. */
 export function unreadRows(st) {
