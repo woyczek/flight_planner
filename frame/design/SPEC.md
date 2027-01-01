@@ -171,31 +171,21 @@ what depends on the device stays in `@media`: the bottom tab bar (the rail on a 
     panels (`CREDITS.md`).
   - Cases H9 (computer) and H10 (phone: not one request).
 
-- **`black`** (« Noir », the user, 1 Jan 2027: « style noir (pas nuit) du plus bel effet pour toute la partie missions »;
-  the ergonomist: a design of its own, offered to the whole suite, computers only).
-  - It is V2's « outil sombre » palette (`shared/repository_nav.css`, `html[data-tool="dark"]`: flight orders, ODV
-    planning, operations reporting). Dark by nature, almost square corners (2 px), Inter if present, no image: tokens only,
-    in `tokens.css`.
-  - Day: ink 15.2:1 on the surface, secondary 7.0:1, link 9.3:1, dark ink on the accent 9.0:1 and on the error red 5.2:1.
-  - Its night is another state, visibly: dimmed ink `#c9d2da` (11.7:1), amber accent `#e0a33b` (8.1:1), deeper
-    backgrounds.
-  - Four lines belong to Frame, not to this folder, and are asked through the ergonomist:
-    - the entry in `DESIGNS` (`frame/app.js`, label « Noir », “Black”, „Schwarz“, « Negro », `desktop: true`);
-    - the two lists in `frame/index.html`;
-    - the list in `frame/help/signaler.js`;
-    - `themeOf().dark` true for `black` (`frame/lib/theme.js`), so that the Map, the charts and the signs draw for a dark
-      page by day.
-  - Cases H11 (computer) and H12 (phone).
-
 - **`tactique`** (« Tactique », computers only; the user, 1 Jan 2027: his « style noir » for the missions).
   - V2's « Tactique » design brought to V3: navy and cyan, dark by nature, almost square corners (2 px), cards square.
   - Base tokens in `tokens.css`; its material in `tactique.css`: outlined glass buttons with a filled cyan primary, cards
     with four cyan corner brackets (background layers), dark table header row, a cyan light rule under card titles.
-  - Orbitron (`shared/fonts/orbitron-latin-wght.woff2`, OFL) on card titles and module page titles only, uppercase; never
-    on body text, labels, fields or values. No image; the font is the only `url()`. No outline, no pseudo-element.
+  - Orbitron (`shared/fonts/orbitron-latin-wght.woff2`, OFL) on block titles only, uppercase, from one list of selectors:
+    card titles, the Route title of Fuel, the headings of the missions in flight and assigned, of the assignment form, of
+    « Mes disponibilités », module page titles. Never on a title that is data (a mission's id and title, a registry sheet
+    head, the editor head), nor on body text, labels, fields or values. Without the font, titles use the text font.
+  - No image; the font is the only `url()`. No outline, no pseudo-element added.
+  - A mission is a beige cardboard folder: a tabbed folder for the envelope (the module's seal and flap hidden), paper
+    pages with dark ink, a gutter between two pages, larger page-turn signs. Muted paper at night.
+  - It replaces `black` (« Noir » = Tactique).
   - Its night is another state: deeper backgrounds, dimmed ink `#c3cfdc`, dimmer cyan `#0ea5e9` and brackets. Every ink
     and background pair is at least 4.5:1 (lowest: 5.78 by day, 5.58 at night).
-  - Lines that belong to Frame: the entry in `DESIGNS` (label « Tactique », “Tactical”, „Taktisch“, « Táctico »,
+  - Lines that belong to Frame: `black` removed and a stored `black` read as `tactique`; the entry in `DESIGNS` (label « Tactique », “Tactical”, „Taktisch“, « Táctico »,
     `desktop: true`), the two lists in `frame/index.html`, the list in `frame/help/signaler.js`, `themeOf().dark`
     (`frame/lib/theme.js`), the `@import` in `frame/frame.css`, and `design/tactique.css` in the shell list of `frame/sw.js`.
   - Cases H15 (computer) and H16 (phone).

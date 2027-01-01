@@ -557,3 +557,21 @@ The user, Metro: « les icônes actives non centrées. peut-être même les inac
   - `tools/regen/signalement.py` (`DESIGNS`) must list `tactique` before `signaler.js` does, because case K262 compares
     the two lists.
   - When `black` is removed, a stored `black` should be read as `tactique`.
+
+## 1 January 2027 — « Noir » = Tactique: `black` removed; the mission folder; one list of titles
+
+- **The user**, on « style noir (pas nuit) » for the missions: « Tactique. » So Noir is Tactique.
+- **`black` removed** from this folder: its token blocks in `tokens.css`, cases H11 and H12 (nothing H15 / H16 lack). The
+  entry above stays as history. Frame removes `black` from its lists and reads a stored `black` as `tactique`.
+- **The mission folder** (the ergonomist). Envelope and pages are beige paper with dark ink, drawn with gradients. The
+  paper's inks are local `--tq-paper-*` tokens; inside a page the design tokens are redefined from them, so that any text,
+  link, status or focus ring of the module reads on paper. At night the paper is muted (`#ada082` to `#b9ad8e`), not
+  removed; every ink stays at 4.5:1 or more.
+- **One list of block titles** in `tactique.css`. Record titles are data and keep the text font. The list names module
+  classes (`.fu-rstitle`, `.ms-asshead`, `.ms-assign`, `.cp-in`): a module renaming one loses only the title font.
+- **Font.** Without the font (a package that does not ship `shared/fonts`), the titles fall back to the text font and
+  nothing breaks. The font is not in the shell list of `frame/sw.js`.
+- **Other people's lines.** Case A409 and K2742 (`tests/v3/cases/frame.py`) still name `black`; K2742 expects the dark
+  designs to be `['black']` and turns red with Frame's lines until it says `tactique`. `tools/regen/signalement.py` lists
+  neither; it must list `tactique` (a stored report naming `black` is its owner's call).
+

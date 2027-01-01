@@ -5,7 +5,9 @@
    --sog-title-rule), puis quelques règles : cartes à angles droits, en-têtes de tableau, titres. Boutons de verre cerné,
    principal cyan plein, équerres cyan aux quatre coins des cartes (couches du fond). Aucune image ; le seul url() est la
    police Orbitron des TITRES (shared/fonts, licence OFL à côté), jamais le corps, les libellés, les champs ni les valeurs.
-   Ni outline (réservé au focus) ni pseudo-élément ; cibles et focus inchangés. Écran seulement. */
+   Les missions : une CHEMISE de carton beige (enveloppe à onglet, pages en papier, encre sombre), dessinée en dégradés.
+   Ni outline (réservé au focus) ni pseudo-élément ajouté ; cibles et focus inchangés. Sans la police (paquet qui ne livre pas
+   shared/fonts), les titres retombent sur la police du texte. Écran seulement. */
 @font-face {
   font-family: "SOG Orbitron";
   src: url("../../shared/fonts/orbitron-latin-wght.woff2") format("woff2");
@@ -13,6 +15,19 @@
   font-display: swap
 }
 @media screen {
+  /* ---- le papier de la chemise (missions), déclaré ici une fois ; la nuit n'en change que les valeurs (papier assourdi) */
+  html.f-desk[data-design="tactique"] {
+    --tq-paper: #e8dcbc;
+    --tq-paper-light: #f1e8ce;
+    --tq-paper-edge: #a8925f;
+    --tq-paper-ink: #1e2733;
+    --tq-paper-muted: #4f4a3a;
+    --tq-paper-link: #0b4f7a;
+    --tq-paper-ok: #1d5c2e;
+    --tq-paper-warn: #644500;
+    --tq-paper-err: #8a1c1c
+  }
+
   /* ---- jour */
   html.f-desk[data-design="tactique"] {
     /* boutons : verre sombre cerné ; le principal : cyan plein, encre sombre */
@@ -53,6 +68,15 @@
 
   /* ---- nuit (forcée) : plus profonde, cyan assourdi, équerres plus discrètes */
   html.f-desk[data-design="tactique"][data-tone="night"] {
+    --tq-paper: #ada082;
+    --tq-paper-light: #b9ad8e;
+    --tq-paper-edge: #6e603f;
+    --tq-paper-ink: #121820;
+    --tq-paper-muted: #2e2a1f;
+    --tq-paper-link: #05314f;
+    --tq-paper-ok: #0f3a1c;
+    --tq-paper-warn: #3d2900;
+    --tq-paper-err: #5a0b0b;
     --sog-btn-bg: linear-gradient(#131c29, #0f1724);
     --sog-btn-ink: #c3cfdc;
     --sog-btn-border: 1px solid #2c4058;
@@ -91,18 +115,91 @@
   html.f-desk[data-design="tactique"] .f-table :is(th, td) {
     border-bottom: 1px solid var(--sog-border)
   }
-  /* ---- titres SEULS en Orbitron : titre d'une carte et titre de page d'un module */
-  html.f-desk[data-design="tactique"] .f-card>h2:not(.f-sr),
-  html.f-desk[data-design="tactique"] .f-view h1:not(.f-sr) {
+  /* ---- titres de BLOC seuls en Orbitron : LA liste, écrite une fois (titre d'une carte, « Route » de Carburant, missions en
+     vol et affectées, « Affecter », « Mes disponibilités », titre de page d'un module). Un titre qui est une DONNÉE (l'identifiant
+     et le titre d'une mission, la tête d'une fiche du registre .ms-shead, la tête de l'atelier) n'y est pas. */
+  html.f-desk[data-design="tactique"] :is(.f-card>h2:not(.f-sr, [data-edhead]), .fu-rstitle>h2, h2.ms-asshead, .ms-assign>h2,
+    .cp-in>h2, .f-view h1:not(.f-sr)) {
     font-family: "SOG Orbitron", var(--sog-font-title);
     text-transform: uppercase;
     letter-spacing: .07em;
     text-shadow: var(--tq-glow)
   }
+
+  /* ---- missions : la chemise de carton. L'enveloppe : le dos et son onglet (en haut à gauche), un feuillet qui dépasse, le
+     rabat de devant ; le sceau et le rabat dessinés par le module s'effacent ; l'étiquette collée sur le devant */
+  html.f-desk[data-design="tactique"] [data-reader] .rd-env {
+    width: min(300px, 100%);
+    height: 220px;
+    border: 0;
+    background:
+      linear-gradient(#ffffff59, #ffffff59) 0 38px / 100% 1px no-repeat,
+      linear-gradient(var(--tq-paper-light), var(--tq-paper)) 0 38px / 100% calc(100% - 38px) no-repeat,
+      linear-gradient(var(--tq-paper-light), var(--tq-paper-light)) center 27px / calc(100% - 32px) 11px no-repeat,
+      linear-gradient(var(--tq-paper-edge), var(--tq-paper-edge)) 0 19px / 100% 20px no-repeat,
+      linear-gradient(225deg, #0000 10px, var(--tq-paper-edge) 10.5px) 14px 0 / 132px 19px no-repeat;
+    filter: drop-shadow(0 8px 14px #000000a6)
+  }
+  html.f-desk[data-design="tactique"] [data-reader] .rd-env::before,
+  html.f-desk[data-design="tactique"] [data-reader] .rd-seal {
+    visibility: hidden
+  }
+  html.f-desk[data-design="tactique"] [data-reader] .rd-lab {
+    left: 22px;
+    right: 22px;
+    bottom: 34px;
+    padding: 8px 10px;
+    border: 1px solid var(--tq-paper-edge);
+    background: var(--tq-paper-light);
+    color: var(--tq-paper-ink)
+  }
+  /* les pages : papier, encre sombre ; les jetons sont redéfinis DANS la page, pour que tout texte, lien, secondaire, filet et
+     focus d'un module s'y lise (les boutons gardent leur verre sombre, avec leur propre encre) */
+  html.f-desk[data-design="tactique"] [data-reader] .rd-page {
+    --sog-bg: var(--tq-paper);
+    --sog-surface: var(--tq-paper);
+    --sog-surface-2: var(--tq-paper-light);
+    --sog-fg: var(--tq-paper-ink);
+    --sog-muted: var(--tq-paper-muted);
+    --sog-border: var(--tq-paper-edge);
+    --sog-link: var(--tq-paper-link);
+    --sog-accent: var(--tq-paper-link);
+    --sog-accent-ink: var(--tq-paper-light);
+    --sog-focus: var(--tq-paper-link);
+    --sog-module-text: var(--tq-paper-link);
+    --sog-ok: var(--tq-paper-ok);
+    --sog-warn: var(--tq-paper-warn);
+    --sog-err: var(--tq-paper-err);
+    color-scheme: light;
+    color: var(--tq-paper-ink);
+    border-color: var(--tq-paper-edge);
+    background: linear-gradient(var(--tq-paper-light), var(--tq-paper) 40%)
+  }
+  /* deux pages côte à côte : un livre, gouttière d'ombre sur le bord où elles se touchent ; une page seule n'en a pas */
+  html.f-desk[data-design="tactique"] [data-reader] .rd-page:has(+ .rd-page) {
+    box-shadow: inset -16px 0 14px -12px #4a3a1859
+  }
+  html.f-desk[data-design="tactique"] [data-reader] .rd-page+.rd-page {
+    box-shadow: inset 16px 0 14px -12px #4a3a1859
+  }
+  html.f-desk[data-design="tactique"] [data-reader] .rd-pager button {
+    font-size: 2em;
+    font-weight: 700;
+    line-height: 1
+  }
 }
 @media screen and (prefers-color-scheme: dark) {
   /* ---- nuit demandée par le système (sauf data-tone="day") : les mêmes valeurs que la nuit forcée */
   html.f-desk[data-design="tactique"]:not([data-tone="day"]) {
+    --tq-paper: #ada082;
+    --tq-paper-light: #b9ad8e;
+    --tq-paper-edge: #6e603f;
+    --tq-paper-ink: #121820;
+    --tq-paper-muted: #2e2a1f;
+    --tq-paper-link: #05314f;
+    --tq-paper-ok: #0f3a1c;
+    --tq-paper-warn: #3d2900;
+    --tq-paper-err: #5a0b0b;
     --sog-btn-bg: linear-gradient(#131c29, #0f1724);
     --sog-btn-ink: #c3cfdc;
     --sog-btn-border: 1px solid #2c4058;

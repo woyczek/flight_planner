@@ -9,7 +9,7 @@ Rules covered
     readable day and night (H5); on a phone it is neither offered nor applied, the device's choice is kept, and not one of its
     images is fetched (H6).
 
-Cases: H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H15 H16 (H7 / H8: the flight log, « Carnet de vol », the second design kept for computers; H9 / H10: the V2 dressing of buttons, frames and missions; H11 / H12: « Noir »; H13: the mission reader; H15 / H16: « Tactique », 01/01/2027).  Aqua is not in the five designs every case runs in (it never shows on a phone): H5 and H6 seed it.  Note on H1: the plan names `--sog-ink`; the token set of frame/design/tokens.css has no such name, the
+Cases: H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H13 H15 H16 (H7 / H8: the flight log, « Carnet de vol », the second design kept for computers; H9 / H10: the V2 dressing of buttons, frames and missions; H13: the mission reader; H15 / H16: « Tactique », 01/01/2027).  Aqua is not in the five designs every case runs in (it never shows on a phone): H5 and H6 seed it.  Note on H1: the plan names `--sog-ink`; the token set of frame/design/tokens.css has no such name, the
 text colour is `--sog-fg`, which is what is checked (and `--sog-ink` is not required).
 """
 import re
@@ -295,52 +295,13 @@ def h10(c):
     c.eq(seen, [], what='requests for frame/design/aqua/ or flightlog/ on a phone')
 
 
-# ---- « Noir » (black): the V2 « outil sombre » palette as a design of its own, computers only (the user, 1 Jan 2027: « style noir
-# (pas nuit) du plus bel effet pour toute la partie missions » ; the ergonomist: key `black`, offered to the whole suite)
-BLACK_JS = """() => { const s = getComputedStyle(document.documentElement), v = (n) => s.getPropertyValue(n).trim();
+# ---- « Tactique »: the V2 navy and cyan design, computers only (the user, 1 Jan 2027: his « style noir » for the missions);
+# dark by nature, titles alone in Orbitron, no image
+TONE_JS = """() => { const s = getComputedStyle(document.documentElement), v = (n) => s.getPropertyValue(n).trim();
   return { design: document.documentElement.dataset.design, desk: document.documentElement.classList.contains('f-desk'),
            accent: v('--sog-accent'), fg: v('--sog-fg'), surface: v('--sog-surface'), scheme: s.colorScheme } }"""
 
 
-@case('H11', 'Black (« Noir ») on a computer: dark by nature, its night another state', 'H', tags=('design', 'black'), phone=False,
-      rule='frame/design/SPEC.md § 3 (black: computers only; night visibly another state, text ≥ 4.5:1)')
-def h11(c):
-    seen = []
-    c.page.on('request', lambda r: seen.append(urlparse(r.url).path) if '/frame/design/' in r.url and r.url.endswith(('.webp', '.png', '.jpg')) else None)
-    got = {}
-    for tone in ('day', 'night'):
-        for target in ('fuel', 'missions'):
-            kw = {'app': 'company', 'wait': False} if target == 'missions' else {}
-            c.open(target, docs=[['device/design.json', {'design': 'black', 'tone': tone}, 'cache']], **kw)
-            c.until(f"() => document.documentElement.dataset.landmark === '{target}'", timeout=15000, what=f'{target} shown')
-            c.until("() => document.documentElement.dataset.design === 'black'", timeout=10000, what='black applied')
-            b = c.js(BLACK_JS)
-            c.eq([b['design'], b['desk'], b['scheme']], ['black', True, 'dark'], what=f'black {tone} on {target}: applied, dark')
-            r = c.js(CONTRAST_JS)
-            c.ge(round(r['ratio'], 2), 4.5, f'header name {r["fg"]} over {r["bg"]}', what=f'black {tone}: header contrast')
-            got[tone] = b
-    c.ok(got['day']['accent'] != got['night']['accent'] and got['day']['fg'] != got['night']['fg'], str(got),
-         'the night of black is another state: another accent and another ink than its day')
-    c.eq(seen, [], what='images requested by black (none: tokens only)')
-    c.open('settings', docs=[['device/design.json', {'design': 'black', 'tone': 'day'}, 'cache']])
-    c.ok(c.js("() => !!document.querySelector('[data-design-pick=\"black\"]')"), 'no « Noir » in the Design card', 'black offered on a computer')
-
-
-@case('H12', 'Black (« Noir ») kept off a phone', 'H', tags=('design', 'black'), screens=False, designs=('standard',),
-      rule='frame/design/SPEC.md § 3 (black: computers only; the choice is kept, standard applied)')
-def h12(c):
-    c.open('settings', docs=[['device/design.json', {'design': 'black', 'tone': 'day'}, 'cache']])
-    c.until("() => !!document.documentElement.dataset.design", timeout=10000, what='a design applied')  # never read before it is set (H11's race)
-    h = c.js("() => ({ design: document.documentElement.dataset.design, desk: document.documentElement.classList.contains('f-desk'),"
-             " mirror: localStorage.getItem('sogFrame:design') })")
-    c.ok(not h['desk'], 'html.f-desk on a phone', 'no f-desk at 390 with touch')
-    c.eq(h['design'], 'standard', what='design applied on a phone with black chosen')
-    c.ok('"black"' in (h['mirror'] or ''), f'mirror {h["mirror"]}', "the device's choice (black) is kept")
-    c.ok(not c.js("() => !!document.querySelector('[data-design-pick=\"black\"]')"), '« Noir » offered in the Design card', 'black not offered on a phone')
-
-
-# ---- « Tactique »: the V2 navy and cyan design, computers only (the user, 1 Jan 2027: his « style noir » for the missions);
-# dark by nature, titles alone in Orbitron, no image
 TACTIQUE_JS = """() => { const f = (s) => [...document.querySelectorAll(s)].filter(e => !e.classList.contains('f-sr') && e.getClientRects().length)
     .map(e => { const c = getComputedStyle(e); return [c.fontFamily, c.textTransform] });
   return { cards: f('.f-view .f-card > h2'), pages: f('.f-view h1'), body: getComputedStyle(document.body).fontFamily } }"""
@@ -366,7 +327,7 @@ def h15(c):
             c.open(target, docs=[['device/design.json', {'design': 'tactique', 'tone': tone}, 'cache']], **kw)
             c.until(f"() => document.documentElement.dataset.landmark === '{target}'", timeout=15000, what=f'{target} shown')
             c.until("() => document.documentElement.dataset.design === 'tactique'", timeout=10000, what='tactique applied')
-            b = c.js(BLACK_JS)
+            b = c.js(TONE_JS)
             c.eq([b['design'], b['desk'], b['scheme']], ['tactique', True, 'dark'], what=f'tactique {tone} on {target}: applied, dark')
             r = c.js(CONTRAST_JS)
             c.ge(round(r['ratio'], 2), 4.5, f'header name {r["fg"]} over {r["bg"]}', what=f'tactique {tone}: header contrast')
@@ -390,7 +351,7 @@ def h15(c):
       rule='frame/design/SPEC.md § 3 (tactique: computers only; the choice is kept, standard applied)')
 def h16(c):
     c.open('settings', docs=[['device/design.json', {'design': 'tactique', 'tone': 'day'}, 'cache']])
-    c.until("() => !!document.documentElement.dataset.design", timeout=10000, what='a design applied')  # never read before it is set (H11's race)
+    c.until("() => !!document.documentElement.dataset.design", timeout=10000, what='a design applied')  # never read before it is set (read too early otherwise)
     h = c.js("() => ({ design: document.documentElement.dataset.design, desk: document.documentElement.classList.contains('f-desk'),"
              " mirror: localStorage.getItem('sogFrame:design') })")
     c.ok(not h['desk'], 'html.f-desk on a phone', 'no f-desk at 390 with touch')
