@@ -11815,7 +11815,7 @@ def l169(c):
     c.eq(c.count('details.d-more[data-fold], details.f-card[data-set]:not([data-set=scoop])[data-fold], details.d-todo-done[data-fold]'), 0, 'the lines of the sets, « n autres » and « Déjà faits » have no state: no key (the scooping areas row has one, with no state kept: it reads its list when it is unfolded, and only then)', what='stateless')
     c.eq([[k, f] for k, f in pairs if f != k], [], 'each fold carries data-fold with its key', what='data-fold')
     c.eq(len({f for _, f in pairs}), len(pairs), 'the keys are unique on the screen', what='unique')
-    c.eq(c.count('[data-module=data] details[data-fold]'), len(pairs), 'no other fold of the screen carries a key', what='no other key')
+    c.eq(c.count('[data-module=data] details[data-fold]:not([data-set=scoop])'), len(pairs), 'no other fold of the screen carries a key (the scooping areas row is the one with its reading at the unfolding)', what='no other key')
 
 
 _L170_DOWNLOAD = {'fr': 'téléchargez', 'en': 'download', 'de': 'laden sie', 'es': 'descargue'}   # the verb of « Cycle X dépassé : téléchargez … » that the new line must not say
@@ -21513,6 +21513,7 @@ def k3734(c):
         """Reads the screen again (a new mount: the row reads nothing before its fold opens), puts the list the aerodb of the case will answer, unfolds the row."""
         c.page.reload()
         c.until("!!document.querySelector('[data-set=scoop]')", timeout=20000, what='the screen again')
+        c.settle()
         c.js("window.__stub.scoop = %s" % json.dumps(state))
         c.js("document.querySelector('[data-set=scoop] > summary').click()")
         c.until("document.querySelector('[data-set=scoop]').dataset.state === 'ok'", timeout=10000, what='the list read')
@@ -21536,10 +21537,11 @@ def k3734(c):
     c.ok('37' not in c.text('[data-scoop-unread]') and 'unreadable' not in c.text('[data-scoop-unread]') and 'invalid' not in c.text('[data-scoop-unread]'), c.text('[data-scoop-unread]'),
          'the rank in the whole annex and the codes of the launcher are never shown')
     # the capture shows the OPEN fold and its two lines (the ergonomist reads them on the image): scrolled to the centre, and proved to be inside the window
-    c.js("document.querySelector('[data-scoop-unread]').scrollIntoView({ block: 'center' })")
-    c.wait(400)
-    c.ok(c.js("(() => { const r = document.querySelector('[data-scoop-unread]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight })()"), c.js("JSON.stringify(document.querySelector('[data-scoop-unread]').getBoundingClientRect())"),
-         'the open fold and its two lines are inside the window when the capture is written')
+    # the screen may draw itself again after the reload (« Lecture de l'état de la base… »): the scrolling is IN the wait, until the fold is inside the window and stays there
+    IN = "(() => { const e = document.querySelector('[data-scoop-unread]'); if (!e) return false; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight })()"
+    c.until(IN, timeout=15000, what='the open fold and its two lines inside the window')
+    c.wait(300)
+    c.until(IN, timeout=5000, what='and still inside it when the capture is written')
     c.shot(f'K3734_non_lus_{c.width}_{lang}.png')
     # ---- a file older than the field (line 0) and a department not in our table: the page alone, or the page and the department alone
     show(mine({'unreadable': 2}, 'workstation', [U(4, 0, '', '', 'unreadable'), U(1, 0, '2A', 'Corse-du-Sud', 'unreadable')]))
