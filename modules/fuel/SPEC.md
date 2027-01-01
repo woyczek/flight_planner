@@ -1375,7 +1375,8 @@ the airline's settings are read as the device holds them, without that question.
   Between two route points the altitude is the PROFILE's (the ergonomist, 1 Jan 2027, before the beta 1's tag): the judged points are the route points plus the
   breaks of the vertical path (`profile.path`, else `flightVertical`: top of climb, level steps, top of descent) brought back on the route, each at its place
   with the same altitude of the profile and the same hour; the FIRs and the horizon still read the route points alone. Before, a direct flight had an altitude at
-  its two ends only, and a SIGMET crossed in cruise was only counted. K3712.
+  its two ends only, and a SIGMET crossed in cruise was only counted. K3712. `profile.path` comes from the flight record (an untrusted input): its entries
+  are read as the frame's `verticalAt` reads them (nm and ft finite, two at least), else the quote's vertical path serves (Sécurisation, K3714).
 - **Classes** (`classify`): `on` — a piece crosses the area, the altitude there is within the SIGMET's levels (a null bound does not
   bound) and the hour of passage there is in its validity with a **marge de 30 min** each side (`SIGMET_MARGIN_MIN`); `near` — the
   area is crossed and the hour fits but the altitude is outside by less than 4,000 ft (« au-dessus / au-dessous de votre niveau »), or

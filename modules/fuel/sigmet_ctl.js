@@ -219,8 +219,11 @@ export function createSigmetCtl(api) {
       out = pts.map((p, i) => at(+p.lat, +p.lon, nm[i]));
     if (!withProfile || !(plan > 0) || !(total > 0)) return out;
     // les ruptures du chemin vertical sont en NM du chemin volé : ramenées en NM de la route (toF ne fait que croître : par dichotomie)
+    // profile.path vient du fichier du vol (entrée non fiable) : ses entrées lues comme verticalAt les lit (nm ET ft finis), et deux au moins ;
+    // sinon le chemin du devis (flightVertical), comme CF.altitudeAt — un chemin abîmé ne ramène jamais le vol direct au sol (Sécurisation, K3714)
     const f = S().flight,
-      vp = (Array.isArray(f.profile?.path) && f.profile.path.length >= 2 ? f.profile.path : CF.flightVertical(f, {
+      own = (Array.isArray(f.profile?.path) ? f.profile.path : []).filter(x => Number.isFinite(+x?.nm) && Number.isFinite(+x?.ft)),
+      vp = (own.length >= 2 ? own : CF.flightVertical(f, {
         cruiseFt: plan,
         flown: fp
       })?.path) || [],

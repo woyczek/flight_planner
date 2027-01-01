@@ -21385,6 +21385,40 @@ def k3712(c):
          'without an area, at the cruise levels, in the route\'s FIR: listed (red before: the highest altitude of the flight was the ground)', what='zoneless')
 
 
+@case('K3714', 'A damaged profile.path in the flight record (empty entries, null, texts, an infinite distance) never brings the direct flight back to the ground: the SIGMET '
+      'controller reads its entries as the frame\'s verticalAt reads them (nm AND ft finite, two at least), else the quote\'s vertical path serves; the SIGMET crossed in '
+      'cruise stays « on »', 'K', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='Sécurisation on 0e3457af92, 1 Jan 2027 (relayed): sigPoints took profile.path from 2 entries while verticalAt asks 2 entries with finite nm and ft; a damaged path '
+           'gave no break and the direct flight was judged on the ground again. Every file of the data is an untrusted input. The controller under the browser, invented '
+           'flight and SIGMET')
+def k3714(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const C = await import('/modules/fuel/sigmet_ctl.js?v=0'), Sg = await import('/frame/lib/sigmet.js'), WH = await import('/modules/fuel/wx_hours.js?v=0'),
+        F = await import('/frame/lib/fold.js');
+      const now = Math.floor(Date.now() / 1000), t0 = now + 3600,
+        box = (la, lo, h) => [{ lat: la - h, lon: lo - h }, { lat: la - h, lon: lo + h }, { lat: la + h, lon: lo + h }, { lat: la + h, lon: lo - h }],
+        items = Sg.readIsigmets([{ icaoId: 'ZZZF', firId: 'ZZZF', firName: 'ZZZF ESSAI', seriesId: '1', hazard: 'ICE', qualifier: 'SEV', validTimeFrom: now - 3600,
+          validTimeTo: now + 86400, base: 20000, top: 35000, coords: box(45.3, 1.8, 0.4), rawSigmet: 'WSZZ31 ZZZF ESSAI' }]);
+      const card = path => {
+        const body = document.createElement('div'); body.innerHTML = '<div data-block="sigmet"><div data-sigmet></div></div>';
+        const st = { flight: { route: { points: [{ id: 'LFXC', lat: 47.1569, lon: -1.6078 }, { id: 'LFXD', lat: 43.4367, lon: 5.215 }], distanceNm: 366 },
+            level: { ft: 27000 }, profile: { tocNm: 62, todNm: 78, ...(path ? { path } : {}) } },
+          sigmet: { items, at: now * 1000, missing: [], us: false }, ctx: { weather: { sigmet: async () => { throw new Error('no read on the bench') } } },
+          body, sigBusy: true, sigReading: 0 };
+        const ctl = C.createSigmetCtl({ S: () => st, gone: () => false, tt: (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m),
+          esc: x => String(x), fold: o => F.fold(o), distTxt: n => Math.round(n) + ' NM', ageHtml: () => '', wxCause: () => '', wxWhen: () => t0,
+          flightClock: t => WH.clockOf({ t0: t, tasKt: 300, totalNm: 366 }), fpNow: () => null, briefSync: () => {} });
+        ctl.render();
+        return [...body.querySelectorAll('[data-sigitem]')].map(i => i.dataset.cls);
+      };
+      return { none: card(null), broken: card([{}, null, { nm: 'x', ft: 'y' }, { nm: 'Infinity', ft: 1000 }]), one: card([{ nm: 0, ft: 0 }, {}]) };
+    }""")
+    c.eq(got['none'], ['on'], 'no profile.path: the quote\'s vertical path, the icing crossed in cruise « on » (K3712)', what='no path')
+    c.eq(got['broken'], ['on'], 'a damaged path (no entry with a finite nm and ft): the same verdict (red before: nothing listed, judged on the ground)', what='broken')
+    c.eq(got['one'], ['on'], 'one good entry only: not a path, the same verdict', what='one entry')
+
+
 @case('F468', 'SIGMET without a drawn area are sorted by the FIRs the route crosses when the caller gives them; an unknown or EMPTY list sorts nothing, so no '
       'SIGMET disappears silently', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
       rule='modules/fuel SPEC 11 bis: classify(..., { firs }) keeps of the SIGMET without a drawn area those whose FIR is one of the route\'s (aerodb.firsAlong), whatever the '
