@@ -111,6 +111,8 @@ La disponibilidad de los pilotos y las asignaciones de la compañía, en la apli
 
 <a id="cpco-week"></a>**Semana.** Quién está disponible y qué está ya asignado: la lista de un día en un teléfono, la semana en tabla en una pantalla ancha. Un piloto está «libre» cuando una franja «Disponible» o «Ejercicio» que ha declarado deja al menos dos horas sin misión. «Solo libres» conserva solo esos. Solo aparecen los pilotos que han declarado una franja o tienen una misión esta semana. Toque un piloto para leer el detalle de su día; la etiqueta de una misión abre su ficha.
 
+<a id="cpco-together"></a>**Libres a la vez.** En la Semana, las franjas de al menos dos horas en las que varios pilotos están libres al mismo tiempo: bajo el título del día en un teléfono, en la cabecera de la tabla en una pantalla ancha. «Al menos 2 pilotos» fija cuántos hacen falta, hasta 8; la elección se queda en este dispositivo. Un controlador en ejercicio se cuenta aparte. Cuando la tripulación cambia a lo largo de la tarde, la franja se corta; si quedaran menos de dos horas, se muestra entera y dos franjas pueden solaparse. Toque una franja para leer las horas de cada uno; «Asignar en esta franja…» lleva a «Por asignar», donde «Asignar…» da entonces al formulario la hora de la franja. «‹ Semana» vuelve a ella.
+
 <a id="cpco-assign"></a>**Asignar desde la semana.** En el detalle de un piloto, «Asignar a una misión…» propone las misiones del registro, con una búsqueda: primero las que no tienen piloto, luego las demás, con el piloto que ya las tiene. La misión elegida se abre en Misiones, con el formulario «Asignar esta misión» ya rellenado con el piloto, el día y, si una franja la da, la hora. No se escribe nada hasta que toque «Asignar».
 
 <a id="cpco-todo"></a>**Por asignar.** Las misiones del registro sin ningún piloto asignado. Una misión cuyo piloto fue retirado aparece primero, con quién lo retiró y el despegue previsto. «Asignar…» abre la ficha de la misión en el formulario «Asignar esta misión», con ese despegue si aún está por venir; en cuanto se asigna un piloto, la misión sale de la lista. Una misión asignada cuyo despegue ya ha pasado no vuelve a ella.
@@ -124,7 +126,7 @@ La disponibilidad de los pilotos y las asignaciones de la compañía, en la apli
 - Un piloto declarado no disponible puede ser asignado de todos modos: el formulario lo dice, no impide nada.
 - Una acción se firma con el trigrama que declara el dispositivo (Ajustes, Mi perfil): nada lo comprueba. Lo mismo ocurre con «Mi disponibilidad».
 
-<!-- fr: e985a2b970f7 -->
+<!-- fr: 6d003b9c34d7 -->
 
 <!-- chapter: settings -->
 # Ajustes

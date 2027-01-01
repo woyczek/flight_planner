@@ -9,7 +9,7 @@ export const meta = {
   title: ['Coordination', 'Coordination', 'Koordination', 'Coordinación'],
   // fichiers que ce module importe, relatifs à module.js, toute la chaîne (I26) : gardés hors ligne dès la première visite
   files: ['meta.js', 'dispos.js', 'dispos_view.js', 'gesture.js', 'free.js', 'week.js', 'week_view.js', 'journal.js', 'journal_view.js',
-    'register.js',
+    'register.js', 'week_read.js', 'together.js', 'together_view.js',
     'todo.js', 'todo_view.js',
     '../missions/assigned.js',
     '../../frame/lib/untrusted.js', '../../frame/lib/mission.js', '../../frame/lib/adnames.js', '../../frame/lib/mission_events.js',
@@ -27,7 +27,8 @@ export const meta = {
     prefix: 'disponibilites/',
     merge: 'record'
   }, {
-    // le motif de MES indisponibilités : cet appareil seulement, jamais synchronisé, hors de la sauvegarde (dispos.js splitReasons)
+    // le motif de MES indisponibilités : cet appareil seulement, jamais synchronisé, hors de la sauvegarde (dispos.js splitReasons) ;
+    // together.json : le seuil de « Libres ensemble » choisi sur cet appareil (week_view.js)
     prefix: 'device/availability/',
     policy: 'cache'
   }],

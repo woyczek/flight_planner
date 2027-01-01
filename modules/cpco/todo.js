@@ -13,8 +13,9 @@
 //     de la Semaine (E3, l'ergonome, 23/12 : un tri, jamais une coupe — une mission peut recevoir un second pilote). D'abord celles
 //     d'unassignedOf, dans son ordre (pilots []), puis les autres par identifiant, pilots : les trigrammes affectés, le dernier d'abord.
 //     Un index illisible : toutes par identifiant, pilots [] ; un registre cassé : [].
-//   assignFormHref(m, now) → l'adresse du formulaire de Missions pour une ligne de cette liste, sans pilote : « #missions?open=<id>&assign= »
-//     (ses champs habituels), et « &at=<AAAA-MM-JJTHH:MM:SSZ> », le décollage d'alors, pour une mission retirée qui devait encore décoller.
+//   assignFormHref(m, now, slotAt) → l'adresse du formulaire de Missions pour une ligne de cette liste, sans pilote : « #missions?open=<id>&assign= »
+//     (ses champs habituels), et « &at=<AAAA-MM-JJTHH:MM:SSZ> », le décollage d'alors, pour une mission retirée qui devait encore décoller ;
+//     slotAt (together.js slotAt) : l'heure d'une plage de « Libres ensemble », qui passe avant.
 //
 // Les deux documents sont écrits par n'importe quel pilote : des entrées NON FIABLES. Le registre passe par week.js registerRows (le
 // lecteur de Missions), chaque ligne de l'index par journalOf (lineOf de Missions, ses bornes).
@@ -105,8 +106,9 @@ export function orderedMissions(register, index, now = Date.now()) {
 }
 
 /** L'adresse du formulaire pour une mission de la liste (voir l'en-tête) : le contrat de Missions (assign.js askedOf). */
-export function assignFormHref(m, now = Date.now()) {
+export function assignFormHref(m, now = Date.now(), slotAt = '') {
   const at = m.withdrawn?.takeoff ?? null,
     base = `#missions?open=${encodeURIComponent(m.id)}&assign=`;
+  if (slotAt) return `${base}&at=${encodeURIComponent(slotAt)}`;
   return at !== null && at >= now ? `${base}&at=${encodeURIComponent(`${new Date(at).toISOString().slice(0, 19)}Z`)}` : base;
 }

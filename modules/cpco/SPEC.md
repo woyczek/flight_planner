@@ -12,6 +12,7 @@ fonctionnalités d'affectation de mission »), the fact and the mock-up v3 of SO
 | L2 | « Semaine » of the centre: the planning of every pilot's week, read only | done (23 Dec) |
 | L3 | the assignment: the free pilots of the day in « Affecter cette mission » of Missions (`free.js`, a contract) | `free.js` done; screen: mock-up |
 | E4 | « À affecter » (`#cpco?view=todo`, the third tab): the missions of the register no pilot is assigned to, read only (`todo.js`, `todo_view.js`) | done (30 Dec) |
+| P1 | « Libres ensemble » in the « Semaine » (SOG-1015): the slots where several pilots are free at the same time, then « À affecter » at that hour (`together.js`, `together_view.js`) | done (1 Jan 2027) |
 | L5 | « Journal » (`#cpco?view=journal`, the last tab): the LAST action of each assignment line — assigned or withdrawn, by which device, when — the most recent first, read only (`journal.js`, `journal_view.js`) | done (24 Dec) |
 
 ## 2. « Mes disponibilités » (`#cpco?view=dispos`, the default view)
@@ -61,6 +62,29 @@ Sources, all untrusted: the list of `disponibilites/` (frame `data.list`), the f
 the trigram (`triOf`), 200 at most (`week.js` MAX_FILES) — read by `readWeek`; `missions/affectations.json` read line by line by
 `modules/missions/assigned.js` `lineOf` (5 000 lines at most, a cancelled line ignored) with the Monday of the week as « now »; the
 hour of a mission is its take-off, else the hour its standby is ready. An unreadable file is ignored; the week stays readable.
+
+### « Libres ensemble » (SOG-1015, lot P1)
+
+When are at least N pilots free AT THE SAME TIME this week, and who? The mock-up validated by the ergonomist on 1 Jan 2027; nothing is
+written but the threshold, on the device. No second rule of « libre »: the uncovered pieces of `free.js`, two hours at least.
+
+- **The cut** (`together.js` slotsOfWeek): the largest crew first, as long as possible; a following slot keeps only its hours not shown yet
+  when they make two hours. Wednesday: ABC and PQR 18–22Z, GHI 18–20Z → 18–20Z with three, then 20–22Z with two.
+- Less than two hours left: the slot is shown WHOLE and two lines overlap, so that no slot of two hours is lost. Thursday: ABC 18–21Z, JKL
+  18–22Z, STU 20–22Z → 18–21Z (ABC, JKL) and 20–22Z (JKL, STU).
+- A slot belongs to the day it starts; one of more than 24 hours is cut by day. Only the files of the week shown are read.
+- **Controllers** are counted apart (« + 1 contrôleur »), never as pilots: free two hours at least on the slot in a category of the type `atc`
+  that opens a theme (« Ctrl exercice »). « Ctrl hors cie » opens nothing and does not count.
+- The threshold « Au moins 2 pilotes » to 8, 2 by default, in `device/availability/together.json` (`{ min }`, this device only). It
+  filters the lines, it changes none.
+- Under 760 px (the width of the VIEW): a list under the title of the day, a slot opens in place. From 760: two rows at the head of the table,
+  one cell per day, a slot opens in the side panel. Open: each pilot with HIS hours and his category, then the controllers.
+- The word of a slot is the category every pilot opens whole (`theme`), none when there is none.
+- « Affecter sur cette plage… » → `#cpco?view=todo&slot=<start>/<end>`: « À affecter » headed « Pour mer. 23, 18–20Z » and the pilots free
+  now on the whole slot; the band filters nothing. « Affecter… » gives the form the start of the slot (the day alone for a whole day), no
+  pilot. « ‹ Semaine » and the Back of the browser give the Week back with the slot open (`&slot=` is in its address too).
+- A day without one: « Aucune plage où 2 pilotes sont libres ensemble. ». Nobody declared anything, or the assignments cannot be read:
+  nothing of it is drawn.
 
 ## 2c. « À affecter » (`#cpco?view=todo`, the third tab)
 

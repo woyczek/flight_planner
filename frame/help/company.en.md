@@ -112,6 +112,8 @@ The pilots’ availability and the airline’s assignments, in the Company appli
 
 <a id="cpco-week"></a>**Week.** Who is available, and what is already assigned: the list of one day on a phone, the week as a table on a wide screen. A pilot is “free” when an “Available” or “Exercise” slot they declared leaves at least two hours without a mission. “Free only” keeps just those. Only the pilots who declared a slot or have a mission this week are shown. Touch a pilot to read the detail of their day; the chip of a mission opens its sheet.
 
+<a id="cpco-together"></a>**Free together.** In the Week, the slots of at least two hours when several pilots are free at the same time: under the title of the day on a phone, at the head of the table on a wide screen. “At least 2 pilots” sets how many are needed, up to 8; the choice stays on this device. A controller in an exercise is counted apart. When the crew changes during the evening, the slot is cut; if less than two hours would be left, it is shown whole and two slots may overlap. Touch a slot to read everyone’s hours; “Assign on this slot…” leads to “To assign”, where “Assign…” then gives the form the time of the slot. “‹ Week” leads back to it.
+
 <a id="cpco-assign"></a>**Assigning from the week.** In the detail of a pilot, “Assign to a mission…” offers the missions of the register, with a search: first those without a pilot, then the others, with the pilot who already has them. The chosen mission opens in Missions, the form “Assign this mission” already filled with the pilot, the day and, if a slot gives it, the time. Nothing is written until you touch “Assign”.
 
 <a id="cpco-todo"></a>**To assign.** The missions of the register no pilot is assigned to. A mission whose pilot was withdrawn comes first, with who withdrew them and the planned take-off. “Assign…” opens the sheet of the mission on the form “Assign this mission”, at that take-off if it is still to come; as soon as a pilot is assigned, the mission leaves the list. An assigned mission whose take-off has passed does not come back.
@@ -125,7 +127,7 @@ The pilots’ availability and the airline’s assignments, in the Company appli
 - A pilot declared unavailable can still be assigned: the form says so, it prevents nothing.
 - The device that signs an action is the trigram it declares (Settings, My profile): nothing checks it. The same goes for “My availability”.
 
-<!-- fr: e985a2b970f7 -->
+<!-- fr: 6d003b9c34d7 -->
 
 <!-- chapter: settings -->
 # Settings

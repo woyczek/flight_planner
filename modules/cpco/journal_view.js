@@ -86,8 +86,8 @@ export const STYLE = `
 .cj-more{align-self:flex-start;min-height:44px}
 `;
 
-/** Les mots d'un instant, dans la langue de l'écran (ceux de « Mes disponibilités ») : day(ms) « jeu. 24 déc. », when(ms) « jeu. 24 déc.
- *  19:00Z », qui ne se coupe jamais. Pour le Journal et « À affecter » (todo_view.js). */
+/** Les mots d'un instant, dans la langue de l'écran (ceux de « Mes disponibilités ») : day(ms) « jeu. 24 déc. », short(ms) « jeu. 24 »,
+ *  when(ms) « jeu. 24 déc. 19:00Z », qui ne se coupe jamais ; li() : l'indice de la langue. Pour le Journal et « À affecter » (todo_view.js). */
 export function dateWords(ctx) {
   const li = () => Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(ctx.t(['fr', 'en', 'de', 'es']))),
     day = ms => ctx.t(DTX.dayDateMonth, {
@@ -96,7 +96,12 @@ export function dateWords(ctx) {
       m: DTX.months[new Date(ms).getUTCMonth()][li()]
     });
   return {
+    li,
     day,
+    short: ms => ctx.t(DTX.dayDate, {
+      w: DTX.dayInline[dow(ms)][li()],
+      d: new Date(ms).getUTCDate()
+    }),
     when: ms => `${day(ms)} ${fmtZ(ms)}`.replace(/ /g, '\u00a0')
   };
 }

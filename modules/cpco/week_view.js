@@ -23,6 +23,10 @@
 // (week.js assignHref, free.js freePiecesOn ; plusieurs : au choix ; aucun : le jour seul). Rien sous la ligne du jour : ce qui occupe
 // le pilote, la Semaine le montre déjà au-dessus (un fait, une place ; ses phrases d'état sont dites dans la fiche de Missions).
 //
+// « Libres ensemble » (SOG-1015, maquette validée le 01/01/2027) : les plages où au moins N pilotes sont libres en même temps, sous le titre
+// du jour au téléphone, en tête du tableau sinon (together.js, together_view.js). Une plage touchée s'ouvre en place ou dans le volet et
+// passe dans l'adresse (&slot=) ; « Affecter sur cette plage… » mène à « À affecter ». Le seuil est gardé sur l'appareil.
+//
 // Lit : la liste de disponibilites/ (data.list), puis les fichiers de la semaine montrée — un par pilote, week.js MAX_FILES au plus —,
 // config/disponibilites.json (les catégories de la compagnie), missions/affectations.json (l'index des affectations, relu par
 // modules/missions/assigned.js lineOf) ; missions/mission_registry.yaml (L4b, au premier « Affecter à une mission… » seulement) comme
@@ -41,10 +45,19 @@ import {
 } from '../../frame/lib/dom.js'; // un rendu ne change ni le défilement ni le champ en cours (frame/INTEGRATION.md § 6)
 import '../../frame/lib/esc.js'; // l'échappement HTML du cadre (FrameEsc), une seule définition
 import {
+  CONFIG,
+  PREFIX,
+  loadWeek
+} from './week_read.js'; // la semaine de la compagnie : les fichiers, les catégories, l'index
+import * as G from './together.js'; // « Libres ensemble » : les plages où plusieurs pilotes sont libres (SOG-1015)
+import {
+  STYLE as GSTYLE,
+  createTogether
+} from './together_view.js'; // ses morceaux de page
+import {
   REGISTRY,
   ASSIGNMENTS,
   loadRegister,
-  loadIndex,
   NOTE_BAD,
   TX as RTX
 } from './register.js'; // le registre des missions, lu comme Missions le lit (L4b), et l'index : lu, absent ou illisible
@@ -57,8 +70,7 @@ const esc = globalThis.FrameEsc;
 
 const DAY = 864e5,
   LINES = 3, // les plages écrites dans une case du tableau, au plus ; les autres : « +n »
-  CONFIG = 'config/disponibilites.json',
-  PREFIX = 'disponibilites/';
+  KEEP = 'device/availability/together.json'; // le seuil de « Libres ensemble » choisi sur cet appareil : { min }
 
 /** Les textes de l'écran, [fr, en, de, es] (le « : » français prend son espace fine par ctx.t). */
 export const TX = {
@@ -271,7 +283,7 @@ ${PILL_STYLE}
 .cw-asp>span{flex-basis:100%}
 .cw-asp button{min-height:44px;min-width:44px;font-size:1.15em}
 .cw-asp button[aria-pressed=true]{background:var(--sog-accent);border-color:var(--sog-accent);color:var(--sog-accent-ink,#fff);font-weight:700}
-`;
+${GSTYLE}`;
 
 /** La vue « Semaine » montée dans el : { start(), stop() } ; start lit puis dessine, stop arrête les observateurs et les écouteurs.
  *  title : le titre du module ([fr, en, de, es], celui de meta.js), le h1 de la page. */
@@ -286,6 +298,9 @@ export function createWeekView(el, ctx, {
       day: (new Date(now).getUTCDay() + 6) % 7, // le jour montré au téléphone (0 lundi … 6 dimanche) : aujourd'hui d'abord
       freeOnly: false,
       open: null, // le pilote et le jour ouverts : { p, d }
+      slot: null, // la plage commune ouverte : { a, b } ; jamais en même temps qu'un pilote
+      slots: [], // les plages communes de la semaine (together.js slotsOfWeek), toutes ; la vue garde celles du seuil
+      min: G.MIN_PILOTS, // « Au moins 2 pilotes »
       cats: D.DEFAULT_CATEGORIES,
       rows: [], // les lignes de la semaine (week.js weekRows)
       missions: [], // les affectations de la semaine (week.js missionsOfWeek)
@@ -310,27 +325,16 @@ export function createWeekView(el, ctx, {
 
   // ---------------------------------------------------------------- la lecture
 
-  /** Une lecture qui ne casse jamais la semaine : la valeur, ou null. */
-  const get = path => Promise.resolve().then(() => ctx.data.get(path)).catch(() => null);
-
-  /** Lit la semaine montrée : les catégories, la liste des fichiers, les fichiers de cette semaine (MAX_FILES au plus), les affectations. */
+  /** Lit la semaine montrée (week_read.js) : les catégories, les fichiers de tous les pilotes, les affectations. */
   async function load() {
     const seq = ++s.seq,
-      week = s.week;
-    const [cfg, paths, read] = await Promise.all([get(CONFIG), Promise.resolve().then(() => ctx.data.list(PREFIX)).catch(() =>
-        null),
-      loadIndex(ctx.data)
-    ]);
-    const cats = D.categoriesOf(cfg),
-      files = K.weekFiles(paths || [],
-        week), // null : pas encore connue (premier lancement hors ligne) — rien de lu, la semaine reste vide
-      docs = await Promise.all(files.map(f => get(f.path)));
+      week = s.week,
+      {
+        cats,
+        models,
+        index: read
+      } = await loadWeek(ctx.data, week);
     if (!s.alive || seq !== s.seq) return false;
-    const models = new Map(files.map((f, i) => [f.tri, D.readWeek(docs[i], {
-      tri: f.tri,
-      week,
-      cats
-    })]));
     s.cats = cats;
     // l'index ne se lit pas : dit une fois ; les plages restent, personne n'est dit libre (l'ergonome, 30/12)
     if (!read && !s.bad) ctx.notify(t(RTX.badIndex), 'err', NOTE_BAD);
@@ -347,6 +351,11 @@ export function createWeekView(el, ctx, {
       occupied: s.occupied,
       cats,
       known: !s.bad
+    });
+    s.slots = s.bad ? [] : G.slotsOfWeek({
+      models,
+      occupied: s.occupied,
+      cats
     });
     s.loaded = true;
     return true;
@@ -410,6 +419,15 @@ export function createWeekView(el, ctx, {
     d: new Date(ms).getUTCDate(),
     m: DTX.months[new Date(ms).getUTCMonth()][li()]
   });
+  /** « Libres ensemble » dans la langue de l'écran, et les plages au seuil choisi. */
+  const together = createTogether({
+      t,
+      li,
+      dayText,
+      cats: () => s.cats
+    }),
+    slotsShown = () => s.slots.filter(x => x.pilots.length >= s.min),
+    openSlot = () => s.slot && slotsShown().find(x => x.a === s.slot.a && x.b === s.slot.b) || null;
   /** L'initiale d'un jour dans la langue de la page (Intl, weekday « narrow ») : « L », « M », « J »… */
   const initial = ms => new Intl.DateTimeFormat(lang(), {
     weekday: 'narrow',
@@ -569,7 +587,7 @@ export function createWeekView(el, ctx, {
       return `<li class="cw-row" data-p="${esc(i.p)}" data-k="${['free', 'occupied', 'other', 'none'][i.rank]}"><div class="cw-rh"><button type="button" class="cw-pb" data-do="pilot" data-p="${esc(i.p)}" data-d="${s.day}" aria-expanded="${open}">
         <span><b>${esc(i.p)}</b>${i.free ? `<span class="cw-tag">${esc(t(TX.free))}</span>` : ''}</span>${words}</button>${i.occ.length ? `<span class="cw-chips">${i.occ.map(occLink).join('')}</span>` : ''}</div>${open ? detailHtml(i, d, true, 'phone') : ''}</li>`;
     }).join('');
-    return `<div class="cw-phone">${dowHtml}<h3 class="cw-h3" data-day="${s.day}">${esc(dayLong(d))}</h3>
+    return `<div class="cw-phone">${dowHtml}<h3 class="cw-h3" data-day="${s.day}">${esc(dayLong(d))}</h3>${s.bad ? '' : together.phone(slotsShown().filter(x => x.day === d), s.min, s.slot)}
       ${rows ? `<ul class="cw-list">${rows}</ul>` : `<p class="cw-msg">${esc(t(TX.noFreeDay))}</p>`}${partialHtml()}</div>`;
   }
 
@@ -592,11 +610,13 @@ export function createWeekView(el, ctx, {
         length: 7
       }, (_, k) => mon + k * DAY),
       rows = K.weekList(s.rows, s.freeOnly && !s.bad);
-    const head = `<tr><th scope="col">${esc(t(TX.pilot))}</th>${days.map((d, k) => `<th scope="col">${esc(DTX.dayHead[k][li()])}<small>${new Date(d).getUTCDate()}</small></th>`).join('')}</tr>`,
+    const head = `<tr><th scope="col">${esc(t(TX.pilot))}</th>${days.map((d, k) => `<th scope="col">${esc(DTX.dayHead[k][li()])}<small>${new Date(d).getUTCDate()}</small></th>`).join('')}</tr>${s.bad ? '' : together.head(slotsShown(), s.min, s.slot, days)}`,
       body = rows.map(r => `<tr data-p="${esc(r.p)}" data-k="${r.none ? 'none' : 'some'}"><th scope="row"><b>${esc(r.p)}</b>${r.none ? `<small class="cw-none">${esc(t(TX.nothing))}</small>` : ''}</th>${r.days.map((i, k) => cellHtml(i, days[k], k)).join('')}</tr>`).join(''),
       o = s.open,
       info = o && s.rows.find(r => r.p === o.p)?.days[o.d],
-      side = info ? `<aside class="cw-side" data-side><div class="cw-sh"><b>${esc(o.p)} · ${esc(dayText(days[o.d], true))}</b><button type="button" data-do="close" aria-label="${esc(t(TX.close))}" title="${esc(t(TX.close))}">✕</button></div>${detailHtml(info, days[o.d])}</aside>` : '';
+      slot = info ? null : openSlot(),
+      aside = (name, body) => `<aside class="cw-side" data-side><div class="cw-sh"><b>${name}</b><button type="button" data-do="close" aria-label="${esc(t(TX.close))}" title="${esc(t(TX.close))}">✕</button></div>${body}</aside>`,
+      side = info ? aside(`${esc(o.p)} · ${esc(dayText(days[o.d], true))}`, detailHtml(info, days[o.d])) : slot ? aside(together.sideTitle(slot), together.detail(slot)) : '';
     return `<div class="cw-desk"${side ? ' data-open' : ''}><div class="cw-main">${rows.length ? `<table class="cw-grid"><thead>${head}</thead><tbody>${body}</tbody></table>` : `<p class="cw-msg">${esc(t(TX.noFreeWeek))}</p>`}${partialHtml()}</div>${side}</div>`;
   }
 
@@ -645,12 +665,26 @@ export function createWeekView(el, ctx, {
 
   // ---------------------------------------------------------------- les gestes
 
+  /** Ouvre une plage commune, la referme (null), ou ne fait que fermer le pilote ouvert ; l'adresse la porte, sans remonter le module : le
+   *  retour depuis « À affecter » ou la fiche d'une mission la retrouve ouverte. Rien quand l'adresse n'est plus celle de la Semaine. */
+  function setSlot(slot) {
+    s.slot = slot;
+    const [id, query = ''] = location.hash.slice(1).split('?'),
+      q = new URLSearchParams(query);
+    if (id !== 'cpco' || q.get('view') !== 'week') return;
+    q.delete('slot');
+    const hash = `#cpco?${q}${slot ? `&slot=${encodeURIComponent(G.slotText(slot))}` : ''}`;
+    if (location.hash !== hash) history.replaceState(history.state, '', hash);
+  }
+
   /** Change de semaine (n : -1, +1 ; 0 : la semaine courante), relit, redessine ; le jour de la semaine montré reste le même. */
   function go(n) {
     s.week = n ? D.shiftWeek(s.week, n) || s.week : s.today;
     s.open = null;
+    setSlot(null);
     s.loaded = false;
     s.rows = [];
+    s.slots = [];
     s.missions = [];
     s.occupied = {};
     draw();
@@ -668,10 +702,18 @@ export function createWeekView(el, ctx, {
     if (what === 'day') {
       s.day = Math.min(6, Math.max(0, +b.dataset.d || 0));
       s.open = null;
+      setSlot(null);
       return draw();
     }
     if (what === 'close') {
       s.open = null;
+      setSlot(null);
+      return draw();
+    }
+    if (what === 'together') { // une plage commune ; la toucher de nouveau la referme
+      const x = G.slotOf(b.dataset.slot);
+      s.open = null;
+      setSlot(x && !(s.slot?.a === x.a && s.slot.b === x.b) ? x : null);
       return draw();
     }
     if (what === 'assign') { // L4b : la liste des missions sous le bouton ; le toucher de nouveau la referme
@@ -700,6 +742,7 @@ export function createWeekView(el, ctx, {
         p,
         d
       }; // toucher la ligne ouverte la referme
+      setSlot(null);
       draw();
     }
   }
@@ -711,8 +754,16 @@ export function createWeekView(el, ctx, {
     draw();
   }
 
-  /** « Libres seulement ». */
+  /** « Libres seulement », et le seuil de « Libres ensemble », gardé sur l'appareil (un refus d'écrire ne change rien à l'écran). */
   function onChange(e) {
+    if (e.target.dataset?.do === 'min') {
+      s.min = G.minOf(+e.target.value);
+      if (!openSlot()) setSlot(null);
+      void Promise.resolve().then(() => ctx.data.put(KEEP, {
+        min: s.min
+      })).catch(() => {});
+      return draw();
+    }
     if (e.target.dataset?.do !== 'free') return;
     s.freeOnly = e.target.checked;
     s.open = null;
@@ -721,8 +772,9 @@ export function createWeekView(el, ctx, {
 
   /** Échap ferme le volet. */
   function onKey(e) {
-    if (e.key === 'Escape' && s.open) {
+    if (e.key === 'Escape' && (s.open || s.slot)) {
       s.open = null;
+      setSlot(null);
       draw();
     }
   }
@@ -738,6 +790,14 @@ export function createWeekView(el, ctx, {
       el.addEventListener('input', onInput);
       el.addEventListener('keydown', onKey);
       window.addEventListener('frame-titled', onTitled);
+      const asked = G.slotOf(ctx.query?.slot); // une plage dans l'adresse : sa semaine, son jour, elle ouverte
+      if (asked) {
+        s.week = D.isoWeek(asked.a);
+        s.day = dow(asked.a);
+        s.slot = asked;
+      }
+      s.min = G.minOf((await Promise.resolve().then(() => ctx.data.get(KEEP)).catch(() => null))?.min);
+      if (!s.alive) return;
       await load();
       if (!s.alive) return;
       draw();

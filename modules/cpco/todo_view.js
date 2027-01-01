@@ -7,8 +7,11 @@
 // d'abord, avec la phrase du Journal et son décollage d'alors, en encre ordinaire ; s'il est encore à venir, le formulaire le garde. PAGE lignes d'un
 // coup, puis « Voir les {n} suivantes ». Rien à affecter, ou pas de registre : une phrase et « Registre des missions ».
 //
+// Venu d'une plage de « Libres ensemble » (&slot= dans l'adresse, SOG-1015) : en tête, « Pour mer. 23, 18–20Z », les pilotes libres sur
+// toute la plage, lus à l'instant, et « ‹ Semaine », qui la rouvre. Il ne filtre rien ; « Affecter… » donne alors l'heure de la plage.
+//
 // Lit : missions/mission_registry.yaml (register.js) et missions/affectations.json (journal.js). N'écrit rien : l'affectation s'écrit
-// dans Missions. Un fichier illisible : une notification, une ligne discrète qui reste, et rien n'est listé (on ne sait pas qui est
+// dans Missions. Avec une plage, aussi les disponibilités de sa semaine (week_read.js). Un fichier illisible : une notification, une ligne discrète qui reste, et rien n'est listé (on ne sait pas qui est
 // affecté). Tout texte passe par esc.
 import * as O from './todo.js'; // les missions à affecter et leur ordre
 import {
@@ -23,8 +26,9 @@ import {
   PAGE
 } from './journal.js'; // les lignes montrées d'un coup
 import {
-  chipOf
-} from './week.js'; // l'adresse de la fiche d'une mission, celle de la Semaine
+  chipOf,
+  occupationsOfWeek
+} from './week.js'; // l'adresse de la fiche d'une mission, celle de la Semaine ; ce qui occupe chacun une semaine
 import {
   TX as WTX,
   PILL_STYLE
@@ -34,6 +38,17 @@ import {
   STYLE as LIST_STYLE,
   dateWords
 } from './journal_view.js'; // la liste du Journal, sa phrase « GHI a retiré JKL de X-906A », les mots d'une date
+import {
+  PREFIX,
+  CONFIG,
+  loadWeek
+} from './week_read.js'; // la semaine de la compagnie, quand on vient d'une plage commune
+import * as G from './together.js'; // « Libres ensemble » (SOG-1015) : la plage de l'adresse, qui y est libre
+import {
+  STYLE as GSTYLE,
+  createTogether
+} from './together_view.js'; // le bandeau « Pour mer. 23, 18–20Z »
+import * as D from './dispos.js'; // la semaine d'un jour
 import {
   fmtZ
 } from '../../frame/lib/time.js'; // les heures de la suite : « 18:30Z »
@@ -57,7 +72,7 @@ export const TX = {
 };
 
 /** Le style propre à cette vue ; la liste est celle du Journal, la pastille celle de la Semaine. */
-const STYLE = `${LIST_STYLE}${PILL_STYLE}
+const STYLE = `${LIST_STYLE}${PILL_STYLE}${GSTYLE}
 .ct-row{display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:44px;box-sizing:border-box;border-left:4px solid var(--sog-border)}
 .ct-row+.ct-row{border-top:1px solid var(--sog-border)}
 .ct-row[data-act=withdrawn]{border-left-color:var(--sog-muted)}
@@ -78,14 +93,24 @@ export function createTodoView(el, ctx, {
     list: [], // les missions à affecter (todo.js)
     shown: PAGE, // les lignes montrées
     why: null, // pourquoi il n'y a pas de liste (un des deux fichiers ne se lit pas) ; null : la liste, même vide, dit vrai
+    slot: G.slotOf(ctx.query?.slot), // la plage commune pour laquelle on affecte (voir l'en-tête), ou null
+    crew: [], // ses pilotes
     loaded: false,
     seq: 0, // la lecture en cours : une lecture plus ancienne qui finit après ne dessine rien
     stops: []
   };
   const t = (row, v) => ctx.t(row, v),
     {
-      day
+      day,
+      short,
+      li
     } = dateWords(ctx),
+    together = createTogether({
+      t,
+      li,
+      dayText: short,
+      cats: () => D.DEFAULT_CATEGORIES // le bandeau n'écrit aucune catégorie
+    }),
     // « lun. 21 déc. 19:00Z » : à 390, seule l'heure peut passer à la ligne
     when = ms => `${day(ms).replace(/ /g, '\u00a0')} ${fmtZ(ms)}`;
 
@@ -119,9 +144,22 @@ export function createTodoView(el, ctx, {
     return true;
   }
 
+  /** Les pilotes libres sur toute la plage, à l'instant ; personne quand on ne sait pas qui est pris (l'index ne se lit pas). */
+  async function loadCrew() {
+    if (!s.slot) return;
+    const week = D.isoWeek(s.slot.a),
+      read = await loadWeek(ctx.data, week);
+    s.crew = read.index ? G.crewOf({
+      models: read.models,
+      occupied: occupationsOfWeek(read.index.doc, week),
+      cats: read.cats
+    }, s.slot.a, s.slot.b) : [];
+  }
+
   /** Relit puis redessine. */
   async function reload() {
-    if (await load()) draw();
+    const [ok] = await Promise.all([load(), loadCrew()]);
+    if (ok) draw();
   }
 
   // ---------------------------------------------------------------- le dessin
@@ -148,7 +186,7 @@ export function createTodoView(el, ctx, {
       }),
       d = [m.types.join(', '), m.to ? `${m.from}\u00a0→\u00a0${m.to}` : m.from].filter(Boolean).join(' · '),
       go = t(TX.assign);
-    return `<li class="ct-row" data-mission="${esc(m.id)}" data-act="${m.withdrawn ? 'withdrawn' : 'todo'}"><a class="cw-m" href="${esc(c.href)}" title="${esc(t(WTX.openMission, { m: m.id }))}">${esc(m.id)}</a><div class="cj-b"><p class="cj-s">${esc(m.title)}</p>${d ? `<p class="cj-d">${esc(d)}</p>` : ''}${m.withdrawn ? `<p class="cj-d" data-gone>${esc(goneText(m.withdrawn)).replace(m.id, `<span class="ct-id">${m.id}</span>`)}</p>` : ''}</div><a class="f-btn" data-assign href="${esc(O.assignFormHref(m))}" aria-label="${esc(`${go} ${m.id}`)}">${esc(go)}</a></li>`;
+    return `<li class="ct-row" data-mission="${esc(m.id)}" data-act="${m.withdrawn ? 'withdrawn' : 'todo'}"><a class="cw-m" href="${esc(c.href)}" title="${esc(t(WTX.openMission, { m: m.id }))}">${esc(m.id)}</a><div class="cj-b"><p class="cj-s">${esc(m.title)}</p>${d ? `<p class="cj-d">${esc(d)}</p>` : ''}${m.withdrawn ? `<p class="cj-d" data-gone>${esc(goneText(m.withdrawn)).replace(m.id, `<span class="ct-id">${m.id}</span>`)}</p>` : ''}</div><a class="f-btn" data-assign href="${esc(O.assignFormHref(m, Date.now(), s.slot ? G.slotAt(s.slot) : ''))}" aria-label="${esc(`${go} ${m.id}`)}">${esc(go)}</a></li>`;
   }
 
   /** Ce que la vue dit sous ses onglets : la liste, ou une phrase et la sortie vers le registre ; rien d'affirmé sans les deux fichiers. */
@@ -165,7 +203,7 @@ export function createTodoView(el, ctx, {
     if (!s.alive) return;
     keepScroll(el, () => {
       el.innerHTML = `<style>${STYLE}</style><h1${ctx.titled ? ' class="f-sr"' : ''}>${esc(t(title))}</h1>
-      <section class="cj" data-view="todo"${s.loaded ? ' data-loaded' : ''}><h2 class="f-sr">${esc(t(TX.tab))}</h2>${bodyHtml()}</section>`;
+      <section class="cj" data-view="todo"${s.loaded ? ' data-loaded' : ''}><h2 class="f-sr">${esc(t(TX.tab))}</h2>${s.slot && s.loaded ? together.banner(s.slot, s.crew, t(WTX.tab)) : ''}${bodyHtml()}</section>`;
     });
   }
 
@@ -194,7 +232,11 @@ export function createTodoView(el, ctx, {
           [ASSIGNMENTS, () => {}],
           [REGISTRY, () => {
             s.reg = null;
-          }]
+          }],
+          ...(s.slot ? [
+            [PREFIX, () => {}],
+            [CONFIG, () => {}]
+          ] : [])
         ]) {
         const stop = ctx.data.watch(p, () => {
           f();

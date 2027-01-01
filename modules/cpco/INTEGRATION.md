@@ -15,6 +15,9 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `free.js` | « libre » on a given day, the CONTRACT with « Affecter » of Missions: `weekFilesFor`, `freeOn`, `declaredOn`; imports `dispos.js` and `OCCUPY_MS` of `../missions/assigned.js` |
 | `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips; L4b: `missionChoices`, `assignHref` |
 | `week_view.js` | the view « Semaine » (read only) |
+| `week_read.js` | `loadWeek(data, week)` → `{ cats, models, index }`: the files of one week of the airline, for the « Semaine » and for « À affecter » when it comes from a slot |
+| `together.js` | the pure part of « Libres ensemble »: `slotsOfWeek`, `crewOf`, the slot in an address (`slotText`, `slotOf`, `slotAt`), the threshold (`minOf`) |
+| `together_view.js` | its pieces of page, laid by `week_view.js` and `todo_view.js` |
 | `register.js` | the register of the missions read once for the « Semaine » and « À affecter »: `REGISTRY`, `loadRegister(data)` |
 | `todo.js` | the pure part of « À affecter »: `unassignedOf(register, index, now)`, null when the index cannot be read; `assignFormHref(m, now)`; `orderedMissions(register, index, now)`, the whole register in the order of the list of the « Semaine » |
 | `todo_view.js` | the view « À affecter » (read only) |
@@ -25,6 +28,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `test/gesture.html` | the bench of `gesture.js` (case N368); the screen is cases N365 to N367 |
 | `test/free.html` | the bench of `free.js`, the contract (case N320) |
 | `test/week.html` | the bench of `week.js` (case N318); the screen is case N319 |
+| `test/together.html` | the bench of `together.js` (case N420); the screen is case N418 (390 and 1280, four languages), the gestures N419 |
 | `test/week_assign.html` | the bench of « Affecter depuis la Semaine » (L4b, case N370); the screen is cases N371 and N372 |
 | `test/todo.html` | the bench of `todo.js` (case N369); the screen is cases N373 (390 and 1280, four languages) and N376 (live, the form, unreadable files) |
 | `test/journal.html` | the bench of `journal.js` (case N360); the screen is cases N361 (390 and 1280) and N362 (four languages, a hostile file, the pages) |
@@ -47,6 +51,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 - Writes `disponibilites/<TRI>/<week>.json` of the device's trigram only, merge `record` (one file per pilot and per week, one writer).
 - Reads and writes `device/availability/<TRI>/<week>.json`, policy `cache`: the reasons of this pilot's unavailabilities (SPEC § 3). The
   frame leaves the prefix out of the device backup. No other module reads it.
+- Reads and writes `device/availability/together.json`, `{ min }`, same policy: the threshold of « Libres ensemble » on this device.
 - Writes `device/availability/<TRI>/<week>.unreadable.json`, same policy: the unreadable text of a week, kept before « Recommencer cette
   semaine à vide » (SPEC § 3).
 - `titleOf`: « Disponibilités ABC, semaine 2026-W52 » for a write waiting for the synchronisation.
@@ -143,7 +148,9 @@ list of the missions of the register (eight at most, a search field, the others 
 
 « Affecter… » of « À affecter » (30 Dec 2026) asks no pilot: `#missions?open=<id>&assign=`, and `&at=<the take-off of then>` for a withdrawn mission still to fly (`todo.js`
 assignFormHref). `assign` present and empty, without
-`at`: Missions opens the form with its usual fields (`assign.js` askedOf, N356; the whole path is N376).
+`at`: Missions opens the form with its usual fields (`assign.js` askedOf, N356; the whole path is N376). Coming from a slot of « Libres ensemble »
+(1 Jan 2027, `#cpco?view=todo&slot=2026-12-23T18%3A00%2F2026-12-23T20%3A00`), `&at=` is the start of the slot for every mission, the day alone
+for a whole day (`together.js` slotAt): the form then lists first the pilots free at that hour (N419). Nothing changes in Missions.
 
 ## 7. The « Journal » (lot L5)
 

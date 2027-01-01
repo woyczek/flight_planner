@@ -128,3 +128,15 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   Postponed by the ergonomist: taking back the last readable version, a function of the frame for every file of the airline.
 - **1 Jan 2027 — the Journal reads `assigned_at`** (Création and the relay, SOG-1020): in `entryOf` only, through `lineOf`, so that no second
   reader of a date exists. No falling back on `updated_at` when it cannot be read: that would be the false hour the field is there to avoid.
+- **1 Jan 2027 — « Libres ensemble » (SOG-1015, P1)** (the user: the planning functions of the V2, from their purpose; the ergonomist:
+  the specification, and the mock-up validated). The cut is mine, kept by the ergonomist over the one of the specification (« melts into
+  the neighbour with the smaller crew »), which lost Thursday's 20–22Z: the largest crew first, then the hours not shown yet, whole
+  when less than two hours are left.
+- **1 Jan 2027 — « libre » of the Semaine and « pilote » of « Libres ensemble » are not the same count** (the ergonomist): DEF, « Ctrl
+  exercice » 18–21Z, is « libre » in the grid, since he can be assigned, and a CONTROLLER in the slot, since he does not fly: counting him
+  as a pilot would promise a crew that is not there. « Ctrl hors cie » is neither.
+- **1 Jan 2027 — the slot is in the address, its end is not in the form's** (the ergonomist): the form asks for a take-off.
+- **1 Jan 2027 — no « common simulator »** (the user: « Simulateur commun n’est pas nécessaires. JoinFS, IVAO, VATSIM répondent à ce besoin
+  fonctionnel. »; SOG-1019 dropped). What the code does with the field `simulateurs`, written by the V2 only and shown nowhere here: a week that has
+  it keeps it; a week without a file, or « Recommencer cette semaine à vide », writes none; « Comme la semaine dernière » puts the one of the
+  week before over the one of the week. `appareils` follows the same path. Left as it is, without effect on a screen of the V3.
