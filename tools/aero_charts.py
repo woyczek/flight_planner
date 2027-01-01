@@ -223,7 +223,7 @@ def union_genres(a, b):
     return [g for g in GENRES if g in s] or ['OTHER']
 
 
-SIGHTS = ('landing',)      # the attribute of a VAC page (`sight`, tools/pdf_vac_child.py SIGHT_EMITTED): a closed LABEL read from the header of the page, for the display and the nature of the tracks, never a ground to judge, calibrate, deliver or export; NOT part of the print of a page
+SIGHTS = ('landing', 'approach')      # the attribute of a VAC page (absent = not recognised, distinct from `approach`, SOG-1030) (`sight`, tools/pdf_vac_child.py SIGHT_EMITTED): a closed LABEL read from the header of the page, for the display and the nature of the tracks, never a ground to judge, calibrate, deliver or export; NOT part of the print of a page
 
 
 def check_entry(e):

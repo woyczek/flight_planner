@@ -13047,8 +13047,12 @@ def k2202(c):
          ['landing'] * 5, 'the header is found on ANY line, with accents, case and spaces neutralised (the header is at the top right of the page: its place in the extracted text is not the first line)', what='header')
     c.eq([sight(''), sight('CIRCUIT'), sight('ATTERRISSAGE A VUE 27'), sight('Piste: atterrissage a vue'), sight('ATTERRISSAGE\nA VUE'), sight('ATTERRISSAGE A VUEX'), sight(None), sight(12), sight(b'VISUAL LANDING')],
          [None] * 9, 'a line that has more than the header, a header cut by the extraction, a text that is not one: nothing (never a search inside a sentence)', what='not a header')
-    c.eq([sight('ATTERRISSAGE A VUE\nAPPROCHE A VUE'), sight('VISUAL APPROACH\nVISUAL LANDING'), sight('APPROCHE A VUE'), sight('VISUAL APPROACH')], [None] * 4,
-         'both families on a page say nothing, and the approach form is not emitted (no published header of it is known): never the first found', what='ambiguous')
+    c.eq([sight('ATTERRISSAGE A VUE\nAPPROCHE A VUE'), sight('VISUAL APPROACH\nVISUAL LANDING')], [None] * 2,
+         'both families on a page say nothing: never the first found (a page that is recognised as neither stays distinct from one recognised as an approach)', what='ambiguous')
+    c.eq([sight('LFZZ VAC\nAPPROCHE A VUE\n12 DEC'), sight('x\n  Approche   à   VUE \ny'), sight('VISUAL APPROACH'), sight('a\nvisual  approach\n')], ['approach'] * 4,
+         'SOG-1030: the header of the approach chart is read like the one of the landing chart (a whole line, accents, case and spaces neutralised): the value `approach`', what='approach header')
+    c.eq([sight('APPROCHE A VUE 27'), sight('Approche à vue hélicoptères'), sight('APPROCHE\nA VUE'), sight('VISUAL APPROACH CHART'), sight('LFZZ VAC')], [None] * 5,
+         'a line that has more than the header, a title of the heliport chart, a header cut by the extraction, a page with neither: nothing (not recognised), never « approach »', what='approach not a header')
     c.eq(sight('x' * 5_000 + '\n' + 'ATTERRISSAGE A VUE'), 'landing', 'a header after a long line is found: the line is compared as a whole, not cut', what='long before')
     c.eq(sight('A' * 200 + 'ATTERRISSAGE A VUE'), None, 'a line longer than the bound is a sentence, never a header', what='long line')
     # bounded: the worst-case text costs a pass, whatever its size (no pattern: equality of folded lines)
@@ -13063,13 +13067,14 @@ def k2202(c):
     L.check_auto([{**page, 'sight': 'landing'}])
     L.check_auto([page])
     refused = []
-    for bad in ('approach', 'Landing', '', 'x' * 10_000_000, True, 1, ['landing'], {'landing': 1}, None, b'landing'):
+    L.check_auto([{**page, 'sight': 'approach'}])
+    for bad in ('Approach', 'Landing', 'approche', '', 'x' * 10_000_000, True, 1, ['landing'], {'landing': 1}, None, b'landing'):
         try:
             L.check_auto([{**page, 'sight': bad}])
             refused.append(False)
         except A.Refused:
             refused.append(True)
-    c.eq(refused, [True] * 10, 'a value of the attribute outside the closed list (another word, another case, an empty one, a huge string, a bool, a number, a list, a table, none, bytes) refuses the page', what='check_auto')
+    c.eq(refused, [True] * 11, 'a value of the attribute outside the closed list (another word, another case, an empty one, a huge string, a bool, a number, a list, a table, none, bytes) refuses the page', what='check_auto')
     try:
         L.check_auto([{**page, 'sight': 'landing', 'text': 'ATTERRISSAGE A VUE'}])
         c.ok(False, 'text', 'a key more (the text itself) is refused', what='extra key')
@@ -13081,14 +13086,14 @@ def k2202(c):
     c.eq((ok.get('sight'), L.auto_of(json.dumps(doc), 1).get('sight', 'absent'), 'ATTERRISSAGE' in json.dumps(ok)), ('landing', 'absent', False), 'the page gets the closed word, a page without the attribute stays valid (the pages already read), the header is nowhere in the page', what='auto_of')
     # end to end, through the real stages: the child's answer for a page that has the text, the revalidation, the entry of the index; the header is written NOWHERE (nor in the answer, nor in the entry)
     hv = 'b' * 64
-    for header, want in (('LFZZ VAC\nATTERRISSAGE A VUE\n12 DEC', 'landing'), ('ATTERRISSAGE A VUE\nAPPROCHE A VUE', None), ('x' * 10_000_000 + '\nATTERRISSAGE A VUE', None)):
+    for header, want in (('LFZZ VAC\nATTERRISSAGE A VUE\n12 DEC', 'landing'), ('LFZZ VAC\nAPPROCHE A VUE\n12 DEC', 'approach'), ('ATTERRISSAGE A VUE\nAPPROCHE A VUE', None), ('x' * 10_000_000 + '\nATTERRISSAGE A VUE', None)):
         answer = C.page_text({'widthPt': 420.0, 'heightPt': 595.0, 'text': header, 'calibration': None})
         page = L.auto_of(answer, 1)
         row = L.entries([(hv, 'LFZZ', 'VAC', 'VAC', 'x.pdf', '2026-12-18')], {hv: {'pages': 1, 'auto': [page]}}, {})[0]
         A.check_entry(row)
         c.eq((page.get('sight'), row.get('sight'), 'ATTERRISSAGE' in answer + json.dumps(page) + json.dumps(row), len(answer) < 500), (want, want, False, True),
              'the closed word reaches the entry of the index (or nothing), never the text of the page, whatever its size', what='end to end')
-    for text in (json.dumps({**doc, 'sight': 'x' * 10_000_000}), json.dumps({**doc, 'sight': 'approach'}), json.dumps({**doc, 'sight': ['landing']}), json.dumps({**doc, 'sight': True})):
+    for text in (json.dumps({**doc, 'sight': 'x' * 10_000_000}), json.dumps({**doc, 'sight': 'approche'}), json.dumps({**doc, 'sight': ['landing']}), json.dumps({**doc, 'sight': True})):
         try:
             L.auto_of(text, 1)
             c.ok(False, text[:60], 'a value outside the list, of any type or size, refuses the WHOLE page cleanly (never truncated, never kept)', what='auto_of refused')
@@ -13098,8 +13103,9 @@ def k2202(c):
     sha = 'a' * 64
     entry = {'sha256': sha, 'page': 1, 'aerodrome': 'LFZZ', 'genres': ['VAC'], 'title': 'VAC', 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'georef': None}
     A.check_entry({**entry, 'sight': 'landing'})
+    A.check_entry({**entry, 'sight': 'approach'})
     refused = []
-    for bad in ('approach', 'x' * 10_000_000, True, ['landing'], None):
+    for bad in ('Approach', 'x' * 10_000_000, True, ['landing'], None):
         try:
             A.check_entry({**entry, 'sight': bad})
             refused.append(False)
@@ -13111,12 +13117,12 @@ def k2202(c):
     # 4. the page reads the label (a closed copy) and the nature of a track found takes it as a sign
     pages = ("const good={sha256:'" + sha + "',page:1,aerodrome:'LFPG',genres:['VAC'],title:'VAC',titleFrom:'file',genreFrom:'published',state:'current',georef:null};"
              "const one=e=>CP.accept({ok:true,present:true,built:'2026-12-08T10:00:00Z',pages:[e]},'LFPG');"
-             "const bad=['approach','x'.repeat(5000),true,['landing'],null,1];"
-             "return {good:one({...good,sight:'landing'}).pages,absent:one(good).pages,"
+             "const bad=['Approach','x'.repeat(5000),true,['landing'],null,1];"
+             "return {good:one({...good,sight:'landing'}).pages,approach:one({...good,sight:'approach'}).pages,absent:one(good).pages,"
              "bad:bad.map(v=>one({...good,sight:v}).state+one({...good,sight:v}).skipped),"
              "iac:one({...good,genres:['IAC'],sight:'landing'}),vach:one({...good,genres:['VACH'],sight:'landing'}).pages};")
     r = _cp_run(c, pages)
-    c.eq((r['good'][0].get('sight'), 'sight' in r['absent'][0], r['bad'], r['iac'].get('skipped'), r['vach'][0].get('sight')), ('landing', False, ['ok1'] * 6, 1, 'landing'),
+    c.eq((r['good'][0].get('sight'), r['approach'][0].get('sight'), 'sight' in r['absent'][0], r['bad'], r['iac'].get('skipped'), r['vach'][0].get('sight')), ('landing', 'approach', False, ['ok1'] * 6, 1, 'landing'),
          'the page keeps the closed word on a VAC, a page without it stays valid, a value outside the list or on a page that is neither a VAC nor a VACH is a refused entry', what='page entry')
     node = shutil.which('node')
     if not node:

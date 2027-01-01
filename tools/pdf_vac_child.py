@@ -25,10 +25,11 @@ MAX_SCALE_TEXT = 200_000      # characters of a page searched for a printed scal
 # charts the page is, read ONCE from the text the reader of the VAC has already extracted (the PDF is not opened again, nothing changes in the author's reader). A LABEL for the display and for the
 # nature of the tracks found on the page, nothing else: a hostile PDF chooses its value, so nothing that judges, calibrates, delivers or exports may rest on it. Closed: a value of SIGHT_FORMS that is
 # EMITTED (SIGHT_EMITTED), or nothing. The forms are the headers as published, compared as WHOLE LINES after one normalisation (NFKC, accents removed, case folded, spaces folded): equality, never a
-# pattern, so a text built for the worst case costs one pass. « ATTERRISSAGE A VUE » then « Visual landing »: the heliport VAC of LFRS, read by the relay on the user's capture. The forms of « approche à vue »
-# are NOT published as read yet: they are listed only to say AMBIGUOUS (both families on a page = nothing, never « the first found »), and the value `approach` is not emitted until a real header is known.
+# pattern, so a text built for the worst case costs one pass. « ATTERRISSAGE A VUE » then « Visual landing »: the heliport VAC of LFRS, read by the relay on the user's capture. SOG-1030 (the relay, 1 Jan 2027): the
+# header of the APPROACH chart (« APPROCHE A VUE », « Visual approach ») is read the same way and gives `approach`; three states, kept distinct for the screen: `landing`, `approach`, and NO value (= not recognised:
+# neither header on the page, a line that says more than the header, both families at once: never the first found). The forms are those the page already named; a real extracted header has not been cited yet (asked).
 SIGHT_FORMS = {'landing': ('atterrissage a vue', 'visual landing'), 'approach': ('approche a vue', 'visual approach')}
-SIGHT_EMITTED = ('landing',)
+SIGHT_EMITTED = ('landing', 'approach')
 SIGHT_TEXT = 100_000      # characters of the page text examined (the header is at the top right of the page: its place in the extracted text is not known, so not the first line only)
 SIGHT_LINES = 800         # lines examined
 SIGHT_LINE = 120          # characters of a line that can be a header: a longer line is a sentence, never one

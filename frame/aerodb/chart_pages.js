@@ -144,7 +144,7 @@
     if (own(e, 'cycle') && (typeof e.cycle !== 'string' || !CYCLE.test(e.cycle))) return null;
     if (own(e, 'bytes') && !int(e.bytes, 1, MAX_BYTES)) return null;
     if (own(e, 'tracks') && !['good', 'bad'].includes(e.tracks)) return null;
-    if (own(e, 'sight') && (e.sight !== 'landing' || !e.genres?.some(x => x === 'VAC' || x === 'VACH')))
+    if (own(e, 'sight') && (!['landing', 'approach'].includes(e.sight) || !e.genres?.some(x => x === 'VAC' || x === 'VACH')))
       return null; // l'attribut de la page de VAC : une étiquette fermée (tools/aero_charts.py SIGHTS), jamais un texte
     if (typeof e.sha256 !== 'string' || !SHA.test(e.sha256) || !int(e.page, 1, MAX_PAGE) || typeof e.aerodrome !== 'string' ||
       !ICAO.test(e.aerodrome) || e.aerodrome !== icao) return null;
