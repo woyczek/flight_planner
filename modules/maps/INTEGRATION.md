@@ -46,6 +46,7 @@ export const meta = {
 | `profile_view.js` | the vertical profile, the common cursor, the strip, the window on the distance axis |
 | `procs.js` | the chosen SID, STAR and approach: the trace, the constraints, the labels, the profile's constraint steps, the aerodrome card's rows |
 | `tips.js` | tooltip, winds aloft, a tap on the map |
+| `route_draft.js` | the route Fuel is typing (`route-draft`, § 4), bounded and drawn over the layers, never framed (SOG-1029) |
 | `lv.js`, `vfr.js` | the airspaces at a point, an aerodrome's VFR reporting points |
 | `flight_time.js` | ETA labels, planned and actual positions, the progress line, Follow |
 | `mission_view.js` | mission maps and the flight selector |
@@ -263,6 +264,13 @@ keeps the module and fuel scrolls to that step).
 - **Longitudes**: `route.points` are read in [-180, 180[ as fuel writes them and unrolled by the module (`frame/lib/geo.js`,
   frame INTEGRATION § 12), so a flight across the date line is one continuous route; what the module writes back (Edit mode) is
   wrapped again. `modules/fuel/winds.js samples` does the same for the points it asks Open-Meteo about.
+- **The route being typed — the window event `route-draft`** (SOG-1029, 1 Jan 2027; fuel INTEGRATION § 3 quater): while Fuel's route
+  field has the cursor, `detail` = `{ route: [{ lat, lon, id }], cands: [{ lat, lon, label, hi }], from, ray: [a, b] | null, airway: [[a, b]] }`
+  (the route as typed, the lines of its open list, `hi` the one reached with the arrows, `from` the point the list starts from, the ray of a bearing and distance, the airway of
+  the list), `null` once the field is left. `route_draft.js` bounds it (`draftOf`: at most 200 points, 12 lines, 400 segments, names of
+  40 characters, positions checked; a bad entry is left) and draws it over the layers (`drawDraft`, in the route's style); **the Map
+  never frames nor zooms for it**, and a line outside the view is not drawn. Nothing is read, asked or written for it. The sibling of
+  `route-point-hover` (SOG-0321), listened to and removed with it.
 
 ## 5. Costs (measured, see DECISIONS.md)
 

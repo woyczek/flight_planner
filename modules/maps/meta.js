@@ -49,7 +49,7 @@ export const meta = {
     'nav_view.js?v=0', '../../frame/lib/typed_lines.js?v=0', '../fuel/sheet_gaps.js?v=0', '../fuel/auto_limits.js?v=0',
     '../fuel/altn_nolen.js?v=0',
     '../aircraft/sheets_texts.js?v=0', // SOG-0928 : le plan de navigation sous le profil, en lignes typées
-    'coverage.js?v=0', 'tips.js?v=0',
+    'coverage.js?v=0', 'tips.js?v=0', 'route_draft.js?v=0', // SOG-1029 : la route écrite dans Carburant, pendant la frappe
     'lv.js?v=0',
     'vfr.js?v=0', 'nature.js?v=0', 'circuits.js?v=0', 'follow.js?v=0', 'flight_charts.js?v=0', 'ad_charts.js?v=0',
     'chart_overlay.js?v=0',

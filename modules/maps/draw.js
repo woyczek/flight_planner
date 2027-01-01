@@ -100,6 +100,9 @@ import {
   drawWinds
 } from './tips.js';
 import {
+  drawDraft
+} from './route_draft.js'; // SOG-1029 : la route écrite dans Carburant, pendant la frappe
+import {
   groundLayout,
   groundLight,
   groundBtnHide,
@@ -1228,6 +1231,8 @@ function draw() {
   }
   if (!mission && !pick && S.hlPoint) drawPointHl(ctx,
     toC); // un point de la route survolé ailleurs : lui et ses tronçons, sans recadrer (SOG-0321)
+  if (!mission && !pick && S.draft) drawDraft(ctx, toC, S.draft, t, W, H, new Set(route.map(p => String(p.id || '').toUpperCase())));
+  // ↑ la route que Carburant écrit, sans recadrer (SOG-1029) ; les noms que le vol écrit déjà ne le sont pas deux fois
   if (!mission && !pick && isStarted(S.route.flight)) drawProgress(ctx, toC);
   S.toC = toC;
   S.liveMove?.();

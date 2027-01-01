@@ -25538,14 +25538,14 @@ _RH_TOKENS = f"[...document.querySelectorAll('{FUEL} [data-rtsug] [role=option][
 _RH_VALUE = f"document.querySelector('{FUEL} [data-k=rtext]').value"
 
 
-def _rh_open(c, towns=()):
+def _rh_open(c, towns=(), target='fuel'):
     docs = flight_docs()
     for d in docs:
         if d[0].endswith('current_flight.json'):
             d[1]['route'] = {'text': '', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [dict(p) for p in _RH_ENDS], 'distanceNm': 106,
                              'trackDeg': 90}
             d[1]['level'] = {'ft': 6500}
-    c.open('fuel', docs=docs, aero_extra=dict(_RH_EXTRA, cities=list(towns)))
+    c.open(target, docs=docs, aero_extra=dict(_RH_EXTRA, cities=list(towns)))
     wait_quote(c)
     to_step(c, 1)
 
@@ -25641,26 +25641,20 @@ def k3676(c):
     c.until(f"({_RH_TOKENS}).includes('N0120')", timeout=6000, what='a speed and level group on a radial point')
 
 
-@case('K3677', 'Route helper: the little map above the field writes the point touched, folds, and stays folded on the device', 'F',
-      tags=('fuel', 'aerodb', 'layout'), designs=('standard',), screens=False, langs4=False,
-      rule='SOG-1005 lot A, the ergonomist, 31 Dec 2026 (a band above the field at every width, a button folds it, the state kept); '
-      'red before: no band')
+@case('K3677', 'Route helper: no small map above the field (SOG-1029) — the row above it keeps only the « Vol Y / Vol Z » skeletons, no drawing, '
+      'no fold button on the title line, nothing kept for a fold', 'F', tags=('fuel', 'aerodb', 'layout'), designs=('standard',), screens=False,
+      langs4=False,
+      rule='SOG-1029 (the user, 1 Jan 2027: « Là, on a une petite carte moche. »; the fiche: « La petite carte disparaît partout : dessin, zoom, '
+      'légende, bouton « Replier la carte » »); it replaced SOG-1005 lot A\'s band (K3677 then); red before: the band and its button')
 def k3677(c):
     _rh_open(c)
     band = f'{FUEL} [data-rstrip]'
-    c.until(f"!!document.querySelector('{band} svg')", timeout=6000, what='the band is drawn')
-    c.ok(c.js(f"document.querySelector('{band}').getBoundingClientRect().bottom <= "
-              f"document.querySelector('{FUEL} [data-k=rtext]').getBoundingClientRect().top + 1"), 'above', 'the band is above the field')
-    c.tap(f'{band} [data-pt="BELUN"]')
-    c.until(f"/(^| )BELUN LFXD$/.test({_RH_VALUE})", timeout=6000, what='the point touched is written, before the arrival')
-    c.tap(f'{FUEL} [data-do="rstrip"]')
-    c.until(f"document.querySelector('{FUEL} [data-do=rstrip]').getAttribute('aria-expanded') === 'false'", what='folded')
-    c.page.reload()
-    c.ready('fuel')
-    wait_quote(c)
-    to_step(c, 1)
-    c.eq(c.js(f"document.querySelector('{FUEL} [data-do=rstrip]').getAttribute('aria-expanded')"), 'false',
-         'the fold is kept on the device', what='kept')
+    c.until(f"!!document.querySelector('{band} [data-tpl=Y]')", timeout=6000, what='the row of the skeletons')
+    got = c.js(f"""(() => {{ const b = document.querySelector('{band}'), f = document.querySelector('{FUEL} [data-k=rtext]');
+      return [b.querySelectorAll('svg, [data-zoom]').length, document.querySelectorAll('{FUEL} [data-do=rstrip]').length,
+        [...b.querySelectorAll('[data-tpl]')].map(x => x.dataset.tpl), b.getBoundingClientRect().bottom <= f.getBoundingClientRect().top + 1] }})()""")
+    c.eq(got, [0, 0, ['Y', 'Z'], True], 'no drawing, no zoom, no fold button; the two skeletons, above the field', what='row')
+    c.eq((c.doc('cache/fuel/ui.json') or {}).get('routeMapFolded'), None, 'nothing kept for a fold', what='unkept')
 
 
 @case('K3678', 'Route helper at 390 px with the keyboard up: the line typed and three lines of the list stay on screen', 'F',
@@ -25695,11 +25689,10 @@ def k3679(c):
             what='the blanks left are said')
 
 
-@case('K3695', 'Route helper with nothing to draw (no place of the base around, no point but the two aerodromes): the map stays folded, '
-      'nothing is written in the settings for it; a point placed opens it once the field is left, never under the words being typed', 'F',
-      tags=('fuel', 'layout'), designs=('standard',), screens=False, langs4=False,
+@case('K3695', 'Route helper on an empty base (no place around, no point but the two aerodromes), on a short phone screen: the field and « Auto » '
+      'stand whole above the bottom bar, the page at the top', 'F', tags=('fuel', 'layout'), designs=('standard',), screens=False, langs4=False,
       rule='The relay and the ergonomist, 31 Dec 2026: the map of 310 px pushed « Auto » under the bottom bar of a phone on an empty base '
-      '(K3308, K3309); red before: the empty map stands open')
+      '(K3308, K3309); SOG-1029 took the small map away: what stays of the case is its guard')
 def k3695(c):
     c.page.set_viewport_size({'width': 390, 'height': 740})   # a short phone screen: the bar starts at 683 px
     docs = flight_docs()
@@ -25710,48 +25703,11 @@ def k3695(c):
     c.open('fuel', docs=docs)
     wait_quote(c)
     to_step(c, 1)
-    state = f"document.querySelector('{FUEL} [data-do=rstrip]').getAttribute('aria-expanded')"
     c.settle()
-    c.eq(c.js(state), 'false', 'nothing to draw: folded', what='bare')
-    c.eq((c.doc('cache/fuel/ui.json') or {}).get('routeMapFolded'), None, 'a fold of the screen is not a choice of the pilot', what='unkept')
-
-    # on a phone, the page at the top: the button on the line of the title « Route », the field and « Auto » whole above the bar
     c.js("() => window.scrollTo(0, 0)")
-    box = c.js(f"""(() => {{ const r = s => document.querySelector(s).getBoundingClientRect(), t = r('{FUEL} [data-block=route] h2'),
-      b = r('{FUEL} [data-do=rstrip]'), bar = document.querySelector('.f-tabbar').getBoundingClientRect().top;
-      return {{ title: b.top < t.bottom && b.bottom > t.top && b.left >= t.right - 1,
-        field: Math.round(r('{FUEL} [data-k=rtext]').bottom - bar), auto: Math.round(r('{FUEL} [data-do=rauto]').bottom - bar) }} }})()""")
-    c.ok(box['title'] and box['field'] <= 0 and box['auto'] <= 0, box,
-         'the fold button on the line of the title; field and « Auto » above the bottom bar, nothing scrolled', what='above the bar')
-
-    def outside(text):
-        # the route changed by something else than the field having the cursor
-        c.js(f"""(v => {{ const f = document.querySelector('{FUEL} [data-k=rtext]'); f.value = v;
-          f.dispatchEvent(new Event('change', {{ bubbles: true }})) }})({json.dumps(text)})""")
-
-    outside('LFXC 4518N00148E LFXD')
-    c.until(f"{state} === 'true'", timeout=8000, what='a first point placed, the field not held: the map opens')
-    outside('LFXC LFXD')
-    c.until(f"{state} === 'false'", timeout=8000, what='no point left: folded again')
-    _rh_fill(c, 'LFXC 4518N00148E LFXD')
-    c.wait(1500)
-    c.settle()
-    c.eq(c.js(state), 'false', 'the field has the cursor: nothing moves above it', what='typing')
-    c.page.locator(_RH_FIELD).blur()
-    c.until(f"{state} === 'true'", timeout=8000, what='the field left: the map opens')
-    # opened by hand with nothing to show: its frame, no sentence
-    outside('LFXC LFXD')
-    c.until(f"{state} === 'false'", timeout=8000, what='folded')
-    c.tap(f'{FUEL} [data-do="rstrip"]')
-    c.until(f"{state} === 'true'", what='the button stays active')
-    c.eq(c.js(f"document.querySelectorAll('{FUEL} [data-rstrip] svg text').length"), 0, 'the frame only', what='no sentence')
-    # the choice of the pilot wins over the first point placed
-    c.tap(f'{FUEL} [data-do="rstrip"]')
-    c.until(f"{state} === 'false'", what='folded by the pilot')
-    outside('LFXC 4518N00148E LFXD')
-    c.wait(2000)
-    c.settle()
-    c.eq(c.js(state), 'false', 'folded by the pilot: it stays so', what='kept')
+    box = c.js(f"""(() => {{ const r = s => document.querySelector(s).getBoundingClientRect(), bar = document.querySelector('.f-tabbar').getBoundingClientRect().top;
+      return {{ field: Math.round(r('{FUEL} [data-k=rtext]').bottom - bar), auto: Math.round(r('{FUEL} [data-do=rauto]').bottom - bar) }} }})()""")
+    c.ok(box['field'] <= 0 and box['auto'] <= 0, box, 'field and « Auto » above the bottom bar, nothing scrolled', what='above the bar')
     c.check_errors()
 
 
@@ -25784,24 +25740,22 @@ def k3696(c):
     c.check_errors()
 
 
-@case('K3699', 'Route with a blank of a skeleton still to fill: no « Règles de vol » line, no letter written in the flight, the little map draws grey; '
-      'the draft plan writes no letter in item 8 while a blank remains (fpl.js message, K3698); the blank filled, the line and the colours come back', 'F',
+@case('K3699', 'Route with a blank of a skeleton still to fill: no « Règles de vol » line, no letter written in the flight; '
+      'the draft plan writes no letter in item 8 while a blank remains (fpl.js message, K3698); the blank filled, the line comes back', 'F',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
       rule='The relay and the ergonomist, 31 Dec 2026: read without its blanks, a Z skeleton said « I — IFR » and the draft plan « IG »; red before: '
            'the line says I, the legs are drawn IFR, the letter of the plan is I or V')
 def k3697(c):
     _rh_open(c)
     line = f'{FUEL} [data-rl="rules"]'
-    coloured = f"document.querySelectorAll('{FUEL} [data-rstrip] .leg.ifr, {FUEL} [data-rstrip] .leg.vfr').length"
-    legs = f"document.querySelectorAll('{FUEL} [data-rstrip] .leg').length"
     blank = 'LFXC ‹vitesse-à-vue› ‹point›/‹vitesse› IFR BELUN LFXD'
     _rh_fill(c, blank)
     c.page.locator(_RH_FIELD).blur()
-    c.until(f"document.querySelector('{FUEL} [data-block=route]').textContent.includes('À remplir') && {legs} > 0", timeout=8000,
-            what='read, the blanks said, the route drawn')
+    c.until(f"document.querySelector('{FUEL} [data-block=route]').textContent.includes('À remplir')", timeout=8000,
+            what='read, the blanks said')
     c.wait(2000)      # the flight written once the route is read
     c.settle()
-    c.eq([c.js(f"document.querySelector('{line}')?.textContent || ''"), c.js(coloured)], ['', 0], 'no rules said, grey legs', what='with a blank')
+    c.eq(c.js(f"document.querySelector('{line}')?.textContent || ''"), '', 'no rules said', what='with a blank')
     c.eq((c.doc('pilot/ABC/current_flight.json').get('route') or {}).get('rules'), None, 'no letter in the flight', what='letter')
     # the ergonomist (31 Dec 2026): no letter deduced from a text with holes — the draft plan of both skeletons says none in item 8
     c.eq(c.js("""async () => { const F = await import('/modules/fuel/fpl.js'), C = { q: { cruise: { tas: 110 }, minutes: 95 }, levelFt: 4500 };
@@ -25811,8 +25765,8 @@ def k3697(c):
          'the draft plan: no letter in item 8 while a blank remains', what='skeletons')
     _rh_fill(c, 'LFXC N0120VFR VALPE/N0140F080 IFR BELUN LFXD')
     c.page.locator(_RH_FIELD).blur()
-    c.until(f"/ Z /.test(' ' + (document.querySelector('{line}')?.textContent || '') + ' ') && {coloured} > 0", timeout=8000,
-            what='filled: the line says Z and the legs are coloured')
+    c.until(f"/ Z /.test(' ' + (document.querySelector('{line}')?.textContent || '') + ' ')", timeout=8000,
+            what='filled: the line says Z')
     c.check_errors()
 
 
@@ -25835,13 +25789,12 @@ def k3698(c):
     c.check_errors()
 
 
-@case('K3701', 'Route helper with the map unfolded, the field low on the screen: the list opens UNDER the field, never over the map, stays above '
+@case('K3701', 'Route helper, the field low on the screen: the list opens UNDER the field, never over the skeletons above it, stays above '
       'the bottom bar, scrolls inside, and follows its field when the page scrolls', 'F', tags=('fuel', 'aerodb', 'layout'), designs=('standard',),
       screens=False, langs4=False, rule='SOG-1005 (C), the relay, 31 Dec 2026; red before: with no room under the field the list went above it, on the map')
 def k3701(c):
     c.page.set_viewport_size({'width': 390, 'height': 844})
     _rh_open(c)
-    c.until(f"document.querySelector('{FUEL} [data-do=rstrip]').getAttribute('aria-expanded') === 'true'", timeout=8000, what='the map is open')
     _rh_fill(c, '')
     # the field brought low: a few lines of room above the bar, more above it
     c.js(f"(f => window.scrollBy(0, f.getBoundingClientRect().bottom - (innerHeight - 190)))(document.querySelector('{FUEL} [data-k=rtext]'))")
@@ -25849,11 +25802,10 @@ def k3701(c):
     c.until(f"(t => t.includes('BELUN') && !t.includes('VALPE'))({_RH_TOKENS})", timeout=6000, what='the list is open')
     c.settle()
     look = f"""(() => {{ const r = s => document.querySelector(s).getBoundingClientRect(), l = r('{FUEL} [data-rtsug]'), f = r('{FUEL} [data-k=rtext]'),
-      shut = document.querySelector('{FUEL} [data-do=rstrip]').getAttribute('aria-expanded') !== 'true', bar = r('.f-tabbar').top,
-      map = shut ? null : r('{FUEL} [data-rstrip] svg');
-      return {{ under: l.top >= f.bottom - 1, clear: !map || l.top >= map.bottom, above: l.bottom <= bar + 1, gap: Math.round(l.top - f.bottom) }} }})()"""
+      bar = r('.f-tabbar').top, row = r('{FUEL} [data-rstrip]');
+      return {{ under: l.top >= f.bottom - 1, clear: l.top >= row.bottom, above: l.bottom <= bar + 1, gap: Math.round(l.top - f.bottom) }} }})()"""
     got = c.js(look)
-    c.ok(got['under'] and got['clear'] and got['above'], got, 'under the field, the map clear, above the bar', what='placed')
+    c.ok(got['under'] and got['clear'] and got['above'], got, 'under the field, the skeletons clear, above the bar', what='placed')
     c.js("() => window.scrollBy(0, 40)")
     c.wait(400)
     after = c.js(look)
@@ -25977,3 +25929,43 @@ def k3695(c):
     # a template with a blank still to fill (the ergonomist, 31 Dec 2026): no letter deduced from a text with holes — item 8 silent, IVAO without the rule
     c.eq(got['hole'], ['(FPL-XQT12-G', ['blank'], False, [['blank']]], 'item 8 says no rule while a blank remains (red before: « -IG », the I read from the text with holes)', what='blank')
 
+
+@case('K3720', 'Route helper with the Map beside (1440): while typing, the Map draws on its own background the route as typed and the lines '
+      'of the open list, the one reached with ↓ ringed; its centre and zoom do not move; the field left, the draft is gone; no small map above '
+      'the field', 'F', tags=('fuel', 'maps', 'aerodb'), designs=('standard',), screens=True, phone=False, night=False, langs4=False,
+      rule='SOG-1029 (the user, 1 Jan 2027: « c’était sur la carte en sidecar. avec le vrai fond, sans bouger le zoom (l’utilisateur gère '
+      'lui même). Là, on a une petite carte moche. »); the window event « route-draft », sibling of « route-point-hover »; red before: the Map '
+      'draws nothing while typing, the small map stands above the field')
+def k3720(c):
+    c.page.set_viewport_size({'width': 1440, 'height': 900})
+    _rh_open(c, target='fuel?with=maps')
+    c.until("!!document.querySelector('.f-pane [data-module=maps] .maplibregl-canvas')", timeout=20000, what='the Map beside Fuel')
+    c.js("async () => { window.__mp = await import('/modules/maps/state.js'); return true }")
+    c.until("() => !!window.__mp.S?.toC && !!window.__mp.S?.map", timeout=15000, what='the Map drawn')
+    c.settle()
+    c.eq(c.js(f"document.querySelectorAll('{FUEL} [data-rstrip] svg, {FUEL} [data-do=rstrip]').length"), 0,
+         'no small map above the field, no button to fold it', what='small map')
+    c.js("""() => { window.__ring = []; const oa = CanvasRenderingContext2D.prototype.arc;
+      CanvasRenderingContext2D.prototype.arc = function (x, y, r) { if (r === 10) window.__ring.push([Math.round(x), Math.round(y)]); return oa.apply(this, arguments) };
+      return true }""")
+    cam = lambda: c.js("() => { const m = window.__mp.S.map, c0 = m.getCenter(); return [+c0.lng.toFixed(5), +c0.lat.toFixed(5), +m.getZoom().toFixed(3)] }")
+    before = cam()
+    _rh_type(c, 'LFXC VALPE ')
+    c.until(f"({_RH_TOKENS}).includes('BELUN')", timeout=6000, what='the list after VALPE')
+    c.until("() => (window.__mp.S.draft?.route || []).map(p => p.id).join(' ') === 'LFXC VALPE LFXD'", timeout=6000,
+            what='the Map holds the route as typed (the reader closes it on the arrival)')
+    c.ok(len(c.js("() => window.__mp.S.draft.cands")) >= 1, c.js("() => window.__mp.S.draft.cands"), 'the lines of the list on the Map', what='lines')
+    first = c.js(f"({_RH_TOKENS})[0]")
+    c.js("() => { window.__ring = []; return true }")
+    c.key('ArrowDown')
+    c.until(f"() => (window.__mp.S.draft?.cands || []).some(p => p.hi && p.label === {json.dumps(first)})", timeout=4000,
+            what='the line reached with ↓ is put forward')
+    c.until("() => window.__ring.length > 0", timeout=4000, what='a ring drawn on the Map')
+    hi = c.js("() => { const S = window.__mp.S, p = S.draft.cands.find(x => x.hi), q = S.toC(p.lat, p.lon); return [Math.round(q.x), Math.round(q.y)] }")
+    c.ok(any(abs(r[0] - hi[0]) <= 2 and abs(r[1] - hi[1]) <= 2 for r in c.js("() => window.__ring")), [hi, c.js("() => window.__ring")],
+         'the ring is on the line reached', what='ring')
+    c.eq(cam(), before, 'the Map did not move while typing', what='centre and zoom')
+    c.shot(f'K3720_{c.design}_1440_{c.lang}_trace.png')   # for the ergonomist: the draft on the Map beside
+    c.page.locator(_RH_FIELD).blur()
+    c.until("() => window.__mp.S.draft === null", timeout=4000, what='the field left: the draft is gone')
+    c.check_errors()

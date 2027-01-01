@@ -405,6 +405,16 @@ length from the catalogue. Contract agreed with BUGS SOG (the Map's layer) on 17
   PROPOSES the aerodrome (« Proposé : XQPB — Prendre ») and reads its weather; the field is written only by « Prendre ». A code outside
   the proposal is ignored.
 
+## 3 quater. The route being typed, for the Map beside — the window event `route-draft` (SOG-1029, 1 Jan 2027)
+
+While the route field has the cursor, `routecomplete.js` sends `window` `route-draft` with `detail` = `{ route: [{ lat, lon, id }],
+cands: [{ lat, lon, label, hi }], from, ray: [a, b] | null, airway: [[a, b]] }`: the route as the reader places the text typed
+(`route_rows.js scene`), the places of the open list (`hi`: the line reached with ↑ ↓), `from` the point the list starts from, the ray of a bearing and distance, the airway of
+the list. It is sent after the list is shown, and again when the arrows move; `detail: null` when the field is left (the flight is then
+read and written, and the Map draws it as usual) and when the module is unmounted. Completion only: nothing of the flight is written,
+nothing asked of the network. The Map's side: maps INTEGRATION § 4. No Map beside: no listener, the list alone. The small map that
+stood above the field (SOG-1005) is gone; `route_strip.js` keeps only the « Vol Y / Vol Z » skeletons.
+
 ## 4. Quote settings — `pilot/<trigram>/fuel.json`
 
 `{ "schema": 1, "updated_at", "taxiMin": 10, "reserveMin": 30, "contingencyPct": 5, "displayUnit": "kg",

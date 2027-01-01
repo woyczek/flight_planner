@@ -75,18 +75,6 @@ export const TEXTS = {
   holeSpeed: ['vitesse', 'speed', 'Geschwindigkeit', 'velocidad'],
   holeSpeedVfr: ['vitesse-à-vue', 'visual-speed', 'Sichtflug-Geschwindigkeit', 'velocidad-visual'],
   holePoint: ['point', 'point', 'Punkt', 'punto'],
-  // the band (the little map)
-  mLabel: ['La route dessinée : touchez un point pour l’écrire', 'The route drawn: touch a point to write it',
-    'Die gezeichnete Route: Punkt antippen, um ihn einzutragen',
-    'La ruta dibujada: toque un punto para escribirlo'
-  ],
-  mIfr: ['aux instruments', 'instrument', 'Instrumentenflug', 'instrumental'],
-  mVfr: ['à vue', 'visual', 'Sichtflug', 'visual'],
-  mRadial: ['radiale et distance', 'radial and distance', 'Radial und Entfernung', 'radial y distancia'],
-  mIn: ['Agrandir la carte', 'Zoom in', 'Karte vergrößern', 'Ampliar el mapa'],
-  mOut: ['Réduire la carte', 'Zoom out', 'Karte verkleinern', 'Reducir el mapa'],
-  mFold: ['Replier la carte', 'Fold the map', 'Karte einklappen', 'Plegar el mapa'],
-  mUnfold: ['Montrer la carte', 'Show the map', 'Karte anzeigen', 'Mostrar el mapa'],
   // the SIDs of the departure, one line at the very start of the route
   sidRow: ['SID du départ ({n})', 'Departure SIDs ({n})', 'SIDs des Abflugs ({n})', 'SID de salida ({n})'],
   sidOpen: ['voir la liste', 'show the list', 'Liste anzeigen', 'ver la lista'],

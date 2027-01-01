@@ -1,9 +1,13 @@
 // V3 fuel — the route helper of the route field (V3_SPECIFICATION § 10.31 part 4, SOG-1005): under the word at the cursor, seven
 // lines at most — SID and STAR names, airways around the previous point, places (nearest first), the words of the rules, speeds and
 // levels, bearing and distance from a beacon —; a line taken writes at the cursor. The same list as the aerodrome fields
-// (suggest.js): laid over the page, ↑ ↓ Enter Esc, tap, closed on blur. Above the field, a small map that folds (route_strip.js).
-// What the lines ARE comes from route_rows.js (pure); this file only ties them to the field, the list and the map.
+// (suggest.js): laid over the page, ↑ ↓ Enter Esc, tap, closed on blur. Above the field, the Y / Z skeletons (route_strip.js).
+// What the lines ARE comes from route_rows.js (pure); this file only ties them to the field, the list and the Map beside.
 // Nothing is read or written of the flight while typing: the field is read when it is left (module.js).
+// SOG-1029 (the user, 1 Jan 2027: « c'était sur la carte en sidecar. avec le vrai fond, sans bouger le zoom »): while the field has the cursor,
+// the route as typed, the lines of the open list (the one reached with the arrows put forward) and the ray of a radial are sent to the
+// Map beside by ONE window event, « route-draft » (modules/maps/INTEGRATION.md): completion, the exception of the typing rule — nothing is
+// written, nothing asked of the network, the Map neither frames nor zooms. Leaving the field clears it (detail null). No Map beside: the list alone.
 //
 // Narrow interface (createRouteComplete(host) → api):
 //   host = {
@@ -12,7 +16,6 @@
 //     names(),         { sid: [names], star: [names] } of the two aerodromes (the procedures card), or nothing
 //     route(),         the flight's route { text, dep, arr, points }
 //     plan(),          { tasKt, levelFt } of the flight planned
-//     folded(), setFolded(bool)   the map's fold, kept on the device
 //     gone()           has the mount been unmounted or replaced
 //   }
 //   api = { onInput, onKey, onFocusOut, onPointerDown, onClick, draw, readable(text), stop, texts }
@@ -22,7 +25,6 @@ import {
 import {
   blankRoute,
   createRouteHelp,
-  endOfRoute,
   glueSlash,
   holesOf,
   rowLabel,
@@ -57,10 +59,9 @@ export function createRouteComplete(host) {
     taken = null, // the field as a line taken left it, for a « / » typed right after
     wrote = false, // the field was written here since it was last read: leaving it reads it
     inserting = false, // the field is being written by this file
-    strip = null,
-    stripAt = null, // the element the map was built in: the body is drawn again, the map with it
-    scene = null, // the route drawn last
-    drawn = 0;
+    strip = null, // the row of the Y / Z skeletons
+    stripAt = null, // the element it was built in: the body is drawn again, the row with it
+    sent = false; // a draft is on the Map beside
   const body = () => host.gone() ? null : host.body(),
     field = () => body()?.querySelector('[data-k="rtext"]') || null,
     box = () => body()?.querySelector('[data-rtsug]') || null,
@@ -72,55 +73,25 @@ export function createRouteComplete(host) {
       fields: () => [field()],
       owns: el => el?.dataset?.k === 'rtext',
       write,
-      fitBelow: true // under the field, never over the map above it
+      fitBelow: true // under the field, never over the skeletons above it
     });
 
-  // ------------------------------------------------------------- the map
+  // ------------------------------------------------------------- the skeletons, the Map beside
   function band() {
     const el = body()?.querySelector('[data-rstrip]') || null;
     if (el !== stripAt) {
       strip?.destroy();
       stripAt = el;
-      scene = null;
       strip = el ? createRouteStrip(el, {
         t,
-        toggle: body().querySelector('[data-block=route] [data-do=rstrip]'), // on the line of the title
-        folded: host.folded,
-        setFolded: host.setFolded,
-        bare: () => bare && !asked,
-        reveal: () => asked = true,
-        onPick: pickPlace,
-        onTemplate: template,
-        moved: again
+        onTemplate: template
       }) : null;
     }
     return strip;
   }
 
-  // nothing to draw (no place of the base around, no point but the two aerodromes): the map stays folded, unless the pilot
-  // asks for it; known from the last drawing, so that a screen drawn again does not fold and unfold. Never written anywhere
-  let bare = true,
-    asked = false;
-
-  // a gesture under way (a finger or the mouse down): what opens above the field then would move the button being touched
-  let pressing = false;
-  const lifted = [];
-  const press = () => pressing = true,
-    lift = () => {
-      pressing = false;
-      for (const done of lifted.splice(0)) done();
-    };
-  const PRESSES = [
-    ['pointerdown', press],
-    ['pointerup', lift],
-    ['pointercancel', lift]
-  ];
-  for (const [type, on] of PRESSES) document.addEventListener(type, on, true);
-  /** Once the gesture under way is over and its click served. */
-  const handsOff = () => new Promise(done => pressing ? lifted.push(done) : done()).then(painted);
-
   /** The skeletons are offered while no route is written: the pilot's text is never replaced. */
-  const offer = ta => strip?.templates(blankRoute(ta.value, host.route().dep, host.route().arr));
+  const offer = ta => band()?.templates(blankRoute(ta.value, host.route().dep, host.route().arr));
 
   /** « À remplir : … » under the field while it holds a blank of a skeleton. */
   function sayBlanks(ta) {
@@ -134,66 +105,74 @@ export function createRouteComplete(host) {
     line.hidden = !text;
   }
 
-  /** The route of the field and the places around its end, drawn: on a gesture, never on a keystroke. */
-  async function draw() {
-    const map = band(),
-      ta = field();
-    if (!map || !ta) return;
+  /** The row above the field and the line under it, drawn again with the body (module.js) and after a line taken. */
+  function draw() {
+    const ta = field();
+    if (!ta) return;
     offer(ta);
     sayBlanks(ta);
-    const n = ++drawn,
-      r = host.route(),
-      next = await help.scene({
-        text: ta.value,
-        dep: r.dep,
-        arr: r.arr,
-        known: r.points
-      }).catch(() => null);
-    if (!next || n !== drawn || map !== strip) return;
-    const nothing = !next.dots.length && !next.route.some(p => p.kind !== 'ad');
-    if (nothing !== bare) {
-      await handsOff();
-      if (n !== drawn || map !== strip) return;
-      // never while the field has the cursor: it would jump under the pilot's words; the drawing on leaving it does it
-      if (document.activeElement !== field()) bare = nothing;
-    }
-    map.draw(scene = next);
   }
 
-  /** The lines of the list shown on the map, without moving it. */
-  function preview(rows, env) {
-    if (!strip || !scene) return;
+  /** What the Map beside writes while the pilot types (SOG-1029): the window event « route-draft », its detail null once the field is left.
+   *  Only positions and short names: { route: [{ lat, lon, id }], cands: [{ lat, lon, label, hi }], from, ray: [a, b] | null, airway: [[a, b]] }. */
+  function send(detail) {
+    if (!detail && !sent) return;
+    sent = !!detail;
+    window.dispatchEvent(new CustomEvent('route-draft', {
+      detail
+    }));
+  }
+
+  /** The route as typed, the lines of the list (`hi`: the value reached with the arrows) and the ray of a radial, sent to the Map beside; only
+   *  while the field has the cursor. `route`: the route placed by the reader for the text of the open list. */
+  function preview(rows, env, route, hi = null) {
+    if (document.activeElement !== field()) return;
     const ray = rows.find(r => r.ray);
-    strip.draw({
-      ...scene,
-      cands: rows.filter(r => r.place).map(r => ({
-        ...r.place,
-        label: r.main
+    send({
+      route: (route || []).map(p => ({
+        lat: p.lat,
+        lon: p.lon,
+        id: p.id
       })),
-      from: env.here,
-      airway: env.airway ? open.pool.segs.filter(s => s.route === env.airway).map(s => [s.a, s.b]) : [],
+      cands: rows.filter(r => r.place).map(r => ({
+        lat: r.place.lat,
+        lon: r.place.lon,
+        label: r.main,
+        hi: hi != null && String(r.value) === String(hi)
+      })),
+      from: env?.here && Number.isFinite(+env.here.lat) && Number.isFinite(+env.here.lon) ? {
+        lat: +env.here.lat,
+        lon: +env.here.lon
+      } : null,
+      airway: env?.airway && open?.pool?.segs ? open.pool.segs.filter(s => s.route === env.airway).map(s => [s.a, s.b]) : [],
       ray: ray ? [ray.from, ray.ray] : null
-    }, {
-      still: true
     });
   }
 
-  /** What the screen shows of the field and of the list: the map folds by itself when three lines would not fit (route_strip.js). */
-  function measure() {
+  /** On a phone, or with the keyboard up: the line typed and three lines of the list stay on screen — the page is scrolled to the field when
+   *  they would not (measured on what the screen shows, no timer); the open list then follows its field (suggest_list.js reposition). */
+  function keepInSight() {
+    const vv = window.visualViewport,
+      height = vv?.height || window.innerHeight;
+    if (window.innerWidth > 700 && height > window.innerHeight * .75) return;
     const ta = field(),
-      el = box();
-    if (!ta || !el || el.hidden) return null;
-    const lines = el.querySelectorAll('[role="option"]'),
-      third = lines[Math.min(2, lines.length - 1)],
-      bar = document.querySelector('.f-tabbar')?.getBoundingClientRect();
-    return third ? {
-      edge: document.querySelector('.f-head')?.getBoundingClientRect().bottom || 0,
+      el = box(),
+      lines = el && !el.hidden ? el.querySelectorAll('[role="option"]') : [],
+      third = lines[Math.min(2, lines.length - 1)];
+    if (!ta || !third) return;
+    const bar = document.querySelector('.f-tabbar')?.getBoundingClientRect(),
+      top = Math.max(vv?.offsetTop || 0, document.querySelector('.f-head')?.getBoundingClientRect().bottom || 0),
       // the list stops 8 px above the phone's bottom bar (fitBelow); the side rail of a wide screen takes no height
-      floor: bar && bar.width > bar.height && bar.top > 0 ? bar.top - 8 : Infinity,
-      field: ta.getBoundingClientRect(),
-      third: third.getBoundingClientRect()
-    } : null;
+      bottom = Math.min((vv?.offsetTop || 0) + height, bar && bar.width > bar.height && bar.top > 0 ? bar.top - 8 : Infinity),
+      f = ta.getBoundingClientRect(),
+      l = third.getBoundingClientRect();
+    if (l.bottom <= bottom + 1 && l.top >= top - 1 && f.top >= top - 1) return;
+    window.scrollBy(0, f.top - top - 4);
+    list.reposition();
   }
+
+  /** The value of the line reached with the arrows, or null. */
+  const reached = () => box()?.querySelector('[role="option"][aria-selected="true"]')?.dataset.token ?? null;
 
   // ------------------------------------------------------------- the list
   const hitsOf = rows => rows.map(r => ({
@@ -241,25 +220,21 @@ export function createRouteComplete(host) {
       value
     };
     const rows = found.view.rows;
-    if (!rows.length) {
-      list.close();
-      return preview([], found.env);
+    if (!rows.length) list.close();
+    else {
+      box()?.setAttribute('aria-label', found.view.title || t(TX.listLabel));
+      list.show(ta, hitsOf(rows));
+      keepInSight();
     }
-    box()?.setAttribute('aria-label', found.view.title || t(TX.listLabel));
-    list.show(ta, hitsOf(rows));
-    preview(rows, found.env);
-    if (strip?.fit(measure)) again();
-  }
-
-  /** The open list placed again, after the map folded or the page scrolled: the line reached with the arrows stays reached
-   *  (it is written anew only if its lines differ). */
-  function again() {
-    const ta = list.input();
-    if (!ta || !open) return;
-    const hits = hitsOf(open.view.rows),
-      shown = list.hits();
-    if (hits.length === shown.length && hits.every((h, i) => h.value === shown[i].value)) list.reposition();
-    else list.show(ta, hits);
+    // the route as typed, for the Map beside: read after the list, never before it (the list is what the pilot waits for)
+    const r2 = await help.scene({
+      text: value,
+      dep: r.dep,
+      arr: r.arr
+    }).catch(() => null);
+    if (!list.live(seq) || field() !== ta || ta.value !== value) return;
+    open.route = r2?.route || [];
+    preview(rows, found.env, open.route);
   }
 
   /** A quoted name, closed, written as the word the reader takes. The browser's own insertion, so that Ctrl+Z gives the name
@@ -315,33 +290,6 @@ export function createRouteComplete(host) {
     if (!ta) return;
     draw();
     suggest(ta);
-  }
-
-  /** A place touched on the map. With the cursor in the field it is written there; else added to the route, and read at once. */
-  function pickPlace(place) {
-    const ta = field();
-    if (!ta) return;
-    const typing = document.activeElement === ta,
-      blank = typing ? null : holesOf(ta.value)[0],
-      start = typing ? ta.selectionStart : blank ? blank.start : endOfRoute(ta.value, host.route().arr),
-      out = help.place({
-        text: ta.value,
-        caret: start,
-        selEnd: typing ? ta.selectionEnd : blank ? blank.end : start,
-        dep: host.route().dep
-      }, place);
-    if (!out) return;
-    ta.value = out.text;
-    wrote = true;
-    mode = null;
-    if (typing) {
-      ta.setSelectionRange(out.caret, out.end);
-      taken = out;
-      next();
-    } else {
-      read(ta);
-      draw();
-    }
   }
 
   /** The skeleton of a Y or Z flight where no route is written yet, its first blank selected. */
@@ -401,6 +349,8 @@ export function createRouteComplete(host) {
   function onKey(e) {
     const used = list.onKey(e);
     if (used && e.key === 'Enter') next();
+    // the line reached with the arrows is put forward on the Map beside (SOG-1029)
+    else if (used && open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) preview(open.view.rows, open.env, open.route, reached());
     return used;
   }
 
@@ -425,11 +375,9 @@ export function createRouteComplete(host) {
     if (e.target?.dataset?.k !== 'rtext' || box()?.contains(e.relatedTarget)) return;
     taken = null;
     mode = null;
-    // a map folded by itself comes back once the gesture that left the field is over
-    const map = strip;
-    handsOff().then(() => map && map === strip && document.activeElement !== field() && map.release());
+    send(null); // the field left: the Map beside draws the flight again, read with the field (module.js)
     read(e.target);
-    if (strip) draw();
+    draw();
   }
 
   return {
@@ -442,7 +390,7 @@ export function createRouteComplete(host) {
     /** The text as the reader takes it: the blanks of a skeleton are not words of the route. */
     readable: text => holesOf(text).length ? withoutHoles(text) : text,
     stop: () => {
-      for (const [type, on] of PRESSES) document.removeEventListener(type, on, true);
+      send(null);
       strip?.destroy();
     },
     texts: TX

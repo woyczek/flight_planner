@@ -31,6 +31,9 @@ import {
   svg
 } from '../../frame/lib/icons.js';
 import {
+  draftOf
+} from './route_draft.js'; // SOG-1029 : la route écrite dans Carburant, bornée à la lecture
+import {
   TX
 } from './texts.js';
 import {
@@ -485,12 +488,23 @@ export async function mount(el, ctx) {
     S.hlPoint = id;
     schedule();
   };
+  // SOG-1029 : la route que Carburant écrit, pendant la frappe (routecomplete.js) : dessinée par-dessus, sans recadrer ni zoomer ; contrat : window
+  // « route-draft » { detail: { route, cands, ray, airway } | null } (route_draft.js, INTEGRATION.md) ; null : plus rien
+  const draft = e => {
+    if (!S) return;
+    const d = draftOf(e?.detail);
+    if (!d && !S.draft) return;
+    S.draft = d;
+    schedule();
+  };
   window.addEventListener('route-point-hover', hl);
+  window.addEventListener('route-draft', draft);
   document.addEventListener('visibilitychange', back);
   window.addEventListener('pageshow', back);
   document.addEventListener('resume', back);
   S.stops.push(() => {
     window.removeEventListener('route-point-hover', hl);
+    window.removeEventListener('route-draft', draft);
     document.removeEventListener('visibilitychange', back);
     window.removeEventListener('pageshow', back);
     document.removeEventListener('resume', back);

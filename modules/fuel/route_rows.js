@@ -5,11 +5,9 @@
 //   createRouteHelp({ base, near }) -> {
 //     suggest(input, t) -> { v, ctx, env, view: { title, rows }, convert }   input = { text, caret, selEnd, dep, names, plan, mode, known }
 //     take(found, row)  -> { text, caret, end, mode, after } | null           the field once a line of `found` is taken
-//     place(input, p)   -> the same, for a place touched on the map
-//     scene(input)      -> what the map draws                                 input = { text, dep, arr, known }
+//     scene(input)      -> the route as the reader places it, for the Map beside  input = { text, dep, arr } (SOG-1029: no places around, the Map has its own)
 //   }
-//   glueSlash(taken, value), skeleton(kind, t), holesOf(text), withoutHoles(text), insertOf(place), blankRoute(text, dep, arr),
-//   endOfRoute(text, arr)
+//   glueSlash(taken, value), skeleton(kind, t), holesOf(text), withoutHoles(text), blankRoute(text, dep, arr)
 //   and the steps of the above, one function each: withDeparture, contextAt, envOf, rowsFor, applyRow
 // A row: { type, value (what tells the lines apart), main, what, name, where, note, insert, place }.
 import {
@@ -792,16 +790,6 @@ export function glueSlash(taken, value) {
 /** A route still to write: nothing, or the two aerodromes alone, as the reading of an empty field writes them. */
 export const blankRoute = (text, dep = '', arr = '') => wordsAt(text).every((x, i) => x.w.toUpperCase() === (i ? arr : dep));
 
-/** Where a place added from outside the field goes: before the arrival the text ends with, else at the end. */
-export function endOfRoute(text, arr = '') {
-  const words = wordsAt(text),
-    last = words.at(-1);
-  return words.length > 1 && last.w.toUpperCase().split('/')[0] === arr ? last.start : text.length;
-}
-
-/** The word that writes a place. */
-export const insertOf = p => byCoords(p) ? icaoCoord(p.lat, p.lon) : p.id;
-
 const CLOSED_NAME = /^["“«'‘’].{2,}["”»'‘’]$/;
 const pointOf = (list, id) => (list || []).find(p => String(p.id).toUpperCase() === id && Number.isFinite(+p.lat) && Number.isFinite(+
   p.lon)) || null;
@@ -893,69 +881,19 @@ export function createRouteHelp({
       ctx
     }, r) => taken(v, applyRow(v.text, ctx, r)),
 
-    /** A place touched on the map: it fills the blank selected, completes the word being typed, or is added after it. */
-    place({
-      text,
-      caret,
-      selEnd,
-      dep = ''
-    }, p) {
-      const v = withDeparture(text, caret, selEnd, dep),
-        insert = insertOf(p);
-      let ctx = contextAt(v.text, v.caret, v.selEnd);
-      if (!ctx.hole && !ctx.quoted && ctx.word && !insert.startsWith(ctx.prefix || ctx.word)) ctx = {
-        ...ctx,
-        start: ctx.end,
-        before: v.text.slice(0, ctx.end),
-        word: '',
-        prefix: '',
-        group: null
-      };
-      return taken(v, applyRow(v.text, ctx, {
-        type: 'place',
-        insert
-      }));
-    },
-
-    /** The route of the text as the reader places it, each leg with its rule, and the places around its last point. */
+    /** The route of the text as the reader places it, the Map beside draws it while the pilot types (SOG-1029): [{ lat, lon, id }]. */
     async scene({
       text,
       dep = '',
-      arr = '',
-      known
+      arr = ''
     }) {
       const model = await routeModel(withoutHoles(text), {
-          dep,
-          arr,
-          base
-        }),
-        placed = placedOf(model),
-        // with a blank still to fill the rules are not known: the legs stay grey
-        rules = holesOf(text).length ? null : flightRules(model.reading.rules, {
-          dep,
-          arr
-        });
-      let rule = rules?.start || null;
-      const route = placed.map(p => {
-          const leg = rule,
-            change = rules?.changes.find(c => c.at === p.id);
-          if (change) rule = change.rule;
-          return {
-            ...p,
-            label: p.id,
-            rule: leg,
-            kind: p.radial ? 'radial' : p.id === dep || p.id === arr ? 'ad' : 'point'
-          };
-        }),
-        last = [...route].reverse().find(p => p.id !== arr) || pointOf(known, dep),
-        pool = await near.around(last);
+        dep,
+        arr,
+        base
+      });
       return {
-        dots: pool.places,
-        route,
-        cands: [],
-        airway: [],
-        from: null,
-        ray: null
+        route: placedOf(model)
       };
     }
   };
