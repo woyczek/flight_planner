@@ -12951,3 +12951,24 @@ def k3708(c):
     finally:
         pd.design_images = real
     c.eq(hits, ['design-images-refused'], 'a refusal of design_images is a refusal of the control (code design-images-refused)', what='probe refusal')
+
+
+@case('I152', 'The domains of --touched and --changed (tests/v3/domains.py `selectors_for`): a file written in SEVERAL rules plays the union of their cases, in the order written (a rule written for a fix is never dead because an older one comes first); a wider pattern (a folder) never joins the rule of an exact file, or every targeted replay would become a whole pass; a path with one rule gives that rule',
+      'I', static=True, tags=('essais',),
+      rule="the relay, 1 Jan 2027 (frame/store/frame_data.js had six rules and only the first was read: K3384, K3370 to K3372, K1713, A53, D109, D154, D320 were never chosen when it changed): rules written and never read make a targeted replay that believes itself complete")
+def i152(c):
+    import importlib
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    D = importlib.import_module('domains')
+    real_rules, real_compiled = D.RULES, D._COMPILED
+    try:
+        D.RULES = [('a/b.js', ['X1', 'Y1'], 'first'), ('a/**', ['WIDE'], 'the folder'), ('a/b.js', ['X2', 'X1'], 'second'), ('c.js', ['C1'], 'alone'), ('a/b.js', ['X3'], 'third')]
+        D._COMPILED = [(D._rx(g), sel, why, g) for g, sel, why in D.RULES]
+        c.eq(D.selectors_for('a/b.js')[0], ['X1', 'Y1', 'X2', 'X3'], 'an exact file with three rules: the union, in the order written, each case once; the folder rule is NOT in it', what='union')
+        c.eq(D.selectors_for('a/other.js')[0], ['WIDE'], 'another file of the folder: the rule of the folder', what='folder')
+        c.eq(D.selectors_for('c.js')[0], ['C1'], 'one rule: that rule', what='one rule')
+        c.eq(D.selectors_for('z.js')[0], D.FALLBACK[0], 'no rule: the fallback', what='fallback')
+    finally:
+        D.RULES, D._COMPILED = real_rules, real_compiled
+    sel = D.selectors_for('frame/store/frame_data.js')[0]
+    c.ok({'K3384', 'K3370', 'K1713', 'A53', 'K3747'} <= set(sel), sel, 'the real rules of frame/store/frame_data.js: the later ones count too (K3384, K3370, K1713, A53, K3747)')

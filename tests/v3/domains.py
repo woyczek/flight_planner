@@ -952,11 +952,15 @@ _COMPILED = [(_rx(g), sel, why, g) for g, sel, why in RULES]
 
 
 def selectors_for(path):
-    """(selectors, why, glob) for one repository-relative path."""
+    """(selectors, why, glob) for one repository-relative path.  The FIRST rule that matches decides the glob; every rule written for that very glob counts
+    (the union of their cases, in the order written: a file with several rules, one per fix, plays them all).  A wider pattern (a folder) never joins the
+    rule of an exact file: only rules with the same glob text are united, so a targeted replay does not become a whole pass."""
     p = path.replace('\\', '/').lstrip('./')
     for rx, sel, why, g in _COMPILED:
         if rx.match(p):
-            return sel, why, g
+            same = [(s, w) for rx2, s, w, g2 in _COMPILED if g2 == g]
+            union = list(dict.fromkeys(x for s, _ in same for x in s))
+            return union, (why if len(same) == 1 else f'{why} (+{len(same) - 1} more rule(s) of this path)'), g
     return FALLBACK[0], FALLBACK[1], '*'
 
 
