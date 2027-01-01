@@ -118,7 +118,7 @@ let live = null;
  *  le plus long (colonnes minmax(max-content, 1fr)) : aucun libellé n'est coupé. */
 export const PROC_STYLE = `
 [data-module="fuel"] .fu-procbox{display:block}
-[data-module="fuel"] .fu-proc{padding:6px 0;border-top:1px solid var(--sog-line,rgba(0,0,0,.12))}
+[data-module="fuel"] .fu-proc{padding:6px 0;border-top:1px solid var(--sog-border)}
 [data-module="fuel"] .fu-proc:first-child{border-top:0}
 /* l'en-tête d'un côté : repli, « Départ LFRS Nantes Atlantique », « Choisir sur la carte » (un seul geste) */
 [data-module="fuel"] .fu-proctitle{display:flex;align-items:center;column-gap:.4em;min-height:var(--sog-touch,44px);font-size:1.05em;cursor:pointer}
@@ -152,7 +152,7 @@ export const PROC_STYLE = `
 [data-module="fuel"] .fu-mark[data-mark="old"]{width:auto;padding:0 8px;border-radius:12px;font-size:12px;white-space:nowrap}
 [data-module="fuel"] .fu-sumtext{min-width:0;overflow-wrap:anywhere}
 [data-module="fuel"] .fu-prows,[data-module="fuel"] .fu-procfoot,[data-module="fuel"] .fu-lnmline,[data-module="fuel"] .fu-proc>.fu-procmeta{margin-left:32px}
-[data-module="fuel"] .fu-prow{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:2px;align-items:center;padding:8px 0;border-top:1px solid var(--sog-line,rgba(0,0,0,.08))}
+[data-module="fuel"] .fu-prow{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:2px;align-items:center;padding:8px 0;border-top:1px solid var(--sog-border)}
 [data-module="fuel"] .fu-prow:first-child{border-top:0}
 [data-module="fuel"] .fu-prow>*{grid-column:1;min-width:0}
 [data-module="fuel"] .fu-plab{font-size:.85em;color:var(--sog-muted)}

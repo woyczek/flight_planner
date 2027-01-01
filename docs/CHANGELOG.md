@@ -11,6 +11,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 - Fuel, result bar: the tile of the top of descent says « TOD → LFML », the code of the arrival, in the four languages. « TOD avant l’arrivée » was cut on a phone (« TOD avant l’arri… »), most in Spanish; the whole sentence stays in the title of the tile.
+- Fuel: the thin lines of the procedures card follow the tone (--sog-border); they were a day grey, unreadable in the dark tone (SOG-1041).
 - Missions, the workshop: the thin lines follow the tone — in the dark tones they were drawn nearly white, in a grey made for the day (case N461).
 - Missions: the first of two pilots brought by one ferry flight is withdrawn, or gets another ferry pilot: the line of the ferry pilot goes on in the name of the other, instead of being withdrawn with him (case N460).
 - Missions, « Assign »: a ferry flight that brings several pilots stays one flight. The take-off of one of them changed, the sheet says before saving that their hours no longer agree; the hour of the ferry flight changed, it changes in the assignment of each pilot it brings, and the sheet says who will be told (cases N459, N462).

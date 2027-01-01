@@ -26219,3 +26219,34 @@ def k3738(c):
     same = c.js("() => window.__same")
     c.ok(same.get('procchange:dep', [0])[0] >= 1, same, 'the real change of « Changer » is seen (the observer works)', what='seen')
     c.eq({k: v for k, v in same.items() if v[1]}, {}, 'no line box and no « Changer » put back identical', what='identical writes')
+
+
+@case('K3787', 'SOG-1041: the thin lines of the procedures card (between the sides, between the rows of a side) follow the tone: by night the colour of the borders of the '
+      'frame (--sog-border), not a grey made for the day; no file of Carburant reads --sog-line, a token no design defines', 'F',
+      tags=('fuel',), designs=('standard',), screens=True, langs4=False, night=False, tone='night',
+      rule='The relay, 1 Jan 2027 (SOG-1041): procedures.js read --sog-line twice, the line did not read in the dark tone; the model of Création, 7564b3b651 (N461); '
+           'red before: the fallback rgba(0,0,0,…) of the day; captures in the dark tone at 1280 and 390 for the ergonomist')
+def k3787(c):
+    D = f'{FUEL} [data-proc="dep"]'
+    c.page.add_init_script(_UK_STUB)
+    _route_launcher(c, ['route/compute'])
+    c.open('fuel', docs=_uk_docs())
+    c.eq(c.js("document.documentElement.dataset.tone || ''"), 'night', 'the page is in the night tone', what='tone')
+    to_step(c, 1)
+    c.until(f"!document.querySelector('{D}[data-procwait]') && !!document.querySelector('{D} [data-procfoot]')", timeout=15000, what='the departure drawn')
+    unfold(c, 'dep')
+    c.until(f"document.querySelectorAll('{D} .fu-prow').length >= 2", timeout=15000, what='the rows of the departure')
+    r = c.js(f"""(() => {{
+      const p = document.createElement('i'); p.style.cssText = 'border-top:1px solid var(--sog-border)'; document.querySelector('{FUEL}').append(p);
+      const want = getComputedStyle(p).borderTopColor; p.remove();
+      const of = sel => [...new Set([...document.querySelectorAll('{FUEL} ' + sel)].filter(x => x.getBoundingClientRect().width &&
+        parseFloat(getComputedStyle(x).borderTopWidth)).map(x => getComputedStyle(x).borderTopColor))];
+      return {{ want, sides: of('.fu-proc'), rows: of('.fu-proc .fu-prow') }} }})()""")
+    c.eq([r['sides'], r['rows']], [[r['want']], [r['want']]], 'the line between the sides and the line between the rows: the border of the night (red before: the grey of the day)',
+         what='lines')
+    left = sorted(f.name for f in (ROOT / 'modules/fuel').glob('*.js') if '--sog-line' in f.read_text(encoding='utf-8'))
+    c.eq(left, [], 'no file of Carburant reads --sog-line', what='--sog-line readers')
+    c.js(f"document.querySelector('{D}').scrollIntoView({{ block: 'start' }})")
+    c.settle()
+    c.shot(f'K3787_{c.width}.png')
+    c.check_errors()
