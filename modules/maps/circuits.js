@@ -27,6 +27,14 @@ import {
   circuitBlock as blockHtml
 } from './lib/circuit_lines.js'; // the lines of the VAC read and the block of the circuits (I65: out of this file)
 import {
+  planesOf,
+  askPlanes,
+  doubtInView,
+  planeSegs,
+  paintPlanes,
+  doubtLines
+} from './ac_symbols.js'; // SOG-1030 (b): the aircraft symbols of a VAC page, in place of the sign posed on a circuit
+import {
   schedule
 } from './draw.js';
 import {
@@ -471,6 +479,7 @@ export function foundSanitize(r, elevFt = null) {
   return {
     state: items.length ? 'ok' : state === 'ok' ? 'none' : state,
     items,
+    aircraft: items.length ? planesOf(r?.aircraft) : [], // SOG-1030 (b): served only beside served tracks (ac_symbols.js)
     seen,
     uncalibrated
   };
@@ -1339,6 +1348,10 @@ export function drawCircuits(ctx, toC, icao, under = false, part = 'all') {
     }
     of mapTraces(icao, V)) {
     lg(tr, state);
+    if (!S.lgVfrNow?.has('circ:doubt') && doubtInView(toC, icao, [{
+        tr
+      }], ctx.canvas?.clientWidth || 0, ctx.canvas?.clientHeight || 0)) S.lgVfrNow?.add(
+      'circ:doubt'); // SOG-1030 (b): a circle of this track in the view
     // l'étiquette n'est pas peinte ici : demandée à la passe de collision (askTraceLabels), peinte par-dessus tous les traits (paintTraceLabels)
     paint(ctx, toC, {
       ...tr,
@@ -1384,12 +1397,18 @@ function traceAxis(toC, icao, tr, ad) {
  *  de la branche la plus longue (trace_paint.js labelPlaces) ; aucune place : l'étiquette se tait (la fiche dit la cote). Les places prises sont gardées
  *  (S.trkLab) et peintes après tous les traits (paintTraceLabels). */
 export function askTraceLabels(ctx, toC, icao, pl, ad = null) {
-  const shown = mapTraces(icao);
+  const shown = mapTraces(icao),
+    // SOG-1030 (b): the aircraft symbols of the page first, their boxes reserved; a track that carries one no longer gets its sign posed astride it
+    carry = askPlanes(toC, icao, pl, shown, n => signGlyph(n, SIGN_PX), MapsRender.kit);
   for (const {
-      tr
+      tr: t0
     }
     of shown) {
-    const sg = tr.sign ? signGlyph(tr.sign, SIGN_PX) : null,
+    const tr = carry.has(t0.id) ? {
+        ...t0,
+        sign: null
+      } : t0,
+      sg = tr.sign ? signGlyph(tr.sign, SIGN_PX) : null,
       at = (tr.label || sg) && labelPlaces(ctx, toC, tr, tr.label || ' ', traceAxis(toC, icao, tr, ad));
     if (!at) continue;
     const circuit = tr.kind === 'circuit';
@@ -1467,11 +1486,12 @@ function paintSigned(ctx, r, text, tr, theme, spec = null) {
 /** Les traits des tracés VFR dessinés d'un terrain, en segments de la vue [{ a, b }] : un numéro de piste ne se pose jamais dessus (paint_aids.js numPlaces, w.avoid ;
  *  l'ergonome, 20 déc. 2026, K2116). Les mêmes tracés que le dessin (mapTraces). */
 export function traceStrokes(toC, icao) {
-  const out = [];
+  const shown = mapTraces(icao),
+    out = planeSegs(toC, icao, shown); // SOG-1030 (b): the aircraft symbols too
   for (const {
       tr
     }
-    of mapTraces(icao))
+    of shown)
     for (const sg of tr.segments || []) {
       const q = (Array.isArray(sg) ? sg : []).map(p => toC(p.lat, p.lon)).filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y));
       for (let i = 1; i < q.length; i++) out.push({
@@ -1566,6 +1586,7 @@ export function paintTraceLabels(ctx) {
   };
   for (const L of S.trkLab || []) L.tr.sign ? paintSigned(ctx, L.r, L.text, L.tr, theme, L.spec) : paintLabel(ctx, L.r, L.text, L.tr,
     theme);
+  paintPlanes(ctx); // SOG-1030 (b): the aircraft symbols over everything of the tracks
 }
 /** Les lignes de la fiche pour les tracés relus : la source (« relu sur la VAC »), la main, la piste, l'altitude et la hauteur publiées ; une ligne par tracé, les lignes identiques une seule fois. */
 function readLines(items) {
@@ -1585,7 +1606,8 @@ const circuitBlock = (icao, V) => blockHtml(V, {
   lang: S.ctx.lang?.() || 'fr',
   url: () => loadVacDoc(icao)?.url,
   icao,
-  signHtml
+  signHtml,
+  doubts: () => doubtLines(icao, signHtml) // SOG-1030 (b): « {type} : sens non lu sur la carte, consultez la VAC. », one line per type
 });
 /** « Altitude du tour de piste non lue. Consultez la VAC. » (l'ergonome, 19 déc. 2026) : UNE fois par terrain, quand un tour de piste y est montré (des mains lues ou un tracé)
  *  et qu'aucune cote ne lui est connue (ni d'un tracé relu, ni d'un tracé trouvé) ; jamais une fois par piste, jamais sous la main réglementaire (aucune carte à consulter). */

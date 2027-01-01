@@ -184,7 +184,8 @@ function namedSheet(read, page, kind) {
   return {
     sha256: page.sha256,
     page: page.page,
-    sight: page.sight === 'landing' ? 'landing' : '', // « atterrissage à vue » : son nom (sheetParts)
+    sight: page.sight === 'landing' || page.sight === 'approach' ? page.sight :
+    '', // « atterrissage à vue », « approche à vue » (SOG-1030) : son nom (sheetParts)
     drawing: page.drawing === 'plan' ? 'plan' : '', // la feuille plan de la page : le lien de la marque l'ouvre (SOG-0961)
     // de quoi dire le mot de sa feuille plan (planWordOf, kept_charts.js : « encart » pour une hélistation ou un encart, SOG-1000) : la sorte de sa ligne et le nom
     // de son fichier, jamais montrés
@@ -235,9 +236,9 @@ export function sheetTitle(title, l, alone, kind, desig) {
  *  champ de sa fiche : « RNP RWY 05 ») quand `lead` n'est que nos mots autour d'elle (« Approche RNP RWY 05 » : « Approche » après « IAC » redit le genre,
  *  l'ergonome, 23 déc. 2026) ; un titre lu dans l'index (un titre d'éditeur) reste entier, on n'y retire jamais un mot. */
 export function sheetParts(title, l, alone, kind, desig = '') {
-  // the one place where a sheet gets its name: a landing page (`sight`) replaces OUR words of the kind, never a title read on the page
-  const words = l.sight === 'landing' && TX.flChartLanding[kind] && title === tt(TX.flChartKind[kind]) ? tt(TX.flChartLanding[kind]) :
-    title,
+  // the one place where a sheet gets its name: a landing or an approach page (`sight`, SOG-1030) replaces OUR words of the kind, never a title read on the page
+  const own = l.sight === 'landing' ? TX.flChartLanding[kind] : l.sight === 'approach' ? TX.flChartApproach[kind] : null,
+    words = own && title === tt(TX.flChartKind[kind]) ? tt(own) : title,
     lead = !alone && l.name ? l.name : words,
     num = alone ? l.sheets > 1 && (kind === 'VAC' || kind === 'VACH') : !l.name && l.sheets > 1;
   return {

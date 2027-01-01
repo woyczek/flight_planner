@@ -1034,6 +1034,8 @@ function draw() {
     toC); // SOG-0381 : la bande des périmètres tenus, sous les objets de la carte (plus légère que la route)
   onCanvas();
   S.trkLab = []; // les places des étiquettes des tracés VFR de CE dessin (vfr.js vfrTags) : rien d'un dessin précédent
+  S.acSyms = []; // SOG-1030 (b) : les symboles d'avion de CE dessin et leurs cercles (ac_symbols.js)
+  S.acHits = [];
   const typing = !mission && !pick && !!S.draft; // Carburant écrit une route dans son champ (SOG-1029, route_draft.js)
   S.ctlBoxes = controlBoxes(); // les boutons flottants de CE dessin (px de la vue) : leur place réservée avant toute étiquette
   const got0 = MapsRender.draw(ctx, {

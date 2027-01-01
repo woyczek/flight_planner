@@ -9170,12 +9170,12 @@ def d380(c):
          'the open panel: the next point, the band, « Direct vers… », « Cartes du vol », « Aides radio » (the order of the mock-up)', what='groups')
     U = _D380_URLS
     dep = ['dep', True, 'Départ LFRS · 4', [
-        ['Approche à vue (VAC)', 'Approche à vue (VAC)', U['LFRS|VAC'], '_blank'],
+        ['Carte à vue (VAC)', 'Carte à vue (VAC)', U['LFRS|VAC'], '_blank'],
         ['Carte d’aérodrome (ADC)', 'Carte d’aérodrome (ADC)', U['LFRS|RWY'], '_blank'],
         ['Stationnement (APDC)', 'Stationnement (APDC)', U['LFRS|APDC'], '_blank'],
         ['SID RWY 21 — LUGEN 1A, carte inventée', 'SID RWY 21 — LUGEN 1A, carte inventée', U['LFRS|SID'], '_blank']]]
     arr = ['arr', False, 'Arrivée LFML · 2', [
-        ['Approche à vue (VAC)', 'Approche à vue (VAC)', U['LFML|RWY'], '_blank'],
+        ['Carte à vue (VAC)', 'Carte à vue (VAC)', U['LFML|RWY'], '_blank'],
         ['STAR — NEPIX 2M', 'STAR — NEPIX 2M', U['LFML|STAR'], '_blank']]]
     c.eq(c.js(_D380_ROWS), [dep, arr],
          'before the top of climb the departure fold is open (SOG-0850: the title is the link, no « Carte » button): its VAC first (a known genre: the words of the suite, never the index title, the ergonomist 9 Dec), the aerodrome chart (two titles in the index: the words), the parking chart, the chosen SID '
@@ -9802,7 +9802,7 @@ def d385(c):
     c.wait(800)
     m = c.js(_D385_VIEW)
     c.eq([m['head'], m['headWhole'], m['name']], ['LFRS · VAC', True, None],
-         'the chip starts with what tells the chart apart, whole; a VAC of one sheet says nothing more — the words « Approche à vue (VAC) » repeat its kind (the '
+         'the chip starts with what tells the chart apart, whole; a VAC of one sheet says nothing more — the words « Carte à vue (VAC) » repeat its kind (the '
          'ergonomist, 23 Dec 2026, K2753; its long index title is not the name, SOG-0850)', what='head')
     if c.width >= 1000:
         c.ok(m['oneLine'], m, '« périmé » and « calage automatique, à vérifier » on one line when they fit', what='marks one line')
@@ -9922,7 +9922,7 @@ def d386(c):
     c.js(_D386_SET, [3, _D386_PAGES])
     _d38x_redraw(c)
     c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li')", timeout=10000, what='the fold Départ and its row (red before: no fold)')
-    c.eq(c.js(_D386_ROWS), [['dep', 'Départ LFRS · 1', [['VAC', 'Approche à vue (VAC)',
+    c.eq(c.js(_D386_ROWS), [['dep', 'Départ LFRS · 1', [['VAC', 'Carte à vue (VAC)',
                                                           'https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFRS.pdf',
                                                           'Superposer']]]],
          'no VAC in the file of LFRS: its VAC comes from the index of the pages, the atlas of the cycle of its folder (in force: no « périmé »), calibrated: « Superposer »; '
@@ -9936,7 +9936,7 @@ def d386(c):
     c.js(_D386_SET, [3, _D386_PAGES + [readable]])
     _d38x_redraw(c, fold=False)
     c.until("() => !!document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li .mp-fl-t')", timeout=10000, what='the VAC row drawn again')
-    c.eq(c.js("() => document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li .mp-fl-t').textContent.trim()"), 'Approche à vue (VAC)',
+    c.eq(c.js("() => document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep] li .mp-fl-t').textContent.trim()"), 'Carte à vue (VAC)',
          'a readable index title of a VAC page is not the title: the words of the suite (red before the retouch: « NANTES ATLANTIQUE — VAC inventée »)', what='known genre')
     c.eq(c.js(_D386_ROWS)[0][2][0][2:], ['https://www.sia.aviation-civile.gouv.fr/media/dvd/eAIP_26_NOV_2026/Atlas-VAC/PDF_AIPparSSection/VAC/AD/AD-2.LFRS.pdf', 'Superposer'],
          'the same address and « Superposer » (the one calibrated VAC page)', what='readable')
@@ -10299,7 +10299,7 @@ def k2109(c):
     c.ready('maps', sheet=True)
     got = c.js("""async () => { const F = await import('/modules/maps/flight_charts.js'), K = await import('/frame/lib/kept_charts.js');
       const row = (st, aside) => { const d = document.createElement('ul'); d.innerHTML = F.rowHtml({ kind: 'VAC', icao: 'LFXA', url: 'https://charts.invalid/LFXA/VAC.pdf',
-        label: 'Approche à vue (VAC)', keptSt: st, aside: aside || '' }); const b = d.querySelector('[data-chart-retry]');
+        label: 'Carte à vue (VAC)', keptSt: st, aside: aside || '' }); const b = d.querySelector('[data-chart-retry]');
         return b ? [b.textContent.trim(), b.dataset.sha256 || null] : null };
       return { calibrate: row(K.keptState({ uncal: 'few-graduations' })), read: row(K.keptState({ why: 'unread', icao: 'LFXA', kind: 'VAC' })),
         retry: row(K.keptState({ why: 'failed', icao: 'LFXA', kind: 'VAC', reason: 'timeout' })),
@@ -10354,7 +10354,7 @@ def d388(c):
          '15 Dec 2026: « on ne peut pas lire les procédures d\'approche, ni le sol, si ce n\'est pas un AD de la route, ou un AD de dégagement ? corriger. », '
          '91f0f62bb2), then the section, before the VFR content and its subheading', what='title')
     c.eq(m['sec']['h'], 'Cartes', 'the section', what='section')
-    c.eq(m['sec']['direct'], [['VAC', 'Approche à vue (VAC)', U + 'VAC.pdf', 'Superposer'], ['ADC', 'Carte d’aérodrome (ADC)', U + 'ADC.pdf', 'Superposer'],
+    c.eq(m['sec']['direct'], [['VAC', 'Carte à vue (VAC)', U + 'VAC.pdf', 'Superposer'], ['ADC', 'Carte d’aérodrome (ADC)', U + 'ADC.pdf', 'Superposer'],
                               ['APDC', 'Stationnement (APDC) périmé', U + 'APDC.pdf', None]],
          'the direct rows in the order VAC, ADC, GMC, APDC, only those that exist (no GMC); a chart whose genre is known keeps the words of the suite (SOG-0850, the ergonomist, '
          '9 Dec: never the index title « LFXA — CARTE D’AÉRODROME INVENTÉE » in capitals); « Superposer » for a calibrated page; an old cycle shown and marked « périmé »', what='direct')
@@ -10380,7 +10380,7 @@ def d388(c):
         c.shot(f'D388_standard_{c.width}_fr_cartes_terrain.png')
     # 2. « Superposer » on the card: the chart laid (the one laid chart of the Map), the row says « Retirer »
     got = c.js("() => { const b = document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-lay]'); b.click(); return window.__mp.S.laid?.title || null }")
-    c.eq(got, 'Approche à vue (VAC)', 'a tap on « Superposer » of the card lays its chart', what='lay')
+    c.eq(got, 'Carte à vue (VAC)', 'a tap on « Superposer » of the card lays its chart', what='lay')
     c.until("() => document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-lay]')?.getAttribute('aria-label') === 'Retirer' || !window.__mp.S.laid", timeout=5000, what='the row redrawn')
     c.js("async () => { (await import('/modules/maps/chart_overlay.js')).unlay(); return true }")
     # 3. more than seven approaches: by runway, in the order the runways appear
@@ -10484,7 +10484,7 @@ def d389(c):
     h, w = (38, 32) if phone else (32, 28)
     # 1. the card: the VAC and the ILS 27 of an old cycle AND calibrated: « périmé » and « Superposer » both; the APDC old and not calibrated: « périmé » alone
     m = _d388_card(c, {'apps': _D388_APPS7, 'cal': ['VAC', 'ADC', 'ILS'], 'geo': _D388_GEO, 'vac': 3, 'unread': False, 'old': ['VAC', 'APP', 'APDC']})
-    c.eq(m['sec']['direct'], [['VAC', 'Approche à vue (VAC) périmé', U + 'VAC.pdf', 'Superposer'], ['ADC', 'Carte d’aérodrome (ADC)', U + 'ADC.pdf', 'Superposer'],
+    c.eq(m['sec']['direct'], [['VAC', 'Carte à vue (VAC) périmé', U + 'VAC.pdf', 'Superposer'], ['ADC', 'Carte d’aérodrome (ADC)', U + 'ADC.pdf', 'Superposer'],
                               ['APDC', 'Stationnement (APDC) périmé', U + 'APDC.pdf', None]],
          'a calibrated page of an old cycle keeps « Superposer » (the mark and the symbol are independent); an old page without calibration has the mark alone', what='card: stale and calibrated')
     c.eq([m['sec']['folds'][0][1], m['sec']['folds'][0][3][0], m['sec']['oldall']],
@@ -10495,7 +10495,7 @@ def d389(c):
                  "return [...s.querySelectorAll('[data-sub-old], .mp-fl-cyc')].map(e => e.getBoundingClientRect().top < y.bottom - 1 && e.getBoundingClientRect().bottom > y.top + 1) }")
     c.eq(shown[0], True, '« · périmées » visible on the heading line (the cycle only when it fits: hidden on its next line, never cut)', what='heading')
     form = c.js(_D389_FORM, '[data-ad-charts] li[data-chart-kind=VAC]')
-    c.eq(form, {'h': h, 'links': [['Approche à vue (VAC)', True]], 'old': 'périmé', 'lay': ['Superposer', 'false', True, '', w], 'buttons': 1},
+    c.eq(form, {'h': h, 'links': [['Carte à vue (VAC)', True]], 'old': 'périmé', 'lay': ['Superposer', 'false', True, '', w], 'buttons': 1},
          f'one line of {h} px: the title is the one link of the row (no « Carte »), « périmé » after it, the symbol of {w} px without words, named « Superposer »', what='row form')
     c.js("() => { document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-lay]').click(); return true }")
     c.until("() => document.querySelector('[data-ad-charts] li[data-chart-kind=VAC] [data-lay]')?.getAttribute('aria-pressed') === 'true'", timeout=5000, what='the symbol pressed')
@@ -18352,12 +18352,12 @@ def d417(c):
     c.eq(c.js(_D417_LAYS), [[f'{a}:1', 'Superposer', 'false'], [f'{a}:2', 'Superposer', 'false']], '« Retirer » takes the chart off', what='removed')
     # 2. two calibrated sheets without a title in the index (the name of the file): « page 1 », « page 2 » (their pages in the PDF, K2715), only then
     sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'AD-2.LFXA', 'file', True], [a[0], 2, 'AD-2.LFXA', 'file', True]]})
-    c.eq([r[1] for r in sec['direct']], ['Approche à vue (VAC) · page 1', 'Approche à vue (VAC) · page 2'], 'no title in the index: the words of the chart and « page n », its page in the PDF (K2715)', what='no title')
+    c.eq([r[1] for r in sec['direct']], ['Carte à vue (VAC) · page 1', 'Carte à vue (VAC) · page 2'], 'no title in the index: the words of the chart and « page n », its page in the PDF (K2715)', what='no title')
     # 3. one calibrated sheet: the row as it was, one gesture; none: the cause, never « rien à superposer »
     sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'Approche à vue', 'page', True]]})
-    c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue (VAC)', U, 'Superposer']], []], 'one calibrated sheet: the row of the chart (the words of the suite for a known kind) and its gesture, no line of cause', what='one sheet')
+    c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Carte à vue (VAC)', U, 'Superposer']], []], 'one calibrated sheet: the row of the chart (the words of the suite for a known kind) and its gesture, no line of cause', what='one sheet')
     sec = card({'kinds': ['VAC'], 'sheets': [[a[0], 1, 'Approche à vue', 'page', False], [a[0], 2, 'Atterrissage à vue', 'page', False]]})
-    c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Approche à vue (VAC)', U, None]], ['VAC non superposable : son calage automatique a échoué. Caler à la main — Sur le poste du lanceur']],
+    c.eq([sec['direct'], sec['nolay']], [[['VAC', 'Carte à vue (VAC)', U, None]], ['VAC non superposable : son calage automatique a échoué. Caler à la main — Sur le poste du lanceur']],
          'no calibrated sheet: ONE line of cause for the kind, the first that holds (the VAC read, not calibrated)', what='none')
     c.shot(f'D417_no_calage_{c.width}.png')      # the ergonomist's screen: a terrain without calage, its line of cause
     sec = card({'kinds': ['VAC'], 'pdf': False, 'sheets': [[a[0], 1, 'Approche à vue', 'page', False]]})
@@ -18595,7 +18595,7 @@ def d434(c):
         c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
     c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
     c.until("() => !!document.querySelector('.mp-follow details[data-fold=dep] li')", timeout=8000, what='the departure charts')
-    c.eq(c.js(_D434_ROWS, 'dep')[:2], [['VAC', 'Approche à vue (VAC)', 'vac.pdf', 'Superposer'],
+    c.eq(c.js(_D434_ROWS, 'dep')[:2], [['VAC', 'Carte à vue (VAC)', 'vac.pdf', 'Superposer'],
                                        ['VACH', 'NANTES ATLANTIQUE — hélistation, carte inventée · page 1', 'AD-3.LFRS.pdf', 'Superposer']],
          'the departure: the VACH right after the VAC, named by the published title of its page, then its page (its only calibrated page of two map pages: K2715, the ergonomist, '
          '23 Dec 2026), its link from AeroDB, « Superposer » for its calibrated page '
@@ -18606,7 +18606,7 @@ def d434(c):
     c.tap('.mp-follow [data-fold-tap="altn"]')
     c.until("() => document.querySelector('.mp-follow details[data-fold=altn]').open", timeout=3000, what='the alternate opened')
     c.eq([c.js("() => document.querySelector('.mp-follow details[data-fold=altn] summary').textContent.replace(/\\s+/g, ' ').trim()"), c.js(_D434_ROWS, 'altn')],
-         ['Dégagement LF418 · 1', [['VACH', 'Approche à vue hélicoptères (VACH)', 'AD-3.LF418.pdf', None]]],
+         ['Dégagement LF418 · 1', [['VACH', 'Carte à vue hélicoptères (VACH)', 'AD-3.LF418.pdf', None]]],
          'the heliport LF418 as the alternate: its fold, its VACH named by the words of its kind (the page names only its file « AD-3.LF418 »: never shown), no « Superposer »', what='alternate')
     c.eq(c.js("() => [...document.querySelectorAll('.mp-follow details[data-fold=altn] [data-cause]')].map(e => [e.dataset.cause, e.textContent])"),
          [['vach', 'VACH non superposable\u202f: son calage automatique a échoué. Caler à la main']],
@@ -19619,7 +19619,7 @@ def d437(c):
       sec.scrollIntoView({ block: 'center' });
       return { rows: [...sec.querySelectorAll('li[data-chart-kind]')].map(li => [li.dataset.chartKind, T(li.querySelector('.mp-fl-t')), li.querySelector('a').getAttribute('href').split('/').pop()]),
         causes: [...sec.querySelectorAll('[data-cause]')].map(e => [e.dataset.cause, T(e)]) } }""")
-    c.eq(r, {'rows': [['VACH', 'Approche à vue hélicoptères (VACH)', 'AD-3.LF418.pdf']], 'causes': [['vach', 'VACH non superposable : son calage automatique a échoué. Caler à la main — Sur le poste du lanceur']]},
+    c.eq(r, {'rows': [['VACH', 'Carte à vue hélicoptères (VACH)', 'AD-3.LF418.pdf']], 'causes': [['vach', 'VACH non superposable : son calage automatique a échoué. Caler à la main — Sur le poste du lanceur']]},
          'the heliport card: its VACH (named by the words of its kind: its page names only its file), its link from AeroDB, its cause once', what='card')
     c.wait(300)
     c.shot(f'D437_heliport_card_{c.width}.png')
@@ -22086,7 +22086,7 @@ def k2112(c):
     c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXA and its charts read')
     c.wait(300)
     rows = [r[1] for r in c.js(_D417_CARD)['direct']]
-    c.eq(rows, ['Approche à vue (VAC) · page 1', 'Approche à vue (VAC) · page 2', 'Approche à vue (VAC) · page 2 · plan du terrain'],
+    c.eq(rows, ['Carte à vue (VAC) · page 1', 'Carte à vue (VAC) · page 2', 'Carte à vue (VAC) · page 2 · plan du terrain'],
          'three rows: the two pages, then the plan of page 2 just under its page, named by the row of its page and « plan du terrain » (red before: the plan '
          'had no row, deduplicated by file and page)', what='rows')
     c.eq([k[0] for k in c.js(_D417_LAYS)], [f'{s}:1', f'{s}:2', f'{s}:2:plan'], 'the key of each row: the file, the page, and the drawing for the plan', what='keys')
@@ -22168,7 +22168,7 @@ def k2714(c):
     c.js(_K2714_PIN)
     c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its charts read')
     c.wait(300)
-    c.eq([[r[1], r[3]] for r in c.js(_D417_CARD)['direct']], [['Approche à vue (VAC) · page 1', 'Superposer'], ['Approche à vue (VAC) · page 2', 'Superposer']],
+    c.eq([[r[1], r[3]] for r in c.js(_D417_CARD)['direct']], [['Carte à vue (VAC) · page 1', 'Superposer'], ['Carte à vue (VAC) · page 2', 'Superposer']],
          'two sheets of the VAC: one row each, each with its « Superposer »', what='rows')
     c.tap(f'[data-ad-charts] [data-lay="{s}:2"]')
     c.until(f"() => ({_K2714_LAID})().on", timeout=20000, what='the second sheet drawn and laid')
@@ -22204,7 +22204,7 @@ _K2715_SEEN = r"""() => ({ rows: [...document.querySelectorAll('[data-ad-charts]
   chip: document.querySelector('.mp-lay-chip .mp-lay-t')?.textContent.replace(/\s+/g, ' ').trim() || null, page: window.__mp.S.laid?.page ?? null })"""
 
 
-@case('K2715', 'A sheet of a VAC is named by its PAGE NUMBER in the PDF (« Approche à vue (VAC) · page 3 », the number of Maintenance › Cartes), never by its rank among '
+@case('K2715', 'A sheet of a VAC is named by its PAGE NUMBER in the PDF (« Carte à vue (VAC) · page 3 », the number of Maintenance › Cartes), never by its rank among '
       'the calibrated sheets: pages 2 and 3 calibrated, page 3 laid, then page 1 calibrated — the laid chart stays page 3, its row and its chip keep their name; the chart laid '
       'again at the next mount (layAgain) says its page too', 'K', tags=('maps',), designs=('standard',), night=False,
       rule='The ergonomist, 23 Dec 2026 (lane C7): « la feuille s\'appelle « VAC · page 2 », par le numéro de page du PDF, le même que dans Cartes » ; everything that keeps a '
@@ -22222,7 +22222,7 @@ def k2715(c):
     c.js(_K2714_PIN)
     c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its charts read')
     c.wait(300)
-    v = 'Approche à vue (VAC)'
+    v = 'Carte à vue (VAC)'
     c.eq(c.js(_K2715_SEEN)['rows'], [[f'{v} · page 2', '2', 'false'], [f'{v} · page 3', '3', 'false']],
          'pages 2 and 3 calibrated: each row named by its page number in the PDF (red before: « feuille 1 », « feuille 2 »)', what='rows')
     c.tap(f'[data-ad-charts] [data-lay="{s}:3"]')
@@ -22240,7 +22240,7 @@ def k2715(c):
     c.js(f"""async () => {{ const O = await import('/modules/maps/chart_overlay.js'); O.unlay(); await O.layAgain({{ icao: 'LFXC', sha256: '{s}', page: 3, drawing: '' }}); return true }}""")
     c.until("() => !!document.querySelector('.mp-lay-chip .mp-lay-t')", timeout=8000, what='laid again')
     c.eq([c.js(_K2715_SEEN)['chip'], c.js("() => window.__mp.S.laid?.id")], ['LFXC · VAC · page 3', f'{s}:3'],
-         'laid again at the mount: the same sheet, the same name (red before: « Approche à vue (VAC) », no page)', what='layAgain')
+         'laid again at the mount: the same sheet, the same name (red before: « Carte à vue (VAC) », no page)', what='layAgain')
     c.check_errors()
 
 
@@ -22284,7 +22284,7 @@ def k2716(c):
     c.js(_K2714_PIN)
     c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its charts read')
     c.wait(300)
-    v, href = 'Approche à vue (VAC)', f'?app=maintenance#data?view=planches&icao=LFXC&sha={s}&page=3'
+    v, href = 'Carte à vue (VAC)', f'?app=maintenance#data?view=planches&icao=LFXC&sha={s}&page=3'
 
     def again(cal, text):
         c.js("([cal, text]) => { Object.assign(window.__k2716, { cal, text }); const S = window.__mp.S; S.chStamp = (S.chStamp || 0) + 1; S.adCharts?.done?.(); return true }", [cal, text])
@@ -22355,11 +22355,11 @@ _K2753_PROCS = [
     ('star', {'id': 'LFXC.STAR.NEPIX2M', 'kind': 'STAR', 'name': 'NEPIX 2M', 'runways': ['RW21']}, 'STAR — NEPIX 2M', 'STAR', 'NEPIX 2M')]
 
 
-@case('K2753', 'The chip of a laid VAC says the aerodrome, the kind, then what tells the sheet apart: « LFXC · VAC · page 2 » (the words « Approche à vue (VAC) » repeat the '
+@case('K2753', 'The chip of a laid VAC says the aerodrome, the kind, then what tells the sheet apart: « LFXC · VAC · page 2 » (the words « Carte à vue (VAC) » repeat the '
       'kind: not on the chip); a sheet with a title of its own keeps it, and when the chip must cut, it cuts the title, NEVER its end (« plan du terrain », « page n »): at '
       '390, in the four languages', 'K', tags=('maps',), langs4=True, designs=('standard',), night=False,
       rule='The ergonomist, 23 Dec 2026 (lane C7, before the tag): « une pastille dit le terrain, le genre, puis CE QUI DISTINGUE la feuille » ; for a VAC the title repeats the '
-           'kind; « si une pastille doit couper, elle ne coupe JAMAIS sa fin » ; one function of the label (sheetParts / sheetTitle). Before: « LFXC · VAC Approche à vue (VAC) · … »')
+           'kind; « si une pastille doit couper, elle ne coupe JAMAIS sa fin » ; one function of the label (sheetParts / sheetTitle). Before: « LFXC · VAC Carte à vue (VAC) · … »')
 def k2753(c):
     import hashlib
     a, b = hashlib.sha256(b'k2753-a').hexdigest(), hashlib.sha256(b'k2753-b').hexdigest()
@@ -22379,7 +22379,7 @@ def k2753(c):
     c.wait(300)
     got = c.js(_K2753_LABEL, ['.mp-lay-chip .mp-lay-t', f'{pg} 2', 'LFXC · VAC'])
     c.eq([got['text'], got['lines'], got['tail'], got['name']], [f'LFXC · VAC · {pg} 2', 1, 'whole', 'whole'],
-         'page 2 of a VAC: the aerodrome, the kind, the page, on ONE line (red before: « LFXC · VAC Approche à vue (VAC) · … », the page cut away)', what='page 2')
+         'page 2 of a VAC: the aerodrome, the kind, the page, on ONE line (red before: « LFXC · VAC Carte à vue (VAC) · … », the page cut away)', what='page 2')
     c.shot(f'K2753_chip_page2_{c.lang}_{c.width}_v4.png')
     c.tap(f'[data-ad-charts] [data-lay="{b}:1:plan"]')
     c.until("() => window.__k2753.length === 2", timeout=8000, what='the plan laid')
@@ -28289,12 +28289,12 @@ def k3631(c):
 
 
 # K3635: an invented LFXC, a VAC of two pages (page 2 `sight: 'landing'`) and a VACH of two pages (page 2 the same), all calibrated, no title of their own
-_K3635_SET = r"""([a, b]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = { VAC: 'https://charts.invalid/LFXC/VAC.pdf', VACH: 'https://charts.invalid/LFXC/VACH.pdf' };
+_K3635_SET = r"""([a, b, s = 'landing']) => { const S = window.__mp.S, A = S.ctx.aerodb, U = { VAC: 'https://charts.invalid/LFXC/VAC.pdf', VACH: 'https://charts.invalid/LFXC/VACH.pdf' };
   S.ctx.launcherState = () => 'up';
   const geo = n => ({ origin: 'manual', method: 'invented', datum: 'WGS84', frame: 'bl', box: [100, 100, 500, 300],
     corners: [[-1.2 + n / 10, 46.2], [-0.8 + n / 10, 46.2], [-0.8 + n / 10, 46.6], [-1.2 + n / 10, 46.6]] });
   const page = (sha, kind, n) => ({ sha256: sha, page: n, aerodrome: 'LFXC', genres: [kind], title: kind === 'VAC' ? 'AD-2.LFXC' : 'AD-3.LFXC', titleFrom: 'file',
-    genreFrom: 'published', state: 'current', cycle: '2026-11-26', bytes: 1000, georef: geo(n), ...(n === 2 ? { sight: 'landing' } : {}) });
+    genreFrom: 'published', state: 'current', cycle: '2026-11-26', bytes: 1000, georef: geo(n), ...(n === 2 ? { sight: s } : {}) });
   A.chartUrl = async (p, q) => { const u = p.icao === 'LFXC' && U[p.kind] || null; return u && q?.detail === true ? { url: u, cycle: '2026-11-26', outdated: false } : u };
   A.chartPages = async icao => icao !== 'LFXC' ? { state: 'paired' } : { state: 'ok', built: '2026-12-23T08:00:00Z', procedures: {},
     pages: [page(a, 'VAC', 1), page(a, 'VAC', 2), page(b, 'VACH', 1), page(b, 'VACH', 2)] };
@@ -28305,10 +28305,10 @@ _K3635_SET = r"""([a, b]) => { const S = window.__mp.S, A = S.ctx.aerodb, U = { 
   return true }"""
 _K3635_ROWS = r"""sel => [...document.querySelectorAll(sel)].map(li => li.querySelector('.mp-fl-t')?.textContent.replace(/\s+/g, ' ').trim())"""
 _K3635_WORDS = {
-    'fr': ('page', 'Approche à vue (VAC)', 'Atterrissage à vue (VAC)', 'Approche à vue hélicoptères (VACH)', 'Atterrissage à vue hélicoptères (VACH)'),
-    'en': ('page', 'Visual approach (VAC)', 'Visual landing (VAC)', 'Helicopter visual approach (VACH)', 'Helicopter visual landing (VACH)'),
-    'de': ('Seite', 'Sichtanflug (VAC)', 'Sichtlandung (VAC)', 'Sichtanflug Hubschrauber (VACH)', 'Sichtlandung Hubschrauber (VACH)'),
-    'es': ('página', 'Aproximación visual (VAC)', 'Aterrizaje visual (VAC)', 'Aproximación visual helicópteros (VACH)', 'Aterrizaje visual helicópteros (VACH)')}
+    'fr': ('page', 'Carte à vue (VAC)', 'Atterrissage à vue (VAC)', 'Carte à vue hélicoptères (VACH)', 'Atterrissage à vue hélicoptères (VACH)'),
+    'en': ('page', 'Visual chart (VAC)', 'Visual landing (VAC)', 'Helicopter visual chart (VACH)', 'Helicopter visual landing (VACH)'),
+    'de': ('Seite', 'Sichtflugkarte (VAC)', 'Sichtlandung (VAC)', 'Sichtflugkarte Hubschrauber (VACH)', 'Sichtlandung Hubschrauber (VACH)'),
+    'es': ('página', 'Carta visual (VAC)', 'Aterrizaje visual (VAC)', 'Carta visual helicópteros (VACH)', 'Aterrizaje visual helicópteros (VACH)')}
 
 
 @case('K3635', 'A VAC (VACH) page that AeroDB marks `sight: \'landing\'` is named « Atterrissage à vue (VAC) » (« … hélicoptères (VACH) »), not « Approche à vue » like '
@@ -28489,6 +28489,46 @@ def _k3558_box(c, key):
     c.js("k => { window.__mp.S.layersEl.querySelector('[data-ad-lg] input[data-layer=\"' + k + '\"]')?.scrollIntoView({ block: 'center' }); return true }", key)
     c.tap(f'.mp-dbody [data-ad-lg] input[data-layer="{key}"]')
     c.wait(300)
+
+
+# SOG-1030 (the ergonomist, 1 Jan 2027): a VAC (VACH) page whose header is not recognised is a « Carte à vue » ; « Approche à vue » only when AeroDB marks it
+_K3739_WORDS = {
+    'fr': ('page', 'Carte à vue (VAC)', 'Approche à vue (VAC)', 'Carte à vue hélicoptères (VACH)', 'Approche à vue hélicoptères (VACH)'),
+    'en': ('page', 'Visual chart (VAC)', 'Visual approach (VAC)', 'Helicopter visual chart (VACH)', 'Helicopter visual approach (VACH)'),
+    'de': ('Seite', 'Sichtflugkarte (VAC)', 'Sichtanflug (VAC)', 'Sichtflugkarte Hubschrauber (VACH)', 'Sichtanflug Hubschrauber (VACH)'),
+    'es': ('página', 'Carta visual (VAC)', 'Aproximación visual (VAC)', 'Carta visual helicópteros (VACH)', 'Aproximación visual helicópteros (VACH)')}
+
+
+@case('K3739', 'SOG-1030: a VAC (VACH) page whose header is not recognised is named « Carte à vue (VAC) » (« … hélicoptères (VACH) »); a page that AeroDB marks '
+      '`sight: \'approach\'` is « Approche à vue (VAC) »; the « · page n » stays', 'K', tags=('maps',), langs4=True, designs=('standard',), night=False,
+      rule='The ergonomist through the relay, 1 Jan 2027 (SOG-1030): « Carte à vue (VAC) », « Carte à vue hélicoptères (VACH) » in four languages; « Approche à vue » '
+           'only if sight: approach (AeroDB f6cfae4d2d: landing | approach | nothing); red before: every page « Approche à vue »; invented LFXC')
+def k3739(c):
+    import hashlib
+    a, b = hashlib.sha256(b'k3739-a').hexdigest(), hashlib.sha256(b'k3739-b').hexdigest()
+    pg, chart, app, hchart, happ = _K3739_WORDS[c.lang]
+    start = now() - datetime.timedelta(minutes=6)
+    f = _legs_flight(start=start)
+    f['route']['dep'] = 'LFXC'
+    f['route']['points'][0] = {'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}
+    f['progress'] = {'phase': 'cruise', 'fuelRemainingKg': 3900, 'actual': {'lat': 46.5, 'lon': -0.8, 'at': iso(now()), 'gsKt': 180, 'altFt': 4000, 'source': 'device'}}
+    c.open('maps', docs=fdocs(f), flight=False, airfields=True, wait=False,
+           aero_extra={'aerodromes': [{'icao': 'LFXC', 'name': 'TERRAIN INVENTÉ C', 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1800, 'public': True}],
+                       'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!document.querySelector('.mp-follow') && !document.querySelector('.mp-follow').hidden && !!window.__mp.S.map", timeout=20000, what='the follow-up and the map')
+    c.settle()
+    c.wait(1500)
+    c.js(_K3635_SET, [a, b, 'approach'])
+    _d38x_redraw(c)
+    sel = '.mp-follow [data-follow-charts] details[data-fold=dep] li[data-chart-kind]'
+    c.until(f"() => document.querySelectorAll('{sel}').length === 4", timeout=10000, what='the four rows of the departure')
+    c.wait(500)
+    c.until(f"() => document.querySelectorAll('{sel}').length === 4", timeout=10000, what='the four rows, still there')
+    c.eq(c.js(_K3635_ROWS, sel), [f'{chart} · {pg} 1', f'{app} · {pg} 2', f'{hchart} · {pg} 1', f'{happ} · {pg} 2'],
+         '« Cartes du vol »: page 1 a visual chart, page 2 (sight approach) the approach', what='flight charts')
+    c.check_errors()
 
 
 
@@ -29188,7 +29228,7 @@ def k3663(c):
     c.js(_K2714_PIN)
     c.until("() => !!window.__mp.S.dbodyEl.querySelector('.mp-vfr-h') && !!window.__mp.S.adCharts?.data", timeout=15000, what='the card of LFXC and its charts read')
     c.wait(300)
-    v, cal = 'Approche à vue (VAC)', ' Caler à la main'
+    v, cal = 'Carte à vue (VAC)', ' Caler à la main'
     ends = 'extrémités de piste introuvables' + cal
     href = f'?app=maintenance#data?view=planches&icao=LFXC&sha={s}&drawing=plan&hand=1'
 
@@ -29219,7 +29259,7 @@ def k3663(c):
     shot('K3663_neither')
     # 4. a heliport (VACH, AD-3), neither calibrated: « encart », « pas de piste pour la caler » (red before: « plan du terrain », the ends of a runway)
     seen = again(heli=True)
-    h = 'Approche à vue hélicoptères (VACH)'
+    h = 'Carte à vue hélicoptères (VACH)'
     c.eq([r[0] for r in seen], [h, f'{h} · encart'], 'the second row of a heliport is « encart », never « plan du terrain »', what='heli word')
     c.eq([r[1:] for r in seen], [[False, None, None, 'VACH non superposable : son calage automatique a échoué.' + cal],
                                  [False, 'pas de piste pour la caler' + cal, href, None]],
@@ -29530,3 +29570,79 @@ def k3737(c):
     c.eq(fu['say'], [tx(T, 'climbNoCons', c.lang), tx(T, 'descentNoCons', c.lang)], 'their words', what='the sentences')
     c.wait(400)
     c.shot(f'K3737_{c.lang}_1440_carte.png')
+
+
+# SOG-1030 (b): the aircraft symbols of a VAC page (AeroDB 7ee17c3ad4, `aircraft` beside the found tracks), on the bench of K3649 (invented LFXC, six runways): three read
+# symbols (a plane nose east on 10, a plane nose west on 28, a glider nose south on 32), two symbols whose direction is not read (on the helicopter circuit of 14, on a
+# circuit « for all » of 10/28: no type), a read symbol on that circuit for all (no type: never drawn) and one far from every track (no owner: never drawn)
+_K3790_FOUND = {'state': 'ok', 'traces': [
+    _K3649_TRK('A10', -0.726, 46.4155, hand='MD', runways=['10'], altitudeFt=1100, heightFt=1000),
+    _K3649_TRK('B28', -0.694, 46.4155, hand='MD', runways=['28'], altitudeFt=1100, heightFt=1000),
+    _K3649_TRK('C32', -0.726, 46.4045, hand='MG', runways=['32'], aircraftTypes=['glider']),
+    _K3649_TRK('D14', -0.694, 46.4045, hand='MG', runways=['14'], aircraftTypes=['helicopter']),
+    _K3649_TRK('E', -0.726, 46.3935, hand='MD', runways=['10', '28'], altitudeFt=1200, heightFt=1100, aircraftTypes=['all']),
+    _K3649_TRK('F', -0.694, 46.3935, altitudeFt=800, heightFt=700, aircraftTypes=['ultralight'])],
+    'aircraft': [{'at': [-0.716, 46.4155], 'azimuth': 90, 'state': 'read'}, {'at': [-0.684, 46.421], 'azimuth': 270, 'state': 'read'},
+                 {'at': [-0.726, 46.407], 'azimuth': 180, 'state': 'read'}, {'at': [-0.674, 46.407], 'azimuth': None, 'state': 'doubt'},
+                 {'at': [-0.716, 46.399], 'azimuth': None, 'state': 'doubt'}, {'at': [-0.706, 46.396], 'azimuth': 45, 'state': 'read'},
+                 {'at': [-0.60, 46.30], 'azimuth': None, 'state': 'doubt'}]}
+_K3790_SYMS = r"""() => { const S = window.__mp.S;
+  return { syms: (S.acSyms || []).map(s => ({ x: s.x, y: s.y, sign: s.sign, doubt: !s.sg, rot: Math.round(((s.rot * 180 / Math.PI) % 360 + 360) % 360) })),
+    labels: (S.trkLab || []).map(L => [String(L.tr.id).split(':').pop(), L.tr.sign || null]) } }"""
+_K3790_WORDS = {'fr': ('Hélicoptère', 'Aéronef', '\u202f: sens non lu sur la carte, consultez la VAC.'),
+                'en': ('Helicopter', 'Aircraft', ': direction not read on the chart, check the VAC.'),
+                'de': ('Hubschrauber', 'Luftfahrzeug', ': Richtung auf der Karte nicht gelesen, sehen Sie in der VAC nach.'),
+                'es': ('Helicóptero', 'Aeronave', ': sentido no leído en la carta, consulte la VAC.')}
+
+
+@case('K3790', 'SOG-1030: the aircraft symbols of a VAC page: a read one is the sign of its track’s type turned by its azimuth, in place of the sign posed on the circuit; one '
+      'whose direction is not read is a dashed circle that takes the touch (« {type} : sens non lu sur la carte, consultez la VAC. », « Aéronef » without a type), said in the '
+      'block of the sheet and in the legend only when shown; no type, no owner: nothing drawn', 'K', tags=('maps',), designs=('standard',), night=False, screens=True, langs4=True,
+      rule='The ergonomist through the relay, 1 Jan 2027: no aircraft picture without a direction read, a dashed circle of the size of a sign in the ink of the track; the '
+           'phrase at the touch and in the line of the sheet; the legend line « sens non lu » only when the view shows one; captures of the dense bench at 390 and 1440 before '
+           'her approval. Red before: no symbol (the signs posed astride the circuits). Invented LFXC, tracks and symbols')
+def k3790(c):
+    heli, anon, say = _K3790_WORDS[c.lang]
+    _d418(c, {'code': 'LFXC', 'runways': ['10', '28', '14', '32', '14L', '32R'], 'chosen': None, 'compiled': None, 'found': _K3790_FOUND})
+    c.until("() => (window.__mp.S.acSyms || []).length >= 5", timeout=10000, what='the aircraft symbols drawn (red before: none)')
+    r = c.js(_K3790_SYMS)
+    read = sorted((s['sign'], s['rot']) for s in r['syms'] if not s['doubt'])
+    c.eq(read, [('ac-glider', 180), ('ac-plane', 90), ('ac-plane', 270)], 'three read symbols: the sign of the track’s type, turned by its azimuth (north up)', what='read')
+    c.eq(sorted(str(s['sign']) for s in r['syms'] if s['doubt']), ['None', 'ac-helicopter'], 'two circles: on the helicopter circuit, on the circuit for all', what='doubt')
+    c.eq(len(r['syms']), 5, 'the read symbol without a type and the symbol far from every track: never drawn', what='count')
+    signs = dict(r['labels'])
+    c.eq([signs.get(k) for k in ('A10', 'B28', 'C32', 'D14')], [None, None, None, None],
+         'a circuit that carries a symbol no longer gets its sign posed astride it (its label keeps its text; no text: no label)', what='posed signs')
+    c.ok(signs.get('F') == 'ac-microlight', str(r['labels']), 'a circuit without a symbol keeps its posed sign')
+    circle = next(s for s in r['syms'] if s['doubt'] and s['sign'] == 'ac-helicopter')
+    tip = c.js("""async ([x, y]) => { const T = await import('/modules/maps/tips.js'); return T.tipAt(x, y) }""", [circle['x'], circle['y']])
+    c.eq((tip or [''])[0].replace('\u00a0', '\u202f'), heli + say, 'the touch of the circle: its phrase, the type first', what='touch')
+    c.js("() => { const S = window.__mp.S; S.sh?.set?.('expanded', true); return true }")
+    c.until("() => document.querySelectorAll('.mp-vfr-circ[data-circuit=vac] [data-circuit-line=doubt]').length === 2", timeout=10000, what='the two lines of the sheet')
+    lines = c.js("""() => [...document.querySelectorAll('.mp-vfr-circ[data-circuit=vac] [data-circuit-line=doubt]')].map(e => [e.textContent.replace(/\\s+$/, ''), !!e.querySelector('svg')])""")
+    c.eq(lines, [[heli + say, True], [anon + say, False]], 'the sheet: one line per type, the sign of the type in the line (signHtml), « Aéronef » without', what='sheet')
+    # the dense bench seen by the eye (the ergonomist's approval): the map round LFXC, then the block of the sheet
+    w = 1440 if c.width >= 1000 else c.width   # the wide capture at 1440, as the ergonomist asked
+    if w == 1440:
+        c.page.set_viewport_size({'width': 1440, 'height': 900})
+        c.js("() => { window.__mpMap.resize(); return true }")
+    c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mp.S.sh?.set?.('collapsed', true); window.__mpMap.resize(); window.__mpMap.jumpTo({ center: [-0.700, 46.4075], zoom: %s }); return true }" % (13.1 if w > 1000 else 11.6))
+    c.until("() => (window.__mp.S.acSyms || []).length === 5", timeout=10000, what='the symbols drawn again after the jump')
+    c.settle()
+    c.shot(f'K3790_{c.lang}_{w}_carte.png')
+    c.js("() => { window.__mp.S.sh?.set?.('expanded', true); return true }")
+    c.until("() => !!document.querySelector('.mp-vfr-circ[data-circuit=vac] [data-circuit-line=doubt]')", timeout=10000, what='the sheet open')
+    c.js("() => { document.querySelector('.mp-vfr-circ[data-circuit=vac]')?.scrollIntoView({ block: 'start' }); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+    c.settle()
+    c.shot(f'K3790_{c.lang}_{w}_volet.png')
+    # the legend under « Tours de piste VFR »: the line « sens non lu » with the circle, the view showing one
+    c.js("() => { window.__mp.S.sh?.set?.('expanded', false); return true }")
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!window.__mp.S.layersEl?.querySelector('[data-circ-lg]:not([hidden]) li[data-lg=doubt] svg circle[stroke-dasharray]')", timeout=6000,
+            what='the legend line « sens non lu » with the dashed circle')
+    c.eq(c.js("() => window.__mp.S.layersEl.querySelector('[data-circ-lg] li[data-lg=doubt]').textContent.trim()"), c.js(
+        "async () => (await import('/modules/maps/state.js')).tt((await import('/modules/maps/texts.js')).TX.lgVfr.doubt)"), 'its words', what='legend words')
+    c.js("() => { window.__mp.S.layersEl.querySelector('[data-circ-lg]')?.scrollIntoView({ block: 'center' }); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
+    c.settle()
+    c.shot(f'K3790_{c.lang}_{w}_legende.png')
+    c.check_errors()

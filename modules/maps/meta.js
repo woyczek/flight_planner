@@ -52,7 +52,7 @@ export const meta = {
     '../aircraft/sheets_texts.js?v=0', // SOG-0928 : le plan de navigation sous le profil, en lignes typées
     'coverage.js?v=0', 'tips.js?v=0', 'route_draft.js?v=0', // SOG-1029 : la route écrite dans Carburant, pendant la frappe
     'lv.js?v=0',
-    'vfr.js?v=0', 'nature.js?v=0', 'circuits.js?v=0', 'follow.js?v=0', 'flight_charts.js?v=0', 'ad_charts.js?v=0',
+    'vfr.js?v=0', 'nature.js?v=0', 'circuits.js?v=0', 'ac_symbols.js?v=0', 'follow.js?v=0', 'flight_charts.js?v=0', 'ad_charts.js?v=0',
     'chart_overlay.js?v=0',
     'laid_split.js?v=0',
     'charts_link.js?v=0', // SOG-0961 : le lien vers une carte dans Maintenance › Cartes (chart_overlay.js, flight_charts.js, circuits.js)

@@ -77,6 +77,9 @@ import {
   signHtml
 } from './circuits.js';
 import {
+  doubtSwatch
+} from './ac_symbols.js'; // SOG-1030 (b): the legend line « sens non lu »
+import {
   paint,
   paintVertex,
   traceSwatch,
@@ -928,6 +931,8 @@ export function vfrTags(ctx, toC, pl) {
   // les étiquettes des tracés (l'ergonome, 20 déc. 2026 : « la cote doit se lire ») : demandées à la même passe, peintes après les traits (circuits.js paintTraceLabels) ;
   // les places de ce tour seulement (la passe joue deux tours : celles du dernier restent)
   S.trkLab = [];
+  S.acSyms = []; // SOG-1030 (b): the aircraft symbols of this turn (ac_symbols.js askPlanes), and their circles for the touch
+  S.acHits = [];
   // les flèches d'abord (mains, pointes des tracés) : leurs boîtes réservées, une étiquette leur cède (l'ergonome, 20 déc. 2026)
   S.trkArrows = [...vfrShown()].flatMap(icao => reserveTraceArrows(ctx, toC, icao, pl)); // gardées pour le cas K2115
   for (const icao of vfrShown()) {
@@ -1071,6 +1076,8 @@ function legendRows(g) {
       // the types on the tracks are SIGNS (28 px, l'ergonome et l'utilisateur, 23 déc. 2026), no longer words: the signs present, side by side, no word of ours
       // each sign over its word (the ergonomist, 23 Dec 2026: « un mot par signe »), side by side and wrapping
       signs.length && ['types', signs.map(signPiece).join(''), ''],
+      // SOG-1030 (b, the ergonomist, 1 Jan 2027): the dashed circle of an aircraft symbol whose direction is not read, only when the view shows one
+      has('doubt') && ['doubt', doubtSwatch(), tt(TX.lgVfr.doubt)],
       has('state:unreviewed') && ['toCheck', '', tt(TX.lgVfr.toCheck)],
       has('state:reviewed') && ['reviewed', '', tt(TX.lgVfr.reviewed)]
     ].filter(Boolean);

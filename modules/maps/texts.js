@@ -991,6 +991,8 @@ export const TX = {
       'Zu prüfen: von der VAC-Karte gelesen, noch nicht geprüft', 'Por verificar: leído en la carta VAC, aún no revisado'
     ],
     reviewed: ['Relu sur la carte VAC', 'Reviewed on the VAC chart', 'Auf der VAC-Karte geprüft', 'Revisado en la carta VAC'],
+    // SOG-1030 : le cercle en tirets d'un symbole d'avion sans sens lu, seulement quand la vue en montre un (ac_symbols.js)
+    doubt: ['sens non lu', 'direction not read', 'Richtung nicht gelesen', 'sentido no leído'],
     route: ['Itinéraire VFR, tracé non lu : droite entre les points de report',
       'VFR route, track not read: straight line between the reporting points',
       'VFR-Route, Strecke nicht gelesen: Gerade zwischen den Meldepunkten',
@@ -1489,15 +1491,24 @@ export const TX = {
   // titres quand l'index des pages n'en donne pas : la sorte, ou la procédure choisie par son nom ({r} : « RWY 21  » ou rien)
   flCharts: ['Cartes du vol', 'Flight charts', 'Karten des Flugs', 'Cartas del vuelo'],
   flFoldAltn: ['Dégagement', 'Alternate', 'Ausweichflugplatz', 'Alternativo'],
+  // SOG-1030 (l'ergonome, 01/01/2027) : une page de VAC (VACH) dont l'en-tête n'est pas reconnu est une « Carte à vue » ; « Approche à vue »
+  // seulement quand AeroDB la marque sight: 'approach' (flChartApproach)
   flChartKind: {
-    VAC: ['Approche à vue (VAC)', 'Visual approach (VAC)', 'Sichtanflug (VAC)', 'Aproximación visual (VAC)'],
+    VAC: ['Carte à vue (VAC)', 'Visual chart (VAC)', 'Sichtflugkarte (VAC)', 'Carta visual (VAC)'],
     // SOG-0843 (14 déc.) : la carte d'hélistation de l'atlas VFR, quand la page ne donne pas de titre publié
-    VACH: ['Approche à vue hélicoptères (VACH)', 'Helicopter visual approach (VACH)', 'Sichtanflug Hubschrauber (VACH)',
-      'Aproximación visual helicópteros (VACH)'
+    VACH: ['Carte à vue hélicoptères (VACH)', 'Helicopter visual chart (VACH)', 'Sichtflugkarte Hubschrauber (VACH)',
+      'Carta visual helicópteros (VACH)'
     ],
     ADC: ['Carte d’aérodrome (ADC)', 'Aerodrome chart (ADC)', 'Flugplatzkarte (ADC)', 'Plano de aeródromo (ADC)'],
     GMC: ['Mouvements au sol (GMC)', 'Ground movement (GMC)', 'Rollverkehr (GMC)', 'Movimiento en tierra (GMC)'],
     APDC: ['Stationnement (APDC)', 'Parking (APDC)', 'Abstellflächen (APDC)', 'Estacionamiento (APDC)']
+  },
+  // SOG-1030 : une page que AeroDB marque `sight: 'approach'` (« approche à vue ») ; lu par sheetParts seul (chart_overlay.js)
+  flChartApproach: {
+    VAC: ['Approche à vue (VAC)', 'Visual approach (VAC)', 'Sichtanflug (VAC)', 'Aproximación visual (VAC)'],
+    VACH: ['Approche à vue hélicoptères (VACH)', 'Helicopter visual approach (VACH)', 'Sichtanflug Hubschrauber (VACH)',
+      'Aproximación visual helicópteros (VACH)'
+    ]
   },
   // a page that AeroDB marks `sight: 'landing'` (« atterrissage à vue ») has its own name; read by sheetParts only (chart_overlay.js)
   flChartLanding: {
@@ -1790,6 +1801,12 @@ export const TX = {
   // a runway and the entries read on its circuit (Codex lot): « 23 main droite : avion à moteur 1100 ft (1000) · ULM 800 ft (700) »
   circuitRwEntries: ['{r}\u202f: {e}', '{r}: {e}', '{r}: {e}', '{r}: {e}'],
   circuitVacCheck: ['Consultez la VAC.', 'Check the VAC.', 'Sehen Sie in der VAC nach.', 'Consulte la VAC.'],
+  // SOG-1030 (l'ergonome, 1er janv. 2027) : un symbole d'avion dont le sens n'est pas lu (AeroDB `doubt`), au toucher et dans la ligne du volet (ac_symbols.js) ;
+  // {type} : le mot de la légende (lgVfr.typeNames), « Aéronef » quand le type n'est pas lu
+  acDoubt: ['{type}\u202f: sens non lu sur la carte, consultez la VAC.', '{type}: direction not read on the chart, check the VAC.',
+    '{type}: Richtung auf der Karte nicht gelesen, sehen Sie in der VAC nach.', '{type}: sentido no leído en la carta, consulte la VAC.'
+  ],
+  acAircraft: ['aéronef', 'aircraft', 'Luftfahrzeug', 'aeronave'],
   circuitRwMg: ['{r} main gauche', '{r} left-hand', '{r} Linksplatzrunde', '{r} por la izquierda'],
   circuitRwMd: ['{r} main droite', '{r} right-hand', '{r} Rechtsplatzrunde', '{r} por la derecha'],
   circuitRwBoth: ['{r} main gauche et main droite', '{r} left-hand and right-hand', '{r} Links- und Rechtsplatzrunde',

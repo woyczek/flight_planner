@@ -60,6 +60,9 @@ import {
   scoopTap
 } from './fire.js';
 import {
+  planeTip
+} from './ac_symbols.js'; // SOG-1030 (b): the touch of an aircraft symbol whose direction is not read
+import {
   groundTap,
   groundHover
 } from './ground.js';
@@ -265,6 +268,8 @@ export function tipAt(x, y, lat = null, lon = null, tap = false) {
   const xp = S.toC ? (S.route?.points || []).find(p => p.xp === true && Math.hypot(S.toC(+p.lat, +p.lon).x - x, S.toC(+p.lat, +p.lon).y -
     y) <= 12) : null;
   if (xp) return [xp.id, tt(TX.procX)];
+  const ac = planeTip(x, y); // SOG-1030 (b): « {type} : sens non lu sur la carte, consultez la VAC. »
+  if (ac) return ac;
   const vp = (S.vfrHits || []).find(h => Math.hypot(h.x - x, h.y - y) <= 9)?.p;
   if (vp) return [
     [vp.code, vp.name].filter(Boolean).join(' '), [vp.vacCode && vp.vacCode !== vp.code ? tt(TX.vfrVacCode, {

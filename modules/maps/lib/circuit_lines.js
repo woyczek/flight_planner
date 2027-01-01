@@ -106,7 +106,8 @@ export function circuitBlock(V, {
   lang,
   url: vacUrl,
   icao,
-  signHtml
+  signHtml,
+  doubts = () => []
 }) {
   const
     rows = V.allVac.length ? V.allVac : V.vac,
@@ -234,5 +235,5 @@ export function circuitBlock(V, {
   return `<p class="mp-vfr-circ" data-circuit="vac" data-circuit-block><span class="mp-vfr-cl">${esc(head)}</span>${lines.map((l, i) => {
     const sign = [...new Set(l.ts.map(t => t.sign).filter(Boolean))].map(n => signHtml(n)).join(' '); // never map(signHtml): its index would turn the sign
     return `\n<span class="mp-vfr-cl" data-circuit-line="${l.kind}">${esc(l.text)}${i === at ? `${/\.$/.test(l.text) ? '' : '.'} ${vac}` : ''}${sign ? ` ${sign}` : ''}</span>`;
-  }).join('')}</p>`;
+  }).join('')}${doubts().map(d => `\n${d}`).join('')}</p>`;
 }

@@ -4431,3 +4431,14 @@ The ergonomist: only the declared ceiling is « Plafond »; the profile draws th
   (`point-track`, SOG-0822) were already there; only the sentence was missing.
 - **Where:** under the chosen row of the chooser, as the sentence of the missing link (SOG-0569); not repeated in the notes under the profile.
 - **Counted:** named points without a position, out of the missed approach; the same id once; SIDs and STARs by the same rule.
+
+## 1 January 2027 — VAC pages: « Carte à vue » by default; the aircraft symbols of a page (SOG-1030, cases K3739, K3790)
+
+- **The ergonomist, through the relay:** a VAC (VACH) page whose header is not recognised is a « Carte à vue (VAC) » (« … hélicoptères (VACH) »), in four languages;
+  « Approche à vue » only when AeroDB marks the page `sight: 'approach'` (AeroDB f6cfae4d2d: landing | approach | nothing), « Atterrissage à vue » for `landing` (K3635).
+  `chart_overlay.js` lets both through; `sheetParts` stays the one place that names a sheet. The cases that read the old default words were rewritten to the new ones.
+- **The aircraft symbols** (AeroDB 7ee17c3ad4, `aircraft` beside the found tracks): a `read` symbol is the sign of its type turned by its azimuth, in place of the sign
+  posed astride the circuit; no aircraft picture without a direction read: a `doubt` is a dashed circle, the size of a sign, in the ink of the track, that takes the touch;
+  its phrase « {type} : sens non lu sur la carte, consultez la VAC. » also in the block of the sheet (one line per type) and the legend line « sens non lu » when shown.
+- **Mine, said:** AeroDB serves no type per symbol: it is the type of the found track the symbol sits on (the nearest, 600 m at most). A `read` symbol without a type is
+  not drawn (no picture guessed): asked of the ergonomist. The runway numbers avoid the symbols as they avoid the strokes (the dense bench at 390).
