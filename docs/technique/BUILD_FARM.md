@@ -1569,11 +1569,22 @@ nothing else: no Python is installed (the one of the image, `image_python.sh`), 
 Installer, `pkgbuild` and `productbuild`, `dpkg-deb` and `rpmbuild` are in the images. If an image drops `rpmbuild`,
 the Linux build **fails**; it is not fetched.
 
-**Pinned actions.** The called workflows use the commits the release workflow already runs: `actions/checkout`
-v4.4.0 (`11d5960a…`), `actions/setup-python` v5.6.0 (`a26af69b…`, the module only), `actions/upload-artifact`
-v7.0.2, `actions/download-artifact` v8.0.2. The recipe of the module ran with them on Windows and Linux (run
-52924192202, jobs « release form »), and the three builds on Linux, Windows and macOS (the runs of the status
-above).
+**Pinned actions.** The called workflows use the commits the release workflow runs: `actions/checkout` v4.4.0
+(`11d5960a…`), `actions/setup-python` v7.1.0 (`6d4fd22b…`, the module only), `actions/upload-artifact` v7.0.2,
+`actions/download-artifact` v8.0.2. Until 1 January 2027 `setup-python` was v5.6.0 (`a26af69b…`), and 6.0.0-beta.1
+was built with it. Both v4.4.0 and v5.6.0 were written for Node.js 20; GitHub ran them under Node.js 24 and said so
+on each job that used them (« Node.js 20 is deprecated… being forced to run on Node.js 24 »). The release workflow
+moved `setup-python` first (its owner's commit), then, in one commit, the called workflow of the module, the job
+« release form » of `route_core.yml`, the copy and the generated trial: v7.1.0 is the commit the job « module » of
+`route_core.yml` already ran on the three systems, without that warning. **`checkout` stays at v4.4.0, on purpose**
+(the ergonomist, 1 January 2027): it is the only form a real tag has proved with `lfs: true`, and a run of a
+version that fails leaves a tag that is not moved. The called workflows keep the same commit as the release
+workflow, so their jobs still carry the warning for that one action. What moving it would change under the hood,
+read in the logs of the farm's own jobs, which run v7.0.1: v4.4.0 writes the token of the checkout in `.git/config`
+for the time of the step; v7.0.1 writes it in a file of its own under the runner's temporary folder, named by four
+`includeIf` entries of `.git/config`, and removes both at the end of the step when `persist-credentials: false` is
+asked, as everywhere in the farm. Also left under the warning: `actions/cache/restore` v4.3.0 in `farm_lfs.yml`,
+which reads the cache `pages.yml` writes with the same version.
 
 **What the first runs showed** (version 6.0.0-alpha.8). One archive per run, made on Linux, 52.7 MB, its
 `version.json` naming the two modules of that run; each build judged it (`delivered.py`: its sum, its version, the

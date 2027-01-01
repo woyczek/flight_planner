@@ -18,8 +18,9 @@
 #    from a person, a title or a file; the tag is a word to COMPARE with the reference of the run, never a path, a
 #    name of a file or an argument of a tool; the first step refuses anything else before anything is fetched;
 #  - no repository secret is read; the only permission is reading the repository; every action is pinned by commit,
-#    the commits the release workflow already runs (checkout v4.4.0, setup-python v5.6.0: the jobs « release form »
-#    of route_core.yml ran this recipe with them, run 52924192202);
+#    the commits the release workflow runs: checkout v4.4.0 (kept on purpose, see its header) and, since 1 January
+#    2027, setup-python v7.1.0 (GitHub forced v5.6.0, written for Node.js 20, under Node.js 24; the job « module »
+#    of route_core.yml ran this recipe with v7.1.0 on the three systems, run 52924192202);
 #    never a secret, a right to write, a call to another repository or « secrets: inherit » here without a new review.
 name: Ferme (module compilé du moteur de route)
 on:
@@ -102,7 +103,7 @@ jobs:
           git config core.eol lf
           # through the standard input: Git Bash on Windows would turn a « /path » argument into a Windows path
           printf '/tools/route_core/\n' | git sparse-checkout add --stdin
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         id: python
         with:
           python-version: '3.12'
@@ -164,12 +165,12 @@ jobs:
           if [ "$SYSTEM" = linux-x86_64 ]; then
             echo "newest GLIBC symbol version asked: $(objdump -T "out/$MODULE_FILE" | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1), built on $(ldd --version | head -1 | tr -cd '[:print:]')"
           fi
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
       - name: Python 3.11 loads it (the floor of the suite)
         run: python .github/farm/route_core_artifact.py load "out/$MODULE_FILE"
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
       - name: Python 3.14 loads it
