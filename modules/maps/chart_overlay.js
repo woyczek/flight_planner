@@ -41,8 +41,8 @@ import {
 } from '../../frame/lib/opacity_slider.js'; // le curseur commun, celui du calage de Maintenance › Cartes : pas de jumeau ici
 import {
   isInsetSheet,
-  planWordOf
-} from '../../frame/lib/kept_charts.js'; // « plan du terrain » ou « encart » (SOG-1000) : le critère et le mot de Cartes, une seule source
+  sheetPieces
+} from '../../frame/lib/kept_charts.js'; // « page n », « plan du terrain » ou « encart » (SOG-1000) : le critère et les mots de Cartes, une seule source
 
 export const MAX_BYTES = 32 * 1024 * 1024,
   MAX_PX = 16e6,
@@ -238,18 +238,16 @@ export function sheetParts(title, l, alone, kind, desig = '') {
   // the one place where a sheet gets its name: a landing page (`sight`) replaces OUR words of the kind, never a title read on the page
   const words = l.sight === 'landing' && TX.flChartLanding[kind] && title === tt(TX.flChartKind[kind]) ? tt(TX.flChartLanding[kind]) :
     title,
-    page = tt(TX.flSheet, {
-      n: l.page
-    }),
     lead = !alone && l.name ? l.name : words,
     num = alone ? l.sheets > 1 && (kind === 'VAC' || kind === 'VACH') : !l.name && l.sheets > 1;
   return {
     lead,
-    tail: [num ? page : '', l.drawing === 'plan' ? tt(planWordOf({
+    tail: sheetPieces({
+      page: l.page,
       drawing: l.drawing,
       kind: l.kind,
       name: l.file
-    })) : ''].filter(Boolean).join(' · '),
+    }, num, tt).join(' · '),
     generic: lead === words,
     short: lead === words && desig ? desig : lead
   };

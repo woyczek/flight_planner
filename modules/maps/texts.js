@@ -1271,8 +1271,6 @@ export const TX = {
     'Las cartas se superponen solo en el equipo del lanzador.'
   ],
   // SOG-0843 (14 déc., l'ergonome) : « rien à superposer » disparaît ; UNE ligne de cause par genre, la première qui tient ; une feuille calée se nomme par son titre, sinon
-  // « page n », le numéro de page du PDF, le mot de Maintenance › Cartes (l'ergonome, 23 déc. 2026 : avant, « feuille n », un rang qui changeait)
-  flSheet: ['page {n}', 'page {n}', 'Seite {n}', 'página {n}'],
   // les autres pages d'une VAC dont des feuilles sont calées, lues et pas calées (sauf celles jugées « pas un plan ») : UNE ligne groupée sous ses feuilles, en lien vers
   // cette VAC dans Maintenance › Cartes (l'ergonome, 23 déc. 2026) ; [singulier, pluriel], l'accord par frame/lib/plural.js
   flPagesUncal: [

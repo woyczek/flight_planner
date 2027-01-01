@@ -5081,6 +5081,40 @@ def k2382(c):
     c.check_errors()
 
 
+@case('K2389', 'The Map writes the SAME name of a sheet as before (`sheetParts` / `sheetTitle`, modules/maps/chart_overlay.js) now that it takes « page n » and the word of the drawing from the function Cartes uses '
+      '(`sheetPieces`, frame/lib/kept_charts.js): the four languages, numbered or not, the plan and the inset; and it keeps no word of its own for the page',
+      'K', tags=('data', 'planches', 'maps'), static=True,
+      rule='the ergonomist, 1 Jan 2027: the name is made by THE function the Map uses, never a twin in Cartes; when to number does not change')
+def k2389(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = r"""
+const base = process.argv[1], at = f => new URL(f, base).href;
+const [S, M, X] = await Promise.all(['modules/maps/state.js', 'modules/maps/chart_overlay.js', 'modules/maps/texts.js'].map(f => import(at(f))));
+const sheet = o => ({ page: 2, sheets: 2, name: '', drawing: '', file: 'AD-2 LFXA', kind: 'VAC', sight: '', ...o });
+const rows = [[sheet({}), false, 'VAC'], [sheet({ name: 'Titre lu' }), false, 'VAC'], [sheet({}), true, 'VAC'], [sheet({ kind: 'ADC' }), true, 'ADC'], [sheet({ sheets: 1 }), true, 'VAC'],
+  [sheet({ page: 1, drawing: 'plan' }), true, 'VAC'], [sheet({ drawing: 'plan', sheets: 1, file: 'AD-3 LFXH' }), true, 'VAC']];
+const out = { names: [], twin: 'flSheet' in X.TX };
+for (let i = 0; i < 4; i++) {
+  S.setS({ ctx: { t: (row, v) => v ? row[i].replace('{n}', v.n) : row[i] } });
+  out.names.push(rows.map(([l, alone, kind]) => M.sheetTitle('Carte', l, alone, kind)));
+}
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script, c.root.as_uri() + '/'], capture_output=True, text=True, encoding='utf-8', timeout=60, cwd=str(c.root))
+    c.ok(r.returncode == 0, r.stderr[-600:], 'the Map modules load under node', what='node')
+    got = json.loads(r.stdout.strip().splitlines()[-1])
+    said = [('page 2', 'page 1', 'plan du terrain', 'encart'), ('page 2', 'page 1', 'aerodrome plan', 'inset'), ('Seite 2', 'Seite 1', 'Flugplatzplan', 'Nebenkarte'), ('página 2', 'página 1', 'plano del aeródromo', 'recuadro')]
+    for i, (two, one, plan, inset) in enumerate(said):
+        c.eq(got['names'][i], [f'Carte · {two}', 'Titre lu', f'Carte · {two}', 'Carte', 'Carte', f'Carte · {one} · {plan}', f'Carte · {inset}'],
+             'listed without a title: its page; with a title: the title; alone, a VAC of several sheets says its page, another kind or one sheet not; then the drawing', what=f'names {i}')
+    c.eq(got['twin'], False, 'the Map has no word of its own for « page n »', what='twin')
+
+
 @case('K2383', 'A SHEET of a document of several PAGES says its page — « Approche à vue · page 2 », « … · page 1 · plan du terrain » — by the words the Map uses (frame/lib/kept_charts.js `sheetPieces`); a document of one '
       'page says no number; Cartes counts the pages on the WHOLE queue (provisional until AeroDB serves `pages`)',
       'K', tags=('data', 'planches'), static=True,
