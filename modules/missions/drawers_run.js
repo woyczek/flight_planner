@@ -53,7 +53,8 @@ import {
   mine as myLines,
   matesOf,
   orderState,
-  prepareHref
+  prepareHref,
+  word as wordOf
 } from './assigned.js'; // ma ligne d'affectation, relue bornée ; SOG-0442 : mes équipiers, l'état de lecture, les adresses de Carburant
 
 /** Les textes que le juge dit lui-même (la vue les reprend dans son TX : un seul endroit). */
@@ -618,7 +619,7 @@ function teamOf(idx, mission, pilot) {
   const l = (Array.isArray(idx?.assignments) ? idx.assignments : []).slice(0, 5000).find(a => a && typeof a === 'object' && MS.midOf(own(a,
         'mission')) === mission &&
       MS.triOf(own(a, 'pilot')) === pilot),
-    t = l ? String(own(l, 'team') ?? '').toUpperCase() : '';
+    t = l ? wordOf(own(l, 'team')).toUpperCase() : '';
   return /^[A-Y]$/.test(t) ? t : '';
 }
 

@@ -59,6 +59,9 @@ export const LINES_MAX = 5000,
   MATES_MAX = 8;
 /** Un texte nettoyé (sans caractère de contrôle) et borné ; '' pour ce qui n'est pas un texte. */
 export const cut = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '';
+/** Le mot d'un champ : un texte ou un nombre ; '' pour tout le reste. String() lève sur un objet du fichier ({"toString":1}) : une seule
+ *  ligne écrite ainsi cachait toutes les autres (1er janv. 2027, N441). */
+export const word = v => typeof v === 'string' || typeof v === 'number' ? String(v) : '';
 /** Les règles de lecture d'une ligne, exportées pour qu'assign.js (l'écriture) les réutilise au lieu de les recopier. */
 export const TRI = MS.TRI, // le pilote (la règle du lecteur, frame/lib/mission.js)
   CALLSIGN = /^[A-Z0-9-]{2,12}$/i, // l'indicatif
@@ -129,7 +132,7 @@ function standbyOf(a) {
 /** Le convoyage que je vole AVANT ma mission (`ferry` d'une ligne « mission », `ferry.pilot` = moi), ou null. */
 function ferryLegOf(a, me) {
   const f = sub(a, 'ferry');
-  if (String(own(f, 'pilot') ?? '').toUpperCase() !== me) return null;
+  if (word(own(f, 'pilot')).toUpperCase() !== me) return null;
   const from = adOf(f, 'from'),
     to = adOf(f, 'to');
   return from && to ? {
@@ -149,12 +152,12 @@ export function ferryOpenIn(a) {
 }
 
 /** La même immatriculation, tirets et espaces à part (« FXQ12 », « F-XQ12 »). */
-const bareReg = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const bareReg = v => word(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
 export const sameReg = (a, b) => !!bareReg(a) && bareReg(a) === bareReg(b);
 
 /** Une ligne de l'index lue pour ce pilote (voir l'en-tête) : le seul lecteur de ligne. */
 export function lineOf(a, me, now = Date.now()) {
-  if (!a || typeof a !== 'object' || Array.isArray(a) || !TRI.test(me || '') || String(own(a, 'pilot') ?? '').toUpperCase() !== me ||
+  if (!a || typeof a !== 'object' || Array.isArray(a) || !TRI.test(me || '') || word(own(a, 'pilot')).toUpperCase() !== me ||
     own(a, 'status') === 'annulée') return null;
   const mission = cut(own(a, 'mission'), 12).toUpperCase();
   if (!MS.MISSION_ID.test(mission)) return null;
@@ -165,11 +168,11 @@ export function lineOf(a, me, now = Date.now()) {
   const ac = sub(a, 'aircraft'),
     role = own(a, 'role') === 'convoyage' ? 'convoyage' : 'mission',
     at = own(a, 'rendezvous_at'),
-    rdv = isoOf(at) || (/^H[+-]\d{1,4}$/.test(String(at ?? '')) ? String(at) : null),
+    rdv = isoOf(at) || (/^H[+-]\d{1,4}$/.test(word(at)) ? word(at) : null),
     callsign = cut(own(a, 'callsign'), 12),
     registration = cut(own(ac, 'registration'), 12).toUpperCase(),
     type = cut(own(ac, 'type'), 8),
-    forPilot = String(own(a, 'for_pilot') ?? '').toUpperCase(),
+    forPilot = word(own(a, 'for_pilot')).toUpperCase(),
     meet = own(a, 'meet');
   return {
     mission,
@@ -252,7 +255,7 @@ export function matesOf(doc, missionId, me, max = MATES_MAX) {
   for (const a of linesIn(doc)) {
     if (!a || typeof a !== 'object' || Array.isArray(a) || own(a, 'status') === 'annulée' || own(a, 'role') === 'convoyage') continue;
     if (cut(own(a, 'mission'), 12).toUpperCase() !== id) continue;
-    const p = String(own(a, 'pilot') ?? '').toUpperCase();
+    const p = word(own(a, 'pilot')).toUpperCase();
     if (!TRI.test(p) || p === tri || seen.has(p)) continue;
     const cs = cut(own(a, 'callsign'), 12);
     seen.set(p, CALLSIGN.test(cs) ? cs.toUpperCase() : '');
@@ -308,7 +311,7 @@ export function occupationsOf(src, {
     const lines = (Array.isArray(src) ? src.slice(0, LINES_MAX) : linesIn(src)).filter(a => a && typeof a === 'object' && !Array
         .isArray(a) && own(a, 'status') !== 'annulée'),
       triIn = (o, k) => {
-        const v = String(own(o, k) ?? '').toUpperCase();
+        const v = word(own(o, k)).toUpperCase();
         return TRI.test(v) ? v : '';
       },
       midIn = a => {

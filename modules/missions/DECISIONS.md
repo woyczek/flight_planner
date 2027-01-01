@@ -561,3 +561,7 @@
 - **1 Jan 2027 — the altitude profile of the workshop follows the design and the tone** (SOG-1021, seen by the ergonomist, N431): the shared profile drew on the raw canvas, where the
   Carte goes through `MapsRender.themed`. Corrected once, in `modules/maps/lib/profile_embed.js` (`profilePen`, `followTheme`), with the agreement of Features, for the workshop, Mes vols and
   Flotte alike (K3529). Its frame used `--sog-line`, a token no design defines: it is `--sog-border`.
+- **1 Jan 2027 — one broken line of the assignments hides no other** (the relay and Sécurisation, N441): any pilot writes `missions/affectations.json`, and a field that is an
+  object no text can be made of (`{"toString": 1}`) made `String()` throw in the middle of a loop: no « déjà prévu » for anyone, nobody occupied, « Mes missions affectées » in
+  error, and « Affecter » refused (« illisible »). A field is now read by `word` (`assigned.js`: a text, a number, or nothing), and `assign.js` reads each line apart (`eachLine`).
+  The broken line is skipped, and written back as it is: nobody's line is repaired or removed.

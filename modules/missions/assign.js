@@ -81,6 +81,7 @@ import {
   ferryOpenIn,
   sameReg,
   cut,
+  word,
   TRI,
   CALLSIGN,
   TYPE,
@@ -438,16 +439,24 @@ export const keyOf = l => ['mission', 'pilot', 'role'].map(k => {
   return v === undefined || v === null ? '' : String(v);
 }).join('|');
 
-/** Le rang de la ligne de cette clé dans les lignes du fichier, -1 sinon (comparaison EXACTE, comme la règle de fusion) ; -2 si une
- *  ligne ne se lit pas (un accesseur qui lève). */
+/** Chaque ligne du fichier, lue à part : celle qui ne se lit pas est sautée, les autres restent lues (N441). */
+function eachLine(lines, fn) {
+  lines.forEach((l, i) => {
+    try {
+      if (l && typeof l === 'object' && !Array.isArray(l)) fn(l, i);
+    } catch {
+      // elle reste dans le fichier telle quelle
+    }
+  });
+}
+
+/** Le rang de la ligne de cette clé dans les lignes du fichier, -1 sinon (comparaison EXACTE, comme la règle de fusion). */
 function rankOf(lines, key) {
-  try {
-    for (let i = 0; i < lines.length; i++)
-      if (lines[i] && typeof lines[i] === 'object' && !Array.isArray(lines[i]) && keyOf(lines[i]) === key) return i;
-    return -1;
-  } catch {
-    return -2;
-  }
+  let at = -1;
+  eachLine(lines, (l, i) => {
+    if (at < 0 && keyOf(l) === key) at = i;
+  });
+  return at;
 }
 
 /** Le fichier à écrire : la ligne de la clé remplacée À SA PLACE, ou ajoutée en dernier ; toutes les autres lignes et toutes les autres
@@ -488,9 +497,6 @@ export function withLine(doc, line, now = Date.now()) {
     };
   const lines = r.lines,
     at = rankOf(lines, keyOf(line));
-  if (at === -2) return {
-    error: 'shape'
-  };
   if (at < 0 && lines.length >= MAX_LINES) return {
     error: 'size'
   };
@@ -525,9 +531,6 @@ export function withdrawn(doc, ref, {
   try {
     at = rankOf(r.lines, keyOf(ref));
     old = at >= 0 ? r.lines[at] : null;
-    if (at === -2) return {
-      error: 'shape'
-    };
     if (!old || own(old, 'status') === 'annulée' || !midOf(own(old, 'mission')) || !triOf(own(old, 'pilot'))) return {
       error: 'gone'
     };
@@ -581,23 +584,21 @@ export function restored(doc, wrote, before, opts) {
   };
 }
 
-/** Les lignes de convoyage de cette mission écrites pour ce pilote (for_pilot), non annulées : leurs clés. Ne lève pas : [] sinon. */
+/** Les lignes de convoyage de cette mission écrites pour ce pilote (for_pilot), non annulées, d'un convoyeur qui se lit : leurs clés. */
 function ferryKeysFor(doc, missionId, pilot, keepPilot = '') {
   const r = readIndex(doc),
     out = [];
   if (!r.ok) return out;
-  try {
-    for (const l of r.lines)
-      if (l && typeof l === 'object' && !Array.isArray(l) && own(l, 'role') === 'convoyage' && own(l, 'status') !== 'annulée' && own(l,
-          'mission') === missionId && String(own(l, 'for_pilot') ?? '').toUpperCase() === pilot && String(own(l, 'pilot') ?? '')
-        .toUpperCase() !== keepPilot) out.push({
-        mission: own(l, 'mission'),
-        pilot: own(l, 'pilot'),
-        role: 'convoyage'
-      });
-  } catch {
-    return [];
-  }
+  eachLine(r.lines, l => {
+    const who = triOf(own(l, 'pilot'));
+    if (who && who !== keepPilot && own(l, 'role') === 'convoyage' && own(l, 'status') !== 'annulée' && own(l, 'mission') ===
+      missionId &&
+      word(own(l, 'for_pilot')).toUpperCase() === pilot) out.push({
+      mission: own(l, 'mission'),
+      pilot: own(l, 'pilot'),
+      role: 'convoyage'
+    });
+  });
   return out;
 }
 
@@ -618,7 +619,7 @@ function replacing(doc, line, told = false) {
     };
     // ce que la feuille ne règle pas (le rendez-vous de l'équipage, écrit ailleurs) reste ; un rendez-vous à l'heure dite tombe avec l'heure
     const rest = Object.fromEntries(Object.entries(old).filter(([k, v]) => !SHEET_KEYS.includes(k) && !STAMPS.includes(k) && !(k ===
-      'rendezvous_at' && !/^H[+-]/.test(String(v)) && old.takeoff !== line.takeoff)));
+      'rendezvous_at' && !/^H[+-]/.test(word(v)) && old.takeoff !== line.takeoff)));
     line = {
       ...rest,
       ...line
@@ -770,7 +771,7 @@ export function withdrawnAll(doc, ref, opts = {}) {
   }];
   let cur = first.doc;
   if ((ref?.role ?? 'mission') !== 'convoyage')
-    for (const k of ferryKeysFor(cur, own(first.line, 'mission'), String(own(first.line, 'pilot') ?? '').toUpperCase())) {
+    for (const k of ferryKeysFor(cur, own(first.line, 'mission'), word(own(first.line, 'pilot')).toUpperCase())) {
       const w = withdrawn(cur, k, opts);
       if (w.error) return w;
       steps.push({
@@ -829,9 +830,6 @@ export function restoredAll(doc, steps, {
         before
       }] of byKey) {
       const at = rankOf(r.lines, k);
-      if (at === -2) return {
-        error: 'shape'
-      };
       if (at < 0 || JSON.stringify(r.lines[at]) !== JSON.stringify(wrote)) return gone;
       const line = before === null ? null : touched(before, now);
       if (line) r.lines[at] = line;
@@ -856,22 +854,18 @@ export function listOf(doc, missionId) {
     id = midOf(missionId);
   if (!r.ok || !id) return [];
   const out = [];
-  try {
-    collect(r.lines, id, out);
-  } catch {
-    return []; // une ligne qui ne se lit pas : rien n'est listé
-  }
+  collect(r.lines, id, out);
   return out.sort((a, b) => (Date.parse(a.takeoff) || 9e15) - (Date.parse(b.takeoff) || 9e15));
 }
 
 /** Les lignes de listOf, ajoutées à `out` (soixante au plus). */
 function collect(lines, id, out) {
-  for (const l of lines) {
-    if (!l || typeof l !== 'object' || Array.isArray(l) || own(l, 'status') === 'annulée' || midOf(own(l, 'mission')) !== id) continue;
+  eachLine(lines, l => {
+    if (out.length >= 60 || own(l, 'status') === 'annulée' || midOf(own(l, 'mission')) !== id) return;
     const pilot = own(l, 'pilot'),
       mid = own(l, 'mission'),
       role = own(l, 'role');
-    if (!triOf(pilot) || typeof mid !== 'string' || (role !== undefined && typeof role !== 'string')) continue;
+    if (!triOf(pilot) || typeof mid !== 'string' || (role !== undefined && typeof role !== 'string')) return;
     const ac = own(l, 'aircraft'),
       cs = cut(own(l, 'callsign'), 12),
       ty = cut(own(ac, 'type'), 8),
@@ -885,14 +879,13 @@ function collect(lines, id, out) {
       takeoff: at === null ? '' : new Date(at).toISOString(),
       type: TYPE.test(ty) ? ty.toUpperCase() : '',
       registration: cut(own(ac, 'registration'), 12).toUpperCase(),
-      team: /^[A-Y]$/.test(String(own(l, 'team') ?? '').toUpperCase()) ? String(own(l, 'team')).toUpperCase() : '',
+      team: /^[A-Y]$/.test(word(own(l, 'team')).toUpperCase()) ? word(own(l, 'team')).toUpperCase() : '',
       forPilot: role === 'convoyage' ? triOf(own(l, 'for_pilot')) || '' : '', // L4 : « DEF · convoyage pour ABC »
       ...(ferryOpenIn(l) ? {
         ferryOpen: true // SOG-1020 : « convoyage sans convoyeur »
       } : {})
     });
-    if (out.length >= 60) break;
-  }
+  });
 }
 
 /** Une affectation enregistrée rouverte dans la feuille (voir l'en-tête) ; `ref` : sa ligne de listOf. */
@@ -1005,30 +998,24 @@ export function aircraftTakenOn(doc, registration, atMs, {
     mine = [atMs, ferryAt].filter(Number.isFinite),
     found = new Map(); // `mission|pilote servi` → l'heure la plus proche
   if (!REG.test(reg) || !Number.isFinite(atMs) || !r.ok) return [];
-  try {
-    for (const l of r.lines) {
-      if (!l || typeof l !== 'object' || Array.isArray(l) || own(l, 'status') === 'annulée') continue;
-      const ac = own(l, 'aircraft');
-      if (!ac || typeof ac !== 'object' || !sameReg(own(ac, 'registration'), reg)) continue;
-      const convoy = own(l, 'role') === 'convoyage',
-        id = cut(own(l, 'mission'), 20),
-        who = (convoy && triOf(own(l, 'for_pilot'))) || triOf(own(l, 'pilot')),
-        key = `${id}|${who}`;
-      if (id === mission && who === triOf(pilot)) continue;
-      for (const v of [own(l, 'takeoff'), convoy ? null : own(own(l, 'ferry'), 'takeoff')]) {
-        const t = msOf(v),
-          gap = t === null ? NaN : Math.min(...mine.map(m => Math.abs(t - m)));
-        if (gap < OCCUPY_MS && !(found.get(key)?.gap <= gap)) found.set(key, {
-          gap,
-          t,
-          id,
-          who
-        });
-      }
+  eachLine(r.lines, l => {
+    if (own(l, 'status') === 'annulée' || !sameReg(own(own(l, 'aircraft'), 'registration'), reg)) return;
+    const convoy = own(l, 'role') === 'convoyage',
+      id = cut(own(l, 'mission'), 20),
+      who = (convoy && triOf(own(l, 'for_pilot'))) || triOf(own(l, 'pilot')),
+      key = `${id}|${who}`;
+    if (id === mission && who === triOf(pilot)) return;
+    for (const v of [own(l, 'takeoff'), convoy ? null : own(own(l, 'ferry'), 'takeoff')]) {
+      const t = msOf(v),
+        gap = t === null ? NaN : Math.min(...mine.map(m => Math.abs(t - m)));
+      if (gap < OCCUPY_MS && !(found.get(key)?.gap <= gap)) found.set(key, {
+        gap,
+        t,
+        id,
+        who
+      });
     }
-  } catch {
-    return [];
-  }
+  });
   return [...found.values()].slice(0, 5).map(x => ({
     mission: x.id,
     pilot: x.who,

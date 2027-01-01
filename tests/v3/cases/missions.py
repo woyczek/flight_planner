@@ -24382,3 +24382,89 @@ def n431(c):
         c.tap(f'{_PROF} [data-do="edprof"]')
         is_tone('unfolded after the change: the paper of the night')
     c.check_errors()
+
+
+# a hostile line: a field that is an object no text can be made of ({"toString": 1} in the JSON any pilot can write)
+_BAD_JS = """async () => {
+  const A = await import('/modules/missions/assign.js'), AS = await import('/modules/missions/assigned.js'), PS = await import('/modules/missions/pilot_state.js'),
+    J = JSON.stringify, H = h => new Date(Date.UTC(2026, 11, 24, h)).toISOString(), at = Date.UTC(2026, 11, 24, 10), now = Date.UTC(2026, 11, 24, 6),
+    bad = { toString: 1 }, by = 'QRS',
+    good = { mission: 'X-901A', pilot: 'ABC', callsign: 'TEST21', takeoff: H(9), status: 'affectée', role: 'mission', by: 'QRS', updated_at: H(1), rendezvous_at: 'H-30', team: 'B',
+      aircraft: { type: 'EC25', registration: 'F-TEST' }, ferry: { from: 'LFXD', to: 'LFXC', takeoff: H(7), pilot: 'DEF' } },
+    convoy = { mission: 'X-901A', pilot: 'DEF', for_pilot: 'ABC', callsign: 'TEST21', takeoff: H(7), status: 'affectée', role: 'convoyage', by: 'QRS', updated_at: H(1), departure: 'LFXD', destination: 'LFXC',
+      aircraft: { type: 'EC25', registration: 'F-TEST' } },
+    // the same mission and pilots, so that every reader goes as far as the broken field
+    rows = { registration: { ...good, pilot: 'GHI', takeoff: H(20), ferry: undefined, aircraft: { type: 'EC25', registration: bad } },
+      'aircraft.type': { ...good, pilot: 'GHI', takeoff: H(20), ferry: undefined, aircraft: { type: bad } },
+      ...Object.fromEntries(['mission', 'pilot', 'callsign', 'takeoff', 'status', 'role', 'by', 'updated_at', 'rendezvous_at', 'team', 'title', 'departure', 'aircraft', 'alert', 'ferry', 'meet']
+        .map(k => [k, { ...good, pilot: 'GHI', takeoff: H(20), ferry: undefined, aircraft: undefined, [k]: bad }])),
+      'ferry.pilot': { ...good, pilot: 'GHI', takeoff: H(20), aircraft: undefined, ferry: { from: 'LFXD', to: 'LFXC', takeoff: H(18), pilot: bad } },
+      'convoy pilot': { ...convoy, pilot: bad, takeoff: H(18), aircraft: undefined }, 'convoy for_pilot': { ...convoy, pilot: 'GHI', for_pilot: bad, takeoff: H(18), aircraft: undefined } },
+    mission = { id: 'X-905A', title: 'T', departure: 'LFXC', types: ['EC25'] },
+    made = pilot => A.lineOf(mission, { pilot, callsign: 'TEST31', takeoff: H(20), type: 'EC25', registration: '' }, { by, now }),
+    safe = f => { try { return f() } catch (e) { return 'THROW ' + e.name } },
+    readers = {
+      'aircraft taken': d => A.aircraftTakenOn(d, 'F-TEST', at, { mission: 'X-905A', pilot: 'XYZ' }),
+      'aircraft, said': d => PS.stateOn({ idx: d }, { registration: 'F-TEST', pilot: 'XYZ' }, at, { at, mission: 'X-905A' }).map(x => x.text),
+      'occupied': d => { const o = AS.occupationsOf(d); return [o.ABC, o.DEF] },
+      'my missions': d => AS.mine(d, 'ABC', now), 'my ferry flight': d => AS.mine(d, 'DEF', now),
+      'my crew': d => AS.matesOf(d, 'X-901A', 'XYZ').list.filter(x => x.pilot === 'ABC'),
+      'the list': d => A.listOf(d, 'X-901A').filter(x => x.pilot === 'ABC' || x.pilot === 'DEF'),
+      'opened again': d => A.editOf(d, { mission: 'X-901A', pilot: 'ABC', role: 'mission' })?.form, 'still there': d => A.isStill(d, good),
+      'assign': d => { const r = A.affected(d, { line: made('XYZ') }, { by, now }); return r.error || [r.doc.assignments.length - d.assignments.length, r.updated] },
+      'assign again, another ferry pilot': d => { const v = { pilot: 'ABC', callsign: 'TEST21', takeoff: H(9), type: 'EC25', registration: '', ferry: { from: 'LFXD', takeoff: H(7), pilot: 'JKL' } },
+        m = { ...mission, id: 'X-901A' }, r = A.affected(d, { line: A.lineOf(m, v, { by, now }), convoy: A.convoyLineOf(m, v, { by, now }) }, { by, now });
+        return r.error || r.steps.map(s => [s.wrote.pilot, s.wrote.role, s.wrote.status]) },
+      'withdraw': d => { const r = A.withdrawnAll(d, { mission: 'X-901A', pilot: 'ABC', role: 'mission' }, { by, now }); return r.error || r.steps.map(s => [s.wrote.pilot, s.wrote.status]) },
+      'withdraw the ferry pilot': d => { const r = A.withdrawnAll(d, { mission: 'X-901A', pilot: 'DEF', role: 'convoyage' }, { by, now }); return r.error || [r.steps.length, r.ferryOpen] },
+      'take back': d => { const r = A.affected(d, { line: made('XYZ') }, { by, now }), b = r.error ? r : A.restoredAll(r.doc, r.steps, { now }); return b.error || J(b.doc.assignments) === J(d.assignments) } },
+    want = Object.fromEntries(Object.entries(readers).map(([k, f]) => [k, J(safe(() => f({ assignments: [good, convoy] })))])), out = [];
+  for (const [field, row] of Object.entries(rows)) for (const [place, assignments] of [['before', [row, good, convoy]], ['after', [good, convoy, row]]]) {
+    const d = JSON.parse(J({ updatedAt: H(1), assignments })), text = J(d);
+    for (const [k, f] of Object.entries(readers)) { const got = J(safe(() => f(d))); if (got !== want[k]) out.push(`${k}, ${field} ${place}: ${got}`) }
+    // what is written keeps the broken line as it is
+    const r = A.affected(d, { line: made('XYZ') }, { by, now });
+    if (!r.error && J(r.doc.assignments.slice(0, 3)) !== J(d.assignments) || J(d) !== text) out.push(`another line changed, ${field} ${place}`);
+  }
+  return { want, out } }"""
+
+
+@case('N441', 'Missions › the assignments: one line with a field that cannot be read (a registration that is an object), before or after the true ones, hides no other line — « déjà prévu » is still said, '
+      'the pilots stay occupied, « Mes missions affectées » still shows, and « Affecter » still writes; the broken line stays in the file as it is', 'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
+      rule='the relay and Sécurisation (1 Jan 2027, c996fce44e): any pilot writes missions/affectations.json; an unreadable line is skipped, the others are read')
+def n441(c):
+    import datetime
+    import json
+    today = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
+    good = {'mission': 'X-901A', 'title': 'Autre mission', 'pilot': 'ABC', 'callsign': 'TEST21', 'takeoff': f'{today}T19:40:00.000Z', 'status': 'affectée', 'role': 'mission',
+            'aircraft': {'type': 'EC25', 'registration': 'F-TEST'}}
+    mine = {**good, 'mission': 'X-905A', 'pilot': 'QRS', 'takeoff': f'{today}T23:30:00.000Z', 'aircraft': {'type': 'EC25', 'registration': 'F-AUTR'}}
+    bad = {**good, 'pilot': {'toString': 1}, 'aircraft': {'type': 'EC25', 'registration': {'toString': 1}}}
+    P = 'missions/affectations.json'
+    line = f'{_AS_BOX} [data-as-rtaken]'
+    try:
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        r = c.js(_BAD_JS)
+        c.ok('X-901A' in r['want']['aircraft taken'] and 'THROW' not in json.dumps(r['want']) and r['want']['assign'] == '[1,false]', r['want'], 'without a broken line, every reader answers', what='reference')
+        c.eq(r['out'][:12], [], f"{len(r['out'])} readings changed by one broken line", what='readers')
+        for place, rows in (('before', [bad, good, mine]), ('after', [good, mine, bad])):
+            c.page.goto(c.base + '/frame/manifest.webmanifest')
+            c.js(_DW_CLEAR)
+            c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION],
+                             [P, json.dumps({'updatedAt': f'{today}T08:00:00.000Z', 'assignments': rows})]])
+            c.open(f'missions?open=X-905A&assign=XYZ&at={today}T20:00:00Z', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache']])
+            c.until(f"!!document.querySelector('{_AS_BOX} [data-as=\"registration\"]')", timeout=20000, what=f'the form of X-905A, the broken line {place}')
+            c.settle()
+            _as_fill(c, 'registration', 'F-TEST')
+            c.until(f"!!document.querySelector('{line}')", timeout=6000, what=f'« déjà prévu » is said, the broken line {place}')
+            c.ok('X-901A' in c.text(line) and '19:40' in c.text(line), norm(c.text(line)), 'F-TEST is taken by X-901A at 19:40', what='said')
+            c.js(f"document.querySelector('{line}').scrollIntoView({{ block: 'center' }})")
+            c.shot(f'N441_{c.design}_{c.width}_{place}.png')
+            _as_fill(c, 'callsign', 'TEST31')
+            c.tap(f'{_AS_BOX} [data-as-go]')
+            c.until_doc(P, lambda d: len(d['assignments']) == 4, what=f'assigned, the broken line {place}')
+            kept = c.doc(P)['assignments']
+            c.eq([kept[:3], kept[3]['pilot']], [rows, 'XYZ'], 'one line added, the three others as they were', what='written')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
