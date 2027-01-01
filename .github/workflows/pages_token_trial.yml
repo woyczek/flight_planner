@@ -7,12 +7,14 @@
 # NOTHING IS BUILT, CACHED, UPLOADED OR DEPLOYED: no cache action, no artifact, no Pages step, no right but reading.
 #  - the two checkouts are those of pages.yml, line for line, and its control is CUT OUT of the pages.yml of this
 #    commit and run as it stands (.github/farm/pages_trial/same.py refuses a pages.yml that moved);
-#  - Git LFS: ONE image is asked for, the smallest of v3 (the job checks that it is, and prints its size), never the
-#    images of a branch. An answer of the server that speaks of a quota stops the job there: nothing is tried again;
+#  - Git LFS: TWO small images are asked for, 1 024 and 1 331 bytes (the job prints their sizes and refuses them if
+#    they grew), never the images of a branch: inside the bound of the farm, 20 objects and 5 MiB for one run
+#    (section 3 of the document). An answer that speaks of a quota stops the job there: nothing is tried again;
 #  - the token of the run is read ONCE, by one step, in the form pages.yml uses, its encoded form masked in the log
 #    as pages.yml masks it; no trace of git is turned on, and only the NAMES of configuration keys are printed;
 #  - the counter-proof keeps a token on purpose, in a third checkout, to see where the action puts it and that the
-#    control refuses it: it is the last thing the job does, and the action removes it when the job ends;
+#    control refuses it. It comes LAST: after it no action, no installation, no script of that checkout, only the
+#    control, cut out before it, and the names of keys; the action removes the token when the job ends;
 #  - no repository secret is read; every action is pinned by commit, the commit pages.yml and the farm already run.
 # Runs on demand and on a push to a branch of the farm (claude/ferme-builds-v3-<base>) that changes this file or its
 # helper. A change of pages.yml does not start it: its owner asks.
@@ -42,8 +44,10 @@ jobs:
     env:
       # git never asks a person for a name or a password here
       GIT_TERMINAL_PROMPT: '0'
-      # ONE image, the smallest Git LFS object of v3 (the ergonomist's bound): the job refuses it if it no longer is
-      IMAGE: shared/deco/aqua/sheet-paper.webp
+      # two small images of v3 (the ergonomist's word, 1 January 2027): the first for the attempts that are told and
+      # not judged, the second for the attempt that is judged
+      IMAGE_ASKED: shared/deco/aqua/sheet-top.webp
+      IMAGE_TAKEN: shared/deco/cabinet/tack.webp
     steps:
       - name: V2 (develop), sans ses images
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -87,48 +91,62 @@ jobs:
           done
       - name: The control of pages.yml, after the two checkouts (question b)
         run: bash "$RUNNER_TEMP/control.sh"
-      - name: The one image is the smallest Git LFS object of v3, and its size
+      - name: The two images are Git LFS pointers, and their sizes
         run: |
           set -euo pipefail
-          head -c 40 "v3/$IMAGE" | grep -q '^version https://git-lfs' || { echo "::error::$IMAGE is not a Git LFS pointer in the checkout"; exit 1; }
-          size=$(sed -n 's/^size //p' "v3/$IMAGE")
-          # every Git LFS file of the checkout is still its pointer: the size each one names, the smallest kept
-          least=$(git -C v3 lfs ls-files -n | while IFS= read -r f; do sed -n 's/^size //p' "v3/$f"; done | sort -n | sed -n 1p)
-          echo "$IMAGE: $size bytes, by its pointer; the smallest Git LFS object of v3: $least bytes"
-          if [ "$size" != "$least" ]; then
-            echo "::error::$IMAGE is no longer the smallest image of v3: a person names the new one"
+          total=0
+          for f in "$IMAGE_ASKED" "$IMAGE_TAKEN"; do
+            head -c 40 "v3/$f" | grep -q '^version https://git-lfs' || { echo "::error::$f is not a Git LFS pointer in the checkout"; exit 1; }
+            size=$(sed -n 's/^size //p' "v3/$f")
+            echo "$f: $size bytes, by its pointer"
+            total=$((total + size))
+          done
+          echo "two Git LFS objects, $total bytes in all (the bound of the farm: 20 objects and 5 MiB for one run)"
+          if [ "$total" -gt 4096 ]; then
+            echo "::error::these are no longer two small images: a person names new ones"
             exit 1
           fi
-      - name: 'Told, not judged: the same image asked with no token, then with a token that is not one'
+      - name: 'Told, not judged: the first image asked with a token that is not one, then an image asked with no token'
         run: |
-          set -uo pipefail
-          pointer() { head -c 40 "v3/$IMAGE" | grep -q '^version https://git-lfs'; }
-          said() {      # $1 what was tried, $2 how the command ended: its own words, and a quota ends the trial here
+          # a step runs under « bash -eo pipefail »: a refusal is an expected answer here, so each attempt keeps how it
+          # ended instead of ending the step, and its words are printed
+          set -euo pipefail
+          pointer() { head -c 40 "v3/$1" | grep -q '^version https://git-lfs'; }
+          said() {      # $1 the image, $2 what was tried, $3 how the command ended: its own words; a quota ends the trial here
             sed 's/^/    | /' "$RUNNER_TEMP/lfs.txt"
-            echo "$1: the command ended with $2; the image is $(pointer && echo 'still a pointer' || echo 'GIVEN')"
+            echo "$2: the command ended with $3; $1 is $(pointer "$1" && echo 'still a pointer' || echo 'GIVEN')"
             if grep -i -E 'quota|budget|bandwidth|rate limit' "$RUNNER_TEMP/lfs.txt"; then
               echo "::error::the Git LFS server speaks of a quota: the trial stops here, nothing is tried again"
               exit 1
             fi
           }
-          # no helper may answer in the place of a token
-          git -C v3 -c credential.helper= lfs pull --include="$IMAGE" > "$RUNNER_TEMP/lfs.txt" 2>&1; said "with no token at all" $?
-          if pointer; then
-            # the three variables of pages.yml, the value made from a word that is no token
-            WRONG=$(printf 'x-access-token:%s' 'not-a-token' | base64 -w 0)
-            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0='http.https://github.com/.extraheader' \
-              GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $WRONG" \
-              git -C v3 -c credential.helper= lfs pull --include="$IMAGE" > "$RUNNER_TEMP/lfs.txt" 2>&1; said "with a token that is not one" $?
+          # the three variables of pages.yml, the value made from a word that is no token; no helper may answer in its place
+          WRONG=$(printf 'x-access-token:%s' 'not-a-token' | base64 -w 0)
+          ended=0
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0='http.https://github.com/.extraheader' \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $WRONG" \
+            git -C v3 -c credential.helper= lfs pull --include="$IMAGE_ASKED" > "$RUNNER_TEMP/lfs.txt" 2>&1 || ended=$?
+          said "$IMAGE_ASKED" "with a token that is not one" "$ended"
+          if pointer "$IMAGE_ASKED"; then
+            # refused: the server reads the token it is shown. The same image, with none
+            echo refused > "$RUNNER_TEMP/wrong.txt"
+            ended=0
+            git -C v3 -c credential.helper= lfs pull --include="$IMAGE_ASKED" > "$RUNNER_TEMP/lfs.txt" 2>&1 || ended=$?
+            said "$IMAGE_ASKED" "with no token at all" "$ended"
           else
-            echo "the server gave the image WITHOUT a token: the two other attempts have nothing left to ask for"
+            # given: the first image has nothing left to say, the second is asked with none before the token of the run
+            echo given > "$RUNNER_TEMP/wrong.txt"
+            ended=0
+            git -C v3 -c credential.helper= lfs pull --include="$IMAGE_TAKEN" > "$RUNNER_TEMP/lfs.txt" 2>&1 || ended=$?
+            said "$IMAGE_TAKEN" "with no token at all" "$ended"
           fi
-      - name: The image with the token of the run, given as pages.yml gives it (questions a and c)
+      - name: The second image with the token of the run, given as pages.yml gives it (questions a and c)
         env:
           LFS_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          wanted=$(git -C v3 cat-file blob "HEAD:$IMAGE" | sed -n 's/^oid sha256://p')
-          if head -c 40 "v3/$IMAGE" | grep -q '^version https://git-lfs'; then
+          wanted=$(git -C v3 cat-file blob "HEAD:$IMAGE_TAKEN" | sed -n 's/^oid sha256://p')
+          if head -c 40 "v3/$IMAGE_TAKEN" | grep -q '^version https://git-lfs'; then
             BASIC=$(printf 'x-access-token:%s' "$LFS_TOKEN" | base64 -w 0)
             echo "::add-mask::$BASIC"
             # the two lines of pages.yml and its command, as they stand (same.py compares them); what git says goes
@@ -136,7 +154,7 @@ jobs:
             set +e
             GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0='http.https://github.com/.extraheader' \
               GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $BASIC" \
-              git -C v3 lfs pull --include="$IMAGE"
+              git -C v3 lfs pull --include="$IMAGE_TAKEN"
             ended=$?
             set -e
             if [ "$ended" != 0 ]; then
@@ -144,18 +162,23 @@ jobs:
               exit 1
             fi
             echo "asked with the token of the run, in the form of pages.yml, with the right to read alone"
+            if [ "$(cat "$RUNNER_TEMP/wrong.txt")" = refused ]; then
+              echo "the server had refused a token that is not one: it read this one, and took it"
+            else
+              echo "the server had given the first image to a token that is not one: what this answer owes to the token cannot be said"
+            fi
           else
-            echo "the image was already given before the token of the run was used: this image cannot say whether the form"
-            echo "of pages.yml authenticates (questions a and c stay open); what it says is that no token was needed"
+            echo "the second image was given with no token, after the first was given to a token that is not one: the server"
+            echo "of this repository asks for none, and this run cannot say whether the form of pages.yml authenticates"
           fi
-          got=$(sha256sum < "v3/$IMAGE" | cut -d' ' -f1)
-          echo "$IMAGE: $(wc -c < "v3/$IMAGE") bytes, SHA-256 $got"
+          got=$(sha256sum < "v3/$IMAGE_TAKEN" | cut -d' ' -f1)
+          echo "$IMAGE_TAKEN: $(wc -c < "v3/$IMAGE_TAKEN") bytes, SHA-256 $got"
           if [ "$got" != "$wanted" ]; then
             echo "::error::the file is not the object its pointer names ($wanted)"
             exit 1
           fi
           echo "the image is the object its pointer names"
-      - name: The control of pages.yml again, where pages.yml runs it (after the image)
+      - name: The control of pages.yml again, where pages.yml runs it (after the images)
         run: bash "$RUNNER_TEMP/control.sh"
       - name: 'Counter-proof: a third checkout that KEEPS its token'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -167,15 +190,21 @@ jobs:
           sparse-checkout: |
             /.gitattributes
           sparse-checkout-cone-mode: false
-      - name: 'Counter-proof: where the kept token is (names and paths only), and the control must refuse it'
+      - name: 'Counter-proof, LAST: where the kept token is (names of keys only), and the control must refuse it'
         run: |
-          set -uo pipefail
+          set -euo pipefail
           echo "--- the keys git reads in kept, every scope (names only)"
           git -C kept config --list --name-only --show-scope | sed -E 's/(url\.).*(\.(push)?insteadof)/\1<adresse>\2/' | sort | uniq -c
-          echo "--- the files .git/config includes (a path is not a token), and the NAMES of the keys each one holds"
-          git -C kept config --local --get-regexp '^includeif\.' | while read -r key file; do
-            echo "$key -> $file"
-            if [ -f "$file" ]; then git config --file "$file" --list --name-only | sed 's/^/    holds the key: /'; else echo "    (not a file on this machine)"; fi
+          echo "--- the files .git/config includes, and the NAMES of the keys each one holds (the value of an includeIf is a path: not printed)"
+          { git -C kept config --local --name-only --get-regexp '^includeif\.' || echo "no includeIf key in kept/.git/config" >&2; } | while IFS= read -r key; do
+            file=$(git -C kept config --local --get "$key" || true)
+            case "$file" in "$RUNNER_TEMP"/*) where="a file under the temporary folder of the runner" ;; *) where="a file elsewhere" ;; esac
+            if [ -f "$file" ]; then
+              echo "$key -> $where, present; it holds the keys:"
+              git config --file "$file" --list --name-only | sed 's/^/    /'
+            else
+              echo "$key -> $where, not a file on this machine"
+            fi
           done
           if grep -q -i -E 'authorization|x-access-token' kept/.git/config; then
             echo "kept/.git/config itself holds an authorization line"

@@ -36,7 +36,7 @@ CHECKOUTS = '''      - name: V2 (develop), sans ses images
 GIVEN = ['''GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0='http.https://github.com/.extraheader' \\''',
          '''GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $BASIC" \\''']
 PULL_PAGES = 'git -C "$1" lfs pull'
-PULL_TRIAL = 'git -C v3 lfs pull --include="$IMAGE"'
+PULL_TRIAL = 'git -C v3 lfs pull --include="$IMAGE_TAKEN"'
 # the encoded form of the token, made once and masked in the log before anything can print it
 MASKED = ['''BASIC=$(printf 'x-access-token:%s' "$LFS_TOKEN" | base64 -w 0)''', '''echo "::add-mask::$BASIC"''']
 TOKEN_ENV = '          LFS_TOKEN: ${{ github.token }}'

@@ -1705,19 +1705,25 @@ read`.
 - **(b)** the names of the keys git reads in both folders are printed, every scope, names only (a rewritten address
   or a credential helper set on the image itself would stop every deployment: the list says so); then the control
   runs, after the checkouts and again after the image, where `pages.yml` runs it.
-- **(a) and (c), with ONE image.** Git LFS is asked for one file, the smallest object of v3 (the job checks that it
-  still is and prints its size; 552 bytes when this was written), never the images of a branch. It is asked three
-  times at most, and stops at the first answer that gives it: with no token at all, then with a value that is no
-  token in the three variables, both told and not judged; then with the token of the run in the form of `pages.yml`,
-  and the file must be the object its pointer names. A repository anyone can read may give its images to anyone: if
-  the first attempt gives the image, the run says so, (a) and (c) stay open for that image, and the question becomes
-  whether `pages.yml` needs a token at all. An answer that speaks of a quota stops the job there: nothing is tried
-  again, nothing is worked around.
-- **Counter-proof.** A third checkout keeps its token on purpose. The job prints where the action put it (the names
-  of the keys, the paths of the files `.git/config` includes, the names of the keys each file holds: never a value)
-  and runs the same control on that folder, which must refuse it; a control that lets it pass fails the job.
+- **(a) and (c), with two small images.** Git LFS is asked for two files of v3, 1 024 and 1 331 bytes (the job
+  prints their sizes and refuses them if they grew), never the images of a branch: inside the bound of section 3, 20
+  objects and 5 MiB for one run. The first is asked with a value that is no token in the three variables, then, if
+  it was refused, with no token at all: both told and not judged. The second is asked with the token of the run in
+  the form of `pages.yml`, and the file must be the object its pointer names. A repository anyone can read may give
+  its images to anyone, so the order matters: a server that refused the false token and took the true one has read
+  it, and (a) and (c) are answered; a server that gave the first image to the false token is asked for the second
+  with no token, and if it gives it the run says that this repository asks for none and that the form of `pages.yml`
+  cannot be judged here. An answer that speaks of a quota stops the job there: nothing is tried again, nothing is
+  worked around.
+- **Counter-proof, last.** A third checkout keeps its token on purpose. The job prints where the action put it (the
+  names of the keys and their scope, the names of the keys each file included by `.git/config` holds: never a value,
+  not even the path of that file) and runs the same control on that folder, which must refuse it; a control that
+  lets it pass fails the job. Nothing follows it: no action, no installation, no script of that checkout, only the
+  control, which was cut out of `pages.yml` before the token was kept.
 
 The token of the run is read once, by one step; no trace of git is turned on; nothing prints a value of a
-configuration. The kept token of the counter-proof is the last thing the job touches, and the action removes it
-when the job ends. The workflow starts on demand and on a push to a branch of the farm that changes its own file or
-its helper; a change of `pages.yml` does not start it. No run is claimed here before one is read.
+configuration. The action removes the kept token of the counter-proof when the job ends. The shell of a step ends it
+at the first command that fails: an attempt that is expected to be refused keeps how it ended and prints the words
+of the server, instead of ending the step unseen. The workflow starts on demand and on a push to a branch of the
+farm that changes its own file or its helper; a change of `pages.yml` does not start it. No run is claimed here
+before one is read.
