@@ -151,9 +151,10 @@ function linesOf(p, near, nameOnly = false) {
 }
 
 // ---------------------------------------------------------------- libellés des procédures
-/** L'UN état d'une procédure écrit sur son tracé, après son nom (SOG-0569) : « à vérifier » (une approche en doute) l'emporte sur « périmé » (une donnée gardée
- *  après son cycle : le mot, jamais « ⌛ », qui se lit « calcul en cours ») ; l'autre reste dans l'infobulle et la liste. Vide si rien n'est à dire. */
-export const stateOf = rec => rec && isDoubt(rec) ? tt(TX.procDoubt) : rec?.outdated ? tt(TX.procStale) : '';
+/** L'état d'une procédure écrit sur son tracé, après son nom (SOG-0569) : « à vérifier » (une approche en doute) seul. « périmé » n'y est
+ *  plus (SOG-1032, l'utilisateur, 09/12 : « Sur la carte, non. Elle reste utile même d'il y a 3 ans ») : la fiche du terrain, le volet de
+ *  choix et l'en-tête le disent (procLabel). Vide si rien n'est à dire. */
+export const stateOf = rec => rec && isDoubt(rec) ? tt(TX.procDoubt) : '';
 /** Nom d'une procédure, la règle du choix et de Carburant (displayName de frame/lib/procedures.js) : « AMOLO 7A », « ILS 06 »
  *  (une finale par son libellé court), une transition par sa transition ; jamais le nom brut de la base (« ILS CAT I or CAT II… »).
  *  key : 'trans' / 'appTrans' pour une transition. */
@@ -410,7 +411,6 @@ export function layout(ctx, toC, pxDeg, zoomOn = null) {
       end: origin === 'sid' ? at(own.at(-1)) : origin === 'star' ? at(own[0]) : null,
       text: nameOf(rec, id, key), // le nom SEUL ; son état (un seul) vient après, stateOf
       state: stateOf(rec),
-      old: !!rec?.outdated,
       origin
     });
   }
@@ -423,7 +423,6 @@ export function layout(ctx, toC, pxDeg, zoomOn = null) {
         q: qs[0],
         qs,
         text: tt(TX.procMissed),
-        old: false,
         origin: 'missed'
       });
     }

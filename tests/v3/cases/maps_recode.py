@@ -810,7 +810,7 @@ def d58(c):
 
 
 @case('D41', 'The chosen SID, STAR and approach are drawn from the runway', 'D', tags=('maps',), screens=False, designs=('standard',), langs4=True,
-      rule='V3 § 10.20, maps SPEC § 5: path from the threshold; transition and missed approach dashed; a leg without a fix = 2 NM stroke then dashes; RF = arc; join on a common point or dashed direct; unchosen procedures never drawn')
+      rule='V3 § 10.20, maps SPEC § 5: path from the threshold; transition and missed approach dashed; a leg without a fix = 2 NM stroke then dashes; RF = arc; join on a common point or dashed direct; unchosen procedures never drawn; SOG-1032: no « périmé » on the trace; red before: « périmé » after XX1A')
 def d41(c):
     _open_proc(c, _proc_flight())
     c.eq(c.js(_PATH_JS), ['route:LFRS', 'sid:RW03', 'sid', 'sid:XS01', 'sid:XS02', 'sid:XS03', 'route:LUGEN', 'route:NEPIX', 'star:XT01', 'star:XT02',
@@ -856,7 +856,6 @@ def d41(c):
     c.eq(len({sid, star, app}), 3, 'the SID, STAR and approach tokens (--sog-map-*) are still three hues: the alternates keep them (alts.js)', what=f'tokens {lay["legend"]}')
     c.eq(missed, app, 'the missed approach token is the approach one (alternates)', what='missed token')
     c.ok(not ({sid, star, app} & {'#7c3aed', '#8e24aa', '#6a3fa0', '#1f6fb2'}), f'{lay["legend"]}', 'none of the three tokens is the violet of the route and of the high airways, nor the blue of the low ones')
-    # une procédure périmée : le seul symbole « ⌛ », jamais le mot (29 Oct)
     # named as the choose pane and Fuel name them, no kind before (the hue is the family; sixth reading, gap 5)
     want = ['XX1A', 'XX2B', 'I31', row(c, 'procMissed')]   # the name ALONE on the trace (the source is said by the card, SOG-0569); the missed approach\'s name comes last, close
     c.eq(lay['names'], want, 'labelled by their names (displayName), with the state of the source', what='procedure labels')
@@ -864,9 +863,9 @@ def d41(c):
     c.wait(400)
     drawn = [norm(t) for t in c.js('window.__mpTexts || []')]
     stale = row(c, 'procStale')
-    c.ok('XX1A' in drawn and any(t.endswith(stale) for t in drawn) and '⌛' not in drawn, f'{sorted(set(t for t in drawn if t.startswith(("XX", "I31", "⌛", "·"))))}',
-         f'the SID label is written on the map, its state in WORDS apart, in grey (« {stale} »): never « ⌛ », which reads « calculation in progress » (SOG-0569)')
-    c.eq(lay['states'], [stale, '', '', ''], 'one state at most per name on the trace: the outdated SID says « périmé » (the word of Données, taken over), the others nothing', what='states on the trace')
+    c.ok('XX1A' in drawn and not any(t.endswith(stale) for t in drawn) and '⌛' not in drawn, f'{sorted(set(t for t in drawn if t.startswith(("XX", "I31", "⌛", "·"))))}',
+         f'the outdated SID is written on the map by its name alone: no « {stale} » on the trace (SOG-1032, the user, 9 Dec: « Sur la carte, non. Elle reste utile même d’il y a 3 ans »), never « ⌛ »')
+    c.eq(lay['states'], ['', '', '', ''], 'no state on the trace for an outdated procedure (SOG-1032); « à vérifier » alone stays (D171)', what='states on the trace')
     # the airline's transition altitude is 5,000 ft by default: up to it an altitude in feet, as in the AIP ("5000", not "FL050")
     c.ok('≤ 220 kt' in drawn and '3000' in drawn and '5000' in drawn and 'FL050' not in drawn and '–' in drawn, f'{sorted(set(drawn))[:30]}',
          'a close view writes the constraints in the AIP notation (3000–5000, ≤ 220 kt)')
