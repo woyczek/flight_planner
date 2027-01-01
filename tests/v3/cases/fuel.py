@@ -3409,7 +3409,8 @@ def _route_launcher(c, verbs, alts=None, checked=None):
             body = {'id': 'j' + str(len(st['posts'])), 'state': 'running', 'step': '', 'done': 0, 'total': 1, 'unit': '', 'log': []}
         elif u.path.endswith('/__setup/regen/job'):
             last = (st['posts'][-1].get('args') or {}) if st['posts'] else {}
-            a = (polled().get('args') or {}) if 'levels' in last else last  # SOG-0529: a route/levels job posted after it never answers for it
+            other = bool(st['posts']) and (st['posts'][-1].get('set') or 'route') != 'route'
+            a = (polled().get('args') or {}) if 'levels' in last or other else last  # SOG-0529: a route/levels job posted after it never answers for it; nor the job of another set (the Map beside reads scoop/zones, SOG-1026)
             # lot (d) of alpha 7: st['answer'], the whole answer of a compute given by the case (a refusal with its code, an answer without a route)
             # (a callable: the answer computed for the request posted — K2500 gives the REAL job route/compute of tools/regen/route.py)
             res = dict(st['answer'](a) if callable(st['answer']) else st['answer']) if a.get('action') == 'compute' and st.get('answer') is not None else \
