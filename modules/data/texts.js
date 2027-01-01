@@ -2051,9 +2051,10 @@ export const TX = {
       'Lista por verificar antes del vuelo: prevalece la orden de operaciones.'
     ],
     reading: ['Lecture du fichier…', 'Reading the file…', 'Datei wird gelesen…', 'Leyendo el archivo…'],
-    notYet: ['Pas encore lue', 'Not read yet', 'Noch nicht gelesen',
-      'Aún no leída'
-    ], // le pli n'a pas été ouvert : la liste n'est lue qu'à son ouverture
+    contains: ['Plans d’eau de l’ordre d’opérations feux de forêt', 'Water areas of the forest-fire operations order',
+      'Gewässer der Einsatzanordnung Waldbrand',
+      'Superficies de agua de la orden de operaciones de incendios forestales'
+    ], // ce que contient la ligne tant qu'elle n'a pas été dépliée (la liste n'est lue qu'au dépliage) : ni pastille ni « pas encore lue »
     none: ['Aucune liste lue', 'No list read', 'Keine Liste gelesen', 'Ninguna lista leída'],
     // la pastille ne dit que l'état (l'origine est dans la ligne d'état, une seule à la fois)
     pill: {

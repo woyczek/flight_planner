@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Data: the « Scooping areas » row, never unfolded, has no badge and says what it contains (« Water areas of the forest-fire operations order ») instead of « Not read yet »; once unfolded it keeps its state even when folded again, until the screen is left; K3730 proves it and writes a 390 capture of the closed row.
 - Fuel: for a flight above the highest level of the wind forecast, the lines that name the level of the forecast name the level really read: « ISA 0 at FL386 from the ARPEGE forecast. » and « wind: ARPEGE forecast FL386 », no longer the flight's level, which the forecast does not reach.
 - Fuel: a flight planned above the highest level of the wind forecast (about FL386) now says so. Under the wind fields and in the brief: « Wind and temperature read at FL386, the highest level of the forecast. » Before, the value of that level was used without a word. The fuel quote itself does not change.
 - Data: the « Scooping areas » row reads nothing when the screen opens (no request to the launcher, no line among the running jobs): the list is read once, when the user unfolds the row; a closed row says « Not read yet »; the test launcher records such reads apart, not as gestures.

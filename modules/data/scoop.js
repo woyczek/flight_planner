@@ -139,7 +139,8 @@ export function scoopRowHtml() {
   if (!S.scoop) return '';
   const st = S.scoop.state,
     ok = !!(st?.ok && ORIGINS.includes(st.origin)),
-    unread = !st && !S.scoop.read, // le pli n'a pas encore été ouvert : rien n'a été lu
+    unread = !st && !S.scoop
+    .read, // le pli n'a jamais été déplié : rien n'a été lu ; une fois lue, la ligne garde son état même refermée (jusqu'à ce qu'on quitte l'écran)
     why = scoopWhy(),
     // la phrase de la voie 1 (« Livré avec la suite. ») n'est pas dite ici : la ligne d'état dit l'origine de la liste, UNE seule à la fois, et la phrase posée au-dessus de « le document officiel n'est pas livré » se lirait comme son contraire (l'ergonome, 1er janv. 2027) ; seules les voies 2 à 4 sont dessinées (`p.body`)
     p = waysParts('scoop', waysFor('scoop', null), {
@@ -150,7 +151,7 @@ export function scoopRowHtml() {
         choose: way(tt(TX.up.choose), 'data-verb="scoop-choose"', why, 'f-btn')
       }
     }),
-    pill = `<span class="f-badge"${kind(ok ? 'ok' : '')} data-pill>${esc(tt(ok ? TX.scoop.pill.ok : unread ? TX.scoop.notYet : TX.scoop.pill.none))}</span>`;
+    pill = unread ? '' : `<span class="f-badge"${kind(ok ? 'ok' : '')} data-pill>${esc(tt(ok ? TX.scoop.pill.ok : TX.scoop.pill.none))}</span>`;
   return fold({
     cls: 'f-card',
     key: 'scoop', // le pli à clé : son ouverture lit la liste (module.js FOLD_EFFECT)
@@ -162,7 +163,7 @@ export function scoopRowHtml() {
       'data-origin': ok ? st.origin : ''
     },
     open: !!S.scoop.phase,
-    head: `<span class="d-sum"><b>${esc(tt(TX.scoop.name))}</b><span class="f-muted" data-scoop-meta>${esc(unread ? tt(TX.scoop.notYet) : stateText(st))}</span></span>${pill}`,
+    head: `<span class="d-sum"><b>${esc(tt(TX.scoop.name))}</b><span class="f-muted" data-scoop-meta>${esc(unread ? tt(TX.scoop.contains) : stateText(st))}</span></span>${pill}`,
     body: chap('scoop-import', `<p class="f-muted" data-scoop-sub>${esc(tt(TX.scoop.sub))}</p>
     <p data-scoop-how>${esc(tt(TX.scoop.how))}</p>
     ${S.scoop.phase === 'running' ? `<div data-scoop-running><span>${esc(S.scoop.step || tt(TX.scoop.reading))}</span><div class="d-bar" role="progressbar" data-indeterminate><i></i></div></div>` : p.body}

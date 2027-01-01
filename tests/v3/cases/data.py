@@ -17173,13 +17173,27 @@ def k3730(c):
     _open(c, cfg)
     _all_open(c)
     c.until("!!document.querySelector('[data-set=scoop]')", timeout=10000, what='the row')
-    # ---- opening Données reads nothing of the list (1 Jan 2027: no read to the launcher at the opening): the fold is closed, the line says « not read yet »; the list is read ONCE when the fold opens
+    # ---- opening Données reads nothing of the list (1 Jan 2027: no read to the launcher at the opening): the fold is closed and says WHAT IT CONTAINS (no badge, no « not read yet »: the chevron says the rest); the list is read ONCE when the fold opens
+    CONTAINS = {'fr': 'Plans d’eau de l’ordre d’opérations feux de forêt', 'en': 'Water areas of the forest-fire operations order', 'de': 'Gewässer der Einsatzanordnung Waldbrand',
+                'es': 'Superficies de agua de la orden de operaciones de incendios forestales'}[lang]
     c.wait(500)
-    c.eq([c.js("window.__stub.calls?.scoopZones || 0"), c.js("document.querySelector('[data-set=scoop]').dataset.state"), c.js("document.querySelector('[data-set=scoop]').open")], [0, 'unread', False],
-         'the opening of the screen reads nothing of the scooping areas: a closed fold says « not read yet »', what='lazy')
+    c.eq([c.js("window.__stub.calls?.scoopZones || 0"), c.js("document.querySelector('[data-set=scoop]').dataset.state"), c.js("document.querySelector('[data-set=scoop]').open"),
+          c.count('[data-set=scoop] [data-pill]'), norm(c.text('[data-scoop-meta]'))], [0, 'unread', False, 0, norm(CONTAINS)],
+         'the opening of the screen reads nothing of the scooping areas: the closed fold says what it contains, with no badge', what='lazy')
+    c.js("(() => { const r = document.querySelector('[data-set=scoop]'); r.style.scrollMarginTop = '80px'; r.scrollIntoView({ block: 'start' }) })()")
+    c.wait(200)
+    c.shot(f'K3730_fermee_{c.width}_{lang}.png')
     c.js("document.querySelector('[data-set=scoop] > summary').click()")
     c.until("document.querySelector('[data-set=scoop]').dataset.state === 'ok'", timeout=10000, what='the list read at the opening of the fold')
     c.eq(c.js("window.__stub.calls.scoopZones"), 1, 'ONE read when the fold opens', what='one read')
+    # unfolded once, folded again: the line keeps its state (no second read, no return to « contains ») until the screen is left
+    c.js("document.querySelector('[data-set=scoop] > summary').click()")
+    c.wait(300)
+    c.eq([c.js("document.querySelector('[data-set=scoop]').open"), c.js("document.querySelector('[data-set=scoop]').dataset.state"), c.count('[data-set=scoop] [data-pill]'), c.js("window.__stub.calls.scoopZones")],
+         [False, 'ok', 1, 1], 'folded again, the row keeps its state and does not read again', what='kept')
+    c.js("document.querySelector('[data-set=scoop] > summary').click()")
+    c.wait(300)
+    c.eq(c.js("window.__stub.calls.scoopZones"), 1, 'and unfolded again, still ONE read', what='still one')
     NAME = {'fr': 'Zones d’écopage', 'en': 'Scooping areas', 'de': 'Wasserentnahmestellen', 'es': 'Zonas de toma de agua'}[lang]
     DELIVERED = {'fr': 'Livrée avec la suite : 3 plans d’eau, édition 2024', 'en': 'Delivered with the suite: 3 water areas, edition 2024', 'de': 'Mit der Suite geliefert: 3 Gewässer, Ausgabe 2024',
                  'es': 'Entregada con la suite: 3 superficies de agua, edición 2024'}[lang]
