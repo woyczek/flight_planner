@@ -22,9 +22,9 @@
     /* feuille du carnet piquée de fil à 7 px du bord (couches du fond, 01/01/2027 ; --fl-stitch : les couches seules, reprises
        par les feuilles de papier des missions) ; les vis sont les rivets du cadre d'acier (section « le cadre ») */
     --fl-stitch: repeating-linear-gradient(90deg, #9c7a44b3 0 6px, #0000 6px 10px) 20px 7px / calc(100% - 40px) 1px no-repeat,
-        repeating-linear-gradient(90deg, #9c7a44b3 0 6px, #0000 6px 10px) 20px calc(100% - 7px) / calc(100% - 40px) 1px no-repeat,
-        repeating-linear-gradient(180deg, #9c7a44b3 0 6px, #0000 6px 10px) 7px 20px / 1px calc(100% - 40px) no-repeat,
-        repeating-linear-gradient(180deg, #9c7a44b3 0 6px, #0000 6px 10px) calc(100% - 7px) 20px / 1px calc(100% - 40px) no-repeat;
+      repeating-linear-gradient(90deg, #9c7a44b3 0 6px, #0000 6px 10px) 20px calc(100% - 7px) / calc(100% - 40px) 1px no-repeat,
+      repeating-linear-gradient(180deg, #9c7a44b3 0 6px, #0000 6px 10px) 7px 20px / 1px calc(100% - 40px) no-repeat,
+      repeating-linear-gradient(180deg, #9c7a44b3 0 6px, #0000 6px 10px) calc(100% - 7px) 20px / 1px calc(100% - 40px) no-repeat;
     --sog-card-bg: var(--fl-stitch), linear-gradient(180deg, #fbf5e6f5, #f6eed8ee);
     --sog-card-border: 1px solid #9c7a44;
     --sog-card-shadow: inset 0 0 0 3px #ffffff59, 0 2px 6px #281e0a4d;
@@ -63,9 +63,9 @@
     /* feuille du carnet piquée de fil à 7 px du bord (couches du fond, 01/01/2027 ; --fl-stitch : les couches seules, reprises
        par les feuilles de papier des missions) ; les vis sont les rivets du cadre d'acier (section « le cadre ») */
     --fl-stitch: repeating-linear-gradient(90deg, #c9a24a66 0 6px, #0000 6px 10px) 20px 7px / calc(100% - 40px) 1px no-repeat,
-        repeating-linear-gradient(90deg, #c9a24a66 0 6px, #0000 6px 10px) 20px calc(100% - 7px) / calc(100% - 40px) 1px no-repeat,
-        repeating-linear-gradient(180deg, #c9a24a66 0 6px, #0000 6px 10px) 7px 20px / 1px calc(100% - 40px) no-repeat,
-        repeating-linear-gradient(180deg, #c9a24a66 0 6px, #0000 6px 10px) calc(100% - 7px) 20px / 1px calc(100% - 40px) no-repeat;
+      repeating-linear-gradient(90deg, #c9a24a66 0 6px, #0000 6px 10px) 20px calc(100% - 7px) / calc(100% - 40px) 1px no-repeat,
+      repeating-linear-gradient(180deg, #c9a24a66 0 6px, #0000 6px 10px) 7px 20px / 1px calc(100% - 40px) no-repeat,
+      repeating-linear-gradient(180deg, #c9a24a66 0 6px, #0000 6px 10px) calc(100% - 7px) 20px / 1px calc(100% - 40px) no-repeat;
     --sog-card-bg: var(--fl-stitch), linear-gradient(180deg, #1c2230f5, #171c28ee);
     --sog-card-border: 1px solid #7a6440;
     --sog-card-shadow: 0 6px 18px #00000080, inset 0 1px 0 #ffffff0f;
@@ -226,7 +226,7 @@
   html.f-desk[data-design="flightlog"] [data-reader] .rd-page:has(+ .rd-page) {
     box-shadow: inset -16px 0 14px -12px #5a441859
   }
-  html.f-desk[data-design="flightlog"] [data-reader] .rd-page + .rd-page {
+  html.f-desk[data-design="flightlog"] [data-reader] .rd-page+.rd-page {
     box-shadow: inset 16px 0 14px -12px #5a441859
   }
   html.f-desk[data-design="flightlog"] [data-reader] .rd-pager button {
@@ -260,7 +260,7 @@
     background-origin: padding-box;
     background-clip: padding-box
   }
-  html.f-desk[data-design="flightlog"] .f-view .f-card:not(.f-card .f-card) > h2:not(.f-sr) {
+  html.f-desk[data-design="flightlog"] .f-view .f-card:not(.f-card .f-card)>h2:not(.f-sr) {
     width: fit-content;
     max-width: 100%;
     padding: 5px 52px 5px 14px;
@@ -296,9 +296,9 @@
     /* feuille du carnet piquée de fil à 7 px du bord (couches du fond, 01/01/2027 ; --fl-stitch : les couches seules, reprises
        par les feuilles de papier des missions) ; les vis sont les rivets du cadre d'acier (section « le cadre ») */
     --fl-stitch: repeating-linear-gradient(90deg, #c9a24a66 0 6px, #0000 6px 10px) 20px 7px / calc(100% - 40px) 1px no-repeat,
-        repeating-linear-gradient(90deg, #c9a24a66 0 6px, #0000 6px 10px) 20px calc(100% - 7px) / calc(100% - 40px) 1px no-repeat,
-        repeating-linear-gradient(180deg, #c9a24a66 0 6px, #0000 6px 10px) 7px 20px / 1px calc(100% - 40px) no-repeat,
-        repeating-linear-gradient(180deg, #c9a24a66 0 6px, #0000 6px 10px) calc(100% - 7px) 20px / 1px calc(100% - 40px) no-repeat;
+      repeating-linear-gradient(90deg, #c9a24a66 0 6px, #0000 6px 10px) 20px calc(100% - 7px) / calc(100% - 40px) 1px no-repeat,
+      repeating-linear-gradient(180deg, #c9a24a66 0 6px, #0000 6px 10px) 7px 20px / 1px calc(100% - 40px) no-repeat,
+      repeating-linear-gradient(180deg, #c9a24a66 0 6px, #0000 6px 10px) calc(100% - 7px) 20px / 1px calc(100% - 40px) no-repeat;
     --sog-card-bg: var(--fl-stitch), linear-gradient(180deg, #1c2230f5, #171c28ee);
     --sog-card-border: 1px solid #7a6440;
     --sog-card-shadow: 0 6px 18px #00000080, inset 0 1px 0 #ffffff0f;

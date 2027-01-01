@@ -312,6 +312,7 @@ def h11(c):
             kw = {'app': 'company', 'wait': False} if target == 'missions' else {}
             c.open(target, docs=[['device/design.json', {'design': 'black', 'tone': tone}, 'cache']], **kw)
             c.until(f"() => document.documentElement.dataset.landmark === '{target}'", timeout=15000, what=f'{target} shown')
+            c.until("() => document.documentElement.dataset.design === 'black'", timeout=10000, what='black applied')
             b = c.js(BLACK_JS)
             c.eq([b['design'], b['desk'], b['scheme']], ['black', True, 'dark'], what=f'black {tone} on {target}: applied, dark')
             r = c.js(CONTRAST_JS)

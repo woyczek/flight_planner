@@ -221,7 +221,7 @@
   html.f-desk[data-design="aqua"] [data-reader] .rd-page:has(+ .rd-page) {
     box-shadow: inset -16px 0 14px -12px #28466e40
   }
-  html.f-desk[data-design="aqua"] [data-reader] .rd-page + .rd-page {
+  html.f-desk[data-design="aqua"] [data-reader] .rd-page+.rd-page {
     box-shadow: inset 16px 0 14px -12px #28466e40
   }
   html.f-desk[data-design="aqua"] [data-reader] .rd-pager button {
