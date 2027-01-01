@@ -461,3 +461,21 @@ The user, Metro: « les icônes actives non centrées. peut-être même les inac
 - **Why.** The Notes button of the Map sheet needed a sign that no other button of that screen carries: `clipboard` (reopen the mission window) and `list` (the search of the ground ways) are taken, `file-text` is a twin of `clipboard` at the real size of the button (28 px, sign 18 px), `bookmark` reads « favourite », `edit` « modify », `alert` is a warning, `pin` a place.
 - **What.** `note` in `frame/lib/icons.js`: a speech bubble with two lines on the 24 grid, 18 wide by 15 tall (the upright sheets are 0.8): another silhouette, not a twin.
 - **Condition (the ergonomist).** `note` serves ONLY the remarks of the suite to the pilot until a second use is shown to him (no « comment », no « report » with the same sign). The dot of the frame must not eat the corner of the bubble: judged on the captures of the real page; if it does, the drawing moves inside the button, the dot of the frame does not change.
+
+## 1 January 2027 — The V2 dressing on the computer designs (buttons, frames, missions panels; cases H9, H10)
+
+- **Why.** The user, 1 Jan 2027: « On avait, en V2, un look'n'feel qu'on n'a plus du tout en v3 […] J'aimerai qu'on puisse retrouver, dans certains skins, une partie de ces fonctionnalités », computers only, « en réutilisant si possible les designs existants ». The ergonomist sets the rules: same DOM, tokens first, no V2 rule copied, the effect and not the sheet.
+- **What.**
+  - Eight optional tokens, read in `primitives.css` by `:where()` rules: hover and press of a button, a rail under `.f-tabs`, a short rule under a card title.
+  - The flight log's stitch and corner screws are layers of its card background, at the ergonomist's request (1 Jan 2027). An `outline` is kept for focus, and `::before` / `::after` on a card may belong to a module.
+  - `button.f-danger` keeps the red of `frame.css` under a relief veil that only darkens. V3 has no « quiet » button class, so nothing is dressed for it.
+  - Only `aqua` and `flightlog` set them. The five other designs stay as they are, proven by H9 on standard.
+  - The panels of `missions` and `cpco` come from the V2 panel `panel-ops-t`.
+- **Judgement calls (contestable).**
+  - The Coordination week's day row (`.cw-dow.f-tabs`) gets the rail too: it is a group of tabs.
+  - Aqua has no stitch. In V2, Aqua's blocks were glass, never leather.
+  - Module → panel: missions and cpco share `panel-ops-t` (the ergonomist named panel-ops; report keeps its `-w` variant).
+- **Not done here.**
+  - The stitched page frame of V2, around the whole page (a hook on the frame's page container would be needed; not asked).
+  - The black design, the mission book and the registry sheets. These wait for the ergonomist's answer to the inventory.
+

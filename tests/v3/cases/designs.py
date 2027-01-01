@@ -9,9 +9,10 @@ Rules covered
     readable day and night (H5); on a phone it is neither offered nor applied, the device's choice is kept, and not one of its
     images is fetched (H6).
 
-Cases: H1 H2 H3 H4 H5 H6 H7 H8 (H7 / H8: the flight log, « Carnet de vol », the second design kept for computers).  Aqua is not in the five designs every case runs in (it never shows on a phone): H5 and H6 seed it.  Note on H1: the plan names `--sog-ink`; the token set of frame/design/tokens.css has no such name, the
+Cases: H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 (H7 / H8: the flight log, « Carnet de vol », the second design kept for computers; H9 / H10: the V2 dressing of buttons, frames and missions, 01/01/2027).  Aqua is not in the five designs every case runs in (it never shows on a phone): H5 and H6 seed it.  Note on H1: the plan names `--sog-ink`; the token set of frame/design/tokens.css has no such name, the
 text colour is `--sog-fg`, which is what is checked (and `--sog-ink` is not required).
 """
+import re
 from urllib.parse import urlparse
 
 from lib import Fail, Skip, case, png_rgb
@@ -244,3 +245,49 @@ def a42(c):
         steps.append(c.js(_FORM_JS))
     bad = [s for s in steps if s['rail'] != s['desk'] or (s['design'] == 'aqua') != s['rail'] or s['land']]
     c.eq(bad, [], 'widening a computer window: never the icon rail, Aqua exactly with the rail with labels', what='states that disagree')
+
+
+# ---- the V2 dressing of the computer designs (the user, 1 Jan 2027: « découpage boutons, habillage des cadres » ; SPEC.md § 3)
+DRESS_JS = """() => {
+  const cs = (s) => { const e = document.querySelector(s); return e ? getComputedStyle(e) : null };
+  const card = cs('.f-card:not(.f-float)'), title = cs('.f-card > h2:not(.f-sr)'), tabs = cs('.f-tabs');
+  return { stitch: !!card && card.backgroundImage.includes('repeating-linear-gradient'), outline: card && card.outlineStyle, title: title && title.backgroundImage.includes('gradient'),
+           tabs: tabs && tabs.backgroundImage.includes('gradient'), tabsPad: tabs && tabs.paddingTop } }"""
+
+
+@case('H9', 'Aqua and the flight log dress buttons, frames and the missions screens (computer)', 'H', tags=('design', 'aqua', 'flightlog'), phone=False,
+      rule='frame/design/SPEC.md § 3 (the user, 1 Jan 2027: the V2 dressing back on computers, same DOM, same functions); standard unchanged')
+def h9(c):
+    # standard first: none of the dressing (the tokens are absent, the rules of primitives.css draw nothing)
+    c.open('fuel')
+    d = c.js(DRESS_JS)
+    c.eq([d['stitch'], d['title'], d['tabs'], d['tabsPad'] in (None, '0px')], [False, False, False, True], what=f'standard: no dressing {d}')
+    for design, stitched in (('flightlog', True), ('aqua', False)):
+        seen = []
+        c.page.on('request', lambda r, seen=seen, design=design: seen.append(urlparse(r.url).path) if f'/frame/design/{design}/' in r.url else None)
+        for tone in ('day', 'night'):
+            docs = [['device/design.json', {'design': design, 'tone': tone}, 'cache']]
+            c.open('fuel', docs=docs)
+            d = c.js(DRESS_JS)
+            c.eq([d['stitch'], d['outline'], d['title'], d['tabs'], d['tabsPad']], [stitched, 'none', True, True, '4px'], what=f'{design} {tone}: card stitch (in its background, never an outline), title rule, tabs rail {d}')
+            for target in ('missions', 'cpco'):
+                c.open(target, app='company', wait=False, docs=docs)
+                c.until(f"() => document.documentElement.dataset.landmark === '{target}'", timeout=15000, what=f'{target} shown')
+                c.wait(1500)
+                c.ok(any(f'/{design}/{tone}/{target}.webp' in p for p in seen), f'requests: {seen[-4:]}', f'{design}: the {target} panel ({tone}) is drawn')
+                ratio, what = panel_contrast(c)
+                c.ge(ratio, 4.5, f'{design} {target} {tone}: {what}', what='contrast of page text over the panel (worst pixel)')
+
+
+@case('H10', 'The missions dressing kept off a phone', 'H', tags=('design', 'aqua', 'flightlog'), screens=False, designs=('standard',),
+      rule='frame/design/SPEC.md § 3 (nothing skeuomorphic on a phone: not one image byte)')
+def h10(c):
+    seen = []
+    c.page.on('request', lambda r: seen.append(urlparse(r.url).path) if re.search(r'/frame/design/(aqua|flightlog)/', r.url) else None)
+    for design in ('aqua', 'flightlog'):
+        for target in ('missions', 'cpco'):
+            c.open(target, app='company', wait=False, docs=[['device/design.json', {'design': design, 'tone': 'day'}, 'cache']])
+            c.until(f"() => document.documentElement.dataset.landmark === '{target}'", timeout=15000, what=f'{target} shown')
+            c.eq(c.js("() => document.documentElement.dataset.design"), 'standard', what=f'{design} chosen, {target} on a phone: standard applied')
+    c.wait(4000)
+    c.eq(seen, [], what='requests for frame/design/aqua/ or flightlog/ on a phone')

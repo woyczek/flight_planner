@@ -34,7 +34,17 @@
     --sog-head-shadow: inset 0 1px 0 #fff, 0 2px 8px #283c5a2e;
     --sog-head-text-shadow: 0 1px 0 #ffffffcc;
     --sog-nav-bg: transparent;
-    --sog-nav-border: 1px solid #9aa6b2
+    --sog-nav-border: 1px solid #9aa6b2;
+    /* habillage (SPEC.md § 3, 01/01/2027) : gel qui s'éclaire au survol et s'enfonce à l'appui ; rail des onglets en métal ;
+       filet de gel bleu sous le titre d'une carte ; pas de piqûre (verre) */
+    --sog-btn-hover-filter: brightness(1.03);
+    --sog-btn-active-shadow: inset 0 2px 4px #14284640;
+    --sog-tabs-pad: 4px;
+    --sog-tabs-border: 1px solid #9aa6b2;
+    --sog-tabs-bg: linear-gradient(#eef1f4, #cfd6dd);
+    --sog-tabs-shadow: inset 0 1px 0 #fff, 0 1px 2px #0000001f;
+    --sog-title-rule: linear-gradient(90deg, var(--sog-accent), color-mix(in srgb, var(--sog-accent) 25%, transparent));
+    --sog-title-rule-pad: 6px
   }
 
   /* ---- nuit (forcée) */
@@ -57,7 +67,22 @@
     --sog-head-shadow: inset 0 1px 0 #ffffff1f, 0 2px 8px #00000066;
     --sog-head-text-shadow: 0 -1px 0 #00000099;
     --sog-nav-bg: transparent;
-    --sog-nav-border: 1px solid #0d1116
+    --sog-nav-border: 1px solid #0d1116;
+    --sog-btn-hover-filter: brightness(1.12);
+    --sog-btn-active-shadow: inset 0 2px 5px #00000099;
+    --sog-tabs-pad: 4px;
+    --sog-tabs-border: 1px solid #11161c;
+    --sog-tabs-bg: linear-gradient(#3b4652, #2a333d);
+    --sog-tabs-shadow: inset 0 1px 0 #ffffff1a, 0 1px 2px #00000066;
+    --sog-title-rule: linear-gradient(90deg, var(--sog-accent), color-mix(in srgb, var(--sog-accent) 25%, transparent));
+    --sog-title-rule-pad: 6px
+  }
+
+  /* le geste qui efface garde le rouge du design (frame.css button.f-danger) et prend le relief des plaques : un voile
+     seulement, qui fonce le bas sans éclaircir sous le texte */
+  html.f-desk[data-design="aqua"] button.f-danger {
+    background-image: linear-gradient(#ffffff14, #0000 50%, #0000002e 51%, #00000014);
+    box-shadow: var(--sog-btn-shadow)
   }
 
   /* ---- textures : métal brossé de l'en-tête (son pseudo-élément, sous ses boutons : l'en-tête est un contexte
@@ -107,6 +132,12 @@
   html.f-desk[data-design="aqua"][data-landmark="settings"] {
     --aq-panel: url("aqua/day/settings.webp")
   }
+  html.f-desk[data-design="aqua"][data-landmark="missions"] {
+    --aq-panel: url("aqua/day/missions.webp")
+  }
+  html.f-desk[data-design="aqua"][data-landmark="cpco"] {
+    --aq-panel: url("aqua/day/cpco.webp")
+  }
   html.f-desk[data-design="aqua"] body::before {
     content: "";
     position: fixed;
@@ -138,6 +169,12 @@
   }
   html.f-desk[data-design="aqua"][data-tone="night"][data-landmark="settings"] {
     --aq-panel: url("aqua/night/settings.webp")
+  }
+  html.f-desk[data-design="aqua"][data-tone="night"][data-landmark="missions"] {
+    --aq-panel: url("aqua/night/missions.webp")
+  }
+  html.f-desk[data-design="aqua"][data-tone="night"][data-landmark="cpco"] {
+    --aq-panel: url("aqua/night/cpco.webp")
   }
   html.f-desk[data-design="aqua"][data-tone="night"] body::before {
     opacity: .6
@@ -173,7 +210,15 @@
     --sog-head-shadow: inset 0 1px 0 #ffffff1f, 0 2px 8px #00000066;
     --sog-head-text-shadow: 0 -1px 0 #00000099;
     --sog-nav-bg: transparent;
-    --sog-nav-border: 1px solid #0d1116
+    --sog-nav-border: 1px solid #0d1116;
+    --sog-btn-hover-filter: brightness(1.12);
+    --sog-btn-active-shadow: inset 0 2px 5px #00000099;
+    --sog-tabs-pad: 4px;
+    --sog-tabs-border: 1px solid #11161c;
+    --sog-tabs-bg: linear-gradient(#3b4652, #2a333d);
+    --sog-tabs-shadow: inset 0 1px 0 #ffffff1a, 0 1px 2px #00000066;
+    --sog-title-rule: linear-gradient(90deg, var(--sog-accent), color-mix(in srgb, var(--sog-accent) 25%, transparent));
+    --sog-title-rule-pad: 6px
   }
   html.f-desk[data-design="aqua"]:not([data-tone="day"]) :is(.f-head, .f-nav)::before {
     background: linear-gradient(#ffffff14, #ffffff00 50%, #00000033), url("aqua/brushed.webp") center/256px, #2b333c;
@@ -205,6 +250,12 @@
   }
   html.f-desk[data-design="aqua"]:not([data-tone="day"])[data-landmark="settings"] {
     --aq-panel: url("aqua/night/settings.webp")
+  }
+  html.f-desk[data-design="aqua"]:not([data-tone="day"])[data-landmark="missions"] {
+    --aq-panel: url("aqua/night/missions.webp")
+  }
+  html.f-desk[data-design="aqua"]:not([data-tone="day"])[data-landmark="cpco"] {
+    --aq-panel: url("aqua/night/cpco.webp")
   }
   html.f-desk[data-design="aqua"]:not([data-tone="day"]) body::before {
     opacity: .6

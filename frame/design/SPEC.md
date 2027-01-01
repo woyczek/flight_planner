@@ -156,6 +156,21 @@ what depends on the device stays in `@media`: the bottom tab bar (the rail on a 
   `data-tone="night"`. Night sets are for the screen only (`@media screen`): print keeps the day's ink.
 - **Every set declares every colour, its fonts and its radii.** So a block can carry its own
   `[data-design][data-tone]` (the demo page).
+- **The V2 dressing** (the user, 1 Jan 2027: « découpage boutons, habillage des cadres, etc. » ; computers only, same DOM,
+  same functions). Eight optional tokens in `primitives.css`, read by rules of zero specificity (`:where`). Without them,
+  nothing changes, and any rule of a design or a module wins.
+  - `--sog-btn-hover-filter` and `--sog-btn-active-shadow`: a button lights up on hover and sinks when pressed.
+  - `--sog-tabs-pad`, `--sog-tabs-border`, `--sog-tabs-bg`, `--sog-tabs-shadow`: a rail under `.f-tabs`, with square
+    corners.
+  - `--sog-title-rule` and `--sog-title-rule-pad`: a short rule (56 × 3 px) under a card's `h2`.
+  - Per design:
+    - `flightlog`: brass rail, brass rule. Its `--sog-card-bg` carries the stitch (5 px inside the border) and a brass screw at each corner, as gradient layers: never an `outline` (kept for focus), never a pseudo-element.
+    - `aqua`: brushed-metal rail, no stitch (glass), rule in the accent's gel.
+    - Both: `button.f-danger` keeps the design's red (`frame.css`) under a relief veil that only darkens.
+  - A panel for the missions and Coordination modules in both designs: `missions` and `cpco` = `panel-ops-t` (report keeps `panel-ops-w`), V2
+    panels (`CREDITS.md`).
+  - Cases H9 (computer) and H10 (phone: not one request).
+
 - **Choice**:
   - The user chooses in Settings (a Design card, owned by the settings session).
   - The choice is written to `device/design.json` (`{ design, tone }`, cache policy, never synchronised) through

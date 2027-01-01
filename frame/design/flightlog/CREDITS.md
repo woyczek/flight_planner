@@ -8,4 +8,4 @@
 | `night/<module>.webp` | V2 « Carnet de vol » panels, dark set `shared/deco/flightlog/panels/panel-<theme>-w.webp` (same) | copied, renamed by module |
 
 Module → theme (the same as Aqua): fuel = gear, maps = nav, report = ops, flightlog = aircraft, website = awards,
-atmosphere = time, settings = radio.
+atmosphere = time, settings = radio, missions and cpco = ops, its `-t` variant (`panel-ops-t.webp`; 01/01/2027, the ergonomist).

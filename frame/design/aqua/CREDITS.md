@@ -7,4 +7,4 @@
 | `night/<module>.webp` | V2 Aqua panels, dark set `shared/deco/aqua/panels/panel-<theme>-w.webp` (same) | copied, renamed by module |
 
 Module → theme: fuel = gear, maps = nav, report = ops, flightlog = aircraft, website = awards, atmosphere = time,
-settings = radio. To change a module's scene, copy another theme's panel under the module's name (1100 × 550 WebP).
+settings = radio, missions and cpco = ops, its `-t` variant (`panel-ops-t.webp`; 01/01/2027, the ergonomist). To change a module's scene, copy another theme's panel under the module's name (1100 × 550 WebP).

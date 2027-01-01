@@ -61,6 +61,15 @@ button.primary,
   border-color: var(--sog-btn-primary-border, var(--sog-accent));
   text-shadow: var(--sog-btn-primary-text-shadow)
 }
+/* relief des designs à matières (Aqua, Carnet de vol ; SPEC.md § 3, l'utilisateur 01/01/2027 « découpage boutons, habillage des
+   cadres ») : le bouton s'éclaire au survol et s'enfonce à l'appui, par jetons ; sans jeton, rien ne change. Spécificité d'une
+   classe (:where) : toute règle d'un design l'emporte */
+:where(button:not(:disabled), .f-btn:not([aria-disabled="true"])):hover {
+  filter: var(--sog-btn-hover-filter, none)
+}
+:where(button:not(:disabled), .f-btn:not([aria-disabled="true"])):active {
+  box-shadow: var(--sog-btn-active-shadow, var(--sog-btn-shadow, none))
+}
 button:disabled,
 button[aria-disabled="true"],
 .f-btn[aria-disabled="true"] {
@@ -151,6 +160,13 @@ textarea[readonly]:not(:disabled) {
 }
 .f-card.f-accent {
   border-color: var(--sog-accent)
+}
+/* habillage des cadres (designs à matières) : un filet court sous le titre d'une carte (laiton, gel) ; sans jeton, rien.
+   Spécificité nulle : un module ou un design qui dessine son titre l'emporte. La piqûre et les vis d'une carte passent
+   par son fond (--sog-card-bg, couches de dégradés) : ni outline (réservé au focus), ni pseudo-élément */
+:where(.f-card > h2:not(.f-sr)) {
+  padding-bottom: var(--sog-title-rule-pad, 0);
+  background: var(--sog-title-rule, none) left bottom / 56px 3px no-repeat
 }
 /* un panneau qui flotte sur autre chose (la Carte : fenêtre de la mission, fiche d'un point, itinéraires proposés ; SOG-0299 / jeton de fond) : plein, jamais le filet sans fond que certains designs (swiss) donnent à une carte de page.
    Un module met `f-float` à côté de `f-card` ; un design peut poser --sog-float-bg et --sog-float-border (sinon : --sog-surface et un filet --sog-border plein). Plus spécifique que les règles `[data-design] .f-card` des designs. */
@@ -308,6 +324,14 @@ details.f-card[open]>summary {
 }
 .f-steps>button {
   flex: 1
+}
+/* rail des onglets (designs à matières : laiton du Carnet de vol, métal d'Aqua) : les onglets y sont posés ; angles droits
+   (barre) ; sans jeton, aucun rail. Spécificité nulle : les règles des designs l'emportent */
+:where(.f-tabs) {
+  padding: var(--sog-tabs-pad, 0);
+  border: var(--sog-tabs-border, 0);
+  background: var(--sog-tabs-bg, none);
+  box-shadow: var(--sog-tabs-shadow, none)
 }
 :is(.f-tabs, .f-steps)>:is([aria-pressed="true"], [aria-selected="true"], [aria-current]:not([aria-current="false"])) {
   background: var(--sog-btn-primary-bg, var(--sog-accent));

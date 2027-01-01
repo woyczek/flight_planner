@@ -19,7 +19,14 @@
     --sog-btn-primary-text-shadow: 0 -1px 0 #00000059;
     --sog-field-shadow: inset 0 1px 2px #3c28102e;
     /* cartes : feuille du carnet, filet laiton, ombre portée chaude */
-    --sog-card-bg: linear-gradient(180deg, #fbf5e6f5, #f6eed8ee);
+    /* feuille du carnet piquée de fil brun à 5 px du bord, une vis de laiton à chaque coin (couches du fond, 01/01/2027) */
+    --sog-card-bg: repeating-linear-gradient(90deg, #9c7a44b3 0 6px, #0000 6px 10px) 16px 5px / calc(100% - 32px) 1px no-repeat,
+        repeating-linear-gradient(90deg, #9c7a44b3 0 6px, #0000 6px 10px) 16px calc(100% - 5px) / calc(100% - 32px) 1px no-repeat,
+        repeating-linear-gradient(180deg, #9c7a44b3 0 6px, #0000 6px 10px) 5px 16px / 1px calc(100% - 32px) no-repeat,
+        repeating-linear-gradient(180deg, #9c7a44b3 0 6px, #0000 6px 10px) calc(100% - 5px) 16px / 1px calc(100% - 32px) no-repeat,
+        radial-gradient(circle, #f3de98 0 1.5px, #8a6526 2px 3px, #0000 3.5px) 4px 4px / 8px 8px no-repeat, radial-gradient(circle, #f3de98 0 1.5px, #8a6526 2px 3px, #0000 3.5px) calc(100% - 4px) 4px / 8px 8px no-repeat,
+        radial-gradient(circle, #f3de98 0 1.5px, #8a6526 2px 3px, #0000 3.5px) 4px calc(100% - 4px) / 8px 8px no-repeat, radial-gradient(circle, #f3de98 0 1.5px, #8a6526 2px 3px, #0000 3.5px) calc(100% - 4px) calc(100% - 4px) / 8px 8px no-repeat,
+        linear-gradient(180deg, #fbf5e6f5, #f6eed8ee);
     --sog-card-border: 1px solid #9c7a44;
     --sog-card-shadow: inset 0 0 0 3px #ffffff59, 0 2px 6px #281e0a4d;
     --sog-bar-bg: linear-gradient(180deg, #fbf5e6fa, #f1e7cdf5);
@@ -30,7 +37,17 @@
     --sog-head-shadow: inset 0 1px 0 #fff, 0 3px 6px #28190a4d;
     --sog-head-text-shadow: 0 1px 0 #ffffffb3;
     --sog-nav-bg: transparent;
-    --sog-nav-border: 2px solid #c9a24a
+    --sog-nav-border: 2px solid #c9a24a;
+    /* habillage (SPEC.md § 3, 01/01/2027) : plaque qui s'éclaire au survol et s'enfonce à l'appui ; rail des onglets en laiton ;
+       cartes piquées de fil brun à l'intérieur du bord ; filet de laiton sous le titre d'une carte */
+    --sog-btn-hover-filter: brightness(1.05);
+    --sog-btn-active-shadow: inset 0 2px 4px #0000004d;
+    --sog-tabs-pad: 4px;
+    --sog-tabs-border: 1px solid #8a6526;
+    --sog-tabs-bg: linear-gradient(#dcbc6c, #b38d3d);
+    --sog-tabs-shadow: inset 0 1px 0 #f3de98, 0 1px 2px #0000002e;
+    --sog-title-rule: linear-gradient(90deg, #c9a24a, #8a6526);
+    --sog-title-rule-pad: 6px
   }
 
   /* ---- nuit (forcée) */
@@ -44,7 +61,13 @@
     --sog-btn-primary-border: #8a6526;
     --sog-btn-primary-text-shadow: 0 1px 0 #ffffff59;
     --sog-field-shadow: inset 0 1px 3px #00000080;
-    --sog-card-bg: linear-gradient(180deg, #1c2230f5, #171c28ee);
+    --sog-card-bg: repeating-linear-gradient(90deg, #c9a24a66 0 6px, #0000 6px 10px) 16px 5px / calc(100% - 32px) 1px no-repeat,
+        repeating-linear-gradient(90deg, #c9a24a66 0 6px, #0000 6px 10px) 16px calc(100% - 5px) / calc(100% - 32px) 1px no-repeat,
+        repeating-linear-gradient(180deg, #c9a24a66 0 6px, #0000 6px 10px) 5px 16px / 1px calc(100% - 32px) no-repeat,
+        repeating-linear-gradient(180deg, #c9a24a66 0 6px, #0000 6px 10px) calc(100% - 5px) 16px / 1px calc(100% - 32px) no-repeat,
+        radial-gradient(circle, #f3de98 0 1.5px, #8a6526 2px 3px, #0000 3.5px) 4px 4px / 8px 8px no-repeat, radial-gradient(circle, #f3de98 0 1.5px, #8a6526 2px 3px, #0000 3.5px) calc(100% - 4px) 4px / 8px 8px no-repeat,
+        radial-gradient(circle, #f3de98 0 1.5px, #8a6526 2px 3px, #0000 3.5px) 4px calc(100% - 4px) / 8px 8px no-repeat, radial-gradient(circle, #f3de98 0 1.5px, #8a6526 2px 3px, #0000 3.5px) calc(100% - 4px) calc(100% - 4px) / 8px 8px no-repeat,
+        linear-gradient(180deg, #1c2230f5, #171c28ee);
     --sog-card-border: 1px solid #7a6440;
     --sog-card-shadow: 0 6px 18px #00000080, inset 0 1px 0 #ffffff0f;
     --sog-bar-bg: linear-gradient(180deg, #1c2230fa, #171c28f5);
@@ -53,7 +76,22 @@
     --sog-head-shadow: inset 0 1px 0 #ffffff1a, 0 3px 8px #00000080;
     --sog-head-text-shadow: 0 -1px 0 #00000099;
     --sog-nav-bg: transparent;
-    --sog-nav-border: 2px solid #8a6526
+    --sog-nav-border: 2px solid #8a6526;
+    --sog-btn-hover-filter: brightness(1.12);
+    --sog-btn-active-shadow: inset 0 2px 5px #000000a6;
+    --sog-tabs-pad: 4px;
+    --sog-tabs-border: 1px solid #8a6526;
+    --sog-tabs-bg: linear-gradient(#5b4621, #3c2e15);
+    --sog-tabs-shadow: inset 0 1px 0 #c9a24a59, 0 1px 2px #00000066;
+    --sog-title-rule: linear-gradient(90deg, #f3de98, #c9a24a);
+    --sog-title-rule-pad: 6px
+  }
+
+  /* le geste qui efface garde le rouge du design (frame.css button.f-danger) et prend le relief des plaques : un voile
+     seulement, qui fonce le bas sans éclaircir sous le texte */
+  html.f-desk[data-design="flightlog"] button.f-danger {
+    background-image: linear-gradient(#ffffff14, #0000 50%, #0000002e 51%, #00000014);
+    box-shadow: var(--sog-btn-shadow)
   }
 
   /* ---- textures : aluminium brossé de l'en-tête et du rail (leur pseudo-élément, sous leurs boutons) ; page en parchemin */
@@ -96,6 +134,12 @@
   }
   html.f-desk[data-design="flightlog"][data-landmark="settings"] {
     --fl-panel: url("flightlog/day/settings.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-landmark="missions"] {
+    --fl-panel: url("flightlog/day/missions.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-landmark="cpco"] {
+    --fl-panel: url("flightlog/day/cpco.webp")
   }
   html.f-desk[data-design="flightlog"] body::before {
     content: "";
@@ -143,6 +187,12 @@
   html.f-desk[data-design="flightlog"][data-tone="night"][data-landmark="settings"] {
     --fl-panel: url("flightlog/night/settings.webp")
   }
+  html.f-desk[data-design="flightlog"][data-tone="night"][data-landmark="missions"] {
+    --fl-panel: url("flightlog/night/missions.webp")
+  }
+  html.f-desk[data-design="flightlog"][data-tone="night"][data-landmark="cpco"] {
+    --fl-panel: url("flightlog/night/cpco.webp")
+  }
 }
 
 /* ---- nuit demandée par le système (sauf html[data-tone="day"]) : mêmes valeurs que la nuit forcée */
@@ -157,7 +207,13 @@
     --sog-btn-primary-border: #8a6526;
     --sog-btn-primary-text-shadow: 0 1px 0 #ffffff59;
     --sog-field-shadow: inset 0 1px 3px #00000080;
-    --sog-card-bg: linear-gradient(180deg, #1c2230f5, #171c28ee);
+    --sog-card-bg: repeating-linear-gradient(90deg, #c9a24a66 0 6px, #0000 6px 10px) 16px 5px / calc(100% - 32px) 1px no-repeat,
+        repeating-linear-gradient(90deg, #c9a24a66 0 6px, #0000 6px 10px) 16px calc(100% - 5px) / calc(100% - 32px) 1px no-repeat,
+        repeating-linear-gradient(180deg, #c9a24a66 0 6px, #0000 6px 10px) 5px 16px / 1px calc(100% - 32px) no-repeat,
+        repeating-linear-gradient(180deg, #c9a24a66 0 6px, #0000 6px 10px) calc(100% - 5px) 16px / 1px calc(100% - 32px) no-repeat,
+        radial-gradient(circle, #f3de98 0 1.5px, #8a6526 2px 3px, #0000 3.5px) 4px 4px / 8px 8px no-repeat, radial-gradient(circle, #f3de98 0 1.5px, #8a6526 2px 3px, #0000 3.5px) calc(100% - 4px) 4px / 8px 8px no-repeat,
+        radial-gradient(circle, #f3de98 0 1.5px, #8a6526 2px 3px, #0000 3.5px) 4px calc(100% - 4px) / 8px 8px no-repeat, radial-gradient(circle, #f3de98 0 1.5px, #8a6526 2px 3px, #0000 3.5px) calc(100% - 4px) calc(100% - 4px) / 8px 8px no-repeat,
+        linear-gradient(180deg, #1c2230f5, #171c28ee);
     --sog-card-border: 1px solid #7a6440;
     --sog-card-shadow: 0 6px 18px #00000080, inset 0 1px 0 #ffffff0f;
     --sog-bar-bg: linear-gradient(180deg, #1c2230fa, #171c28f5);
@@ -166,7 +222,15 @@
     --sog-head-shadow: inset 0 1px 0 #ffffff1a, 0 3px 8px #00000080;
     --sog-head-text-shadow: 0 -1px 0 #00000099;
     --sog-nav-bg: transparent;
-    --sog-nav-border: 2px solid #8a6526
+    --sog-nav-border: 2px solid #8a6526;
+    --sog-btn-hover-filter: brightness(1.12);
+    --sog-btn-active-shadow: inset 0 2px 5px #000000a6;
+    --sog-tabs-pad: 4px;
+    --sog-tabs-border: 1px solid #8a6526;
+    --sog-tabs-bg: linear-gradient(#5b4621, #3c2e15);
+    --sog-tabs-shadow: inset 0 1px 0 #c9a24a59, 0 1px 2px #00000066;
+    --sog-title-rule: linear-gradient(90deg, #f3de98, #c9a24a);
+    --sog-title-rule-pad: 6px
   }
   html.f-desk[data-design="flightlog"]:not([data-tone="day"]) :is(.f-head, .f-nav)::before {
     background: linear-gradient(#ffffff14, #ffffff00 50%, #00000033), url("flightlog/brushed.webp") center/256px, #2a303a;
@@ -202,5 +266,11 @@
   }
   html.f-desk[data-design="flightlog"]:not([data-tone="day"])[data-landmark="settings"] {
     --fl-panel: url("flightlog/night/settings.webp")
+  }
+  html.f-desk[data-design="flightlog"]:not([data-tone="day"])[data-landmark="missions"] {
+    --fl-panel: url("flightlog/night/missions.webp")
+  }
+  html.f-desk[data-design="flightlog"]:not([data-tone="day"])[data-landmark="cpco"] {
+    --fl-panel: url("flightlog/night/cpco.webp")
   }
 }
