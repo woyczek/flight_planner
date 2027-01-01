@@ -102,7 +102,8 @@ The mock-up validated by the ergonomist on 1 Jan 2027 with six changes. READ ONL
   unfolds in place. One state for both; the address carries it (`&day=2026-12-23`), and « Libres seulement » is not shown with an open day.
 - « À régler ({n}) », by hour, one line each: a pilot or an aircraft taken twice (the pair said once, both missions are links), an aircraft given to
   two pilots of one mission, a pilot who declared nothing of the week, who is not free at the take-off, who is free less than two hours after it
-  (or less than the whole standby), a ferry without a ferry pilot. « Rien à régler ce jour. » otherwise. The rule is the one of the drafts
+  (or less than the whole standby), a ferry without a ferry pilot, one ferry flight to which two assignments give two hours (SOG-1042: « Le convoyage de X-902A
+  n’a pas la même heure chez ABC (17:00Z) et chez GHI (17:30Z). »; the ferry pilot's own line counts as one; on the day of the earliest hour). « Rien à régler ce jour. » otherwise. The rule is the one of the drafts
   (`drafts.js` factsOf). A flight whose take-off has passed is drawn and has nothing left to settle.
 - The timeline: 00 to 24 h, one block per mission, one line per flight. A mission, a ferry and what is to assign are drawn two hours long with an open
   end; a standby has both ends. A legend under it. A flight belongs to the day it leaves, a standby to every day it covers.
@@ -127,7 +128,7 @@ The conditions of the ergonomist (1 Jan 2027, model f559a949dd):
 - A shared ferry flight is ONE flight: moved, its line and the assignment of every pilot it serves say the same new hour, even of a pilot unticked, and « ordre
   modifié » names them. A pilot unticked who shares it is said before saving, and prevents nothing: « Convoyage commun : il passera à 18:00Z pour GHI aussi ; sa
   mission reste à 20:30Z. » The ferry flight unticked too, nothing changes for that pilot, who is not named. Assignments that already tell two hours of one ferry flight are
-  not dragged.
+  not dragged, and « À régler » says why (SOG-1042).
 - Within the day, never before now. A standby moves whole. A ferry flight dragged alone moves alone, and stops before the take-off.
 - What cannot be dragged does not look as if it could: no hand, no hover. A flight gone, a mission to assign; and what saving would change beyond the hour,
   because the entry of an assignment keeps the hour of a ferry flight and of the end of a standby, not their date: a ferry flight 24 hours or more before its mission,

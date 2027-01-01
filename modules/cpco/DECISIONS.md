@@ -181,3 +181,6 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   drawn with it, and saving refuses if the line itself changed. The bench compares what Missions writes with what was shown.
   Only the lines that count are moved (`move.js` counted): the first of each key, the one Missions replaces; a duplicate lower down or a role that is no role is nobody's assignment
   (the security session, on the shared ferry flight of Missions). A pilot assigned twice to one mission, or a ferry line that names a pilot it does not bring, is not dragged.
+- **1 Jan 2027 — two hours for one ferry flight are said in « À régler »** (SOG-1042, the ergonomist: a flight that cannot be dragged without a word is a silent refusal). One more line of the
+  calculation of the day (`day.js` apartIn), not of the drafts: nothing is said of it in « À affecter ». Mine: the ferry pilot's own line is one of the hours compared, since it also
+  prevents the drag; one line per ferry flight, with the earliest and the latest hour, whatever their number.

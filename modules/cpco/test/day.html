@@ -140,7 +140,7 @@
       });
     },
     hm = ms => ms === null ? '-' : new Date(ms).toISOString().slice(8, 16).replace('T', ' '),
-    say = r => [r.k, r.m, r.who || r.p || '', r.a ? `${r.a.m}@${hm(r.a.at)} ${r.b.m}@${hm(r.b.at)}` : r.q ? `${r.p}+${r.q}` : hm(r.at)].join(' '),
+    say = r => r.k === 'apart' ? `apart ${r.m} ${r.pilot} ${[r.a, r.b].map(s => `${s.p}@${hm(s.at)}`).join(' ')}` : [r.k, r.m, r.who || r.p || '', r.a ? `${r.a.m}@${hm(r.a.at)} ${r.b.m}@${hm(r.b.at)}` : r.q ? `${r.p}+${r.q}` : hm(r.at)].join(' '),
     todo = (lines, k, o) => days(lines, o)[k].todo.map(say),
     bar = b => `${b.kind}${b.p ? ` ${b.p}` : ''} ${hm(b.from)}-${hm(b.to).slice(3)}${b.known ? '' : '?'}${b.warn ? ' !' : ''}`,
     bars = (lines, k, o) => days(lines, o)[k].missions.map(m => `${m.id}: ${m.bars.map(bar).join(', ')}`);
@@ -239,6 +239,74 @@
     'GHI', at(24, '00:15'))], k).filter(x => x.startsWith('twice')).length), [1, 1]);
   is('le pilote qui convoie pour sa mission n’est pas pris deux fois', todo([line('X-901A', 'STU', at(23, '16:00'), '', convoy('STU', 23,
     '14:30'))], 2), []);
+  // ---- deux heures pour un même convoyage (SOG-1042)
+  const own = (h, serves, more = {}) => line('X-901A', 'STU', at(23, h), '', {
+      role: 'convoyage',
+      for_pilot: serves,
+      ...more
+    }),
+    abc = (h, more = {}) => line('X-901A', 'ABC', at(23, '20:00'), '', {
+      ...convoy('STU', 23, h),
+      ...more
+    }),
+    ghi = (h, more = {}) => line('X-901A', 'GHI', at(23, '20:00'), '', {
+      ...convoy('STU', 23, h),
+      ...more
+    }),
+    apart = (lines, k = 2, o) => todo(lines, k, o).filter(x => x.startsWith('apart'));
+  is('deux affectations, deux heures : une ligne, la plus tôt d’abord', [apart([ghi('15:30'), abc('15:00'), own('15:30', 'GHI')]), apart([
+    abc(
+      '15:00'), ghi('15:00'), own('15:00', 'GHI')
+  ])], [
+    ['apart X-901A STU ABC@23 15:00 GHI@23 15:30'],
+    []
+  ]);
+  is('la ligne du convoyeur dit une autre heure', apart([abc('15:00'), own('16:00', 'ABC')]), [
+    'apart X-901A STU ABC@23 15:00 STU@23 16:00'
+  ]);
+  is('trois heures : une seule ligne', apart([abc('15:00'), ghi('15:30'), own('16:00', 'GHI')]), [
+    'apart X-901A STU ABC@23 15:00 STU@23 16:00'
+  ]);
+  is('son vol est marqué, pas les missions', bars([abc('15:00'), ghi('15:30'), own('15:30', 'GHI')], 2).map(x => x.split(', ').filter(b => b
+    .includes('ferry')).every(b => b.endsWith('!'))), [true]);
+  is('deux convoyeurs, deux missions, une heure qui ne se lit pas : rien', [apart([abc('15:00'), ghi('15:30', convoy('JKL', 23, '15:30'))]),
+    apart([
+      abc('15:00'), {
+        ...ghi('15:30'),
+        mission: 'X-902A'
+      }
+    ]), apart([abc('15:00'), ghi('pas une heure')])
+  ], [
+    [],
+    [],
+    []
+  ]);
+  is('une ligne annulée, un doublon plus bas, un rôle inventé : rien', [{
+    status: 'annulée'
+  }, {
+    pilot: 'ABC'
+  }, {
+    role: 'zzz'
+  }, {
+    role: {
+      toString: 1
+    }
+  }].map(more => apart([abc('15:00'), ghi('15:30', more)])), [
+    [],
+    [],
+    [],
+    []
+  ]);
+  is('une des deux heures passée : encore à régler ; les deux : plus rien', ['15:10', '15:40'].map(h => apart([abc('15:00'), ghi('15:30')],
+    2, {
+      now: Date.parse(at(23, h))
+    }).length), [1, 0]);
+  is('deux jours : la ligne est au premier', [1, 2].map(k => apart([abc('15:00'), ghi('15:00', convoy('STU', 22, '15:00'))], k, {
+    now: Date.parse(at(21, '06:00'))
+  })), [
+    ['apart X-901A STU GHI@22 15:00 ABC@23 15:00'],
+    []
+  ]);
   is('un convoyage sans heure : dit, pas dessiné', [todo([line('X-901A', 'STU', at(23, '15:00'), '', {
     ferry: {
       from: 'LFXD',

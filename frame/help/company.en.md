@@ -112,7 +112,7 @@ The pilots’ availability and the airline’s assignments, in the Company appli
 
 <a id="cpco-week"></a>**Week.** Who is available, and what is already assigned: the list of one day on a phone, the week as a table on a wide screen. A pilot is “free” when an “Available” or “Exercise” slot they declared leaves at least two hours without a mission. “Free only” keeps just those. Only the pilots who declared a slot or have a mission this week are shown. Touch a pilot to read the detail of their day; the chip of a mission opens its sheet.
 
-<a id="cpco-day"></a>**One day, hour by hour.** On a wide screen, touch the head of a day in the Week: the day takes the place of the table, “‹ Week” brings it back. On a phone, touch “Hour by hour” under the title of the day. You see the missions, the standbys and the ferry flights at their hour, and in dashes what is left to assign. “To resolve” says what is not right yet: a pilot or an aircraft taken twice, a pilot who has declared nothing or is not free long enough, a ferry flight without a ferry pilot; the number is also under the head of each day. Nothing prevents the flight: each line opens the mission, where you decide. A flight whose take-off has passed has nothing left to resolve. A mission counts for two hours, its real length is not known.
+<a id="cpco-day"></a>**One day, hour by hour.** On a wide screen, touch the head of a day in the Week: the day takes the place of the table, “‹ Week” brings it back. On a phone, touch “Hour by hour” under the title of the day. You see the missions, the standbys and the ferry flights at their hour, and in dashes what is left to assign. “To resolve” says what is not right yet: a pilot or an aircraft taken twice, a pilot who has declared nothing or is not free long enough, a ferry flight without a ferry pilot, one ferry flight with two different times; the number is also under the head of each day. Nothing prevents the flight: each line opens the mission, where you decide. A flight whose take-off has passed has nothing left to resolve. A mission counts for two hours, its real length is not known.
 
 <a id="cpco-move"></a>**Moving a flight within the day.** With the mouse, on a day open hour by hour: drag a flight along its hours, by quarters of an hour. The label says its new time and what would be left to resolve. The crew of the same mission at the same hour, its ferry flight and the other pilots of that ferry flight follow, by as much; untick the one that must not move. Nothing is written when you let go: the bar under the mission waits for “Save the change” or “Cancel”, and you can drag the same flight again to adjust it. It says who will be shown “order changed”, and the rendezvous at a fixed hour that the move removes. A new problem is added to “To resolve” and prevents nothing. Leaving the day drops the move, and a note says so. A flight already gone, a mission to assign and a flight whose ferry flight leaves 24 hours before or more cannot be dragged. On a phone, with a finger or the keyboard, open the mission and change the time in “Assign”: twice for a crew of two.
 
@@ -133,7 +133,7 @@ The pilots’ availability and the airline’s assignments, in the Company appli
 - A pilot declared unavailable can still be assigned: the form says so, it prevents nothing.
 - The device that signs an action is the trigram it declares (Settings, My profile): nothing checks it. The same goes for “My availability”.
 
-<!-- fr: 8c891275690e -->
+<!-- fr: 6386fee19f6f -->
 
 <!-- chapter: settings -->
 # Settings

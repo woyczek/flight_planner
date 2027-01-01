@@ -24866,6 +24866,49 @@ _BAD_JS = """async () => {
   return { want, out } }"""
 
 
+@case('N464', 'Coordination › Semaine, a day hour by hour: two assignments of one mission give two hours to the same ferry flight — one line of « À régler » names both pilots and both hours, the ferry flight is '
+      'amber, its flights are not dragged; the line opens the mission; once both say the same hour the line is gone and the flight is dragged again', 'N',
+      tags=('missions',), designs=('standard',), screens=True, langs4=True,
+      rule='SOG-1042 (the ergonomist, 1 Jan 2027): « Un vol qui ne se tire pas sans dire pourquoi est un refus en silence ; la ligne dit le désaccord et c’est elle qui explique. »')
+def n464(c):
+    def index(other):  # ABC and GHI of X-902A, brought by one ferry flight of PQR
+        leg = {'ABC': _dj_ferry('17:00', 'PQR'), 'GHI': _dj_ferry(other, 'PQR')}
+        return {**_MV_INDEX, 'assignments': [{**l, 'ferry': leg[l['pilot']]} if l['mission'] == 'X-902A' else l for l in _MV_INDEX['assignments']]
+                + [{**_dj_line('X-902A', 'PQR', '17:00', 'Feu inventé', 'EC25', 'F-ZXCA', role='convoyage', for_pilot='ABC', destination='LFXC'), 'departure': 'LFXD', 'by': 'PQR', 'updated_at': '2026-12-22T10:00:00Z'}]}
+    box = '.cw-desk' if c.width >= 760 else '.cd-in'
+    line = f'{CP} {box} .cd-todo [data-k=apart]'
+    want = 'X-902A ' + _dj_say(c, 'apart', m='X-902A', p='ABC', t='17:00Z', q='GHI', u='17:30Z')
+    try:
+        _dj_open(c, f'cpco?view=week&day={_DJ_DAY}', index=index('17:30'))
+        c.until(f"document.querySelectorAll('{line}').length === 1", timeout=15000, what='the line, once')
+        c.eq(_dj_texts(c, line), [want], 'both pilots, both hours', what='line')
+        c.js(f"document.querySelector('{line}').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'N464_{c.design}_{c.width}_{c.lang}.png')
+        if c.width >= 760:
+            flights = c.js("""[...document.querySelectorAll('.cw-desk .cd-m[data-m="X-902A"] .cd-b')].map(b => [b.dataset.k, b.textContent, b.hasAttribute('data-mv'), getComputedStyle(b).cursor, 'warn' in b.dataset])""")
+            c.eq([f[:4] for f in flights], [['ferry', 'PQR', False, 'pointer'], ['mission', 'ABC', False, 'pointer'], ['mission', 'GHI', False, 'pointer']], 'no hand on any of them', what='no hand')
+            c.eq(flights[0][4], True, 'the ferry flight is amber', what='amber')
+            rows = _mv_rows(c, 'X-902A')
+            _mv_drag(c, 'X-902A', 'ABC', 1, drop=False)
+            c.eq([c.count(f'{_MV_D} .cd-tag'), _mv_rows(c, 'X-902A')], [0, rows], 'it does not move', what='no drag')
+            c.page.mouse.move(5, 5)  # released on its bar it would be a click, and the mission would open
+            c.page.mouse.up()
+            c.settle()
+        c.tap(f'{line} a')
+        c.until("location.hash.includes('X-902A')", what='the mission of the line')
+
+        _dj_open(c, f'cpco?view=week&day={_DJ_DAY}', index=index('17:00'))
+        c.until(f"document.querySelectorAll('{CP} {box} .cd-todo li').length > 0", timeout=15000, what='the day')
+        c.eq(c.count(line), 0, 'the same hour for both: no line', what='agreed')
+        if c.width >= 760:
+            _mv_drag(c, 'X-902A', 'ABC', 1)
+            c.ok('21:00Z' in _mv_text(c), _mv_text(c), 'and the flight is dragged', what='drag')
+        c.check_errors()
+    finally:
+        c.page.mouse.up()
+        c.js(_DW_CLEAR)
+
+
 @case('N441', 'Missions › the assignments: one line with a field that cannot be read (a registration that is an object), before or after the true ones, hides no other line — « déjà prévu » is still said, '
       'the pilots stay occupied, « Mes missions affectées » still shows, and « Affecter » still writes; the broken line stays in the file as it is', 'N', tags=('missions',), designs=('standard',), screens=True, langs4=False,
       rule='the relay and Sécurisation (1 Jan 2027, c996fce44e): any pilot writes missions/affectations.json; an unreadable line is skipped, the others are read')

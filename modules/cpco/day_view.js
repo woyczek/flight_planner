@@ -69,6 +69,11 @@ export const TX = {
     'Überführung um {t} ohne Überführungspilot.',
     'Traslado de las {t} sin piloto de traslado.'
   ],
+  apart: ['Le convoyage de {m} n’a pas la même heure chez {p} ({t}) et chez {q} ({u}).',
+    'The ferry flight of {m} does not have the same time for {p} ({t}) and for {q} ({u}).',
+    'Die Überführung von {m} hat bei {p} ({t}) und bei {q} ({u}) nicht dieselbe Uhrzeit.',
+    'El traslado de {m} no tiene la misma hora para {p} ({t}) y para {q} ({u}).'
+  ],
   standby: ['astreinte', 'standby', 'Bereitschaft', 'guardia'],
   ferry: ['convoyage', 'ferry', 'Überführung', 'traslado'],
   open: ['à affecter', 'to assign', 'zuzuweisen', 'por asignar'],
@@ -227,6 +232,12 @@ export function createDayView({
         m: r.m,
         a: r.p,
         b: r.q
+      }) : r.k === 'apart' ? t(TX.apart, {
+        m: r.m,
+        p: r.a.p,
+        t: z(r.a.at, day),
+        q: r.b.p,
+        u: z(r.b.at, day)
       }) : r.k === 'ferry' ? at ? t(TX.noFerry, {
         t: at
       }) : `${alone[0].toUpperCase()}${alone.slice(1)}.` : t(r.k === 'never' ? TX.never : DRAFT[r.k], {

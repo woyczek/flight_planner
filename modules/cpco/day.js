@@ -12,6 +12,8 @@
 //     todo : [{ k, m, … }] par heure, une ligne par chose à régler ; m, la mission de la ligne :
 //       'twice' { who, a, b } : un pilote ou un aéronef pris par deux missions, a avant b, chacune { m, at } — dit une fois par jour ;
 //       'same' { who, p, q } : un aéronef donné à deux pilotes de la même mission ;
+//       'apart' { a, b } : un convoyage auquel deux affectations de la mission, ou celle du convoyeur, donnent deux heures ; la plus tôt et la plus
+//         tard, chacune { p, at }. Un tel vol ne se déplace pas (move.js) : la ligne dit pourquoi (SOG-1042) ;
 //       'never' { p } : rien de déclaré de la semaine ; 'notFree' { p, at } ; 'until' { p, at } ; 'ferry' { at }, null sans heure.
 //     Un vol parti reste dessiné et n'a plus rien à régler. Un pilote dont le fichier ne se lit pas n'est accusé de rien : la Semaine le nomme.
 //   restOf(open) → combien de missions n'ont ni pilote ni heure : elles ne sont d'aucun jour.
@@ -114,6 +116,52 @@ export function itemsOf(doc, week, until = D.weekStart(week) + WEEK) {
     });
   }
   return out;
+}
+
+/** Les convoyages d'une mission qui n'ont pas la même heure partout : une ligne à régler chacun (SOG-1042). Un convoyage est celui d'un convoyeur pour
+ *  une mission ; son heure est dite par l'affectation de chaque pilote qu'il sert et par sa propre ligne. De chaque pilote, la première ligne. */
+function apartIn(doc, items, now) {
+  const flights = new Map(), // « mission|convoyeur » → { m, pilot, says: pilote → l'heure qu'il lit }
+    told = (f, p, at) => f.says.has(p) || f.says.set(p, at),
+    seen = new Set();
+  for (const x of items) {
+    if (![undefined, '', 'mission'].includes(own(x.lines[0], 'role')) || seen.has(x.id))
+      continue; // un rôle inventé n'est l'affectation de personne
+    seen.add(x.id);
+    const pilot = x.value.ferry?.pilot,
+      m = x.mission.id,
+      key = `${m}|${pilot}`;
+    if (!pilot || x.start < now) continue;
+    const f = flights.get(key) || {
+      m,
+      pilot,
+      says: new Map()
+    };
+    told(f, x.value.pilot, ms(x.value.ferry.takeoff));
+    flights.set(key, f);
+  }
+  for (const y of flights.size ? linesIn(doc) : []) {
+    const f = y.l.role === 'convoyage' && flights.get(`${y.l.mission}|${y.pilot}`);
+    if (f) told(f, y.pilot, ms(y.l.takeoff));
+  }
+  return [...flights.values()].flatMap(f => {
+    const says = [...f.says].map(([p, at]) => ({
+        p,
+        at
+      })).filter(s => Number.isFinite(s.at)),
+      hours = says.map(s => s.at),
+      [first, last] = [Math.min(...hours), Math.max(...hours)];
+    if (!says.length || first === last || last < now) return [];
+    return [{
+      k: 'apart',
+      m: f.m,
+      pilot: f.pilot,
+      a: says.find(s => s.at === first),
+      b: says.find(s => s.at === last),
+      at0: first >= now ? first : last,
+      key: `apart|${f.m}|${f.pilot}`
+    }];
+  });
 }
 
 /** Ce qui se dessine : { mission, title, bar }, toute heure confondue. */
@@ -303,6 +351,13 @@ export function daysOf({
       const had = d.todo.get(row.key);
       if (!had || row.at0 < had.at0) d.todo.set(row.key, row); // une paire est vue de ses deux côtés : la première mission la porte
     }
+  }
+
+  for (const row of apartIn(doc, items, now)) {
+    const d = dayAt(row.at0);
+    if (!d) continue;
+    d.todo.set(row.key, row);
+    warned.add(`${row.m}|${row.pilot}|ferry`);
   }
 
   const {
