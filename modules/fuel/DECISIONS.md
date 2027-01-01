@@ -3493,3 +3493,6 @@ quote every point of a flight without a date has the hour « now » ROUNDED to t
 stopped without a request and its minute of guard (`SIG_AUTO_GAP_MS`) held the next one; the card could also say « l'heure du vol est passée » for an instant.
 - `sigWindow`: a flight without a date (`wxWhen()` null) leaves now, always « ok » (the rule already written in the SPEC). A dated flight is judged as before.
 - The same 12 runs after: the automatic request in all of them. F486 unchanged (its wait was not the fault). Case K3717 (bench of the controller).
+- Wider than the automatic read (the relay, measured on the beta, no date and no quote): the gesture « Lire la météo » passes by the same `sigWindow`
+  and read 18 times in 40 (automatic: 17 in 40; with a quote: 40 in 40); after the fix, 40 everywhere. K3717 has the gesture's line (`fetch(true)`: one
+  request, not automatic), red without the fix.
