@@ -47,6 +47,7 @@ export const meta = {
 | `procs.js` | the chosen SID, STAR and approach: the trace, the constraints, the labels, the profile's constraint steps, the aerodrome card's rows |
 | `tips.js` | tooltip, winds aloft, a tap on the map |
 | `route_draft.js` | the route Fuel is typing (`route-draft`, § 4), bounded and drawn over the layers, never framed (SOG-1029) |
+| `fire.js` | the group « Feu et secours » of Couches (SOG-1026, SPEC § 6.13): reads `aerodb.scoopZones()` and `aerodb.hospitalHeliports()` at the mount, draws the scooping sites and their card, gives `adHidden` the hospital codes |
 | `lv.js`, `vfr.js` | the airspaces at a point, an aerodrome's VFR reporting points |
 | `flight_time.js` | ETA labels, planned and actual positions, the progress line, Follow |
 | `mission_view.js` | mission maps and the flight selector |

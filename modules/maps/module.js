@@ -76,6 +76,9 @@ import {
   pelRead
 } from './pelican.js';
 import {
+  fireRead
+} from './fire.js';
+import {
   makeSheet,
   sheetEvents,
   escapeKey,
@@ -436,7 +439,8 @@ export async function mount(el, ctx) {
   S.stops.push(pilotStart()); // les tiroirs ouverts de la mission montrée (SOG-0448 : le document d'Affectation)
   // les contrôleurs en ligne IVAO / VATSIM (SOG-0094) : la Carte prend la lecture du veilleur du cadre (ctx.atc, SOG-0381)
   S.stops.push(atcStart());
-  pelRead(); // les pélicandromes de l'appareil : sans fichier, leur case n'est pas dessinée
+  pelRead(); // les pélicandromes de l'appareil : sans fichier, leur case le dit (groupe « Feu et secours »)
+  fireRead(); // les zones d'écopage et les hôpitaux (SOG-1026, fire.js)
   S.stops.push(lvEvents()); // la fiche d'un espace de la liste (SOG-0163)
   S.stops.push(followStart()); // le suivi du vol (SOG-0304) : sous la carte au téléphone, une colonne de 340 px dès 1 000 px
   S.stops.push(

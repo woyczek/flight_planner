@@ -224,6 +224,14 @@ html.f-land [data-module="maps"] .mp-data>.mp-follow{max-height:none;flex:1 1 au
 [data-module="maps"] .mp-layers .mp-layer-mission{display:contents}
 [data-module="maps"] .mp-layers .mp-layer-mission[hidden],[data-module="maps"] .mp-layers [data-lm][hidden]{display:none}
 [data-module="maps"] .mp-layers .mp-lm-title{grid-column:1/-1;margin-top:8px;padding-top:8px;border-top:1px solid var(--sog-border);font-weight:600}
+/* le groupe « Feu et secours » (SOG-1026, fire.js) : une cellule par famille — sa case, puis, sous son libellé, « Pas encore sur ce poste · Données » ou les lignes de ses signes */
+[data-module="maps"] .mp-layers .mp-layer-fire{display:contents}
+[data-module="maps"] .mp-layers .mp-lf{display:flex;flex-direction:column;min-width:0}
+[data-module="maps"] .mp-layers .mp-lf-none{display:block;margin:-6px 0 6px 26px}
+[data-module="maps"] .mp-layers .mp-lf-none[hidden],[data-module="maps"] .mp-lf-lg[hidden]{display:none}
+[data-module="maps"] .mp-lf-lg{list-style:none;margin:-4px 0 6px;padding:0 0 0 26px;color:var(--sog-muted);font-size:var(--sog-size-s,.9em)}
+[data-module="maps"] .mp-lf-lg li{display:flex;align-items:center;gap:6px;min-height:20px}
+[data-module="maps"] .mp-lf-lg canvas{display:block;flex:none}
 [data-module="maps"] .mp-layers label{display:flex;gap:8px;align-items:center;min-height:32px}
 /* la légende des tracés VFR sous « Tours de piste VFR » (la forme de Maintenance › Cartes : échantillon puis nom) : toute la largeur, sous sa case */
 [data-module="maps"] .mp-layers .mp-circ-row{grid-column:1/-1}

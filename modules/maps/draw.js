@@ -53,6 +53,10 @@ import {
   pelAvail
 } from './pelican.js';
 import {
+  drawScoop,
+  scoopAvail
+} from './fire.js'; // SOG-1026 : les zones d'écopage du groupe « Feu et secours »
+import {
   drawSigmetPlan
 } from './sigmet_coupe.js'; // les SIGMET du vol en vue de plan
 import {
@@ -253,7 +257,9 @@ function blank() {
   S.lightSrc = null;
   S.lightPaths = null;
   S.frame = null;
-  for (const k of ['awHits', 'zoneHits', 'adHits', 'navHits', 'vrpHits', 'altHits', 'windHits', 'vfrHits', 'atcHits', 'pelHits']) S[k] = [];
+  for (const k of ['awHits', 'zoneHits', 'adHits', 'navHits', 'vrpHits', 'altHits', 'windHits', 'vfrHits', 'atcHits', 'pelHits',
+      'scoopHits'
+    ]) S[k] = [];
 }
 /** Sans vol, la carte du terrain habituel (l'ergonome, 24 déc. 2026) : le calque vidé, le fond uni s'il n'y a pas de tuiles, et ce SEUL terrain, dessiné par
  *  le noyau comme tout terrain gardé (son symbole, son nom) et prenable (sa fiche) ; aucune donnée de la base n'est lue pour lui. */
@@ -1016,6 +1022,7 @@ function draw() {
   // les pélicandromes (la case du groupe « Selon le vol ») : sur la carte d'un vol comme sur celle d'une mission, AVANT la passe du noyau :
   // une couche d'appoint passe sous les objets de la mission (l'ergonome, 08/12 ; D379)
   S.pelHits = !pick && L.pelican && pelAvail() ? drawPelican(ctx, toC, W, H, zoomOn) : [];
+  S.scoopHits = !pick && L.scoop && scoopAvail() ? drawScoop(ctx, toC, W, H, zoomOn) : []; // à la même place (SOG-1026)
   // les SIGMET du vol (la case « SIGMET » du même groupe, l'ergonome, 29 déc. 2026) : à la même place, sous la route et les noms des terrains
   S.sigHits = !mission && !pick && L.sigmet ? drawSigmetPlan(ctx, toC) : [];
   // la case « Contrôleurs en ligne » est la couche du veilleur du cadre ; la Carte qui la dessine se déclare (SOG-0381)

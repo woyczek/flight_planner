@@ -57,6 +57,9 @@ import {
   pelicanTap
 } from './pelican.js';
 import {
+  scoopTap
+} from './fire.js';
+import {
   groundTap,
   groundHover
 } from './ground.js';
@@ -412,6 +415,7 @@ export function tapAt(x, y, lat, lon) {
   ); // les contrôleurs en ligne d'un terrain (de petites pastilles sur lui) gardent leur infobulle : la zone de 44 px du terrain ne les couvre pas
   const end = onMission() ? null : endAt(x, y);
   if (end) return pinAd(end, null, true);
+  if (scoopTap(x, y)) return; // un site de « Zones d'écopage » : sa fiche (SOG-1026)
   if (pelicanTap(x, y)) return; // un pélicandrome de la case « Pélicandromes » : sa fiche (le nom, le code, la catégorie, le statut)
   if (!onMission() && vrpTap(x, y)) return;
   if (altnTap(x, y)) return; // un terrain de dégagement proposé par Carburant : sa fiche, « Proposer à Carburant » (SOG-0398, lot 2)

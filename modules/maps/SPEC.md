@@ -1069,10 +1069,9 @@ layers and gives back what they replaced: the card of the pinned aerodrome, with
    P: R, D, P, TRA, TSA, CBA, PJE, TRVL, TRPVL, ZIT; FIR: FIR, UIR, UTA, LTA, OCA, FRA; others: every other type present),
    airspace names, lower and upper airways, airway names, beacons, airway points, VRP, obstacles, MORA, towns, graticule,
    alternate, NAT, winds aloft, contour lines, aerodrome procedures (§ 6.11; only when aerodb can say the coverage); then
-   the group **"Selon le vol"** (`role="group"`, its title on the whole width; seven boxes at most): "Air refuelling
-   tracks (AAR)" (moved here, same key `aar`, same label) and "Pélicandromes" (`pelican`) — a box is drawn only when its
-   data is on the device (the AAR table of aerodb; for the pelican sites, `aerodb.pelicandromes()` gives at least one
-   site), the group is hidden without any. **The rule of the group** (the ergonomist, 8 Dec 2026; title « Selon le vol », renamed from « Selon la mission », key `byMission` unchanged): each box of it is ticked by default by a fact of the flight, either the family of its mission or its aircraft — never by a choice of the pilot elsewhere; a layer that no fact of the flight ticks is not in this group. Today both boxes follow the family (the table below); a box following the aircraft (the seaplane water areas, « Hydrosurfaces ») waits for its sources;
+   the group **"Feu et secours"** (SOG-1026, § 6.13), then the group **"Selon le vol"** (`role="group"`, its title on the whole width; seven boxes at most): "Air refuelling
+   tracks (AAR)" (moved here, same key `aar`, same label) — a box is drawn only when its
+   data is on the device (the AAR table of aerodb), the group is hidden without any; the pelican sites left it for « Feu et secours » (their rule is the same). **The rule of the group** (the ergonomist, 8 Dec 2026; title « Selon le vol », renamed from « Selon la mission », key `byMission` unchanged): each box of it is ticked by default by a fact of the flight, either the family of its mission or its aircraft — never by a choice of the pilot elsewhere; a layer that no fact of the flight ticks is not in this group. Today both boxes follow the family (the table below); a box following the aircraft (the seaplane water areas, « Hydrosurfaces ») waits for its sources;
    "Reset all"; "Around the flight only (faster)" heads the content (above
    Complexity, sub-label "otherwise the whole view");
    **on a phone** (`(pointer: coarse), (max-width: 700px)`; the ergonomist, 8 Dec 2026, D377): a row of the grid every
@@ -1188,6 +1187,22 @@ chargement à vérifier ; pas pour la navigation réelle. ». The category and t
 file: shown, never used to choose a style. The sites are drawn BEFORE the core pass, as the first drawing of the
 alternate: under the airspaces, the route and the objects of the mission (a supplementary layer gives way to the mission;
 the ergonomist, 8 Dec 2026; no placer for their names). Cases D378, D373, D379.
+
+### 6.13 « Feu et secours » (SOG-1026, the ergonomist, 1 Jan 2027)
+
+A group of Couches named by what it holds (`fire.js`, `TX.fireGroup`), one box per family, in this order: « Zones d'écopage » (`scoop`; the
+words of Données), « Hôpitaux » (`hosp`), « Pélicandromes » (`pelican`, § 6.12: one place only, its rule unchanged). **A family without data keeps
+its box**, off and greyed, with « Pas encore sur ce poste · Données » under it and the link to Données (`?app=maintenance#data`); the choice of the
+pilot is kept. « Plan d'eau » and « Hélistation » stay in « Terrains » (K3558): fields where one lands.
+- **Scooping areas**: `aerodb.scoopZones()` (one source: published, workstation or delivered; points only, at most 400). A point and its name from
+  the thresholds `pelican` / `pelicanNames`; a **full** sign for a listed site, a **hollow** one for a site the national order marks « (à tester) »
+  (`toTest`, the document's own word, SOG-0849) — the sign does not lie; one legend line each under the box. A touch opens a card: the name, « zone ·
+  department · à tester », then once the sentence of Données « Liste à vérifier avant le vol : l'ordre d'opérations fait foi. ». Default: the rule of the
+  pelican sites (unticked on a flight, ticked on a fire mission map).
+- **Hospitals**: `aerodb.hospitalHeliports()` (the SIA list linked to the base; the position is the base's). A hospital heliport belongs to
+  « Hôpitaux » ONLY: drawn by that box, whatever « Hélistation », never twice (`adHidden`); its sign is a heliport's, said once in the legend line
+  « Hélistation d'hôpital ». Default: the rule of « Hélistation » (ticked for a helicopter). The flight's aerodromes stay drawn.
+Cases K3724, K3725, K3726 (four languages), D373, D378, D377.
 
 ## 7. The sheet
 

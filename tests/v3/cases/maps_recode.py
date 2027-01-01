@@ -16203,9 +16203,9 @@ _D377_ROWS = r"""() => [...document.querySelectorAll('.mp-layers label')].filter
     t = [...l.childNodes].filter(n => n.nodeType === 3 || n.tagName === 'SPAN').map(n => n.textContent).join('').replace(/\s+/g, ' ').trim(),
     tops = [...l.childNodes].filter(n => (n.nodeType === 3 && n.textContent.trim()) || n.tagName === 'SPAN').flatMap(n => { const rg = document.createRange(); rg.selectNodeContents(n); return [...rg.getClientRects()].filter(q => q.width > 1).map(q => Math.round(q.top / 4)) }), lines = new Set(tops).size;
     return { k: l.querySelector('input').dataset.layer || t.slice(0, 18), box: [Math.round(i.width * 10) / 10, Math.round(i.height * 10) / 10], h: Math.round(r.height * 10) / 10,
-      top: Math.round(r.top), tf: Math.round(r.top * 100) / 100, left: Math.round(r.left), w: Math.round(r.width), lines: lines > 2 ? 2 : lines, grp: !!l.closest('.mp-layer-mission'),
+      top: Math.round(r.top), tf: Math.round(r.top * 100) / 100, left: Math.round(r.left), w: Math.round(r.width), lines: lines > 2 ? 2 : lines, grp: l.closest('.mp-layer-mission') ? 1 : l.closest('.mp-layer-fire') ? 2 : 0,
       // the lines that a row carries under it, across the panel (the legend of « Tours de piste VFR », the line of a layer the zoom hides, 139b24193c): not rows of boxes
-      gap: (() => { let n = l.nextElementSibling, h = 0; for (; n && n.tagName !== 'LABEL'; n = n.nextElementSibling) if (n.matches('.mp-l-under, .mp-circ-lg') && n.offsetParent) {
+      gap: (() => { let n = l.nextElementSibling, h = 0; for (; n && n.tagName !== 'LABEL'; n = n.nextElementSibling) if (n.matches('.mp-l-under, .mp-circ-lg, .mp-lf-none, .mp-lf-lg') && n.offsetParent) {
         const cs = getComputedStyle(n); h += n.getBoundingClientRect().height + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom) } return Math.round(h * 100) / 100 })() } })"""
 
 
@@ -16228,7 +16228,7 @@ def d377(c):
     # within a block of boxes (the grid, then the group « Selon le vol » under its title): its title is not a row of boxes
     # the step from the positions as laid out (to the hundredth), rounded once: a line under a row of 15.41 px put the next rows 0.41 px off the
     # pixel, and two roundings (each top, the line) read 37 where the rows are 36 apart (the relay, 30 Dec, D377 after 436e650070)
-    tops = {k: sorted({x['tf'] for x in g if x['grp'] == k}) for k in (False, True)}
+    tops = {k: sorted({x['tf'] for x in g if x['grp'] == k}) for k in (0, 1, 2)}   # the grid, « Selon le vol », « Feu et secours » (SOG-1026)
     gaps = {t: max(x['gap'] for x in g if x['tf'] == t) for t in {x['tf'] for x in g}}   # a line under a row (legend, « masquées à ce zoom ») is not a row of boxes
     steps = sorted({round(b - a - gaps[a]) for t in tops.values() for a, b in zip(t, t[1:])})
     c.eq(steps, [36], f'the rows follow each other every 36 px in each block, two-line labels included, a line under a row left out — tops {tops}, lines under {gaps}', what='row steps')
@@ -16260,7 +16260,9 @@ _PEL_JS = """() => { const S = window.__mp.S, g = document.querySelector('.mp-la
   return { shown: window.__t.shown(g), title: g.querySelector('.mp-lm-title').textContent, role: g.getAttribute('role'), label: g.getAttribute('aria-labelledby'),
     keys: inG.map(i => i.dataset.layer), checked: inG.map(i => i.checked), aar: document.querySelectorAll('input[data-layer=aar]').length,
     lastIsGroup: !!last && g.contains(last), beforeReset: !!(g.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING),
-    pelicanLabel: !!document.querySelector('label[data-lm=pelican]') && window.__t.shown(document.querySelector('label[data-lm=pelican]')) } }"""
+    pelicanLabel: !!document.querySelector('[data-lf=pelican] input:not(:disabled)') && window.__t.shown(document.querySelector('[data-lf=pelican] label')),
+    // SOG-1026: the pelican sites moved to « Feu et secours », beside the scooping areas and the hospitals (same rule, another place)
+    fire: [...document.querySelectorAll('.mp-layer-fire [data-lf]')].map(d => [d.dataset.lf, d.querySelector('input').checked, d.querySelector('input').disabled]) } }"""
 _PEL_HITS_JS = """() => (window.__mp.S.pelHits || []).map(h => ({ name: h.s.name, x: Math.round(h.x), y: Math.round(h.y) }))"""
 _PEL_CARD_JS = """() => { const c = window.__mp.S.cardEl; return { shown: !c.hidden && !!c.querySelector('[data-pelican]'), text: c.textContent,
   rows: [...c.querySelectorAll('[data-pelican] > div')].map(d => d.textContent), elements: [...c.querySelectorAll('[data-pelican] *')].map(e => e.tagName).join(','),
@@ -16296,11 +16298,13 @@ def d378(c):
     c.js(_RAW_JS, ['pelicandromes/fr.json', _pel_file(_PEL_SITES)])
     _themed(c, 'F_FIRE', 'FEU1', 'maps?mission=FEU1&map=carte_cible.png')
     c.tap('[data-mp="layers"]')
-    c.until("() => !!document.querySelector('.mp-layer-mission') && window.__t.shown(document.querySelector('label[data-lm=pelican]'))", timeout=10000,
-            what='the group « Selon le vol » with its box of the pelican sites (red before: no group)')
+    c.until("() => !!document.querySelector('.mp-layer-mission') && !!document.querySelector('[data-lf=pelican] input:not(:disabled)')", timeout=10000,
+            what='the group « Selon le vol », and the box of the pelican sites in « Feu et secours » (red before: no group)')
     g = c.js(_PEL_JS)
-    c.eq([g['title'], g['role'], g['label'], g['keys'], g['checked']], ['Selon le vol', 'group', 'mp-lm-title', ['aar', 'pelican'], [False, True]],
-         'the group, named for the screen reader; the refuelling tracks then the pelican sites; a fire mission ticks the pelican sites, not the refuelling tracks', what='group')
+    c.eq([g['title'], g['role'], g['label'], g['keys'], g['checked']], ['Selon le vol', 'group', 'mp-lm-title', ['aar'], [False]],
+         'the group, named for the screen reader; the refuelling tracks; a fire mission does not tick them', what='group')
+    c.eq([f[:2] for f in g['fire'] if f[0] in ('scoop', 'pelican')], [['scoop', True], ['pelican', True]],
+         'SOG-1026: a fire mission ticks the pelican sites, and the scooping areas by the same rule', what='fire group')
     c.eq([g['aar'], g['lastIsGroup'], g['beforeReset']], [1, True, True], 'the refuelling tracks are moved (one box only), the group ends the list, before « Tout remettre »', what='place')
     c.tap('.f-sheet-close')
     c.js("() => { window.__mp.S.map.jumpTo({ center: [2.85, 45.54], zoom: 9.5 }); return true }")
@@ -16350,8 +16354,9 @@ def d373(c):
             what='the group « Selon le vol » (red before: no group)')
     c.wait(800)
     g = c.js(_PEL_JS)
-    c.eq([g['keys'], g['checked'], g['pelicanLabel'], g['aar'], g['lastIsGroup'], g['beforeReset']], [['aar', 'pelican'], [True, False], True, 1, True, True],
-         'no file: the box of the shipped sites, unticked; the refuelling tracks moved, still ticked in CAM; the group ends the list', what='no file')
+    c.eq([g['keys'], g['checked'], g['pelicanLabel'], g['aar'], g['lastIsGroup'], g['beforeReset']], [['aar'], [True], True, 1, True, True],
+         'no file: the box of the shipped sites (in « Feu et secours » since SOG-1026), unticked; the refuelling tracks moved, still ticked in CAM; the group ends the list', what='no file')
+    c.eq(next(f for f in g['fire'] if f[0] == 'pelican'), ['pelican', False, False], 'the pelican sites in « Feu et secours », unticked, not greyed', what='fire group')
     c.ok(c.js("() => window.__mp.S.profile.elements.aarTracks === true"), 'aarTracks off', 'the refuelling tracks are drawn in CAM')
     c.tap('.f-sheet-close')
     # 2. a hostile file: a __proto__ key (of the file and of a site), 501 sites, texts with tags
@@ -16364,10 +16369,11 @@ def d373(c):
     c.open('maps', docs=fdocs(flight()) + cam, airfields=True)
     c.js(_STATE_JS)
     c.tap('[data-mp="layers"]')
-    c.until("() => window.__t.shown(document.querySelector('label[data-lm=pelican]'))", timeout=10000, what='the file read: its box is drawn')
+    c.until("() => !!document.querySelector('[data-lf=pelican] input:not(:disabled)')", timeout=10000, what='the file read: its box is drawn')
     g = c.js(_PEL_JS)
-    c.eq([g['keys'], g['checked']], [['aar', 'pelican'], [True, False]], 'a flight without a mission: the pelican sites unticked; CAM keeps the refuelling tracks', what='file')
-    c.tap('label[data-lm=pelican]')
+    c.eq([g['keys'], g['checked'], next(f for f in g['fire'] if f[0] == 'pelican')], [['aar'], [True], ['pelican', False, False]],
+         'a flight without a mission: the pelican sites unticked; CAM keeps the refuelling tracks', what='file')
+    c.tap('[data-lf=pelican] label')
     c.until("() => window.__mp.S.layersEl.querySelector('input[data-layer=pelican]').checked", timeout=6000, what='the box ticked by hand')
     c.tap('.f-sheet-close')
     c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.5, 46.5], zoom: 10 }); return true }")
@@ -28387,6 +28393,73 @@ def _k3558_open(c, craft=None):
     c.js(_STATE_JS)
 
 
+
+# SOG-1026: the group « Feu et secours » of Couches — invented sites beside the invented aerodromes of K3558: two scooping sites (one the order marks
+# « (à tester) »), one hospital heliport (a code of the SIA form, LF + 3 digits: invented), and the ordinary heliport XXHP of K3558
+_FIRE_SCOOP = {'schema': 'scoop-ono', 'version': 1, 'edition': 2026, 'readAt': '2026-12-01', 'read': 2, 'sites': [
+    {'zone': 'OUEST', 'dept': '79', 'deptName': 'Deux-Sèvres', 'name': 'PLAN D EAU ESSAI NORD', 'lat': 46.43, 'lon': -0.62, 'toTest': False},
+    {'zone': 'OUEST', 'dept': '79', 'deptName': 'Deux-Sèvres', 'name': 'PLAN D EAU ESSAI SUD', 'lat': 46.35, 'lon': -0.78, 'toTest': True}]}
+_FIRE_HOSP_AD = {'icao': 'LF901', 'name': 'HOPITAL INVENTE', 'type': 'HP', 'lat': 46.37, 'lon': -0.60, 'elev': 100, 'hardLen': 0, 'public': True}
+_FIRE_HOSP = {'schema': 'helistations-sia', 'version': 1, 'country': 'fr', 'edition': '2025-06-12', 'helistations': [{'id': 'LF901', 'name': 'HOPITAL INVENTE'}]}
+_FIRE_READ = """() => { const S = window.__mp.S, L = S.layersEl, g = L?.querySelector('.mp-layer-fire');
+  return { title: g?.querySelector('.mp-lm-title')?.textContent.trim(), rows: [...(g?.querySelectorAll('[data-lf]') || [])].map(d => ({ k: d.dataset.lf,
+    label: d.querySelector('label').textContent.trim(), on: d.querySelector('input').checked, off: d.querySelector('input').disabled,
+    none: window.__t.shown(d.querySelector('[data-lf-none]')) ? d.querySelector('[data-lf-none]').textContent.replace(/[\u00a0\u202f]/g, ' ').trim() : '',
+    link: d.querySelector('[data-lf-none] a')?.getAttribute('href') || '',
+    lg: [...d.querySelectorAll('[data-lf-lg] li')].filter(li => window.__t.shown(li)).map(li => li.textContent.trim()) })),
+    scoop: (S.scoopHits || []).map(h => h.s.name).sort(), drawn: [...new Set((S.adHits || []).map(h => window.MapsRender.adCode(h.a)))].filter(k => ['LF901', 'XXHP'].includes(k)).sort() } }"""
+
+
+def _fire_open(c, scoop=True, hosp=True, craft='C172'):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    if scoop:
+        c.js(_RAW_JS, ['scoop/ono.json', json.dumps(_FIRE_SCOOP)])
+    if hosp:
+        c.js(_RAW_JS, ['helistations/fr.json', json.dumps(_FIRE_HOSP)])
+    if c.width != 390:
+        c.page.set_viewport_size({'width': 1440, 'height': 900})   # the captures for the ergonomist: 390 and 1440
+    f = flight()
+    f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 46.45, 'lon': -0.55}],
+                  'distanceNm': 7, 'trackDeg': 65}
+    f['aircraft'] = {'type': craft, 'registration': 'F-XXXX'}
+    base = ['AircraftDB/aircraft_db.json', {'EC35': {'description': 'H2T'}, 'C172': {'description': 'L1P'}}, 'document']
+    c.open('maps', docs=fdocs(f) + [base, ['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K3558_ADS + [_FIRE_HOSP_AD], 'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.page.add_style_tag(content='#fNotes{display:none!important}')
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.68, 46.39], zoom: 10 }); return true }")
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!window.__mp.S.layersEl?.querySelector('.mp-layer-fire')", timeout=8000, what='the group « Feu et secours »')
+
+
+def _fire_box(c, key):
+    c.js("k => { window.__mp.S.layersEl.querySelector('[data-lf=\"' + k + '\"]').scrollIntoView({ block: 'center' }); return true }", key)
+    c.tap(f'.mp-dbody [data-lf="{key}"] label')
+    c.wait(900)
+
+
+def _fire_row(c, key):
+    return next(r for r in c.js(_FIRE_READ)['rows'] if r['k'] == key)
+
+
+def _fire_shot(c, name):
+    c.js("() => { window.__mp.S.layersEl.querySelector('.mp-layer-fire .mp-lm-title').scrollIntoView({ block: 'start' }); return true }")
+    c.wait(400)
+    c.shot(f'{name}_{390 if c.width == 390 else 1440}_{c.lang}.png')
+
+
+_FIRE_WORDS = {
+    'title': {'fr': 'Feu et secours', 'en': 'Fire and rescue', 'de': 'Brand und Rettung', 'es': 'Incendios y rescate'},
+    'scoop': {'fr': 'Zones d’écopage', 'en': 'Scooping areas', 'de': 'Wasserentnahmestellen', 'es': 'Zonas de toma de agua'},
+    'hosp': {'fr': 'Hôpitaux', 'en': 'Hospitals', 'de': 'Krankenhäuser', 'es': 'Hospitales'},
+    'lg': {'fr': ['Plan d’eau', 'Plan d’eau à tester'], 'en': ['Water area', 'Water area to be tested'], 'de': ['Gewässer', 'Gewässer, zu prüfen'],
+           'es': ['Superficie de agua', 'Superficie de agua por probar']},
+    'test': {'fr': 'à tester', 'en': 'to be tested', 'de': 'zu prüfen', 'es': 'por probar'},
+    'none': {'fr': 'Pas encore sur ce poste · Données', 'en': 'Not yet on this workstation · Data', 'de': 'Noch nicht auf diesem Rechner · Daten',
+             'es': 'Aún no en este equipo · Datos'},
+}
+
 def _k3558_at(c, want, what, msg):
     """The Map on the seven aerodromes at a zoom where the profile lights every kind, the sheet Couches open: the five boxes and the aerodromes drawn."""
     c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.68, 46.39], zoom: 10 }); return true }")
@@ -28402,6 +28475,100 @@ def _k3558_box(c, key):
     c.tap(f'.mp-dbody [data-ad-lg] input[data-layer="{key}"]')
     c.wait(300)
 
+
+
+@case('K3724', 'Couches, « Feu et secours » (SOG-1026): the box « Zones d’écopage » — unticked by default on a flight (the rule of the pelican sites), no site drawn; '
+      'ticked, the sites are drawn, a full sign for a listed site, a hollow one for a site the order marks « (à tester) », one legend line each; the card says '
+      '« à tester » and the sentence of Données; unticked again, never drawn', 'D', tags=('maps', 'sheet'), designs=('standard',), night=False, screens=True,
+      langs4=True,
+      rule='The ergonomist, 1 Jan 2027 (the mock-up of SOG-1026 seen at 390): one box per family in a group named by what it holds; « toTest » is the mark « (à tester) » '
+           'of the national order itself (SOG-0849), so it is said, and the sign does not lie; invented sites; red before: no group')
+def k3724(c):
+    _fire_open(c, hosp=False)
+    g = c.js(_FIRE_READ)
+    c.eq([g['title'], [r['k'] for r in g['rows']], [r['label'] for r in g['rows']][:2]],
+         [_FIRE_WORDS['title'][c.lang], ['scoop', 'hosp', 'pelican'], [_FIRE_WORDS['scoop'][c.lang], _FIRE_WORDS['hosp'][c.lang]]],
+         'the group, its three families in order, their words', what='group')
+    s = _fire_row(c, 'scoop')
+    c.eq([s['on'], s['off'], s['none'], s['lg'], g['scoop']], [False, False, '', _FIRE_WORDS['lg'][c.lang], []],
+         'a flight without a mission: unticked (the rule of the pelican sites), enabled, its two signs said, nothing drawn', what='default')
+    _fire_box(c, 'scoop')
+    c.until("() => (window.__mp.S.scoopHits || []).length === 2", timeout=8000, what='ticked: the two sites drawn')
+    c.tap('.f-sheet-close')
+    c.wait(600)
+    px = c.js("""() => { const S = window.__mp.S, c = S.canvas, r = c.getBoundingClientRect(), b = S.box.getBoundingClientRect(), k = c.width / r.width, x2 = c.getContext('2d');
+      return Object.fromEntries((S.scoopHits || []).map(h => [h.s.toTest ? 'test' : 'full', [...x2.getImageData(Math.round((b.left + h.x - r.left) * k), Math.round((b.top + h.y - r.top) * k), 1, 1).data].slice(0, 3)])) }""")
+    c.ok(px['full'][2] - px['full'][0] > 80 and min(px['test']) > 180, px, 'the listed site full (the water tint), the site « à tester » hollow (the paper)', what='signs')
+    h = next(x for x in c.js("() => (window.__mp.S.scoopHits || []).map(h => ({ name: h.s.name, x: Math.round(h.x), y: Math.round(h.y) }))") if x['name'].endswith('SUD'))
+    o = c.js("() => { const r = window.__mp.S.box.getBoundingClientRect(); return [r.left, r.top] }")
+    c.page.mouse.click(o[0] + h['x'], o[1] + h['y'])
+    c.until("() => !window.__mp.S.cardEl.hidden && !!window.__mp.S.cardEl.querySelector('[data-scoop]')", timeout=6000, what='the card of the site')
+    rows = c.js("() => [...window.__mp.S.cardEl.querySelectorAll('[data-scoop] > div')].map(d => d.textContent.replace(/[\u00a0\u202f]/g, ' '))")
+    c.ok(rows[0] == 'PLAN D EAU ESSAI SUD' and _FIRE_WORDS['test'][c.lang] in rows[1] and 'OUEST' in rows[1] and len(rows) == 3, rows,
+         'the card: the name, the zone, the department and « à tester », then the sentence of Données', what='card')
+    c.shot(f'K3724_map_{390 if c.width == 390 else 1440}_{c.lang}.png')
+    c.tap('[data-mp="layers"]')
+    _fire_shot(c, 'K3724')
+    _fire_box(c, 'scoop')
+    c.until("() => (window.__mp.S.scoopHits || []).length === 0", timeout=8000, what='unticked: no site drawn')
+    c.check_errors()
+
+
+@case('K3725', 'Couches, « Feu et secours » (SOG-1026): the box « Hôpitaux » — a hospital heliport is drawn by it ONLY, whatever « Hélistation », never twice; unticked '
+      'by default on an aeroplane, ticked on a helicopter (the rule of « Hélistation »); without the SIA list the box stays, off and greyed, with « Pas encore sur ce poste · '
+      'Données » and its link', 'D', tags=('maps', 'sheet'), designs=('standard',), night=False, screens=True, langs4=True,
+      rule='The ergonomist, 1 Jan 2027: two families, two boxes; « Hôpitaux » alone, its sign is a heliport\'s and the legend says it once; a family without data shows its '
+           'box; invented codes; red before: no group')
+def k3725(c):
+    # 1. no list on this workstation: the box stays, off, and says so
+    _fire_open(c, scoop=False, hosp=False)
+    r = _fire_row(c, 'hosp')
+    c.eq([r['on'], r['off'], r['none'], r['link']], [False, True, _FIRE_WORDS['none'][c.lang], '?app=maintenance#data'],
+         'no list: the box off and greyed, « Pas encore sur ce poste · Données », the link to Données', what='no data')
+    _fire_shot(c, 'K3725_none')
+    # 2. the list: an aeroplane — unticked, the hospital not drawn; ticked, it is drawn whatever « Hélistation » (unticked: the ordinary heliport is not)
+    _fire_open(c, scoop=False)
+    c.until("() => !window.__mp.S.layersEl.querySelector('[data-lf=hosp] input').disabled", timeout=8000, what='the list read: the box enabled')
+    r = _fire_row(c, 'hosp')
+    c.eq([r['on'], r['none'], len(r['lg'])], [False, '', 1], 'an aeroplane: unticked, its legend line once', what='default')
+    c.wait(1200)
+    c.eq(c.js(_FIRE_READ)['drawn'], [], 'unticked, « Hélistation » unticked: neither heliport drawn', what='unticked')
+    _fire_box(c, 'hosp')
+    c.until("() => (window.__mp.S.adHits || []).some(h => window.MapsRender.adCode(h.a) === 'LF901')", timeout=8000, what='ticked: the hospital heliport drawn')
+    c.eq(c.js(_FIRE_READ)['drawn'], ['LF901'], '« Hôpitaux » ticked, « Hélistation » unticked: the hospital drawn, the ordinary heliport not', what='hospital only')
+    _fire_shot(c, 'K3725')
+    # « Hélistation » ticked, « Hôpitaux » unticked: the ordinary heliport only — the hospital is never drawn by « Hélistation »
+    c.js("() => { window.__mp.S.layersEl.querySelector('[data-ad-lg] input[data-layer=adfHeli]').scrollIntoView({ block: 'center' }); return true }")
+    c.tap('.mp-dbody [data-ad-lg] input[data-layer="adfHeli"]')
+    _fire_box(c, 'hosp')
+    c.until("() => !(window.__mp.S.adHits || []).some(h => window.MapsRender.adCode(h.a) === 'LF901')", timeout=8000, what='« Hôpitaux » unticked: the hospital gone')
+    c.eq(c.js(_FIRE_READ)['drawn'], ['XXHP'], '« Hélistation » ticked: the ordinary heliport, never the hospital', what='heliport only')
+    c.check_errors()
+    # 3. a helicopter: ticked by default
+    if c.lang == 'fr':
+        _fire_open(c, scoop=False, craft='EC35')
+        c.until("() => window.__mp.S.layersEl.querySelector('[data-lf=hosp] input').checked", timeout=10000, what='a helicopter: « Hôpitaux » ticked by default')
+        c.check_errors()
+
+
+@case('K3726', 'Couches, « Feu et secours » (SOG-1026): the box « Pélicandromes » moved from « Selon le vol » into the group, one place only; unticked on a flight, '
+      'no site drawn; ticked, the sites are drawn; unticked again, never', 'D', tags=('maps', 'sheet'), designs=('standard',), night=False, screens=False, langs4=True,
+      rule='The ergonomist, 1 Jan 2027: the pelican sites have ONE place, in « Feu et secours »; their rule by flight does not change, only the place; red before: the box in '
+           '« Selon le vol »')
+def k3726(c):
+    _fire_open(c, scoop=False, hosp=False)
+    c.eq([c.count('[data-lm=pelican]'), c.count('.mp-layer-fire [data-lf=pelican] input[data-layer=pelican]'), c.count('input[data-layer=pelican]')], [0, 1, 1],
+         'one box of the pelican sites, in « Feu et secours », none in « Selon le vol »', what='place')
+    c.until("() => !window.__mp.S.layersEl.querySelector('[data-lf=pelican] input').disabled", timeout=8000, what='the shipped sites: the box enabled')
+    c.eq(_fire_row(c, 'pelican')['on'], False, 'a flight without a mission: unticked', what='default')
+    c.js("() => { const s = window.__mp.S.pel.sites[0]; window.__mp.S.map.jumpTo({ center: [+s.lon, +s.lat], zoom: 10 }); return true }")   # a shipped site
+    c.wait(1200)
+    c.eq(c.js("() => (window.__mp.S.pelHits || []).length"), 0, 'unticked: no site drawn', what='unticked')
+    _fire_box(c, 'pelican')
+    c.until("() => (window.__mp.S.pelHits || []).length > 0", timeout=8000, what='ticked: the sites drawn')
+    _fire_box(c, 'pelican')
+    c.until("() => (window.__mp.S.pelHits || []).length === 0", timeout=8000, what='unticked again: none drawn')
+    c.check_errors()
 
 @case('K3558', 'Couches: each sign of « Terrains » is a box (paved, no known paved runway, water, military or private, heliport) that shows or hides its kind of '
       'aerodrome; the flight\'s aerodromes are always drawn, and so is the one the pilot opens; all ticked but the heliports, ticked by default when the flight\'s '

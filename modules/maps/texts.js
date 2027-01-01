@@ -539,6 +539,9 @@ export const TX = {
     ],
     // les mots de frame/legacy.js (« Canadair et pélicandromes »)
     pelican: ['Pélicandromes', 'Pelican sites', 'Löschwasserstellen', 'Puntos de carga de agua'],
+    // SOG-1026 : les mots de Données (modules/data/texts.js, scoop.name), les mêmes ; « Hôpitaux » tout court (l'ergonome, 01/01/2027)
+    scoop: ['Zones d’écopage', 'Scooping areas', 'Wasserentnahmestellen', 'Zonas de toma de agua'],
+    hosp: ['Hôpitaux', 'Hospitals', 'Krankenhäuser', 'Hospitales'],
     nat: ['Tracks NAT', 'NAT tracks', 'NAT-Tracks', 'Tracks NAT'],
     wind: ['Vents en altitude', 'Winds aloft', 'Höhenwinde', 'Vientos en altura'],
     atc: ['Contrôleurs en ligne (IVAO / VATSIM)', 'Online controllers (IVAO / VATSIM)', 'Online-Lotsen (IVAO / VATSIM)',
@@ -556,6 +559,21 @@ export const TX = {
   // le groupe de Couches dont chaque case est cochée d'origine par un fait du vol, la famille de la mission ou l'appareil (l'ergonome, 7 déc. 2026 ;
   // titre « Selon le vol » le 8 déc., la clé inchangée)
   byMission: ['Selon le vol', 'By flight', 'Je nach Flug', 'Según el vuelo'],
+  // SOG-1026 (l'ergonome, 01/01/2027) : le groupe « Feu et secours » de Couches, une case par famille ; une famille sans donnée garde sa case, éteinte,
+  // avec « pas encore sur ce poste » (le mot de la Carte, TX.flCause.absent) et le lien vers Données (TX.flDataWhere)
+  fireGroup: ['Feu et secours', 'Fire and rescue', 'Brand und Rettung', 'Incendios y rescate'],
+  // les deux signes d'un site d'écopage : plein (listé), creux (« (à tester) » écrit par l'ordre d'opérations après le nom du site)
+  scoopLg: ['Plan d’eau', 'Water area', 'Gewässer', 'Superficie de agua'],
+  scoopLgTest: ['Plan d’eau à tester', 'Water area to be tested', 'Gewässer, zu prüfen', 'Superficie de agua por probar'],
+  scoopTest: ['à tester', 'to be tested', 'zu prüfen', 'por probar'],
+  // la phrase de Données (modules/data/texts.js, scoop.remind), la même, dans la fiche d'un site
+  scoopRemind: ['Liste à vérifier avant le vol : l’ordre d’opérations fait foi.',
+    'List to check before the flight: the operations order prevails.',
+    'Liste vor dem Flug prüfen: maßgeblich ist die Einsatzanordnung.',
+    'Lista por verificar antes del vuelo: prevalece la orden de operaciones.'
+  ],
+  // la ligne de légende de « Hôpitaux » : leur signe est celui d'une hélistation, dit une fois
+  hospLg: ['Hélistation d’hôpital', 'Hospital heliport', 'Krankenhaus-Hubschrauberlandeplatz', 'Helipuerto de hospital'],
   // la fiche d'un pélicandrome : la position du fichier est une position de chargement (la note du fichier, SOG-0521)
   pelWarn: ['Position de chargement à vérifier\u202f; pas pour la navigation réelle.',
     'Loading position to be checked; not for real navigation.',

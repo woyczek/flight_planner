@@ -67,8 +67,10 @@ import {
   covShown
 } from './coverage.js';
 import {
-  pelAvail
-} from './pelican.js';
+  fireHtml,
+  fireFill,
+  hospCodes
+} from './fire.js';
 import {
   TX as SIG_TX
 } from '../fuel/sigmet_route.js';
@@ -277,14 +279,14 @@ export const ZOOM_UNDER = Object.freeze({
   cities: 'citiesMid'
 });
 /** Le groupe « Selon le vol », en fin de liste, avant « Tout remettre » (l'ergonome, 7 déc. 2026) : sept cases au plus ; une case
- *  n'est dessinée que si sa donnée est sur l'appareil (MISSION_AVAIL) ; cochées d'origine selon la famille de la mission (baseLayers). */
-const MISSION_KEYS = ['sigmet', 'aar', 'pelican'].slice(0, 7),
+ *  n'est dessinée que si sa donnée est sur l'appareil (MISSION_AVAIL) ; cochées d'origine selon la famille de la mission (baseLayers).
+ *  Les pélicandromes sont passés dans « Feu et secours » (SOG-1026, fire.js) : leur règle est la même, leur place seule change. */
+const MISSION_KEYS = ['sigmet', 'aar'].slice(0, 7),
   MISSION_AVAIL = {
     // les SIGMET du vol, en tête (l'ergonome, 29 déc. 2026) : la case n'est là que s'ils sont lus (rien de lu : la phrase « pas encore lus »
     // sous les coupes, pas de case)
     sigmet: () => S?.sig?.state === 'ok',
-    aar: () => typeof S?.ctx.aerodb?.aarTracks === 'function', // les axes : une table de la base aéronautique compilée
-    pelican: () => pelAvail() // les pélicandromes : data/pelicandromes/<pays>.json lu par aerodb (pelican.js)
+    aar: () => typeof S?.ctx.aerodb?.aarTracks === 'function' // les axes : une table de la base aéronautique compilée
   };
 /** Les noms des cases du groupe qui ne sont pas dans texts.js : « SIGMET », le mot de Carburant (sigmet_route.js TX.title), jamais recopié. */
 const MISSION_NAMES = {
@@ -358,6 +360,8 @@ export function layerDefaults(B) {
     nat: B.id === 'v3-cam',
     sigmet: true, // les SIGMET du vol : cochée d'origine (l'ergonome, 29 déc. 2026)
     pelican: false, // un vol sans mission : décochée (la carte d'une mission feu la coche, baseLayers)
+    scoop: false, // SOG-1026 : la règle des pélicandromes (même public), reprise telle quelle
+    hosp: false, // SOG-1026 : la règle d'« Hélistation » (cochée pour un vol en hélicoptère, baseLayers)
     atc: false, // les contrôleurs en ligne IVAO / VATSIM : éteints d'origine (SOG-0094)
     wind: true,
     // couche « Couverture » (ce que l'appareil sait donner des procédures de chaque terrain, coverage.js) : éteinte d'origine,
@@ -380,13 +384,15 @@ export const modeKey = () => S?.missionId ? 'mission' : viewMode();
 export const baseLayers = () => ({
   ...layerDefaults(profileBase()),
   adfHeli: !!S.heliFlight,
+  hosp: !!S.heliFlight,
   ...(S.missionId ? {} : S.repoProfiles?.[viewMode()]?.layers || {}),
   ...(S.missionId ? {
     detail: 4,
     // les cases « Selon le vol » de la famille de la mission (mission_view.js, missionLayers) : les axes de ravitaillement d'une
     // mission militaire (et le RTBA, des espaces ; SOG-0184 d), hors de la vue « fond seul » ; les pélicandromes d'une mission feu
     aar: !!S.mwants?.includes('aar') && S.mtheme !== 'base',
-    pelican: !!S.mwants?.includes('pelican')
+    pelican: !!S.mwants?.includes('pelican'),
+    scoop: !!S.mwants?.includes('pelican')
   } : {})
 });
 /** Le profil dont les couches partent : celui du vol, ou la vue de la carte de mission (S.mbase, posé par mission_view). */
@@ -521,6 +527,7 @@ export function layersHtml(ctx) {
 <span class="mp-ad-row">${esc(ctx.t(TX.adLayer))}</span><small class="f-muted mp-ad-shut" data-ad-shut>${esc(ctx.t(TX.adShutNote))}</small><ul class="mp-ad-lg" data-ad-lg hidden></ul>
 ${LAYER_KEYS.filter(k => k !== 'corridor' && (k !== 'cov' || covAvail())).map(k => `<label${k === 'circ' ? ' class="mp-circ-row"' : ''}><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(TX.layerNames[k]))}</label>${k === 'circ' ? '<ul class="mp-circ-lg" data-circ-lg hidden></ul>' : k === 'vrp' ? '<ul class="mp-circ-lg" data-vrp-lg hidden></ul>' : ''}${ZOOM_UNDER[k] ? `<small class="mp-l-under" id="mp-under-${k}" data-under="${k}" hidden></small>` : ''}`).join('')}
 <small class="f-muted mp-xp-lg" data-xp-lg hidden><svg class="mp-xp-sign" viewBox="0 0 22 6" width="22" height="6" aria-hidden="true"><line x1="1" y1="3" x2="21" y2="3" stroke="currentColor" stroke-width="1.5" stroke-dasharray="1.5 3"/></svg><span>${esc(ctx.t(TX.xpSource))}</span></small>
+${fireHtml(ctx)}
 <div class="mp-layer-mission" role="group" aria-labelledby="mp-lm-title" hidden><span id="mp-lm-title" class="mp-lm-title">${esc(ctx.t(TX.byMission))}</span>
 ${MISSION_KEYS.map(k => `<label data-lm="${k}" hidden><input type="checkbox" data-layer="${k}"> ${esc(ctx.t(MISSION_NAMES[k] || TX.layerNames[k]))}</label>`).join('')}</div>
 <button type="button" class="f-btn" data-layers-reset>${esc(ctx.t(TX.layersReset))}</button></div></div>`;
@@ -589,7 +596,12 @@ export function adHidden() {
         ?.id), ...(S.route
         ?.points || []).map(p => p?.id)]
       .map(k => String(k || '').toUpperCase()).filter(Boolean));
-  return a => L[AD_BOX[adKind(a)]] === false && !own.has(MapsRender.adCode(a));
+  // SOG-1026 (l'ergonome) : une hélistation d'hôpital est de « Hôpitaux » SEULEMENT, quelle que soit « Hélistation », jamais deux fois
+  const hosp = hospCodes();
+  return a => {
+    const code = MapsRender.adCode(a);
+    return !own.has(code) && (hosp.has(code) ? !L.hosp : L[AD_BOX[adKind(a)]] === false);
+  };
 }
 
 function adLegendSync() {
@@ -683,6 +695,7 @@ export function fillLayers() {
       if (lab && lab.title !== tip) lab.title = tip;
     }
   }
+  fireFill(); // « Feu et secours » : une famille sans donnée garde sa case, éteinte, et le dit (SOG-1026)
   circLegendSync(); // les lignes à échantillon sous « Points de report VFR » et « Tours de piste VFR »
   // une zone sans réseau officiel à l'écran, ses points et ses voies lus dans X-Plane (S.xpShown, posé par draw.js) : la ligne de légende le dit, sinon rien (l'ergonome, 29 déc. 2026)
   const xpLg = S.layersEl?.querySelector('[data-xp-lg]');
