@@ -16,6 +16,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 - Fuel, weather: the SIGMET card gives a folded line « n que votre vol ne rencontre pas » to the SIGMET with an area that it counts but that the flight does not meet; one the route crosses far from its level or its hour says what misses, with its passage, the others « Hors de votre route. »; a SIGMET with one bound reads « jusqu’à 35 000 ft » or « à partir de 30 000 ft », in the card, the flight brief and the Map’s sections (SOG-1003 lot 3, K3710, K3715).
 - Fuel, weather: a SIGMET received that could not be read is said under the source (« 1 SIGMET reçu n’a pas pu être lu : il n’est pas dans la liste. »), the green OK is withheld and the flight brief lists it as a point of attention (K3716).
+- Fuel, weather: a flight without a date no longer reads « l’heure du vol est passée » for an instant in the SIGMET card, and its automatic SIGMET read at the opening is no longer lost for a minute (K3717).
 
 ## [6.0.0-beta.1] — 2027-01-01
 

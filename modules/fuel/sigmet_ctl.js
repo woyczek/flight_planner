@@ -169,12 +169,14 @@ export function createSigmetCtl(api) {
     sigFetch(false, true).then(() => !gone(s) && api.briefSync(), e => console.warn('fuel: SIGMET read', e));
   }
   /** Le vol est-il dans l'horizon des SIGMET (wx_hours.js sigmetWindow) : 'ok', 'early' (départ à plus de SIGMET_HORIZON_H heures) ou 'past'
-   *  (arrivée passée). Un vol sans date part maintenant : 'ok'. */
+   *  (arrivée passée). Un vol sans date part maintenant : 'ok', toujours — sans devis ses points ont tous l'heure « maintenant » ARRONDIE à la
+   *  seconde, qu'une seconde plus tard disait « passée » : la lecture d'office ouverte à cet instant s'arrêtait après l'attente des FIR, sans
+   *  requête, et sa minute de garde la retenait (F486 rouge sous charge, 1er janv. 2027 ; K3717). */
   function sigWindow() {
-    const pts = sigPoints(),
-      now = Date.now() / 1000,
-      t = wxWhen() ?? now;
-    return WH.sigmetWindow(pts[0]?.when ?? t, pts.at(-1)?.when ?? t, now);
+    const t = wxWhen();
+    if (t == null) return 'ok';
+    const pts = sigPoints();
+    return WH.sigmetWindow(pts[0]?.when ?? t, pts.at(-1)?.when ?? t, Date.now() / 1000);
   }
   /** Le brief ouvert lit les SIGMET (son ouverture est un geste) : sous la garde de 30 min, puis la carte et le brief sont redessinés. */
   async function sigByBrief() {

@@ -21619,6 +21619,38 @@ def k3716(c):
                         ['1 SIGMET recibido no se ha podido leer: no está en la lista.', '3 SIGMET recibidos no se han podido leer: no están en la lista.']],
          'her words in the four languages, one and several', what='languages')
 
+
+@case('K3717', 'A flight without a date leaves now: its SIGMET window is always « ok » — without a quote all its points have the hour « now » rounded to the second, '
+      'that a second later said « passée »: the card said « l’heure du vol est passée » and the automatic read opened at that instant stopped after the wait for the FIRs, '
+      'without a request, held a minute by its guard', 'K', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='F486 red once under load at the relay (1 Jan 2027): « automatic: [0, True, True, False] »; traced on a slowed page: the window « ok » when the automatic read '
+           'starts, « past » after the FIRs (points at now rounded, a second old). modules/fuel SPEC 11 bis: a flight without a date leaves now. Bench of the controller as K3714')
+def k3717(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const C = await import('/modules/fuel/sigmet_ctl.js?v=0'), WH = await import('/modules/fuel/wx_hours.js?v=0'), F = await import('/frame/lib/fold.js');
+      const run = async dated => {
+        const calls = [], body = document.createElement('div'); body.innerHTML = '<div data-block="sigmet"><div data-sigmet></div></div>';
+        const now = Math.floor(Date.now() / 1000);
+        const st = { flight: { route: { points: [{ id: 'LFXC', lat: 47.1569, lon: -1.6078 }, { id: 'LFXD', lat: 43.4367, lon: 5.215 }], distanceNm: 366 },
+            level: { ft: 27000 }, profile: { tocNm: 62, todNm: 78 } },
+          ctx: { weather: { sigmet: async o => { calls.push(!!o?.auto); return { items: [], at: Date.now(), source: 'aviationweather.gov' }; } } },
+          body, sigReading: 0, ui: {} };
+        // no quote: every point at the flight's start, here two seconds old (the rounding and the time the page takes)
+        const ctl = C.createSigmetCtl({ S: () => st, gone: () => false, tt: (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m),
+          esc: x => String(x), fold: o => F.fold(o), distTxt: n => Math.round(n) + ' NM', ageHtml: () => '', wxCause: () => '',
+          wxWhen: () => dated ? now - 7200 : null, flightClock: t => WH.clockOf({ t0: t - 2, tasKt: 0, totalNm: 0 }), fpNow: () => null, briefSync: () => {} });
+        ctl.render();
+        for (let i = 0; i < 40 && !calls.length; i++) await new Promise(r => setTimeout(r, 50));
+        ctl.render();
+        return { past: !!body.querySelector('[data-sigstate="past"]'), calls };
+      };
+      return { undated: await run(false), dated: await run(true) };
+    }""")
+    c.eq(got['undated'], {'past': False, 'calls': [True]}, 'no date: never « passée », and the automatic read makes its request (red before: « l\u2019heure du vol est passée », no request)',
+         what='undated')
+    c.eq(got['dated'], {'past': True, 'calls': []}, 'a flight dated two hours ago: « passée », no request, as before', what='dated')
+
 def _sig_stub(c, mode='ok'):
     """The weather layer's `sigmet` answered by the test (the frame's owner adds the real one): the module is served with `ctx.weather` overlaid, so the
     frozen layer is never touched. mode 'ok': one SIGMET over the whole route, valid now; 'absent': no method; 'down': the source does not answer;

@@ -1355,7 +1355,8 @@ the airline's settings are read as the device holds them, without that question.
   the button or by the brief, and the kept copy is not shown as a verdict either. The card shows a neutral state in ordinary ink (no green, no notification): « SIGMET :
   trop tôt pour ce vol. Ils se lisent dans les {h} heures avant le départ. » / « SIGMET : non lus, l'heure du vol est passée. »; the brief, for a flight too far, has its
   own line « SIGMET : à lire dans les {h} heures avant le départ. », outside « Non lus pour ce vol »; for a flight passed, the same own line carries the card's very sentence (one way to say it). `{h}` always comes from the constant. A flight without a date leaves
-  now. Inside the horizon nothing changes.
+  now: its window is always `'ok'`, whatever the times of its points (without a quote they are all « now » rounded to the second, « past » a
+  second later: K3717). Inside the horizon nothing changes.
 - **Host rule** (ergonomist's decision for aviationweather.gov, 23 Dec 2026; SOG-1003 lot 2, 31 Dec 2026): the SIGMET are read only when a flight exists, **by the button « Lire la météo »**
   **or when the brief opens, and OF ITSELF once the flight has a route** (two placed points, inside the horizon, online): after a
   redraw of the card (the route, the level or the hour changed; the redraws of one turn joined, no timer, no rest delay), NEVER while a field of the page has the hand —

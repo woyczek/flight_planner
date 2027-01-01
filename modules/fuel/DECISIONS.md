@@ -3484,3 +3484,12 @@ The ergonomist, 1 Jan 2027: « pas de mécanisme neuf » — the SIGMET the fram
 - No floating notification: a `missing` line has none either (only a failed read calls `readFailure`).
 - The Map's sections do not read `sigmetLines` nor `skipped` and never say « rien sur la route »: they stay silent, the set-aside SIGMET has no band.
 - Case K3716 (bench of the controller, invented SIGMET); red before: no line, the green OK.
+
+## A flight without a date is never « passée » (1 Jan 2027)
+
+F486 went red once under load at the relay (« automatic: [0, True, True, False] »: the automatic read not asked at the measure). Traced on a slowed page,
+12 runs with 6 workers: 9 without the automatic request. The read started with the window « ok » and found it « past » after the wait for the FIRs: without a
+quote every point of a flight without a date has the hour « now » ROUNDED to the second, and `sigmetWindow` says « past » once that second is over. The read
+stopped without a request and its minute of guard (`SIG_AUTO_GAP_MS`) held the next one; the card could also say « l'heure du vol est passée » for an instant.
+- `sigWindow`: a flight without a date (`wxWhen()` null) leaves now, always « ok » (the rule already written in the SPEC). A dated flight is judged as before.
+- The same 12 runs after: the automatic request in all of them. F486 unchanged (its wait was not the fault). Case K3717 (bench of the controller).
