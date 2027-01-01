@@ -3164,6 +3164,8 @@
       async sources() {
         await loadOwn('airac.js', 'AeroAirac');
         await loadOwn('catalogue.js', 'AeroCatalogue');
+        await loadOwn('catalogue_parts.js',
+          'AeroCataloguePartNames'); // partNamesOf, sorti de catalogue.js (I65) : il s'ajoute à AeroCatalogue, donc à ce qui suit
         return {
           ...window.AeroCatalogue,
           airac: window.AeroAirac

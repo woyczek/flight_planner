@@ -2990,42 +2990,6 @@
   const ORDER = ['used', 'candidate', 'abandoned'];
   const byId = id => SOURCES.find(s => s.id === id) || null;
   /** Adresse d'une source pour un cycle (« 2610 », date ou rien : le cycle en vigueur). */
-  /** Les PARTIES d'une zone dont le territoire n'est pas d'un seul tenant (SOG-0273 / Réglages : « PT · 3 zones : continent, Madère, Açores »), ou null : [[fr, en, de, es], …] dans l'ordre d'affichage. Seules les zones dont les parties sont SUES (contours de shared/carto/aero_zones_geo.js regroupés par proximité, nommés
-   *  d'après leurs coordonnées) sont dans la table ; une zone d'un seul tenant, ou dont les parties ne sont pas nommées, rend null : jamais de nom deviné. */
-  const PART_NAMES = {
-    pt: [
-      ['continent', 'mainland', 'Festland', 'continente'],
-      ['Madère', 'Madeira', 'Madeira', 'Madeira'],
-      ['Açores', 'Azores', 'Azoren', 'Azores']
-    ],
-    es: [
-      ['péninsule et Baléares', 'peninsula and Balearic Islands', 'Festland und Balearen', 'península y Baleares'],
-      ['Canaries', 'Canary Islands', 'Kanarische Inseln', 'Canarias']
-    ],
-    nl: [
-      ['Pays-Bas européens', 'European Netherlands', 'Europäische Niederlande', 'Países Bajos europeos'],
-      ['Bonaire', 'Bonaire', 'Bonaire', 'Bonaire']
-    ],
-    dk: [
-      ['Danemark (continent et îles)', 'Denmark (mainland and islands)', 'Dänemark (Festland und Inseln)',
-        'Dinamarca (continente e islas)'
-      ],
-      ['Bornholm', 'Bornholm', 'Bornholm', 'Bornholm']
-    ],
-    no: [
-      ['Norvège continentale', 'mainland Norway', 'Festlandnorwegen', 'Noruega continental'],
-      ['Jan Mayen', 'Jan Mayen', 'Jan Mayen', 'Jan Mayen'],
-      ['Bjørnøya (île aux Ours)', 'Bjørnøya (Bear Island)', 'Bjørnøya (Bäreninsel)', 'Bjørnøya (isla de los Osos)'],
-      ['Svalbard', 'Svalbard', 'Svalbard', 'Svalbard']
-    ],
-    us: [
-      ['États-Unis continentaux', 'contiguous United States', 'zusammenhängende USA', 'Estados Unidos continentales'],
-      ['Alaska (et Aléoutiennes)', 'Alaska (and Aleutian Islands)', 'Alaska (und Aleuten)', 'Alaska (y Aleutianas)'],
-      ['Hawaï', 'Hawaii', 'Hawaii', 'Hawái']
-    ]
-  };
-  const partNamesOf = zone => (PART_NAMES[String(zone || '').toLowerCase()] || null) && PART_NAMES[String(zone).toLowerCase()].map(n => n
-    .slice());
   /** Le mot que l'écran pose à côté d'un chemin dont `verified` est faux (le site n'a pas pu être lu : ni contourné ni deviné). */
   const PATH_TO_CHECK = ['chemin à vérifier', 'path to check', 'Pfad zu prüfen', 'ruta por verificar'];
   const urlOf = (s, cycle) => typeof s.url === 'function' ? s.url(cycle || A.cycleOf().id) : s.url;
@@ -3089,7 +3053,6 @@
     urlOf,
     stepsOf,
     PATH_TO_CHECK,
-    partNamesOf,
     eaipBase,
     SIA_REGIONS,
     siaRegionOf,

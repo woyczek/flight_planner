@@ -379,6 +379,7 @@ RULES = [
     ('frame/aerodb/aerodb.js', ['K2404'], 'AeroDB.chartsState / chartsOn: what the reads of the charts are doing, through the public API, valid before the reader is loaded.'),
     ('frame/aerodb/chart_find.js', ['K1541', 'K1551', 'K1565', 'K83'], 'chartFind moved out of aerodb.js (I65): the address and the cycle of the chart of a procedure, body unchanged.'),
     ('frame/aerodb/nats_charts.js', ['K3100', 'K380', 'I26', 'I65'], 'the NATS charts of the UK aerodromes (chartUrl, chartOnly) moved out of aerodb.js (I65): the address of a chart listed by the file, the charts of a kind, the body unchanged.'),
+    ('frame/aerodb/catalogue_parts.js', ['K206', 'L111', 'I26', 'I65'], 'partNamesOf (the named parts of a zone: Portugal, Spain, Norway…) moved out of catalogue.js (I65): added to AeroCatalogue by sources(), the body unchanged.'),
     ('frame/aerodb/aerodb.js', ['K1677'], 'SOG-0917 lot 2: AeroDB.circuitText.'),
     ('frame/sw.js', ['K3114'], 'the files of the SHELL list that need another file of AeroDB find it in SHELL too (offline)'),
     ('frame/aerodb/offer_text.js', ['K3115'], 'the one sentence of the offer of a whole country, four languages, the name of the country in place of {c}'),
