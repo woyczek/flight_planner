@@ -43,7 +43,7 @@ on the same data. The CPCO (authoring) stays V2 until rebuilt as the third appli
   user's computer, 6 Nov: 0 of 102 folders), so no « Réindexer ». A registry row whose file is newer is not re-read for the list (the
   repository tree carries no date); the mission opens from its file (N7).
 - **Nothing to list** (SOG-1013, N430): the list without any mission names the button that adds some; the registry without a line says to create a mission, or to update it to take in
-  those that already exist. No name of a file on either screen, and « Aucune ligne » is kept for a search or a filter that finds nothing.
+  those that already exist. No name of a file on either screen, and « Aucune ligne » is kept for a search or a filter that finds nothing; the count does not say « 0 ligne ».
 - An organisation mission (`…Z`) is never listed as a flight: it is the exercise's envelope of its A, B, C…
 
 ## 3. The list: choose, or draw

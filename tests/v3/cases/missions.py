@@ -23901,7 +23901,7 @@ def n430(c):
         c.until(f"!!document.querySelector('{M} [data-pane=registry] [data-do=regplan]:not([disabled])')", timeout=15000, what='the registry, its files read')
         c.eq([why(), c.count(f'{M} [data-why]'), named()], [T('regEmpty'), 1, False], 'the registry is empty: create, or update', what='registry')
         c.ok(c.js('document.documentElement.scrollWidth <= innerWidth + 1'), '', 'nothing sticks out', what='width')
-        c.eq(c.count(f'{M} [data-reglist]'), 0, 'said once: no « Aucune ligne » under it', what='once')
+        c.eq([c.count(f'{M} [data-reglist]'), c.count(f'{M} [data-regcount]')], [0, 0], 'said once: neither « Aucune ligne » nor « 0 ligne dans le registre »', what='once')
         c.shot(f'N430_{c.design}_{c.width}_{c.lang}_registre.png')
         # a mission is there, and no registry: the sentence holds, and « Mettre à jour le registre » does what it says
         c.js(_TEXTS_JS, [['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION]])
@@ -23910,6 +23910,7 @@ def n430(c):
         c.tap(f'{M} [data-do="regopen"]')
         c.until(f"!!document.querySelector('{M} [data-pane=registry] [data-do=regplan]:not([disabled])')", timeout=15000, what='the registry, its files read')
         c.eq(why(), T('regEmpty'), 'the same sentence, the mission out of the registry under it', what='registry, one mission')
+        c.eq(norm(c.text(f'{M} [data-regcount]')), norm(rowp(c, 'regUnlisted', 1)), 'the count says the one mission the registry does not know, never a zero', what='count')
         c.tap(f'{M} [data-do="regplan"]')
         c.until(f"!!document.querySelector('{M} [data-plan=Add]')", timeout=5000, what='the plan: a mission to add')
         c.tap(f'{M} [data-do="regwrite"]')
