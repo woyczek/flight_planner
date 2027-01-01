@@ -4451,7 +4451,7 @@ def l33(c):
     st['i'] = 0
     c.tap('[data-verb=route-import]')
     c.until('!!document.querySelector("[data-route-ask]")', timeout=10000, what='the question again')
-    done = _view('done', step='Terminé', jid='j2', result={'ok': True, 'dry': False, 'files': files, 'taken': [rad, fra], 'failed': [], 'rad': [cur.isoformat()], 'fra': [cur.isoformat()], 'commit': 'abc1234',
+    done = _view('done', step='Terminé', jid='j2', result={'ok': True, 'dry': False, 'files': files, 'taken': [rad, fra], 'failed': [], 'rad': [cur.isoformat()], 'fra': [cur.isoformat()],
                                                           'fraUnread': [{'cycle': cur.isoformat(), 'rows': 3}, {'cycle': prev.isoformat(), 'rows': 50}, {'cycle': cur.isoformat(), 'rows': 7}]})      # SOG-0532: only the cycle taken, once
     st['views'] = [done]
     st['i'] = 0
