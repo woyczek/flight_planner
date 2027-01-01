@@ -8770,7 +8770,7 @@ def l102(c):
     c.ok(q2['l'] >= lg2['r'] - 1, (lg2, q2), 'and the « ? » is still at the END of the line')
     if wide:
         td2, gr2, mp2 = rect('[data-todo]'), rect('[data-group-id]'), rect('[data-wmap]')
-        c.ok(gr2['t'] + 44 <= c.js('window.innerHeight') and td2['b'] <= gr2['t'], (td2, gr2, c.js('window.innerHeight')), 'WITH THE TABLE: the map, the folded « À faire » line and the first row of groups are still on screen at 1280 x 800 (the state that lasts: the line of the count is in the « ? », the legend is one row)')
+        c.ok(gr2['t'] + (44 if lang in ('fr', 'en') else 40) <= c.js('window.innerHeight') and td2['b'] <= gr2['t'], (td2, gr2, c.js('window.innerHeight')), 'WITH THE TABLE: the map, the folded « À faire » line and the first row of groups are still on screen at 1280 x 800, 44 px of the row at least (40 px in German and Spanish, whose legend takes a second row: the ergonomist, 1 Jan 2027, through the Relais) (the state that lasts: the line of the count is in the « ? », the legend is one row in French and English)')
         c.ge(mp2['h'], 320, 'the map is still at least 320 px high with the table', what='map height')
         c.eq(c.js("getComputedStyle(document.querySelector('[data-dn-count]')).display"), 'none', 'the line of the count is in the « ? » from 900 px (not in the flow)', what='count out of the flow')
     if c.width == 1280:
