@@ -219,7 +219,7 @@
     lic: ['CC BY 4.0', 'CC BY 4.0', 'CC BY 4.0', 'CC BY 4.0']
   }, {
     id: 'mora',
-    account: 'unknown',
+    account: 'none',
     rhythm: 'none',
     group: 'base',
     zones: '*',
@@ -319,7 +319,7 @@
     ]
   }, {
     id: 'sia_helistations',
-    account: 'unknown',
+    account: 'none',
     rhythm: 'editions',
     group: 'base',
     steps: {
@@ -387,7 +387,7 @@
     ]
   }, {
     id: 'ukmil',
-    account: 'unknown',
+    account: 'none',
     rhythm: 'editions',
     group: 'base',
     // SOG-0262 : l'inventaire exact : le fichier que le lanceur lit seul, et que l'utilisateur prend à la main quand le serveur coupe sa connexion (SOG-0234)
@@ -464,7 +464,7 @@
     ]
   }, {
     id: 'navcan',
-    account: 'unknown',
+    account: 'none',
     rhythm: 'editions',
     group: 'base',
     // SOG-0262 : le DAH que le lanceur lit seul, et les fichiers de l'AIP Canada que l'utilisateur dépose et que la suite ne lit pas encore (Q-0023)
@@ -2376,7 +2376,7 @@
     lic: ['Domaine public (NOAA)', 'Public domain (NOAA)', 'Gemeinfrei (NOAA)', 'Dominio público (NOAA)']
   }, {
     id: 'aircraft',
-    account: 'unknown',
+    account: 'none',
     group: 'aircraft',
     zones: [],
     fetch: {
@@ -2441,7 +2441,7 @@
     ]
   }, {
     id: 'xpcifp',
-    account: 'unknown',
+    account: 'none',
     localOnly: true, // lu sur CE poste seulement : propriétaire (X-Plane, EUROCONTROL), jamais dans la base publiée ni dans un export, coche « usage personnel » ou non (SOG-0162)
     group: 'proc',
     zones: '*',
@@ -2501,7 +2501,7 @@
     ]
   }, {
     id: 'eurocontrol_rad',
-    account: 'unknown',
+    account: 'none',
     localOnly: true, // lu sur CE poste seulement : propriétaire (X-Plane, EUROCONTROL), jamais dans la base publiée ni dans un export, coche « usage personnel » ou non (SOG-0162)
     group: 'proc',
     zones: [],

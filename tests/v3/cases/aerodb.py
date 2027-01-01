@@ -44518,8 +44518,10 @@ def k3745(c):
     closed = ['none', 'sia', 'eurocontrol', 'nats', 'other', 'unknown']
     c.eq([r for r in got['rows'] if r[1] not in closed], [], 'every row says its account, one of the closed words (red before: none says it)', what='closed')
     want = {'eurocontrol': ['ead', 'aimbe', 'anslt', 'hungarocontrol', 'anscr', 'lps', 'skyguide'], 'sia': ['sia'], 'nats': ['nats'], 'other': [],
-            'unknown': ['mora', 'sia_helistations', 'ukmil', 'navcan', 'kazaeronavigatsia', 'austrocontrol', 'enav', 'basulm', 'aircraft', 'xpcifp', 'eurocontrol_rad', 'eurocontrol']}
+            'unknown': ['kazaeronavigatsia', 'austrocontrol', 'enav', 'basulm', 'eurocontrol']}
     by = {k: [i for i, a in got['rows'] if a == k] for k in closed}
     c.eq({k: sorted(by[k]) for k in want}, {k: sorted(v) for k, v in want.items()}, 'the accounts really needed: SIA (France), NATS (United Kingdom) and ONE EUROCONTROL account (the EAD, which serves the national rows listed with it); what the catalogue and the documents do not settle is `unknown`', what='accounts')
     c.eq(got['acc'], by, '`AeroCatalogue.accounts()` groups the ids of the rows by that word (no hand-kept list: derived)', what='derived')
+    launcher = [s for s in got['rows'] if s[0] in ('mora', 'ukmil', 'navcan', 'aircraft', 'sia_helistations', 'eurocontrol_rad')]
+    c.eq([r for r in launcher if r[1] != 'none'], [], 'a source the LAUNCHER takes itself, by a fixed address and with no identifier or token (the code of the launcher is the proof: tools/aero_fetch.py, tools/regen/rad.py, AircraftDB/update_aircraft_db.py), is `none`, never `unknown`', what='launcher')
     c.ok(len(by['none']) + sum(len(v) for v in want.values()) == len(got['rows']), '', 'no row is left out: the words partition the rows', what='partition')
