@@ -70,6 +70,9 @@ Known gaps).
     After the release (1 January 2027): building the module with the developers’ script was replayed on this version’s
     files on one Windows build machine, where both cases that prove it (K2653, K2654) pass whole. It was not replayed on a
     developer’s own computer, nor on Linux or macOS.
+  - Found after the release (1 January 2027): on the workstation that keeps the problem reports, the launcher refuses a
+    report written with the “Flight log” design. The reports the pilots send from their own device are not refused. Fixed
+    after this version.
   - A departure from a place without a code is not handled yet.
   - The places the route editor proposes are on its small map, not yet on the Map.
   - A route written without “VFR” or “IFR” is drawn in grey on the small map and no flight-rules line is shown; the
