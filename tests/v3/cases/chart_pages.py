@@ -4261,8 +4261,9 @@ def _graticule_page(lons=('001° 20’', '001° 40’'), lats=(('48°', '40’',
     """A plan view as pdfplumber gives it: the latitude labels at the left (the degree over its minutes) against a horizontal tick, the longitude labels under the plan against a vertical tick.
     48° 40' N at y = 200 and 48° 30' N at y = 350; 001° 20' E at x = 100 and 001° 40' E at x = 300."""
     words, lines = [], []
-    for deg, minutes, y in lats:
+    for deg, minutes, y, *seconds in lats:      # a fourth item is the seconds, in a line of their own under the minutes (an ADC of the SIA graduates every 30 seconds)
         words += [{'text': deg, 'x0': 62.0, 'x1': 74.0, 'top': y - 9.0, 'bottom': y - 1.0}, {'text': minutes, 'x0': 62.0, 'x1': 74.0, 'top': y + 1.0, 'bottom': y + 9.0}]
+        words += [{'text': s, 'x0': 62.0, 'x1': 74.0, 'top': y + 10.0, 'bottom': y + 17.0} for s in seconds]
         lines.append({'x0': 54.0, 'x1': 60.0, 'top': float(y), 'width': 6.0, 'height': 0.0})
     for n, text in enumerate(lons):
         x = 100.0 + 200.0 * n
@@ -4644,6 +4645,26 @@ def k3773(c):
     doc = json.loads(texts[0])
     c.eq((total, [[e['runway'] for e in a['ends']] for a in doc['plan']['axes']], doc['plan']['frame']), (1, [['09', '27']], [0.0, 0.0, 420.0, 600.0]), 'on a PDF: the child gives the graticule of its page and the runway that its plan draws, the elevation printed beside the number left aside', what='child')
     c.eq(L.iac_of(texts[0])['plan']['axes'][0]['width'], 8.0, 'and the parent accepts it', what='parent')
+
+
+@case('K3774', "SOG-0932, the graduations of an ADC carry SECONDS: the ADC of the SIA graduates every 30 seconds — the latitude as three lines (degree, minutes, « 30’’ »), the longitude as « 001° 15’ 30″ » in one word — "
+      "and the reader of the graticule (tools/iac_graticule.py) adds them: without them two ticks 30 seconds apart read as the same value, and a page whose graduations are all right said `not-aligned`; a label with no "
+      "seconds reads as before", 'K', tags=('chart-pages',), static=True,
+      rule="the relay, 1 Jan 2027 (SOG-0932, « regarde les not-aligned : ces pages ont des graduations, c'est sans doute le gain le plus facile »): the cause was not a turned frame but the seconds, read on pieces (a graduation « 15’ 30\" » was taken for « 15’ »). Invented pages")
+def k3774(c):
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import iac_graticule as G
+    arp = (1.5, 48 + 7 / 12)
+    plain = G.read(_graticule_page())
+    sec = G.read(_graticule_page(lats=(('48°', '40’', 200, '30’’'), ('48°', '30’', 350, '30’’')), lons=('001° 20’ 30″', '001° 40’ 30″')))
+    c.eq([round(v, 4) for v, _l, _p in plain['lats']] + [round(v, 4) for v, _l, _p in plain['lons']], [48.6667, 48.5, 1.3333, 1.6667], 'a graduation with no seconds reads as before', what='plain')
+    c.eq([round(v, 4) for v, _l, _p in sec['lats']] + [round(v, 4) for v, _l, _p in sec['lons']], [48.675, 48.5083, 1.3417, 1.675], 'the seconds of the latitude (a line under the minutes) and of the longitude (in the word) are added', what='seconds')
+    for text in ('001° 20’ 30\x94', '001°20’ 30\'\'', '001° 20’ 30"'):
+        c.eq(round(G.read(_graticule_page(lons=(text, '001° 40’')))['lons'][0][0], 4), 1.3417, f'the mark of the seconds {text!r} (a closing quote, two primes, a straight quote) is read', what='marks')
+    c.eq([round(v, 4) for v, _l, _p in G.read(_graticule_page(lats=(('48°', '40’', 200, '30’’'), ('48°', '40’', 350)), lons=('001° 20’ 30″', '001° 20’ 30″')))['lats']], [48.675, 48.6667], 'two ticks 30 seconds apart are two values, not the same one read twice', what='distinct')
+    fit, why = G.fit(sec, arp)
+    c.eq((why, fit is not None and fit['residual'] <= 0.01), (None, True), 'a page graduated in minutes and seconds is calibrated', what='fit')
+    c.eq(G.fit(G.read(_graticule_page(lats=(('48°', '40’', 200, '30’’'), ('48°', '40’', 350, '30’’')), lons=('001° 20’', '001° 40’'))), arp)[1], 'few-graduations', 'the same value at two ticks stays one graduation: not enough', what='one value')
 
 
 @case('K1727', 'What the screen of the approach charts reads (SOG-0843): a page without a calage says why from a closed list, a calage is automatic and its confirmation by the published points a fact beside it, and a chart listed as « chart only » or named by a record is offered when one current calibrated page of the index is that chart', 'K',

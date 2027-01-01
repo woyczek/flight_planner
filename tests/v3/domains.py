@@ -677,6 +677,7 @@ RULES = [
     ('tools/charts_queue.py', ['K1816'], 'SOG-0903: the fifth cause, `no-auto`, of a page with no calage of a kind with no automatic reader'),
     ('tools/aero_chart_local.py', ['K1816', 'K2285'], 'SOG-0903: AUTO_KINDS / NO_AUTO_KINDS, the kinds with and without an automatic calage'),
     ('tools/aero_chart_local.py', ['K3771'], 'SOG-0932: the ADC is read for its graticule as the SID and the STAR are (IAC_KINDS, AUTO_KINDS), with no named-points fit; a GeoPDF of the publisher keeps its page'),
+    ('tools/iac_graticule.py', ['K3774'], 'SOG-0932: the seconds of a graduation (« 30’’ », « 30″ ») are read: an ADC of the SIA graduates every 30 seconds'),
     ('tools/pdf_adc_child.py', ['K3773'], 'SOG-0932: the bounded child of an ADC: the graticule of the child of the approach charts and the runways of its plan'),
     ('tools/plan_fit.py', ['K3773'], 'SOG-0932: the witness of a calage by graduations, the published runway ends laid by it against the ends drawn'),
     ('tools/vac_plan_facts.py', ['K3772'], 'SOG-0932: the runways of an ADC (the whole page is the plan, the pavement is a mid grey, the numbers stand over it, paired by reciprocity)'),

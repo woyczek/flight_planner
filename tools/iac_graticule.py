@@ -20,6 +20,7 @@ LON = re.compile(r'(\d{3})°\s*(\d{2})\s*[’\']\s*([EW])?')
 NOTSCALE = re.compile(r'hors\s+[eé]chelle|non\s+[aà]\s+l.[eé]chelle|not\s+to\s+scale|sin\s+escala|nicht\s+ma(?:ß|ss)st(?:a|ä)blich|nicht\s+maßstabsgetreu', re.I)      # the printed mention that a drawing is not to scale (fr, en, es, de)
 SCALE = re.compile(r'(?<![0-9])1\s*[:/]\s*([1-9][0-9]{0,2}(?:[ .,\u00a0\u202f][0-9]{3}){1,2}|[1-9][0-9]{2,6})(?![0-9]|[ .,\u00a0\u202f][0-9]{3})')      # a printed scale « 1/50 000 », « 1:250000 »: the ratio, the thousands set apart by a space or a point; two groups of thousands at most (9 digits, never a giant int()), and a number that goes on by another group is none
 SCALE_RANGE = (500, 2_000_000)      # the printed scales that count: 1:500 to 1:2 000 000 (anything else is a number that is not a scale)
+SECONDS = re.compile(r'(\d{2})\s*(?:’’|\'\'|’\'|″|”|\x94|")')      # the seconds of a graduation (« 30’’ », « 30″ »): an ADC of the SIA graduates every 30 seconds, the seconds in a line of their own under the minutes (latitude) or after them in the same word (longitude)
 LONDEG = re.compile(r'(\d{3})°\s*([EW])?')      # the degrees of a longitude written as TWO words on a line, the graduation between them (« 000° | 30' »: the tick of the meridian stands between the degrees and the minutes)
 MAX_CHARS, MAX_LINES = 40000, 20000
 MAX_LABELS, MAX_MARKS, MAX_FIXES, MAX_WORDS = 100, 600, 500, 3000
@@ -245,7 +246,8 @@ def _graduations(labels, hz, vt):
                     minutes = MIN.fullmatch(below['text'])
                     letter = m.group(2) or (minutes.group(2) if minutes.group(2) in ('N', 'S') else None)
                     tick = max(near, key=lambda l: l['width'])
-                    lats.append([int(m.group(1)) + int(minutes.group(1)) / 60, letter, float(tick['top'])])
+                    seconds = next((SECONDS.fullmatch(v['text']) for v in labels if abs(v['x0'] - w['x0']) < 4 and -2 < v['top'] - below['bottom'] < 5 and SECONDS.fullmatch(v['text'])), None)
+                    lats.append([int(m.group(1)) + int(minutes.group(1)) / 60 + (int(seconds.group(1)) / 3600 if seconds else 0.0), letter, float(tick['top'])])
                     if len(lats) <= MAX_LABELS:
                         skew = max(skew, _skew((tick['top'], tick['x0'], tick['width']), [(l['top'], l['x0'], l['width']) for l in hz]))
         m = LON.match(w['text'])
@@ -253,7 +255,8 @@ def _graduations(labels, hz, vt):
             near = [l for l in vt if w['x0'] - 1 < l['x0'] < w['x1'] + 4 and (abs(l['bottom'] - w['top']) < 9 or abs(l['top'] - w['bottom']) < 9)]
             if near:
                 tick = max(near, key=lambda l: l['height'])
-                lons.append([int(m.group(1)) + int(m.group(2)) / 60, m.group(3), float(tick['x0'])])
+                more = SECONDS.search(w['text'][m.end():])      # « 001° 15’ 30″ »: the seconds that follow the minutes in the same word
+                lons.append([int(m.group(1)) + int(m.group(2)) / 60 + (int(more.group(1)) / 3600 if more else 0.0), m.group(3), float(tick['x0'])])
                 if len(lons) <= MAX_LABELS:
                     skew = max(skew, _skew((tick['x0'], tick['top'], tick['height']), [(l['x0'], l['top'], l['height']) for l in vt]))
         elif LONDEG.fullmatch(w['text']):
