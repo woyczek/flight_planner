@@ -97,6 +97,44 @@ def k2385(c):
     c.ok(got['hazardNoMutation'], got['hazardNoMutation'], 'the reader does not change what it is given', what='no mutation')
 
 
+SCRIPT_HOURS = """import(process.argv[2]).then(S => {
+  const ring = [{ lon: 10, lat: 40 }, { lon: 12, lat: 40 }, { lon: 12, lat: 42 }, { lon: 10, lat: 42 }];
+  const one = (i, extra = {}) => ({ icaoId: 'LFFF', seriesId: String(i), validTimeFrom: 1000, validTimeTo: 5000, hazard: 'TS', coords: ring, ...extra });
+  const feed = [one(1), one(2, { validTimeTo: 1.8e15 }), one(3), one(4, { validTimeFrom: -1.8e15 }), one(5, { validTimeFrom: 2e11 })];
+  const o = {};
+  const got = S.readSigmetsCounted ? S.readSigmetsCounted(feed, 'isigmet') : null;
+  o.counted = got ? [got.items.map(s => s.series), got.skipped] : null;
+  o.plain = S.readSigmets(feed, 'isigmet').map(s => s.series);
+  o.shows = S.readIsigmets(feed).every(s => !!new Date(s.fromS * 1000).toISOString() && !!new Date(s.toS * 1000).toISOString());
+  o.edge = [S.readIsigmets([one(6, { validTimeTo: 1e11 })]).length, S.readIsigmets([one(7, { validTimeTo: 1e11 + 1 })]).length];
+  o.air = got ? S.readSigmetsCounted([{ icaoId: 'KKCI', seriesId: '1', validTimeFrom: 1000, validTimeTo: 1.8e15, airSigmetType: 'SIGMET', hazard: 'CONVECTIVE', coords: ring }], 'airsigmet').skipped : null;
+  o.other = got ? [S.readSigmetsCounted(null, 'isigmet').skipped, S.readSigmetsCounted(feed, 'unknown').skipped, S.readSigmetsCounted([], 'isigmet').skipped] : null;
+  process.stdout.write(JSON.stringify(o));
+}).catch(err => { console.error(String(err && err.stack || err)); process.exit(3) })"""
+
+
+@case('K3711', 'The SIGMET reader (frame/lib/sigmet.js) drops an element whose hours the date cannot show (validTimeTo in microseconds, 1.8e15: toISOString would throw in every screen that shows it and the SIGMET map would not be drawn), keeps the good ones of the same feed, and COUNTS what it dropped (readSigmetsCounted: skipped), so the head of the map never says a total it cannot stand behind',
+      'K', tags=('data', 'sigmet'), static=True,
+      rule='Sécurisation, 31 Dec 2026 (a single element of the world feed with hours out of range stopped the SIGMET map); the ergonomist: the dropped element is never lost in silence, it goes through the count of the read ones')
+def k3711(c):
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    lib = (c.root / 'frame' / 'lib' / 'sigmet.js').as_uri()
+    with tempfile.TemporaryDirectory() as td:
+        js = Path(td) / 'run.mjs'
+        js.write_text(SCRIPT_HOURS, encoding='utf-8')
+        out = subprocess.run([node, str(js), lib], capture_output=True, encoding='utf-8', timeout=60)
+    c.ok(out.returncode == 0, out.stderr[-400:], 'the module runs in node', what='node')
+    got = json.loads(out.stdout)
+    c.eq(got['counted'], [['1', '3'], 3], 'of five elements, the two good ones are read; the hours of 1.8e15 seconds, of minus 1.8e15 and of 2e11 are out of the range a date can show: three dropped, counted', what='counted')
+    c.eq(got['plain'], ['1', '3'], 'readSigmets keeps its form (a list) and reads the same two', what='plain')
+    c.ok(got['shows'], got['shows'], 'every hour that is read can be written as a date (no RangeError in the screens)', what='shows')
+    c.eq(got['edge'], [1, 0], 'the bound is 1e11 seconds (the year 5138): at the bound it is read, one second over it is dropped', what='edge')
+    c.eq(got['air'], 1, 'the American family counts its dropped element the same way', what='airsigmet')
+    c.eq(got['other'], [0, 0, 0], 'no list, an unknown family or an empty list: nothing dropped', what='nothing')
+
+
 SCRIPT_LIMITS = """import(process.argv[2]).then(S => {
   const o = {};
   const L = S.LIMITS;

@@ -889,6 +889,38 @@
         'isigmet' && kept1.data[0].icaoId === 'LFFF' &&
         !JSON.stringify(kept1).includes('rawSigmet') && !JSON.stringify(kept1).includes('validTimeFrom'), JSON.stringify(kept1).slice(0,
           200));
+      ck('sigmet : rien d\'écarté, pas de `skipped` dans la réponse (la forme ne change pas)', !('skipped' in g1) && !('skipped' in kept1));
+      // K3711 : une heure que la date ne sait pas montrer (validTimeTo en microsecondes, 1,8e15) écarte l'ÉLÉMENT, jamais la carte ; l'écarté est COMPTÉ
+      // (skipped : la tête de la carte le sait par le compte des lus), gardé avec la copie de la famille, additionné sur les familles
+      const odd = {
+          ...ISO[0],
+          seriesId: '9',
+          validTimeTo: 1.8e15
+        },
+        S2 = mk({
+          launcher: true,
+          sig: {
+            isigmet: [ISO[0], odd, {
+              ...ISO[0],
+              seriesId: '4'
+            }],
+            airsigmet: [{
+              ...AIR[0],
+              validTimeFrom: -1.8e15
+            }]
+          }
+        }),
+        g2 = await S2.w.sigmet(BOTH).then(x => x, e => e),
+        shows = (g2.items || []).every(x => new Date(x.fromS * 1000).toISOString() && new Date(x.toS * 1000).toISOString());
+      ck('sigmet : une heure aberrante écarte l\'élément, pas la lecture : les deux bons sont lus, les heures se montrent (toISOString ne lève pas)',
+        g2.items?.length === 2 && g2.items.every(x => x.kind === 'isigmet') && shows, JSON.stringify(g2).slice(0, 200));
+      ck('sigmet : l\'élément écarté est compté (skipped : un par famille, 2 sur les deux)', g2.skipped === 2, JSON.stringify(g2.skipped));
+      const kept2 = await S2.data.get('cache/weather/sigmet/isigmet.json');
+      ck('sigmet : la copie de la famille garde son compte d\'écartés (relue sans rien demander : le même)', kept2?.skipped === 1 && (
+        await S2.w.sigmet({
+          ...BOTH,
+          cacheOnly: true
+        })).skipped === 2, JSON.stringify(kept2?.skipped));
       await S.w.sigmet(BOTH);
       ck('sigmet : gardé 30 min (aucune demande de plus)', sigCalls(S).length === 2);
       clock.t = t0 + 31 * 60e3;
