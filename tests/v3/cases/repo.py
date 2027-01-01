@@ -109,6 +109,13 @@ def i4(c):
             raise Fail(f'build_docs_bundle.py failed: {p.stderr.strip()[-200:]}', 'the bundle builds')
         # line endings normalised: a Windows checkout (core.autocrlf, text=auto) writes CRLF where the builder writes LF
         built = (tmp / 'apps/aide/docs_bundle.js').read_bytes().replace(b'\r\n', b'\n')
+        # the handover notes of the readers' author (docs/technique/EAIP_*, VAC_*, VACH_*) stay in the repository and never enter the Help: a RULE on the prefix, not a list (a delivery adds some), and no document kept in the bundle links to one
+        kept = json.loads(built.decode('utf-8').split('window.DOC_BUNDLE = ', 1)[1].rsplit(';', 1)[0])
+        left = ('technique/EAIP_', 'technique/VAC_', 'technique/VACH_')
+        for prefix in left:
+            c.ok(any(p.name.startswith(prefix[len('technique/'):]) and p.suffix == '.md' for p in (c.root / 'docs/technique').iterdir()), f'no {prefix}*.md in docs/technique', f'the rule {prefix} has notes to leave out')
+        c.eq(sorted(k for k in kept if k.startswith(left)), [], 'no docs/technique/EAIP_*, VAC_*, VACH_* document in the list of the bundle', what='reader notes in the bundle')
+        c.eq(sorted(k for k, v in kept.items() if re.search(r'\]\(([^)]*/)?VACH?_[^)]*\)|\]\(([^)]*/)?EAIP_[^)]*\)', v)), [], 'no document of the bundle links to a note left out of it (the link would be dead in the Help)', what='links to reader notes')
         have = (c.root / 'apps/aide/docs_bundle.js').read_bytes().replace(b'\r\n', b'\n')
         if os.environ.get('SOG_BUNDLE_CHECK') == '1':
             c.ok(built == have, f'apps/aide/docs_bundle.js differs from a fresh build ({len(have)} bytes against {len(built)})', 'a byte-identical bundle')

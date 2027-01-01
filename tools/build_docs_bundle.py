@@ -5,7 +5,8 @@ Servie par le lanceur, l'Aide lit toujours les fichiers eux-mêmes ; le paquet n
 lanceur ne répond plus.
 
 Exclus : les journaux et synthèses du relais cloud (docs/technique/V3_JOURNAL_*, V3_DECISIONS_RELAIS_*), journaux de
-travail pour la session ergonomie, pas de l'aide (400 Ko, et chaque commit de journal rendait le paquet périmé).
+travail pour la session ergonomie, pas de l'aide (400 Ko, et chaque commit de journal rendait le paquet périmé) ; et tout
+docs/technique/EAIP_*.md, VAC_*.md et VACH_*.md, les notes de passation de l'auteur des lecteurs (elles restent dans le dépôt, un pilote n'a pas à les trouver dans l'Aide).
 
 Appelé par tools/bump_versions.py (avant le calcul des versions) ; à la main : python tools/build_docs_bundle.py
 """
@@ -15,10 +16,8 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 DOCS = os.path.join(ROOT, 'docs')
 OUT = os.path.join(ROOT, 'apps', 'aide', 'docs_bundle.js')
 # Préfixes (relatifs à docs/) des documents laissés hors du paquet.
-# The three EAIP documents are the handover notes of the readers' author: kept in the repository, not product documentation.
-EXCLUDE = ('technique/V3_JOURNAL_', 'technique/V3_DECISIONS_RELAIS_',
-           'technique/EAIP_READER_ROADMAP.md', 'technique/EAIP_READER_COUNTRY_STATUS.md',
-           'technique/EAIP_NATIVE_GRID_READERS.md')
+# Every EAIP_*, VAC_* and VACH_* document of docs/technique is a handover note of the readers' author (a delivery adds some): kept in the repository, never product documentation. A rule on the prefix, not a list by name.
+EXCLUDE = ('technique/V3_JOURNAL_', 'technique/V3_DECISIONS_RELAIS_', 'technique/EAIP_', 'technique/VAC_', 'technique/VACH_')
 
 
 def build(verbose=True):
