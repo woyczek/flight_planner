@@ -161,8 +161,12 @@ export function personalPicked(ticked) {
   return S.certified ? M.personalSources(ticked).filter(p => !M.isLocalOnly(p) && M.covers(S.certSources, p.id)).map(p => p.id) :
 []; // la certification débloque les sources à usage personnel des zones cochées qu'elle COUVRE (SOG-0883 : une source ajoutée après elle attend), sauf celles lues sur ce poste seulement (jamais envoyées)
 }
-/** Les sources proposées par les zones cochées : leurs identifiants, celles que la certification couvre ou non (le geste de la case les couvre toutes). */
-export const personalProposed = () => M.personalSources(buildZones().ticked).map(p => p.id);
+/** Les sources sous licence personnelle que la carte de la coche NOMME : celles des pays cochés ; arrivé par #data?personal=1 sans pays coché qui en porte, celles du catalogue. La carte et le geste
+ *  de la case lisent CETTE liste : ce que la carte nomme est ce que la coche enregistre (jamais une liste vide avec certified: true). */
+const personalListed = () => M.personalSources(S.personalShown && !M.personalSources(buildZones().ticked).length ? buildZones().ids :
+  buildZones().ticked);
+/** Les sources proposées par la carte de la coche : leurs identifiants, celles que la certification couvre ou non (le geste de la case les couvre toutes). */
+export const personalProposed = () => personalListed().map(p => p.id);
 /** Une liste de noms dans la langue de la page : « A, B et C » (Intl.ListFormat) ; un seul nom, tel quel. */
 const nameList = names => typeof Intl?.ListFormat === 'function' ? new Intl.ListFormat(lang(), {
   style: 'long',
@@ -1178,7 +1182,7 @@ function oldViewerHtml() {
  *  la carte est là, cachée (`hidden`) : elle se remplit au redessin d'un panneau quand un pays qui en porte est coché. */
 function personalInner(busy) {
   // l'adresse #data?personal=1 (S.personalShown) : sans pays coché qui en porte, la carte propose celles du catalogue : le pilote arrive d'une phrase « usage personnel non coché » (procédures, Royaume-Uni, besoin du vol), il n'a rien coché ici
-  const all = M.personalSources(S.personalShown && !M.personalSources(buildZones().ticked).length ? buildZones().ids : buildZones().ticked),
+  const all = personalListed(),
     // SOG-0883 : déjà certifié, une source ajoutée depuis est redemandée SEULE, avec son nom ; les sources déjà certifiées ne sont jamais redemandées ni listées
     more = S.certified ? M.uncoveredSources(all, S.certSources) : [],
     pers = more.length ? more : all,

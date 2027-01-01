@@ -21127,7 +21127,7 @@ const rd = f => fs.readFileSync(path.join(root, f), 'utf8').replace(/\r/g, '');
       rule="the ergonomist (24 Dec 2026): « une cause sans sortie est refusée » — the address opens the card like registry=1 opens its fold; it ticks NOTHING; with no personal source on the station it opens Données and invents nothing")
 def k3049(c):
     cfg, _ = _fixture()
-    _launcher(c, [], personal={'certified': False, 'at': '2026-11-10T09:00:00Z'})
+    st = _launcher(c, [], personal={'certified': False, 'at': '2026-11-10T09:00:00Z'})
     _open(c, cfg, target='data?personal=1')
     c.until("!!document.querySelector('[data-personal-card]:not([hidden]) [data-certify]')", timeout=12000, what='the card of the tick is drawn')
     c.until("document.activeElement && document.activeElement.matches('[data-certify]')", timeout=12000, what='the tick has the focus')
@@ -21136,4 +21136,24 @@ def k3049(c):
     c.eq(c.js("document.querySelector('[data-certify]').checked"), False, 'and it is NOT ticked: the link never ticks for the pilot', what='no tick')
     if c.width == 390:
         c.shot('K3049_390.png')
+    # Sécurisation (1 Jan 2027): the tick saves EXACTLY the sources the card names (the same function for the card and for the gesture), never an empty list with certified: true
+    listed = c.js("[...document.querySelectorAll('[data-personal-row]')].map(r => r.dataset.personalRow)")
+    c.ok(len(listed) >= 2, listed, 'the card names several sources of the catalogue', what='listed')
+    _tap_certify(c)
+    c.until_doc('cache/data/personal.json', lambda d: bool(d) and d.get('certified') is True, what='the tick is saved')
+    body = st['personal_posts'][-1]
+    c.eq([body.get('certified'), sorted(body.get('sources') or []) == sorted(listed) and bool(listed)], [True, True], 'from the address, with no country ticked: the body sent to the launcher carries the identifiers the card lists, never an empty list', what='body')
+    # already certified for one of them: the tick adds the others and keeps that one, again never an empty list
+    st['personal'] = {'certified': True, 'at': '2026-11-10T09:00:00Z', 'sources': listed[:1]}
+    st['personal_posts'].clear()
+    _open(c, cfg, target='data?personal=1')
+    c.until("!!document.querySelector('[data-personal-card]:not([hidden]) [data-certify]')", timeout=12000, what='the card of the tick is drawn again')
+    _tap_certify(c)
+    for _ in range(80):   # the cache already holds the first tick: wait for the POST itself
+        if st['personal_posts']:
+            break
+        c.page.wait_for_timeout(100)
+    c.ok(st['personal_posts'], '', 'the second tick posts to the launcher')
+    body = st['personal_posts'][-1]
+    c.eq([body.get('certified'), sorted(body.get('sources') or []) == sorted(listed)], [True, True], 'already certified for one source: the body carries that one and the others the card lists', what='body again')
     c.check_errors()

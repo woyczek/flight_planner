@@ -535,6 +535,8 @@ async function setCertified(want) {
     held = S.tickLauncher,
     // SOG-0883 : cocher couvre les sources déjà certifiées ET toutes celles que les pays cochés proposent ; décocher retire toute la certification (le geste le dit)
     sources = want ? [...new Set([...(before ? S.certSources : []), ...personalProposed()])] : [];
+  if (want && !sources.length)
+    return renderBuild(); // jamais « certified: true » avec une liste vide (le lanceur la lirait « fichier d'avant » : les 24 sources) : la carte n'a rien nommé, rien à cocher
   S.certified = want;
   S.certSources = sources;
   // SOG-0834 : si la lecture du lanceur à l'ouverture n'a pas abouti (S.tickLauncher faux), la case peut être cochée dans le cache de la page sans que le lanceur ait la déclaration : le geste la lui dit quand même ; sa réponse, si elle vient, fait foi
