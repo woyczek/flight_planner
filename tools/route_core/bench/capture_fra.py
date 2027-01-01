@@ -3,7 +3,7 @@ argv : tools, data, dossier de sortie. Un fichier JSON par vol : les lignes de l
 les arcs que l'appel a ajoutés au graphe (dans l'ordre, par nœud), les entrées et sorties écartées, le travail des voisins et le temps Python."""
 import sys, time, json, os
 sys.path.insert(0, sys.argv[1])
-from route_engine import plan, fra
+from route_engine import plan, fra, rad_flight
 D, OUT = sys.argv[2], sys.argv[3]
 base = dict(fl=350, mode='calculate', alternatives=True, proposals=True, sections=True, use_procedures=True, enable_fra=True, date='2026-12-18T10:00:00Z')
 FLIGHTS = [('LFPG', 'LIRF', {}), ('LFBO', 'EDDF', {}), ('LFMN', 'EGLL', {}), ('LFRS', 'LFBD', {'fl': 190}), ('EGLL', 'KJFK', {'fl': 370})]
@@ -32,7 +32,7 @@ def wrapped(self, g, dep, arr, fl, when, via=(), steps=False, density='normal'):
         new = es[before.get(u, 0):]
         if new:
             added.append([u, [[v, e.get('kind'), e.get('fra_area'), e['nm'], e.get('lower'), e.get('upper'), bool(e.get('chained')), e.get('from_role'), e.get('to_role'), e.get('fra_rows')] for v, e in new]])
-    REC['calls'].append(dict(dep=dep, arr=arr, dep_pos=pos(nav.ads[dep]), arr_pos=pos(nav.ads[arr]), fl=fl, hour=when.hour, minute=when.minute, via=list(via), steps=bool(steps), density=density,
+    REC['calls'].append(dict(dep=dep, arr=arr, dep_pos=pos(nav.ads[dep]), arr_pos=pos(nav.ads[arr]), fl=fl, hour=when.hour, minute=when.minute, summer=rad_flight.summer_time(when), via=list(via), steps=bool(steps), density=density,
                              lvls=sorted(lvls), ckey=repr(ckey), hit=hit, resolved=[[k] + pos(nav.nodes[k]) for k in resolved], added=added, discards=self.discards,
                              near_pairs=self.near_pairs - pairs, py_s=el))
     return out

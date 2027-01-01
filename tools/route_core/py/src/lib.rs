@@ -202,13 +202,13 @@ impl FraRecs {
 
     /// fra.Fra.graph sans la mise en arêtes : (arcs dans l'ordre, en quatre colonnes d'octets — sortes (u8), lignes de départ et d'arrivée (u32), distances
     /// (f64), ordre de la machine, lues par array.array —, lignes admises, écartés [(0 entrée | 1 sortie, ligne)], paires de voisins examinées). `ctx` : le contexte des voisins du clic (FraCtx), pris puis rendu ; None : rien n'est gardé.
-    #[pyo3(signature = (corridor, dep, arr, dep_pos, arr_pos, fl, hour, minute, via, steps, wide, lvls, resolved, ctx))]
+    #[pyo3(signature = (corridor, dep, arr, dep_pos, arr_pos, fl, hour, minute, summer, via, steps, wide, lvls, resolved, ctx))]
     #[allow(clippy::too_many_arguments, clippy::type_complexity)]
-    fn graph(&self, py: Python<'_>, corridor: f64, dep: String, arr: String, dep_pos: (f64, f64), arr_pos: (f64, f64), fl: i64, hour: i64, minute: i64, via: Vec<String>, steps: bool,
+    fn graph(&self, py: Python<'_>, corridor: f64, dep: String, arr: String, dep_pos: (f64, f64), arr_pos: (f64, f64), fl: i64, hour: i64, minute: i64, summer: Option<bool>, via: Vec<String>, steps: bool,
              wide: bool, lvls: Vec<i64>, resolved: Vec<(String, f64, f64)>, ctx: Option<&FraCtx>) -> PyResult<(Py<PyBytes>, Py<PyBytes>, Py<PyBytes>, Py<PyBytes>, Vec<usize>, Vec<(u8, usize)>, usize)> {
         let cached = ctx.and_then(|c| c.0.lock().ok().and_then(|mut x| x.take()));
         let (res, kept) = py.detach(|| {
-            let call = fra::Call { dep: &dep, arr: &arr, dep_pos, arr_pos, fl, hour, minute, via: &via, steps, wide, lvls: &lvls, resolved: &resolved, texts: false };
+            let call = fra::Call { dep: &dep, arr: &arr, dep_pos, arr_pos, fl, hour, minute, summer, via: &via, steps, wide, lvls: &lvls, resolved: &resolved, texts: false };
             fra::graph(&self.recs, corridor, &call, cached)
         });
         if let Some(c) = ctx { if let Ok(mut x) = c.0.lock() { *x = Some(kept); } }

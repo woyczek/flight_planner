@@ -704,6 +704,13 @@ def _fra_rows(module, fra):
     return out
 
 
+def _season(when):
+    """La saison de l'instant du vol pour le juge des heures du module (fra.rs, time_ok) : rad_flight.summer_time, la même que celle du lecteur de Python
+    (rad_flight.window_active) ; None (à moins de 24 h d'un changement d'heure) : une ligne « hiver (été) » dont les fenêtres diffèrent reste fermée."""
+    from . import rad_flight
+    return rad_flight.summer_time(when)
+
+
 def fra_graph(fra, g, dep, arr, fl, when, via, steps, density):
     """fra.Fra.graph par le module : les mêmes arêtes, dans le même ordre, aux mêmes nœuds, faites ici depuis les lignes de Python (types et
     objets de Python : une porte d'entrée et de sortie partagent leur dictionnaire comme en Python), les mêmes écartés et le même travail des
@@ -743,7 +750,7 @@ def fra_graph(fra, g, dep, arr, fl, when, via, steps, density):
         fra.neigh_from = fra.near_pairs      # le travail depuis ce contexte borne ce qu'il garde (Fra.trim)
     try:
         kinds, rows_a, rows_b, dists, admitted, disc, pairs = recs.graph(float(F.CORRIDOR_EXCESS_NM), dep, arr, (float(dp['lat']), float(dp['lon'])), (float(ap['lat']), float(ap['lon'])), fl,
-                                                when.hour, when.minute, list(via), bool(steps), density == 'wide', sorted(lvls),
+                                                when.hour, when.minute, _season(when), list(via), bool(steps), density == 'wide', sorted(lvls),
                                                 [(k, float(p['lat']), float(p['lon'])) for k, p in rp], ctx)
     except BaseException as x:      # une panne du module : le repli, rien n'a été ajouté au graphe
         if isinstance(x, (KeyboardInterrupt, SystemExit)):

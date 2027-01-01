@@ -16,24 +16,45 @@ pub fn chord(a: Tr, b: Tr) -> f64 {
     R_NM * 2.0 * (py_sq(((b.la - a.la) / 2.0).sin()) + a.cos * b.cos * py_sq(((b.lo - a.lo) / 2.0).sin())).sqrt().min(1.0).asin()
 }
 
-/// fra.time_ok : « H24 » ou une fenêtre « HH:MM-HH:MM » (UTC), minuit franchi compris.
-fn time_ok(value: &str, hour: i64, minute: i64) -> bool {
-    if value == "H24" { return true; }
-    let b = value.as_bytes();
+/// Les blancs de `\s` dans un motif Python sur un texte ASCII (le module ne reçoit que des horaires ASCII : rust_core._fra_rows).
+fn blank(c: u8) -> bool { matches!(c, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c | 0x1c..=0x1f) }
+
+/// Une fenêtre « HH:MM-HH:MM » lue en entier, blancs permis autour du tiret (le PAIR de rad_flight) : (début, fin) en minutes.
+fn pair(b: &[u8]) -> Option<(i64, i64)> {
     let dig = |i: usize| -> Option<i64> { b.get(i).filter(|c| c.is_ascii_digit()).map(|c| (*c - b'0') as i64) };
-    // (\d\d):(\d\d)\s*-\s*(\d\d):(\d\d), en entier
     let two = |i: usize| -> Option<i64> { Some(dig(i)? * 10 + dig(i + 1)?) };
-    let (Some(h1), Some(m1)) = (two(0), two(3)) else { return false };
-    if b.get(2) != Some(&b':') { return false; }
+    let (h1, m1) = (two(0)?, two(3)?);
+    if b.get(2) != Some(&b':') { return None; }
     let mut i = 5;
-    while i < b.len() && (b[i] as char).is_whitespace() { i += 1; }
-    if b.get(i) != Some(&b'-') { return false; }
+    while i < b.len() && blank(b[i]) { i += 1; }
+    if b.get(i) != Some(&b'-') { return None; }
     i += 1;
-    while i < b.len() && (b[i] as char).is_whitespace() { i += 1; }
-    let (Some(h2), Some(m2)) = (two(i), two(i + 3)) else { return false };
-    if b.get(i + 2) != Some(&b':') || i + 5 != b.len() { return false; }
-    let (a, z, t) = (h1 * 60 + m1, h2 * 60 + m2, hour * 60 + minute);
-    if a < z { a <= t && t < z } else { t >= a || t < z }
+    while i < b.len() && blank(b[i]) { i += 1; }
+    let (h2, m2) = (two(i)?, two(i + 3)?);
+    if b.get(i + 2) != Some(&b':') || i + 5 != b.len() { return None; }
+    Some((h1 * 60 + m1, h2 * 60 + m2))
+}
+
+/// La fenêtre (début, fin) est-elle ouverte à la minute `t` du jour (UTC), minuit franchi compris.
+fn open((a, z): (i64, i64), t: i64) -> bool { if a < z { a <= t && t < z } else { t >= a || t < z } }
+
+/// fra.time_ok : « H24 », une fenêtre « HH:MM-HH:MM » (UTC), ou « hiver (été) » lue comme rad_flight.window_active (SOG-0532, lot du 20/12) : les deux
+/// fenêtres disent la même chose, ou, quand l'été est exactement l'hiver une heure plus tôt, celle de la saison de l'instant (`summer`, rad_flight.summer_time
+/// calculé par rust_core.fra_graph ; None : à moins de 24 h d'un changement d'heure, non décidé). Non lu ou non décidé : fermé, comme Python.
+fn time_ok(value: &str, hour: i64, minute: i64, summer: Option<bool>) -> bool {
+    if value == "H24" { return true; }
+    let (b, t) = (value.as_bytes(), hour * 60 + minute);
+    if let Some(w) = pair(b) { return open(w, t); }
+    // (PAIR)\s*\((PAIR)\), en entier
+    let Some(p) = b.iter().position(|&c| c == b'(') else { return false };
+    let mut e = p;
+    while e > 0 && blank(b[e - 1]) { e -= 1; }
+    if b.last() != Some(&b')') { return false; }
+    let (Some(w), Some(s)) = (pair(&b[..e]), pair(&b[p + 1..b.len() - 1])) else { return false };
+    let (a, z) = (open(w, t), open(s, t));
+    if a == z { return a; }
+    if !((s.0 - w.0).rem_euclid(1440) == 1380 && (s.1 - w.1).rem_euclid(1440) == 1380) { return false; }      // rad_flight.one_hour_earlier
+    match summer { Some(true) => z, Some(false) => a, None => false }
 }
 
 fn parity(value: &str, fl: i64, role: char) -> bool {
@@ -71,7 +92,9 @@ struct Member { rec: usize, state: String, tr: Tr }
 pub struct NeighCtx { members: Vec<Member>, areas: Vec<(String, Vec<usize>)>, cells: FxHashMap<String, FxHashMap<(i64, i64), Vec<usize>>>,
     cand: FxHashMap<(String, i64, i64), Vec<usize>>, near: FxHashMap<usize, (Vec<f64>, Vec<usize>, Vec<u8>)> }
 
-pub struct Call<'a> { pub dep: &'a str, pub arr: &'a str, pub dep_pos: (f64, f64), pub arr_pos: (f64, f64), pub fl: i64, pub hour: i64, pub minute: i64, pub via: &'a [String],
+pub struct Call<'a> { pub dep: &'a str, pub arr: &'a str, pub dep_pos: (f64, f64), pub arr_pos: (f64, f64), pub fl: i64, pub hour: i64, pub minute: i64,
+    /// la saison de l'instant (rad_flight.summer_time) : vrai l'été, faux l'hiver, None à moins de 24 h d'un changement d'heure
+    pub summer: Option<bool>, pub via: &'a [String],
     pub steps: bool, pub wide: bool, pub lvls: &'a [i64], pub resolved: &'a [(String, f64, f64)],
     /// le banc compare `added` et `discards` ; le module ne lit que `seq`, `admitted` et `disc` (faux : ni l'un ni l'autre n'est rempli)
     pub texts: bool }
@@ -95,7 +118,7 @@ pub fn graph(recs: &[Rec], corridor: f64, c: &Call, cached: Option<NeighCtx>) ->
         let mut members = Vec::new();
         for (i, r) in recs.iter().enumerate() {
             let (Some(lo), Some(hi)) = (r.lower, r.upper) else { continue };
-            if !(time_ok(&r.time, c.hour, c.minute) && !r.remarks) || !(latlo <= r.lat && r.lat <= lathi && lonlo <= r.lon && r.lon <= lonhi) { continue; }
+            if !(time_ok(&r.time, c.hour, c.minute, c.summer) && !r.remarks) || !(latlo <= r.lat && r.lat <= lathi && lonlo <= r.lon && r.lon <= lonhi) { continue; }
             let t = tr(r.lat, r.lon);
             if !in_corridor(t) { continue; }
             if !c.lvls.iter().any(|&x| lo <= x * 100 && (c.steps || x * 100 <= hi)) { continue; }

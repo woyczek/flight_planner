@@ -1,8 +1,8 @@
 """FRA candidate connectivity from the supplied EUROCONTROL significant-point workbook.
-Point roles, numeric levels, simple UTC windows and entry/exit FLOS are enforced.
+Point roles, numeric levels, UTC windows (simple, or winter with summer in brackets) and entry/exit FLOS are enforced.
 The workbooks do not provide area polygons or NPZ geometry; links remain candidates.
 """
-import array,collections,datetime as dt,heapq,math,re
+import array,collections,datetime as dt,functools,heapq,math,re
 from pathlib import Path
 from . import clock      # l'horloge du calcul : chaque horaire jugé y dit quand il change d'état
 from . import geo,rust_core      # SOG-0468 (3) ; le cœur Rust : le graphe de route libre quand le module est compilé sur le poste
@@ -40,12 +40,28 @@ def limit(text):
     if s in ['UNL','UNLIMITED']:return 66000
     return None
 
+def _season_judged(value,when):
+    """(le verdict de rad_flight.window_active pour l'instant `when`, l'horizon de ce jugement) : gardés ensemble, l'horizon est rejoué à chaque service."""
+    from . import rad_flight      # ici : rad_flight importe ce module
+    with clock.record() as horizon:
+        verdict=rad_flight.window_active(value,when,when)
+    return verdict,horizon
+
+_season_memo=functools.lru_cache(maxsize=4096,typed=True)(_season_judged)      # une fonction pure (l'horaire, l'instant) : un graphe juge des milliers de fois les mêmes lignes au même instant
+
 def time_ok(value,when):
     if value=='H24':return True
     m=re.fullmatch(r'(\d\d):(\d\d)\s*-\s*(\d\d):(\d\d)',value)
     if not m:
-        # un horaire non lu (« 22:30 - 04:00 (21:30 - 03:00) ») écarte sa ligne à TOUTE heure : ce verdict ne dépend pas de l'instant
-        return False
+        # SOG-0532, lot du 20/12 (les lignes FRA hiver/été) : « 22:30 - 04:00 (21:30 - 03:00) » est lu par LE lecteur des horaires du RAD (rad_flight.window_active :
+        # les deux fenêtres disent la même chose, ou celle de la saison de l'instant quand l'été est l'hiver une heure plus tôt, à plus de 24 h d'un changement d'heure) ;
+        # non décidé ou non lu : la ligne est écartée, comme avant. Ses bornes (les deux fenêtres, le changement d'heure) sont notées par le lecteur lui-même.
+        # Même règle dans tools/route_core/src/fra.rs (time_ok), la saison lui vient de rust_core.fra_graph.
+        if len(value)>200 or type(when) is not dt.datetime or when.tzinfo is not None:
+            return _season_judged(value,when)[0] is True      # revue de Sécurisation (R3), comme rad_flight.clock_active : seuls un texte borné et un instant naïf (UTC) sont gardés
+        verdict,horizon=_season_memo(value,when)
+        clock.replay(horizon)      # un verdict gardé dit encore quand il change
+        return verdict is True
     clock.slack(clock.window_slack(m[0],(when,)))      # le verdict tient tant qu'aucune borne de l'horaire n'est franchie
     a=int(m[1])*60+int(m[2]);b=int(m[3])*60+int(m[4]); t=when.hour*60+when.minute
     return a<=t<b if a<b else t>=a or t<b

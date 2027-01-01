@@ -15,6 +15,11 @@ Rules covered
     dictionaries (keys in order, values and types, a gate shared by its entry and its exit), the same nodes, discards and neighbour
     work, over the levels of one click; a list the core cannot reproduce to the bit (or a position that is not finite), or a failing
     module, gives Python's graph.
+  * K2098 (SOG-0532, the lot of 20 Dec) a free-route row whose hours are « winter (summer) », « 08:00-12:00 (07:00-11:00) », is read by
+    the one reader of the RAD hours (rad_flight.window_active): open or closed as both windows say when they agree, else by the season of
+    the instant when the summer window is exactly the winter one an hour earlier, closed within 24 h of a change of time or for any other
+    form; the verdict says how long it holds (the windows, the change of time); the Rust core judges the same rows the same way (the
+    season given by Python), the same graphs in winter, in summer and near a change.
   * K1994 a tweak of the pilot that only changes a cost (objective, preference for free route, fuel model) keeps the structure of the
     graph: those fields are read by the cost of an edge only, never by what builds the graph; the graphs kept from one request to the
     next stay bounded.
@@ -335,8 +340,9 @@ def _fra_world(fra):
     return f
 
 
-def _fra_run(fra, rust_core, module, records_edit=None):
-    """The graphs of one click (three levels, then wide, then with steps and a via) with the Rust core `module` (None: Python alone)."""
+def _fra_run(fra, rust_core, module, records_edit=None, when=None):
+    """The graphs of one click (three levels, then wide, then with steps and a via) with the Rust core `module` (None: Python alone), at the
+    instant `when` (naive UTC; 18 Dec 2026 10:00 by default)."""
     import datetime
     f = _fra_world(fra)
     if records_edit:
@@ -346,7 +352,7 @@ def _fra_run(fra, rust_core, module, records_edit=None):
     rust_core._state.update(module=module, cause=None)
     out = []
     try:
-        when = datetime.datetime(2026, 12, 18, 10, 0)
+        when = when or datetime.datetime(2026, 12, 18, 10, 0)
         fra.LEVEL_HINT = frozenset((290, 330, 360))
         calls = [(290, (), False, 'normal'), (330, (), False, 'normal'), (360, (), False, 'normal'), (330, (), False, 'wide'), (360, ('Q35',), True, 'normal')]
         for fl, via, steps, density in calls:
@@ -437,6 +443,53 @@ def _rad_scene():
         ctx['fl'] = fl
         ctx['known'] = None
     return R, rd, one, two
+
+
+@case('K2098', 'Route engine, free-route hours in winter and summer: a row « 08:00-12:00 (07:00-11:00) » is read by the one reader of the RAD hours (rad_flight.window_active), its verdict says how long it holds, and the Rust core builds the same graphs as Python in winter, in summer and near a change of time',
+      'K', static=True, tags=('route-core',),
+      rule='The relay and the ergonomist, 20 Dec 2026 (SOG-0532, rows with winter and summer hours, never in the free-route graph: a silent loss), AeroDB, 1 Jan 2027 '
+           '(a wrong verdict today, so a real correction): one reader, the same rule in both engines in the same commit; never a closed row proposed')
+def k2098(c):
+    import datetime
+    engine, rust_core = _engine()
+    from route_engine import fra
+    D = datetime.datetime
+    Y, W, Z, U = '08:00-12:00 (07:00-11:00)', '01:30-06:00 (00:30-05:00)', '08:00-12:00 (09:00-13:00)', '08:00-12:00 (07:00-11:00) X'
+    fra._season_memo.cache_clear()
+    rules = [('winter, inside the winter window only: open until 12:00', Y, D(2026, 12, 18, 11, 30), (1800.0, True)),
+             ('summer, the same minute: closed until 12:00', Y, D(2026, 7, 15, 11, 30), (1800.0, False)),
+             ('both windows open: open whatever the season, until 11:00', Y, D(2026, 7, 15, 10, 0), (3600.0, True)),
+             ('within 24 h after the change of time: not decided, closed until the season is', W, D(2026, 3, 30, 0, 40), (1200.0, False)),
+             ('24 h after the change: summer, open', W, D(2026, 3, 30, 1, 0), (1800.0, True)),
+             ('a summer window that is not the winter one an hour earlier: closed where they differ', Z, D(2026, 12, 18, 12, 30), (1800.0, False)),
+             ('any other form: closed at every hour, the verdict holds for ever', U, D(2026, 12, 18, 11, 30), (None, False))]
+    got = [(label, *_horizon_of(lambda v=v, t=t: fra.time_ok(v, t))[0:4:3]) for label, v, t, _ in rules]
+    c.eq(got, [(label, *want) for label, _, _, want in rules], 'each row: its verdict, and in seconds how far the departure may move before it changes', what='verdicts')
+    kept = [_horizon_of(lambda v=v, t=t: fra.time_ok(v, t))[0:4:3] for _, v, t, _ in rules]
+    c.eq(kept, [want for *_, want in rules], 'a verdict served again from the kept ones still says when it changes', what='kept')
+
+    def seasons(f):      # a third of the open rows take the four forms in turn
+        n = 0
+        for i, r in enumerate(f.records):
+            if r['time'] == 'H24' and i % 3 == 0:
+                r['time'] = (Y, W, Z, U)[n % 4]
+                n += 1
+    instants = [('winter 11:30', D(2026, 12, 18, 11, 30)), ('summer 11:30', D(2026, 7, 15, 11, 30)), ('the day before the change 11:30', D(2026, 3, 28, 11, 30)),
+                ('winter 12:30', D(2026, 12, 18, 12, 30)), ('after the change 00:40', D(2026, 3, 30, 0, 40)), ('after the change 01:00', D(2026, 3, 30, 1, 0))]
+    python = {label: _fra_run(fra, rust_core, None, seasons, t)[0] for label, t in instants}
+    plain = _fra_run(fra, rust_core, None, None, D(2026, 12, 18, 11, 30))[0]
+    c.eq((python['winter 11:30'] == plain, python['summer 11:30'] == python['winter 11:30'], python['summer 11:30'] == python['the day before the change 11:30'],
+          python['after the change 00:40'] == python['after the change 01:00']), (False, False, True, False),
+         'Python: the rows read in winter are in the graph (unlike the unread ones), closed in summer at the same minute, closed the day before the change as '
+         'in summer, and open once the season is decided', what='python')
+    module = rust_core.active()
+    if module is None:
+        c.eq(rust_core.status()['cause'] in ('absent', 'sources', 'error', 'hash', 'unrecorded', 'shipped'), True, 'no module compiled here (or another build): the graphs are Python\'s', what='absent')
+        return
+    for label, t in instants:
+        rust, state = _fra_run(fra, rust_core, module, seasons, t)
+        c.eq((state['cause'], state['module'] is module), (None, True), f'{label}: the compiled module served, without a fallback', what='rust used ' + label)
+        c.eq(rust == python[label], True, f'{label}: the Rust core builds Python\'s graphs (the same edges, nodes, discards and neighbour work)', what='equality ' + label)
 
 
 @case('K1996', 'RAD conditions read once: each text is analysed ONE time into a form that never changes, then judged for every route; '
@@ -755,7 +808,7 @@ def k2082(c):
              ('a free-route window that opens in 90 s', lambda: fra.time_ok('10:00-12:00', passage), (90.0, False)),
              ('a summer form one day before the change', lambda: rad_flight.summer_time(D(2026, 3, 28, 0, 58, 30)), (90.0, False)),
              ('an AIRAC period, 90 s before the month changes', lambda: rad_flight.airac_state('JAN', 'MAR', D(2026, 1, 31, 23, 58, 30)), (90.0, None)),
-             ('an unread free-route window is refused at every hour', lambda: fra.time_ok('22:30 - 04:00 (21:30 - 03:00)', passage), (None, False))]
+             ('a winter (summer) free-route window is read: closed now, until the summer window opens', lambda: fra.time_ok('22:30 - 04:00 (21:30 - 03:00)', passage), (41490.0, False))]
     got = [(label, _horizon_of(run)[0], _horizon_of(run)[3]) for label, run, _ in rules]
     c.eq(got, [(label, *want) for label, _, want in rules], 'each judge says, in seconds, how far the departure may move before its verdict changes', what='sites')
     tracks = [('a track that opens in 90 s', {'track': 'A', 'direction': 'east', 'from': '2026-12-20T10:00:00Z', 'to': '2026-12-20T18:00:00Z'}),
@@ -1121,7 +1174,7 @@ NO_TIME = 'does not depend on the hour'
 CACHES = {
     'CACHE': 'dct_limits, fra_floor: the RAD rows active on the day (key: the book and the day of the RAD, K2085): ' + DAY,
     '_fra_graph_cache': REPLAYED, '_routing_cache': REPLAYED, '_routing_base': REPLAYED, '_fra_recovery_graph_cache': REPLAYED,
-    '_fra_recovery_horizons': 'the horizons of the regional graphs', '_clock_memo': REPLAYED, '_CONTEXTS': REPLAYED,
+    '_fra_recovery_horizons': 'the horizons of the regional graphs', '_clock_memo': REPLAYED, '_season_memo': REPLAYED, '_CONTEXTS': REPLAYED,
     '_match': 'the aerodrome groups of the RAD: ' + NO_TIME, '_blk': 'the all-day prohibitions: ' + DAY,
     '_turn_cache': 'the geometry of the turns: ' + NO_TIME, '_portions': 'the portions of airways: ' + NO_TIME, '_way_adj': 'the neighbours along an airway: ' + NO_TIME,
     'date_in': 'a date written as text: ' + NO_TIME, '_tokens': 'the words of a rule text: ' + NO_TIME, '_dir_routes': 'the direction of the airways: ' + NO_TIME, '_whole_graph_cache': 'the whole directed network (Nav.whole_graph), no level: ' + NO_TIME,
