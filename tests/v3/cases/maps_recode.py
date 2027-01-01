@@ -25673,18 +25673,25 @@ def k2605(c):
     c.check_errors()
 
 
-@case('K2606', 'The sheet of the aerodrome says the types of its tracks by the signs, 28 px (the tug 42), in place of « planeur » and « voilure tournante »', 'K', tags=('maps',),
+@case('K2606', 'The sheet of the aerodrome says the types of its tracks by the signs, at the height of its line of text (1.2 em), in place of « planeur » and « voilure tournante »', 'K', tags=('maps',),
       designs=('standard',), night=False, screens=True, langs4=False,
-      rule='The ergonomist and the user, 23 Dec 2026: « dans la légende et dans la fiche : 28 px ; aucun mot nouveau ». Invented aerodrome LFXC and tracks')
+      rule='The ergonomist and the user, 23 Dec 2026: « dans la légende et dans la fiche : 28 px ; aucun mot nouveau »'
+           '; in the sheet, since the block of the circuits (K3649), the ergonomist, 31 Dec 2026: « Le signe tient dans la hauteur de la ligne de texte, aligné sur elle » '
+           '(at 390 the lines with a sign were 1.5 times the others; the legend keeps 28 px, the tug 42, K2605). Invented aerodrome LFXC and tracks')
 def k2606(c):
     if c.lang != 'fr':
         return
     _k2604_open(c)
     q = c.js("""() => { const p = [...document.querySelectorAll('.mp-vfr-circ[data-circuit-block] .mp-vfr-cl')];
-      return { signs: p.flatMap(e => [...e.querySelectorAll('svg')].map(s => [s.dataset.i, Math.round(s.getBoundingClientRect().height * 10) / 10])).sort((a, b) => a[0].localeCompare(b[0])),
+      // each sign [type, inside the box of its line, no taller than the line]; each line [with a sign, its height a whole number of lines of text (a sign that swells its line breaks it)]
+      const lh = e => parseFloat(getComputedStyle(e).lineHeight), box = e => e.getBoundingClientRect();
+      return { signs: p.flatMap(e => [...e.querySelectorAll('svg')].map(s => { const b = box(s), l = box(e); return [s.dataset.i, b.top >= l.top - 0.5 && b.bottom <= l.bottom + 0.5 && b.height <= lh(e)] })).sort((a, b) => a[0].localeCompare(b[0])),
+        lines: p.map(e => { const h = box(e).height, n = Math.max(1, Math.round(h / lh(e))); return [!!e.querySelector('svg'), Math.abs(h - n * lh(e)) < 1] }),
         text: p.map(e => e.textContent.replace(/[  ]/g, ' ').replace(/\\s+/g, ' ').trim()) } }""")
-    c.eq(q['signs'], [['ac-glider', 28], ['ac-helicopter', 35.9], ['ac-microlight', 28], ['ac-plane', 28], ['ac-tug', 42]],
-         'one sign of each type in the lines of the sheet, 28 px high, the tug 42 (red before: the words « planeur », « voilure tournante », and no sign)', what=str(q))
+    c.eq(q['signs'], [['ac-glider', True], ['ac-helicopter', True], ['ac-microlight', True], ['ac-plane', True], ['ac-tug', True]],
+         'one sign of each type in the lines of the sheet, each inside the height of its line of text (red before 23 Dec: the words « planeur », « voilure tournante », and no sign)', what=str(q))
+    c.eq(sorted({tuple(x) for x in q['lines']}), [(False, True), (True, True)], 'a line with signs is as tall as a line without: whole lines of text, none swollen by a sign '
+         '(red at 28 px: the lines with a sign 1.5 times the others at 390, the ergonomist, 31 Dec 2026)', what=str(q['lines']))
     c.ok(not any(w in t for t in q['text'] for w in ('planeur', 'voilure tournante')), str(q['text']), 'no word of a type any more in the lines', what='words')
     for tone in ('jour', 'nuit'):
         if tone == 'nuit':
