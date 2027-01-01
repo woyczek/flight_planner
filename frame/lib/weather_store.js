@@ -46,9 +46,11 @@ const ISA_TROPO_FT = 36089.24,
   ISA_SCALE_FT = 20805.7,
   tropoHPa = ft => 1013.25 * (1 - 6.87559e-6 * ft) ** 5.25588,
   HPA_TROPO = tropoHPa(ISA_TROPO_FT);
-/** Pression (hPa) d'une altitude pression (ft), atmosphère type, sans borne : sous le niveau de la mer elle dépasse 1013,25 (l'appelant borne s'il le veut) ; NaN pour ce qui n'est pas un nombre. */
+/** Pression (hPa) d'une altitude pression (ft), atmosphère type, sans borne : sous le niveau de la mer elle dépasse 1013,25 (l'appelant borne s'il le veut) ; NaN pour NaN ou un texte qui n'est pas
+ *  un nombre. Un null se lit 0, comme avant (hPaOf(null) = 1013,25 : Atmosphère s'en sert pour une élévation absente) ; à l'appelant de tester Number.isFinite s'il ne le veut pas. */
 export const hPaOf = ft => ft <= ISA_TROPO_FT ? tropoHPa(ft) : HPA_TROPO * Math.exp(-(ft - ISA_TROPO_FT) / ISA_SCALE_FT);
-/** Altitude pression (ft) d'une pression (hPa), atmosphère type : l'inverse de hPaOf, des deux côtés de la tropopause (226,32 hPa). */
+/** Altitude pression (ft) d'une pression (hPa), atmosphère type : l'inverse de hPaOf, des deux côtés de la tropopause (226,32 hPa). Une pression nulle (ou null, lu 0) n'a pas d'altitude : +Infinity
+ *  (l'ancienne formule, troposphère seule, rendait 145 442) ; l'appelant qui peut recevoir une case vide teste Number.isFinite en tête. */
 export const paFt = hPa => hPa >= HPA_TROPO ? (1 - (hPa / 1013.25) ** 0.190263) / 6.87559e-6 : ISA_TROPO_FT - ISA_SCALE_FT * Math.log(hPa /
   HPA_TROPO);
 /** Limites d'Open-Meteo (appels pondérés) et marge gardée : attente au-delà de 540 / min, arrêt au-delà de 9 000 / jour. */
