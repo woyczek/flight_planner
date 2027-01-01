@@ -9,6 +9,10 @@
 | `pli-sealed.webp` | `shared/deco/flightlog/pli-sealed.webp` on develop (V2 « Carnet de vol », generated for the project, ChatGPT) | copied as is (the same LFS object); the sealed envelope of the mission reader |
 | `mission-page.webp` | `shared/deco/flightlog/mission-page.webp` on develop (V2 « Carnet de vol », generated for the project, ChatGPT) | copied as is (the same LFS object); the paper of the reader pages, by day |
 | `sheet-paper.webp` | `shared/deco/flightlog/sheet-paper.webp` on develop (V2 « Carnet de vol », generated for the project, ChatGPT) | copied as is (the same LFS object); the paper of the mission registry and the workshop sheet, by day |
+| `wood.webp` | `shared/textures/wood.webp` on develop (V2, 48 198 bytes) | copied as is (the same LFS object); the wood frame around the content, from 1200 px wide |
+| `leather-navy.webp` | `shared/textures/leather-navy.webp` on develop (V2, 78 676 bytes) | copied as is (the same LFS object); the navy leather of the rail |
+| `frame.webp` | `shared/deco/flightlog/frame.webp` on develop (V2, 30 088 bytes) | copied as is (the same LFS object); the riveted steel frame of the cards (its edge only, `border-image` 24 / 12 px) |
+| `plane-plaque.webp` | `shared/deco/flightlog/plane-plaque.webp` on develop (V2, 6 842 bytes) | copied as is (the same LFS object); the plane on the engraved title plate |
 
 Module → theme (the same as Aqua): fuel = gear, maps = nav, report = ops, flightlog = aircraft, website = awards,
 atmosphere = time, settings = radio, missions and cpco = ops, its `-t` variant (`panel-ops-t.webp`; 01/01/2027, the ergonomist).

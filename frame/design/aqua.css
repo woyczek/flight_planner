@@ -235,6 +235,21 @@
   html.f-desk[data-design="aqua"]:not([data-tone="night"]) [data-module="missions"] :is(.f-card[data-pane="registry"], .ms-atsheet) {
     background: linear-gradient(#ffffff80, #ffffff80), url("aqua/sheet-paper.webp") center/512px
   }
+
+  /* ---- le cadre (l'ergonome, 01/01/2027, palier 4) : dès 1 200 px de large, le contenu est serti d'aluminium brossé (la
+     texture déjà chargée pour l'en-tête et le rail, aucune image de plus) ; la nuit, métal assombri. 12 px au plus par côté */
+  @media (min-width: 1200px) {
+    html.f-desk[data-design="aqua"] .f-view {
+      border: 12px solid #c9ced4;
+      border-image: url("aqua/brushed.webp") 40 round;
+      box-shadow: inset 0 0 0 1px #7d8894, inset 0 2px 8px #1428464d
+    }
+    html.f-desk[data-design="aqua"][data-tone="night"] .f-view {
+      border-color: #2a333d;
+      border-image: linear-gradient(#4a5663, #2a333d) 1;
+      box-shadow: inset 0 0 0 1px #0b0f14, inset 0 2px 8px #00000080
+    }
+  }
 }
 
 /* ---- nuit demandée par le système (sauf html[data-tone="day"]) : mêmes valeurs que la nuit forcée */
@@ -314,5 +329,12 @@
   }
   html.f-desk[data-design="aqua"]:not([data-tone="day"]) [data-module="missions"] :is(.f-card[data-pane="registry"], .ms-atsheet) {
     background: var(--sog-card-bg, var(--sog-surface))
+  }
+  @media (min-width: 1200px) {
+    html.f-desk[data-design="aqua"]:not([data-tone="day"]) .f-view {
+      border-color: #2a333d;
+      border-image: linear-gradient(#4a5663, #2a333d) 1;
+      box-shadow: inset 0 0 0 1px #0b0f14, inset 0 2px 8px #00000080
+    }
   }
 }

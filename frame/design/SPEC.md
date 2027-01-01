@@ -206,6 +206,19 @@ what depends on the device stays in `@media`: the bottom tab bar (the rail on a 
   - Case H13: the envelope image, its label at 4.5:1 over its real pixels, the paper by day only, and the page text at
     4.5:1 over its real pixels.
 
+- **The frame** (step 4, the ergonomist, 1 Jan 2027: what the user calls « interface de jeu »). On computers only, with the same DOM.
+  - `flightlog`:
+    - the rail is navy leather, with light ink; the current entry is a brass plate; focus is brass `#c9a24a`;
+    - the top-level cards of the view are set in riveted steel, one `border-image`, 12 px;
+    - their title is an engraved brushed-aluminium plate, with the plane on the right. The text stays text, in capitals by CSS;
+    - from 1200 px wide, the content sits in a wood frame of 12 px.
+  - `aqua`: from 1200 px wide, a brushed-aluminium frame of 12 px (the texture already loaded), dimmed metal at night.
+    Aqua's V2 cards were glass, not riveted: nothing more here.
+  - The screws of the stitch gave way to the rivets of the frame.
+  - The frame images weigh about 130 kB on first display (limit 250 kB). They load on demand, never precached.
+  - Case H14: the frame at 1440 and none under 1200 px; 12 px a side; the riveted card and the plate in capitals; plate and
+    rail text ≥ 4.5:1 over their real pixels; the weight.
+
 - **Choice**:
   - The user chooses in Settings (a Design card, owned by the settings session).
   - The choice is written to `device/design.json` (`{ design, tone }`, cache policy, never synchronised) through

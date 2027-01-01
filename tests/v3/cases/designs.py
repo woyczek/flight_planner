@@ -384,3 +384,44 @@ def h13(c):
             c.eq('mission-page.webp' in img, tone == 'day', f'{design} {tone}: the page in paper by day only, the surface of the design at night ({img[:80]})')
             ratio, what = panel_contrast(c, BOX_TEXT_JS, f'{RD} .rd-page')
             c.ge(ratio, 4.5, f'{design} {tone} page: {what}', what='contrast of the page text over its real pixels')
+
+
+FRAME_JS = """() => {
+  const cs = (s) => { const e = document.querySelector(s); return e ? getComputedStyle(e) : null };
+  const view = cs('.f-view'), card = cs('.f-view .f-card:not(.f-float)'), title = cs('.f-view .f-card > h2:not(.f-sr)'), nav = cs('.f-nav');
+  return { view: view.borderImageSource, viewW: view.borderLeftWidth, card: card && card.borderImageSource, cardW: card && card.borderLeftWidth,
+           plate: title && title.backgroundImage, caps: title && title.textTransform, nav: nav.color } }"""
+
+PLATE_JS = """() => [...document.querySelectorAll('.f-view .f-card > h2:not(.f-sr), .f-nav a:not([aria-current]) .f-nav-lab, .f-nav a[aria-current] .f-nav-lab')]
+  .filter(e => window.__t.shown(e) && e.textContent.trim()).slice(0, 8).map(e => { const g = document.createRange(); g.selectNodeContents(e);
+    const r = g.getBoundingClientRect(), cs = getComputedStyle(e);  // the text itself, not the plate's padding (the plane sits there)
+    e.dataset.h5 = '1'; return { x: r.left, y: r.top, w: Math.min(r.width, 400), h: r.height, fg: cs.color, tag: e.tagName } })"""
+
+
+@case('H14', 'The frame of the computer designs: wood or aluminium around the content, riveted cards, engraved title plates, leather rail', 'H',
+      tags=('design', 'aqua', 'flightlog'), phone=False,
+      rule='frame/design/SPEC.md § 3 (the ergonomist, 1 Jan 2027, step 4: at most 12 px a side, no page frame under 1200 px, plate text 4.5:1, at most 250 kB of frame images)')
+def h14(c):
+    # standard: no frame at all
+    c.open('fuel')
+    d = c.js(FRAME_JS)
+    c.eq([d['view'], d['card']], ['none', 'none'], what=f'standard: no frame {d}')
+    for design in ('flightlog', 'aqua'):
+        for tone in ('day', 'night'):
+            docs = [['device/design.json', {'design': design, 'tone': tone}, 'cache']]
+            c.open('fuel', docs=docs)
+            d = c.js(FRAME_JS)
+            c.ok('url(' in d['view'] or 'gradient' in d['view'], str(d), f'{design} {tone}: the content is framed at 1440')
+            c.eq(d['viewW'], '12px', what=f'{design} {tone}: page frame at most 12 px a side')
+            if design == 'flightlog':
+                c.eq(['frame.webp' in (d['card'] or ''), d['cardW'], 'plane-plaque.webp' in (d['plate'] or ''), d['caps']], [True, '12px', True, 'uppercase'],
+                     what=f'flightlog {tone}: riveted card (one border image), engraved plate, text in capitals by CSS {d}')
+                ratio, what = panel_contrast(c, PLATE_JS)
+                c.ge(ratio, 4.5, f'flightlog {tone}: {what}', what='contrast of the plate titles and the leather rail (worst pixel)')
+                weight = c.js("""() => performance.getEntriesByType('resource').filter(e => /frame\\/design\\/flightlog\\/(wood|leather-navy|frame|plane-plaque)\\.webp/.test(e.name))
+                                     .reduce((s, e) => s + (e.decodedBodySize || e.transferSize || 0), 0)""")
+                c.ok(0 < weight <= 250_000, f'{weight} bytes', 'flightlog: the frame images weigh at most 250 kB')
+            c.page.set_viewport_size({'width': 1150, 'height': 800})
+            c.wait(300)
+            c.eq(c.js("() => getComputedStyle(document.querySelector('.f-view')).borderLeftWidth"), '0px', what=f'{design} {tone}: no page frame under 1200 px')
+            c.page.set_viewport_size({'width': c.width, 'height': 900})

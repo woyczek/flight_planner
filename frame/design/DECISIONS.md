@@ -517,3 +517,21 @@ The user, Metro: « les icônes actives non centrées. peut-être même les inac
 - **Stitch and screws: on every card or on none.** The registry lost them because its paper background was a shorthand that replaced `--sog-card-bg`. The stitch is now a token of its own (`--fl-stitch`) laid over the paper. The 5 px dots read as a rendering defect, so the screws are now 12 px brass heads with a slot. Aqua has neither, on any card.
 - **Book spine (path b, no hook).** It is an inner shadow on the edges where two `.rd-page` touch (`:has(+ .rd-page)` and `+`). It holds on the odd last page, shown alone with no shadow. A narrow window leaves the computer design, so the standard design applies there. It is kept.
 
+## 1 January 2027 — The frame (step 4): wood, leather, riveted steel, engraved plates
+
+- **What.** The V2 matter around the content, taken from `shared/designs_skeuo.css` on develop (Cabinet and the flight log).
+  - Wood for the page frame, navy leather for the rail.
+  - The riveted steel frame of the blocks (`frame.webp`, one `border-image`, like the V2).
+  - The brushed-aluminium title plate with its plane.
+- **Images.** Four of them, all existing LFS objects (checked oid by oid) and all named in CREDITS.md: `textures/wood.webp`, `textures/leather-navy.webp`, `deco/flightlog/frame.webp`, `deco/flightlog/plane-plaque.webp`. The aluminium is the `brushed.webp` the design already had.
+- **Judgement calls (contestable).**
+  - Only the top-level cards of the view get the frame. A card inside a card would stack two frames.
+  - The frame image is sliced at 24 px, its metal only. At 36 px, like the V2, its paper showed as a light strip inside the frame at night.
+  - The leather rail gets light ink, and its current entry becomes the brass plate. The day's navy primary would vanish on navy leather.
+  - Focus on the rail is the design's brass `#c9a24a`, from its night tokens, because `#8a6526` read at 1.5:1 on the leather. The focus ring itself is unchanged.
+  - Aqua gets a page frame only. Its V2 cards were glass, so there is nothing to rivet.
+- **Left out (the ergonomist).**
+  - The « République française / Ministère / Marianne / tampon » header of the registry: text in an image, and the look of a state document.
+  - The « FLIGHT PLAN » clip: text in the image, and it needs a hook.
+  - The per-card illustrations of Aqua: the module panel is enough for this lot.
+
