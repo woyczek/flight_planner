@@ -21513,6 +21513,7 @@ def k3734(c):
         """Reads the screen again (a new mount: the row reads nothing before its fold opens), puts the list the aerodb of the case will answer, unfolds the row."""
         c.page.reload()
         c.until("!!document.querySelector('[data-set=scoop]')", timeout=20000, what='the screen again')
+        _all_open(c)   # the reload closes the group of the row: what is inside a closed fold cannot be scrolled to
         c.settle()
         c.js("window.__stub.scoop = %s" % json.dumps(state))
         c.js("document.querySelector('[data-set=scoop] > summary').click()")
