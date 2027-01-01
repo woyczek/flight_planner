@@ -49,7 +49,8 @@
 //     pilot, role } tels que listOf les a rendus.
 //   restored(doc, wrote, before, { now }) → { doc, line } : l'« Annuler » de « Retirer » et d'« Affecter » — la ligne `before` (telle
 //     qu'avant le geste) remise à sa place, SEULEMENT si la ligne de sa clé est encore `wrote` (celle que le geste a écrite) ;
-//     `updated_at` neuf (sinon la fusion d'un autre appareil qui a déjà le geste le garderait). before null (« Affecter » avait ajouté la
+//     `updated_at` neuf (sinon la fusion d'un autre appareil qui a déjà le geste le garderait), et l'heure de l'affectation gardée dans
+//     `assigned_at` : le Journal de Coordination la lit, sans prendre « Annuler » pour une affectation. before null (« Affecter » avait ajouté la
 //     ligne) : la ligne écrite est ôtée, line null. Ou { error: 'shape' | 'size' | 'gone' } (gone : la ligne a changé, ou n'est plus là).
 //   listOf(doc, missionId) → [{ mission, pilot, role, callsign, takeoff, type, registration, team, forPilot, ferryOpen? }] : les lignes NON
 //     annulées de CETTE mission (ferryOpen : vrai quand son convoyage n'a pas de convoyeur), bornées pour l'affichage (pilot, mission, role : les valeurs du fichier, la clé de « Retirer »).
@@ -515,6 +516,19 @@ export function withdrawn(doc, ref, {
   };
 }
 
+/** Une ligne affectée réécrite sans être affectée de nouveau (SOG-1020) : `updated_at` neuf pour la fusion, et `assigned_at`, l'heure où elle
+ *  a été affectée, gardée telle quelle pour le Journal de Coordination. Une nouvelle affectation écrit une ligne neuve, sans ce champ. */
+function touched(l, now) {
+  const since = own(l, 'assigned_at') ?? own(l, 'updated_at') ?? '';
+  return {
+    ...l,
+    ...(own(l, 'status') === 'annulée' ? {} : {
+      assigned_at: since
+    }),
+    updated_at: new Date(Number.isFinite(now) ? now : Date.now()).toISOString()
+  };
+}
+
 /** « Annuler » après « Retirer » ou « Affecter » (voir l'en-tête) : `before` remise à la place de sa clé (ôtée si elle est null)
  *  tant que la ligne y est encore `wrote`. Une autre écriture entre les deux (un autre appareil, une ré-affectation) n'est jamais
  *  écrasée : 'gone'. */
@@ -540,10 +554,7 @@ export function restored(doc, wrote, before, {
     if (at < 0 || JSON.stringify(r.lines[at]) !== JSON.stringify(wrote)) return {
       error: 'gone'
     };
-    line = before === null ? null : {
-      ...before,
-      updated_at: new Date(Number.isFinite(now) ? now : Date.now()).toISOString()
-    };
+    line = before === null ? null : touched(before, now);
   } catch {
     return {
       error: 'shape'
@@ -626,10 +637,9 @@ export function affected(doc, {
 
 /** SOG-1020 : le convoyeur retiré, ôté des lignes de mission non annulées de cette mission qui le nomment : `ferry` garde son trajet et son
  *  heure, sans pilote (`pilot` '' et `open`, la forme de la V2 pour un convoyage à affecter). Sa propre mission, qu'il convoie lui-même, n'est
- *  pas touchée quand la ligne retirée servait un autre pilote. `updated_at` neuf : sans lui, la fusion d'un autre appareil garderait
- *  l'ancienne ligne. → { doc, steps } ou { error }. */
+ *  pas touchée quand la ligne retirée servait un autre pilote. Qui a affecté le pilote, et quand, ne change pas (`by`, touched) : seul le
+ *  convoyeur est retiré. → { doc, steps } ou { error }. */
 function ferryFreed(doc, convoy, {
-  by,
   now = Date.now()
 } = {}) {
   const r = readIndex(doc),
@@ -647,16 +657,14 @@ function ferryFreed(doc, convoy, {
             'mission')) !== id || (!self && triOf(own(l, 'pilot')) === who)) return;
       const f = own(l, 'ferry');
       if (!f || typeof f !== 'object' || Array.isArray(f) || triOf(own(f, 'pilot')) !== who) return;
-      r.lines[i] = {
+      r.lines[i] = touched({
         ...l,
         ferry: {
           ...f,
           pilot: '',
           open: true
-        },
-        updated_at: new Date(Number.isFinite(now) ? now : Date.now()).toISOString(),
-        by: triOf(by)
-      };
+        }
+      }, now);
       steps.push({
         wrote: r.lines[i],
         before: l

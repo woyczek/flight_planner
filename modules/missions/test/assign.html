@@ -1033,13 +1033,15 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
   const undone = A.restored(gone1.doc, gone1.line, gone1.before, {
     now: NOW + 6 * MIN
   });
-  ck('restored : la ligne d\'avant remise À SA PLACE, telle qu\'elle était, updated_at neuf ; les autres lignes intactes', !!undone.doc &&
+  ck('restored : la ligne d\'avant remise À SA PLACE, telle qu\'elle était, updated_at neuf et l\'heure de son affectation gardée (assigned_at) ; les autres lignes intactes',
+    !!undone.doc &&
     J({
       ...undone.line,
       updated_at: 0
     }) === J({
       ...gone1.before,
-      updated_at: 0
+      updated_at: 0,
+      assigned_at: gone1.before.updated_at
     }) && undone.line.updated_at === new Date(NOW + 6 * MIN).toISOString() && undone.doc.assignments.length === gone1.doc.assignments
     .length && undone.doc.assignments.findIndex(l => A.keyOf(l) === A.keyOf(XYZ)) === gone1.doc.assignments.findIndex(l => A.keyOf(
       l) === A.keyOf(XYZ)) && undone.doc.assignments.filter(l => A.keyOf(l) !== A.keyOf(XYZ)).every((l, i) => l === gone1.doc
@@ -1262,6 +1264,7 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
     })[tri] || []).map(o => o.kind),
     fOld = doc => J(doc.assignments.map(({
       updated_at: _,
+      assigned_at: __,
       ...l
     }) => l)),
     fBase = fDoc(fLine('GHI', {
@@ -1282,6 +1285,20 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
   const fBack = A.restoredAll(fOut.doc, fOut.steps, fBy);
   ck('SOG-1020 « Annuler » remet le convoyeur ET son occupation', !fBack.error && fOld(fBack.doc) === fOld(fBase) && J(fTaken(fBack.doc,
     'DEF')) === J(['ferry']), fBack);
+
+  const fAgain = A.withdrawnAll(fBack.doc, fRef('DEF'), {
+      by: 'JKL',
+      now: fBy.now + H
+    }),
+    fNew = A.affected(fOut.doc, {
+      line: fLine('GHI', {})
+    }, fBy);
+  ck('SOG-1020 qui a affecté le pilote, et quand, reste dans la ligne (by, assigned_at), même retiré, annulé et retiré encore ; une nouvelle affectation l’efface',
+    fMain.by === 'STU' && fMain.assigned_at === fBase.assignments[0].updated_at && fBack.doc.assignments.every(l => l.by === 'STU' && l
+      .assigned_at === fBase.assignments[0].updated_at) && fAgain.doc.assignments[0].assigned_at === fBase.assignments[0].updated_at &&
+    fAgain.doc.assignments[0].by === 'STU' && fAgain.doc.assignments[1].by === 'JKL' && !('assigned_at' in fNew.doc.assignments[0]), [
+      fMain, fBack.doc, fAgain.doc, fNew.doc
+    ]);
 
   // DEF a sa propre mission dans X-901A, qu'il convoie lui-même, et il convoie aussi pour GHI
   const fSelf = A.withdrawnAll(fDoc(...fBase.assignments, fLine('DEF', {

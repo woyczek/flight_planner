@@ -288,7 +288,7 @@ crew. V3 reads it as it is and adds to it; the mission file stays immutable.
     rendering.
 - **Who writes**: the CPCO (V2 today through the ODV matrix, V3 later); the module and the pilot write nothing in
   the assignment. Since SOG-0443 the module writes the index `missions/affectations.json` from « Affecter… » (Current level, one
-  line per pilot, key `mission+pilot+role`, merged line by line; « Retirer » marks a line `annulée`; withdrawing a ferry pilot also empties `ferry.pilot` on the line of the mission, route and time kept, with `open: true`, the form of the V2 — SOG-1020, N417). Under Aéronef, `assign_fleet.js` offers the fleet's aircraft of the
+  line per pilot, key `mission+pilot+role`, merged line by line; « Retirer » marks a line `annulée`; withdrawing a ferry pilot also empties `ferry.pilot` on the line of the mission, route and time kept, with `open: true`, the form of the V2 — SOG-1020, N417; `assigned_at` then keeps when the line was assigned, `updated_at` being the date of the merge). Under Aéronef, `assign_fleet.js` offers the fleet's aircraft of the
   mission's type with their state (ONE computation: `modules/aircraft/fleet_state_read.js`); the line keeps `aircraft: { type, registration }`, no new field (N414, N415). The "lu" of V2 (`assignmentsRead:v1`, local) becomes the device's own record (`policy: 'cache'`),
   with the `read_at` the V2 document planned but never wrote: written once on "Ouvrir".
 - **Access model, said**: the assignment is repository data readable by every pilot of the airline (the fleet's

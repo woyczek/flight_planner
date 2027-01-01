@@ -5942,8 +5942,8 @@ def n321(c):
     doc = c.until_doc(P, lambda d: any(x.get('mission') == 'X-905A' and x.get('status') == 'affectée' for x in d['assignments']),
                       what='the line put back')
     back = next(x for x in doc['assignments'] if x.get('mission') == 'X-905A')
-    c.eq({k: v for k, v in back.items() if k != 'updated_at'}, {k: v for k, v in first.items() if k != 'updated_at'},
-         '« Annuler »: the line put back as it was (only updated_at is new)', what='the line')
+    c.eq({k: v for k, v in back.items() if k != 'updated_at'}, {**{k: v for k, v in first.items() if k != 'updated_at'}, 'assigned_at': first['updated_at']},
+         '« Annuler »: the line put back as it was; updated_at is new, assigned_at keeps when it was assigned (SOG-1020)', what='the line')
     c.until(f"!!document.querySelector('{_AS_BOX} [data-as-line]')", timeout=4000, what='the line listed again')
     c.js(_DW_CLEAR)
 
@@ -23221,9 +23221,11 @@ def n417(c):
     c.tap(f'{_AS_BOX} [data-as-line="0"] [data-as-remove]')
     doc = c.until_doc(P, lambda d: d['assignments'][1]['status'] == 'annulée', what='the line of the ferry pilot « annulée »')
     main = doc['assignments'][0]
-    c.eq([main['ferry'], main['by'], {k: v for k, v in main.items() if k not in ('ferry', 'by', 'updated_at')}, main['updated_at'] > index[0]['updated_at'], doc['assignments'][2]],
-         [{**leg, 'pilot': '', 'open': True}, 'QRS', {k: v for k, v in index[0].items() if k not in ('ferry', 'by', 'updated_at')}, True, index[2]],
-         'the line of the mission: no ferry pilot any more, the route and the time kept, the date new (the merge of another device keeps it); the other line untouched', what='the file')
+    c.eq([main['ferry'], main.get('assigned_at'), {k: v for k, v in main.items() if k not in ('ferry', 'assigned_at', 'updated_at')}, main['updated_at'] > index[0]['updated_at'],
+          doc['assignments'][1]['by'], doc['assignments'][2]],
+         [{**leg, 'pilot': '', 'open': True}, index[0]['updated_at'], {k: v for k, v in index[0].items() if k not in ('ferry', 'updated_at')}, True, 'QRS', index[2]],
+         'the line of the mission: no ferry pilot any more, the route and the time kept, the date new (the merge of another device keeps it), who assigned it and when kept; '
+         'the other line untouched', what='the file')
     c.until(f"document.querySelectorAll('{_AS_BOX} [data-as-line]').length === 2", timeout=6000, what='the list drawn again')
     c.eq([rows(), c.count(taken)], [[f'{ghi} · {none}', mno], 0], 'the line of the mission says it; DEF is no longer said taken', what='after « Retirer »')
     c.eq(norm(c.text('#fNotes .f-note[data-key="missions-assign-undo"]')).rstrip('✕ '),
@@ -23232,7 +23234,7 @@ def n417(c):
 
     c.tap('#fNotes .f-note[data-key="missions-assign-undo"] [data-act]')
     doc = c.until_doc(P, lambda d: d['assignments'][1]['status'] == 'affectée', what='« Annuler »')
-    bare = lambda ls: [{k: v for k, v in x.items() if k != 'updated_at'} for x in ls]
+    bare = lambda ls: [{k: v for k, v in x.items() if k not in ('updated_at', 'assigned_at')} for x in ls]
     c.eq(bare(doc['assignments']), bare(index), '« Annuler »: the file as it was', what='the file')
     c.until(f"document.querySelectorAll('{_AS_BOX} [data-as-line]').length === 3 && !!document.querySelector('{taken}')", timeout=6000, what='the ferry pilot and his occupation back')
     c.eq(rows(), full, 'the list as it was', what='the list')

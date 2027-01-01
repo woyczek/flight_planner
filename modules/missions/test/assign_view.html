@@ -795,7 +795,8 @@
     updated_at: 0
   }) === J({
     ...JSON.parse(before),
-    updated_at: 0
+    updated_at: 0,
+    assigned_at: JSON.parse(before).updated_at
   }) && text('[data-as-line] span').startsWith('ABC') && !freeOf('[data-as-free-list]').includes('ABC'), backLine);
   q('[data-as-line="0"] [data-as-remove]').click();
   await until(() => abcLine()?.status === 'annulée');

@@ -528,5 +528,7 @@
   - « Retirer » the ferry pilot empties `ferry.pilot` on every line of the mission that names him; the route and the time stay. He was counted as taken for a flight he no longer had.
   - The form is the one the V2 writes for a ferry flight still to be given (`pilot: ''`, `open: true`): no new field, and one reading (`ferryOpenIn`) for both.
   - The ferry flight a pilot makes before his OWN mission stays his when he is withdrawn from another pilot's.
-  - The line of the mission gets a new date and the trigram of who withdrew: without the date, the merge of another device would bring the old line back.
+  - The line of the mission gets a new `updated_at`: without it, the merge of another device would bring the old line back. Who assigned the pilot (`by`) stays, and when is
+    kept in `assigned_at`: the Journal of Coordination would otherwise say that the one who withdrew the ferry pilot had assigned the pilot of the mission. « Undo » keeps it too.
+    Assigning again writes a new line, without `assigned_at`.
   - Not repaired: a ferry pilot withdrawn before this fix is still named on the line of the mission until that pilot is assigned again.
