@@ -8708,7 +8708,7 @@ def _l102_compare(shots):
 
 @case('L102', 'Données: the screen has the FORM of the validated mockup (SOG-0262, lot D2) — a cycle header with its bar, small-caps headings with their help on the line, the map on the left with its legend in pastilles on one line, groups in a two-column grid with the open one framed in blue and its countries as tiles, the country sheet a sticky card on the right with a block per source, cells for the steps and buttons at the bottom, « À faire » folded as a framed block, « Publier » framed, the three folds with their counts',
       'L', tags=('data',), langs4=True, designs=('standard',), screens=True, screens4=True, night=False,
-      rule='SOG-0262 D2 (the user refused the form of the lot A-D1 captures: « les captures ne reflètent pas ce que tu m\'avais vendu »): modules/data/maquette/liste_cycle.html and its three PNGs are the visual contract; the capture uses the real outlines, names, packs and catalogue of the repository with invented states')
+      rule='SOG-0262 D2 (the user refused the form of the lot A-D1 captures: « les captures ne reflètent pas ce que tu m\'avais vendu »): modules/data/maquette/liste_cycle.html and its three PNGs are the visual contract; the capture uses the real outlines, names, packs and catalogue of the repository with invented states; the ergonomist, 1 Jan 2027 (through the Relais): with the hatch signs in the visible row, the legend of the wide screen may take a second row in German and Spanish (two rows at most), never in French and English, and the four short entries stay on the first row')
 def l102(c):
     lang = c.lang
     D2 = lambda k: norm(_trow(k, lang, after='  d2: {'))
@@ -8765,7 +8765,7 @@ def l102(c):
     c.js("document.querySelector('[data-cycle-title]').scrollIntoView({ block: 'start', behavior: 'instant' }); window.scrollBy(0, -64)")
     c.wait(300)
     items = c.js("[...document.querySelectorAll('[data-cw-legend] .d-lgl .d-lgi')].map(e => Math.round(e.getBoundingClientRect().top))")
-    c.ok(len(items) == 4 + c.count('[data-cw-legend] [data-mix-legend]') + c.count('[data-cw-legend] [data-lg-redo]') and (len(set(items)) == 1 or not wide), items, 'with the table: the visible row is the FOUR short entries (à jour with the four greens in ONE pastille, à faire, en échec, non défini) plus the signs of the hatches that exist on the map, on ONE row from the wide screens; the rest is behind the « ? »')
+    c.ok(len(items) == 4 + c.count('[data-cw-legend] [data-mix-legend]') + c.count('[data-cw-legend] [data-lg-redo]') and (not wide or (len(set(items[:4])) == 1 and len(set(items)) <= (1 if lang in ('fr', 'en') else 2))), items, 'with the table: the visible row is the FOUR short entries (à jour with the four greens in ONE pastille, à faire, en échec, non défini) plus the signs of the hatches that exist on the map; from the wide screens the four short entries are on ONE row and the whole legend on ONE row in French and English, on TWO rows at most in German and Spanish (a hatch sign may wrap: the legend is under the map and grows downwards); the rest is behind the « ? »')
     q2, lg2 = rect('[data-act=legend-more]'), rect('.d-lgl')
     c.ok(q2['l'] >= lg2['r'] - 1, (lg2, q2), 'and the « ? » is still at the END of the line')
     if wide:
