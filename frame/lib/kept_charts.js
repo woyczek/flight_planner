@@ -198,6 +198,15 @@ export const INSET_WORD = Object.freeze(['encart', 'inset', 'Nebenkarte', 'recua
 export const isInsetSheet = c => c?.drawing === 'plan' && (c.kind === 'VACH' || /^\s*AD[-\s]?3\b/i.test(c.name || ''));
 /** Le mot d'une feuille « plan » : INSET_WORD pour une hélistation ou un encart, PLAN_WORD sinon ; toujours une rangée GELÉE, jamais une copie. */
 export const planWordOf = c => isInsetSheet(c) ? INSET_WORD : PLAN_WORD;
+/** Le mot de la page d'une feuille (`{n}` : la page du PDF), le même sur Cartes, son export et la Carte. Un rang gelé. */
+export const PAGE_WORD = Object.freeze(['page {n}', 'page {n}', 'Seite {n}', 'página {n}']);
+/** Ce qui distingue une feuille de ses sœurs, en MORCEAUX, la page puis le dessin (l'ergonome, 23 déc. 2026 : du contenant au contenu) : « page n » quand `numbered` (à l'appelant de
+ *  dire si sa feuille se numérote) et que la page est un entier d'au moins 1, puis « plan du terrain » ou « encart » pour le plan d'une page (planWordOf). Chaque écran joint les
+ *  morceaux lui-même ; `t` choisit le texte d'une langue dans un rang. */
+export const sheetPieces = (sheet, numbered, t) => [
+  numbered && Number.isInteger(sheet?.page) && sheet.page > 0 ? t(PAGE_WORD).replace('{n}', sheet.page) : '',
+  sheet?.drawing === 'plan' ? t(planWordOf(sheet)) : ''
+].filter(Boolean);
 
 const own = (table, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null;
 /** Le rang, ou le texte d'une langue de LANGS quand `lang` en est une. */

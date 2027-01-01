@@ -43,11 +43,14 @@ let blocked = null;
 /** Une carte en cause, si elle a au moins un terrain : de quoi composer sa ligne. Le nom est un titre lu dans un PDF : borné ici, écrit en texte seulement. */
 function culprit(c) {
   if (!c || typeof c !== 'object' || !/^[A-Z0-9]{2,5}$/.test(String(c.icao))) return null;
-  const page = Number(c.page);
+  const page = Number(c.page),
+    ok = Number.isInteger(page) && page >= 1 && page <= 2000 ? page : null;
   return {
     icao: String(c.icao),
-    page: Number.isInteger(page) && page >= 1 && page <= 2000 ? page : null,
+    page: ok,
+    sha: /^[0-9a-f]{64}$/.test(String(c.sha256)) ? String(c.sha256) : '',
     card: {
+      page: ok,
       kind: Object.hasOwn(TXP.kinds, c.kind) ? c.kind : 'OTHER',
       name: typeof c.name === 'string' ? c.name.slice(0, 80) : '',
       runway: typeof c.runway === 'string' ? c.runway.slice(0, 4) : '',
@@ -117,7 +120,7 @@ function entryOf(e) {
       kind: String(e.kind ?? ''),
       name: typeof e.name === 'string' ? e.name.slice(0, 40) : '',
       runway: typeof e.runway === 'string' ? e.runway.slice(0, 4) : '',
-      part: Number.isInteger(e.part) ? e.part : '',
+      page,
       drawing: e.drawing === 'plan' ? 'plan' : ''
     }
   };
@@ -137,6 +140,7 @@ export function createShip(host, {
   state = null, // ctx.launcher.state : la réponse d'UNE demande → { kind, tone, text } (le cadre dit la cause, une fois)
   busyLink = () => null, // ctx.launcher.busy.link : { label, href } du panneau des travaux, ou null (rien à dessiner)
   cardOf = () => null, // la carte d'une clé (empreinte:page:terrain) dans ce que la page a reçu, ou null
+  cards = () => [], // la file des cartes que la page a reçue : de quoi dire si le document d'une ligne a plusieurs pages
   signal
 }) {
   let plan = null, // { entries, exported, toExport, tracks: { toExport, exported } } quand le poste livre
@@ -194,7 +198,7 @@ export function createShip(host, {
       for (const li of host.querySelectorAll('[data-ship-card]')) {
         const [i, j] = li.dataset.shipCard.split(':'),
           c = drawnGroups?.[i]?.cards[j];
-        if (c) li.textContent = `${c.icao} · ${M.titleOf(c.card, t, TXP)}${c.page ? `, ${M.fill(t(TXP.part), { n: c.page })}` : ''}`;
+        if (c) li.textContent = `${c.icao} · ${M.titleOf(c.card, t, TXP, M.severalOf(cards(), c.sha, true))}`;
       }
     },
     set = html => {
@@ -245,7 +249,7 @@ export function createShip(host, {
       return set(`<div class="pl-row-btns"><button type="button" class="f-btn primary" data-ship-write ${writing ? 'disabled' : ''}>${
         esc(M.fill(t(T.write), { n: n(plan.entries.length + q.toExport + q.exported) }))}</button><button type="button" class="f-btn" data-ship-cancel ${writing ? 'disabled' : ''}>${esc(t(TXP.cancel))}</button></div>${zone(`<p><strong>${
         esc(t(T.listTitle))}</strong></p><ul data-ship-list>${plan.entries.map(e =>
-        `<li><b>${esc(`${e.icao} · ${M.titleOf(e.card, t, TXP)}`)}</b><span>${esc(e.card.part ? actionOf(e) : `${M.fill(t(TXP.part), { n: e.page })} · ${actionOf(e)}`)}</span></li>`
+        `<li><b>${esc(`${e.icao} · ${M.titleOf(e.card, t, TXP, M.severalOf(cards(), e.sha, true))}`)}</b><span>${esc(actionOf(e))}</span></li>`
       ).join('')}${q.toExport + q.exported ? `<li data-ship-tracks><b>${esc(M.fill(t(T.listTracks), { n: n(q.toExport + q.exported) }))}</b></li>` : ''}</ul><small>${esc(t(T.listNote))}</small>`)}${absent}`);
     }
     const lines = [];

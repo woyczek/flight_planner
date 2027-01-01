@@ -5,7 +5,8 @@ import {
   plural
 } from '../../frame/lib/plural.js';
 import {
-  isInsetSheet
+  isInsetSheet,
+  sheetPieces
 } from '../../frame/lib/kept_charts.js';
 
 /** Les puces de la file, dans l'ordre de l'écran. */
@@ -168,12 +169,31 @@ export function after(list, key) {
 /** La piste est-elle déjà dite par ce titre (le numéro en mot entier, « RWY 14R », « 14R » ou « ILS 14R Z » : jamais le début d'un autre mot) ? */
 const saysRunway = (name, r) => new RegExp(`(^|[^0-9A-Za-z])${String(r).replace(/[^0-9A-Za-z]/g, '')}($|[^0-9A-Za-z])`, 'i').test(name);
 
+/** Les pages de chaque document d'une file, gardées par liste (la liste change à chaque lecture de la file, pas à chaque ligne dessinée). */
+const SHEETS = new WeakMap();
+/** Le document `sha` a-t-il plusieurs pages ? Compté sur les cartes de TOUTE la file, jamais sur la liste filtrée : le plan d'une page est sur la page, il n'en fait pas une de plus.
+ *  PROVISOIRE (DECISIONS) : le nombre de pages du PDF, `pages`, servi par AeroDB, le remplacera ; d'ici là une feuille seule dans la file d'un document de plusieurs pages ne dit pas
+ *  la sienne. Un document que la file ne montre pas : `unknown` (faux ; une ligne qui doit nommer sa feuille sans connaître son document dit sa page, `true`). */
+export function severalOf(cards, sha, unknown = false) {
+  if (!Array.isArray(cards)) return unknown;
+  if (!SHEETS.has(cards)) {
+    const seen = new Map();
+    for (const c of cards) {
+      if (!c || typeof c.sha256 !== 'string') continue;
+      (seen.get(c.sha256) || seen.set(c.sha256, new Set()).get(c.sha256)).add(c.page);
+    }
+    SHEETS.set(cards, seen);
+  }
+  const pages = SHEETS.get(cards).get(sha);
+  return pages ? pages.size > 1 : unknown;
+}
+
 /** Le titre d'une carte, UNE échelle (SOG-0954) : le titre écrit sur la page (`titleFrom` 'page', ou absent : tel que l'index le porte, un nom propre jamais
  *  traduit) ; un nom fait du nom de fichier publié (`titleFrom` 'file', mots d'une liste fermée, sans la piste) précédé de la sorte (« Approche ILS Z LOC ») ;
  *  sinon la sorte seule. La piste se montre TOUJOURS quand elle est connue (« · RWY 14R »), sauf à côté d'un titre qui la dit déjà ; sans titre ni piste,
- *  une carte de procédure dit « titre non lu » (jamais « Approche » seul : vingt lignes pareilles ne se distinguent pas). La page d'une carte en plusieurs
- *  pages ensuite. `t` traduit un texte [fr, en, de, es], `T` = TXP. */
-export function titleOf(c, t, T) {
+ *  une carte de procédure dit « titre non lu » (jamais « Approche » seul : vingt lignes pareilles ne se distinguent pas). Puis la feuille (sheetPieces : « page n »
+ *  seulement quand le document a plusieurs pages, `several`, puis « plan du terrain »). `t` traduit un texte [fr, en, de, es], `T` = TXP. */
+export function titleOf(c, t, T, several = false) {
   const rwy = c.runway ? fill(t(T.runway), {
       r: c.runway
     }) : '',
@@ -182,10 +202,7 @@ export function titleOf(c, t, T) {
     // une carte de procédure sans titre ni piste : rien ne la distingue de ses sœurs, la phrase le dit
     unread = !c.name && !rwy && ['IAC', 'SID', 'STAR'].includes(c.kind) ? t(T.titleUnread) : '',
     title = [base, c.name && saysRunway(c.name, c.runway) ? '' : rwy, unread].filter(Boolean).join(' · ');
-  // « Approche à vue, plan du terrain, page 2 » : la feuille avant la page
-  return [title, isPlan(c) ? t(T.planWordOf(c)) : '', c.part ? fill(t(T.part), {
-    n: c.part
-  }) : ''].filter(Boolean).join(', ');
+  return [title, ...sheetPieces(c, several, t)].join(' · ');
 }
 
 /** La clé de la cause d'une carte non calée dans les tables de mots : « contradicted » dit des graduations de grille, le plan du terrain n'en a pas (ses contrôles sont la

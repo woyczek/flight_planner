@@ -50,7 +50,7 @@ export function createReread(me, h) {
         kind: c.kind,
         reason: again.failed.reason
       });
-      return st ? t(st.line).replace('{s}', M.titleOf(c, t, TXP)) : t(TXP.unavailable);
+      return st ? t(st.line).replace('{s}', M.titleOf(c, t, TXP, M.severalOf(me.cards, c.sha256))) : t(TXP.unavailable);
     }
     return t(again.waiting ? TXP.kept.waiting : TXP.reading);
   }

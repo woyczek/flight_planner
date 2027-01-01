@@ -92,7 +92,7 @@ def cards():
            card('reis', 'LFXA', 'SID', 'reissued', 'grid', name='Départ AUBE 5A · RWY 09', runway='09', previous={'sha256': SHA['old'], 'page': 1, 'bytes': 2000, 'georef': {'frame': 'bl', 'box': BOX, 'corners': corners('LFXA')}}),
            card('old', 'LFXD', 'VAC', 'verified', 'manual', verdictAt='2026-12-14T09:00:00Z')]
     for n in (2, 3):
-        c = card('park', 'LFXC', 'VAC', 'nogrid', part=n)
+        c = card('park', 'LFXC', 'VAC', 'nogrid')
         c['page'] = n
         out.append(c)
     return out
@@ -705,10 +705,10 @@ def l1406(c):
     c.eq(len(got['rows']), 4, 'one line per entry: good, replacement, page set aside, withdrawal')
     if fr:
         c.eq(got['title'], 'Ce qui sera enregistré dans l’export', 'the title of the list')
-        c.eq(got['rows'], [['LFXA · Approche RNAV RWY 09', 'page 1 · calage bon'],
-                           ['LFXB · Approche ILS RWY 27', 'page 1 · calage bon, remplace le verdict livré (calage faux)'],
-                           ['LFXC · Départ PELE 2B · RWY 14', 'page 1 · page écartée'],
-                           ['LFXD · Approche à vue', 'page 1 · retrait du verdict (page écartée)']], 'airfield, page and action; a replacement is on ONE line and names the verdict it replaces (the entry is joined to its card by the key, `deliveredBehind`); a withdrawal names the verdict withdrawn')
+        c.eq(got['rows'], [['LFXA · Approche RNAV RWY 09', 'calage bon'],
+                           ['LFXB · Approche ILS RWY 27', 'calage bon, remplace le verdict livré (calage faux)'],
+                           ['LFXC · Départ PELE 2B · RWY 14', 'page écartée'],
+                           ['LFXD · Approche à vue', 'retrait du verdict (page écartée)']], 'airfield, title and action (no number of page: each document has one page, K2383); a replacement is on ONE line and names the verdict it replaces (the entry is joined to its card by the key, `deliveredBehind`); a withdrawal names the verdict withdrawn')
         c.eq(got['write'], 'Enregistrer l’export (4)', 'the button that writes, with its count')
         c.eq(got['note'], 'L’export est enregistré sur ce poste. Il entre dans la suite après relecture ; rien ne part d’ici.', 'where it is saved, nothing leaves from here')
     c.ok(got['cancel'] and c.js("window.__pl.delivered || 0") == 0, str(got['cancel']), 'nothing is written before the button')
@@ -894,7 +894,7 @@ def l1409(c):
     c.eq(c.count('[data-planches] [data-withdraw-why]'), 0, 'the consequence is not repeated')
     c.tap('[data-planches] [data-ship-open]')
     if fr:
-        c.eq(c.js(_SHIP)['rows'][-1], ['LFXD · Approche à vue', 'page 1 · retrait du verdict (calage à la main)'], 'in the list, the verdict withdrawn is named')
+        c.eq(c.js(_SHIP)['rows'][-1], ['LFXD · Approche à vue', 'retrait du verdict (calage à la main)'], 'in the list, the verdict withdrawn is named')
     c.tap('[data-planches] [data-ship-cancel]')
     c.js("() => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === '✕').forEach(b => b.click())")
     c.settle()
@@ -2445,7 +2445,7 @@ def l1428(c):
     c.eq(got['text'], head + 'Le lanceur n’accepte pas cette opération.', 'a launcher that has not the verb: the cause of the frame, once')
     _open(c, cards=ship_cards(), ship=True, planCauses=[{'file': 'export', 'count': 1, 'cards': [{'icao': 'LFXB', 'page': 2, 'kind': 'VAC', 'name': 'Approche à vue inventée'}], 'more': 0}])
     got = _ship_state(c, 'causes')
-    c.eq(got['text'], head + 'Dans l’export précédent\u202f: 1 entrée illisible ou en double.' + 'LFXB · Approche à vue inventée, page 2', 'the lines and the lists of the export block, and no cause of the frame')
+    c.eq(got['text'], head + 'Dans l’export précédent\u202f: 1 entrée illisible ou en double.' + 'LFXB · Approche à vue inventée · page 2', 'the lines and the lists of the export block, and no cause of the frame')
     got = _ship_state(c, 'nodata')
     c.eq(got['kind'], 'bug', 'a plan that failed with NO answer of the launcher is not the launcher: a defect of the page')
     c.ok('défaut de la page' in got['text'] and 'ne répond pas' not in got['text'], got['text'], 'said as a defect of the page, never « ne répond pas »')
@@ -3038,7 +3038,7 @@ def l1444(c):
         c.eq([g[1] for g in got], ['Dans vos verdicts : 9 entrées illisibles ou en double.', 'Dans l’export précédent : 2 entrées illisibles ou en double.',
                                    'Dans les calages livrés avec la suite : 1 entrée illisible ou en double — défaut de la suite.'],
              'one short line per file')
-        c.eq([got[0][2][0], got[0][2][-1], got[1][2][1]], ['LFXA · Approche inventée 1, page 1', 'et 2 autres', 'et 1 autre'], 'the lines of the cards')
+        c.eq([got[0][2][0], got[0][2][-1], got[1][2][1]], ['LFXA · Approche inventée 1 · page 1', 'et 2 autres', 'et 1 autre'], 'the lines of the cards')
     c.ok(not c.js("() => window.__notes.some(n => /export/i.test(n))"), str(c.js("() => window.__notes")), 'no note that would fade: the block says it')
     c.settle()
     seen = c.js("""() => { const r = document.querySelector('[data-planches]'), box = s => r.querySelector(s).getBoundingClientRect(), z = r.querySelector('[data-ship-zone]');
@@ -3378,7 +3378,6 @@ def l1451(c):
 PLAN_BOX = [20, 40, 400, 300]  # the frame of the plan under the map, in the frame of the page (bottom left)
 PLAN_SCALE = 12000
 PLAN_WORD = {'fr': 'plan du terrain', 'en': 'aerodrome plan', 'de': 'Flugplatzplan', 'es': 'plano del aeródromo'}
-PAGE_WORD = {'fr': 'page', 'en': 'page', 'de': 'Seite', 'es': 'página'}
 # the thresholds of the runway in the base, round the airfield (1.2 km, slightly turned), and what the printed plan must draw to match them
 RWY_DLON, RWY_DLAT = .00806, .0006
 PAGE_RWY = ((130, 400), (290, 430))  # the ends of the runway that the map draws on the page of `plan_pdf`
@@ -3435,11 +3434,11 @@ def plan_pdf():
 
 
 def plan_cards():
-    """Two VAC pages with an aerodrome plan under the map. LFXA: the plan is calibrated by the thresholds of its runway (its chart has two pages: `part` 2). LFXB: no
+    """Two VAC pages with an aerodrome plan under the map. LFXA: the plan is calibrated by the thresholds of its runway (its chart has ONE page: the page and its plan are two sheets of one page, the plan says it is the plan and no number of page, K2383). LFXB: no
     threshold, no calibration. LFXC: the controls refused the fit."""
-    page = card('vac', 'LFXA', 'VAC', 'pending', 'grid', name='Approche à vue inventée', controlled=True, residualPt=1.3, part=2,
+    page = card('vac', 'LFXA', 'VAC', 'pending', 'grid', name='Approche à vue inventée', controlled=True, residualPt=1.3,
                 georef={'frame': 'bl', 'box': BOX, 'corners': page_corners('LFXA')})
-    plan = card('vac', 'LFXA', 'VAC', 'pending', 'runway', name='Approche à vue inventée', controlled=True, residualPt=2.4, part=2, drawing='plan', box=PLAN_BOX,
+    plan = card('vac', 'LFXA', 'VAC', 'pending', 'runway', name='Approche à vue inventée', controlled=True, residualPt=2.4, drawing='plan', box=PLAN_BOX,
                 georef={'frame': 'bl', 'box': PLAN_BOX, 'corners': plan_corners('LFXA')})
     return [page, plan,
             card('vacb', 'LFXB', 'VAC', 'pending', 'grid', name='Vue du terrain', controlled=True, residualPt=.8, georef={'frame': 'bl', 'box': BOX, 'corners': page_corners('LFXB')}),
@@ -3459,7 +3458,7 @@ def _pick_key(c, key, chip):
 def l1452(c):
     if c.width < 1000:
         return
-    fr, word, pg = c.lang == 'fr', PLAN_WORD[c.lang], PAGE_WORD[c.lang]
+    fr, word = c.lang == 'fr', PLAN_WORD[c.lang]
     vac, vacb = SHA['vac'], SHA['vacb']
     a = next(x for x in AIRFIELDS if x['icao'] == 'LFXA')
     ground = {'source': 'osm', 'attribution': 'OSM', 'items': [
@@ -3473,8 +3472,8 @@ def l1452(c):
     c.ok(all(abs(lon(x) - r['lon']) < 1e-6 and abs(lat(y) - r['lat']) < 1e-6 for (x, y), r in zip(((x1, y1), (x2, y2)), plan_runway('LFXA'))), str((x1, y1, x2, y2)), 'the drawn runway is on the thresholds of the base')
     _open(c, cards=plan_cards(), ship=True, aids=aids, pdf=plan_pdf())
     c.tap('[data-planches] [data-chip=pending]')
-    c.eq(sorted(c.js(_LIST)['rows']), sorted([f'Approche à vue inventée, {pg} 2', f'Approche à vue inventée, {word}, {pg} 2', 'Vue du terrain']),
-         'one line for the page, one for its plan, the sheet named between the title and the page; no letter')
+    c.eq(sorted(c.js(_LIST)['rows']), sorted(['Approche à vue inventée', f'Approche à vue inventée · {word}', 'Vue du terrain']),
+         'one line for the page, one for its plan, the sheet named after the title; no letter, no number of page (the document has one page, K2383)')
     # the dot stays on the first line of the title, long or short
     c.eq(c.js("""() => [...document.querySelectorAll('[data-planches] .pl-row[data-key]')].map(r => { const d = r.querySelector('.pl-dot').getBoundingClientRect(), t = r.querySelector('.pl-t'),
       l = (() => { const g = document.createRange(); g.selectNodeContents(t); return g.getClientRects()[0] })(), m = (d.top + d.bottom) / 2; return d.right <= t.getBoundingClientRect().left + 1 && m >= l.top && m <= l.bottom })"""),
@@ -3483,7 +3482,7 @@ def l1452(c):
     _pick_key(c, f'{vac}:1:LFXA:plan', 'pending')
     _plate_shown(c)
     c.until("!!document.querySelector('[data-planches] [data-layer=ground]:checked')", timeout=25000, what='the layer of the ground, lit')
-    c.eq(c.text('[data-planches] [data-head] h2'), f'LFXA · Approche à vue inventée, {word}, {pg} 2', 'the title of the plan')
+    c.eq(c.text('[data-planches] [data-head] h2'), f'LFXA · Approche à vue inventée · {word}', 'the title of the plan')
     if fr:
         c.eq(c.text('[data-planches] .pl-fact strong'), 'Calage automatique sur les extrémités de piste, écart de 2,4 pt au contrôle (seconde piste ou échelle graphique)', 'the method says the ends of the runway and where the gap is measured')
     c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-gesture]')].map(b => b.dataset.gesture)"), ['good', 'bad', 'byHand', 'pass'], 'the same gestures as a page')
@@ -3503,18 +3502,18 @@ def l1452(c):
     _plate_shown(c)
     c.until("!!document.querySelector('[data-planches] [data-layer=vfr]')", timeout=25000, what='the VFR points of the page')
     c.eq(c.count('[data-planches] .pl-legend [data-layer=ground]'), 0, 'the legend of a page keeps its VFR points and has no ground')
-    c.eq(c.text('[data-planches] [data-head] h2'), f'LFXA · Approche à vue inventée, {pg} 2', 'the title of the page, no sheet in it')
+    c.eq(c.text('[data-planches] [data-head] h2'), 'LFXA · Approche à vue inventée', 'the title of the page, no sheet in it')
     c.tap('[data-planches] [data-gesture=bad]')
     c.until("window.__pl.writes.length === 2", what='the verdict on the page is written')
     c.eq(c.js('window.__pl.writes[1]'), {'sha256': vac, 'page': 1, 'icao': 'LFXA', 'verdict': 'bad'}, 'the page has no `drawing`: the plan is not touched')
     c.eq(c.js("window.__pl.cards.map(x => x.status + (x.drawing ? '/' + x.drawing : ''))"), ['refused', 'verified/plan', 'pending', 'uncalibrated/plan', 'uncalibrated/plan'], 'each sheet has its verdict')
-    # the export names both sheets, with ONE number called « page » on an entry: the title says it, the line under it says the action
+    # the export names both sheets by the title (the same function as the list, K2383), the line under it says the action
     c.until("!!document.querySelector('[data-planches] [data-ship-open]')", what='the line of the verdicts that wait')
     c.tap('[data-planches] [data-ship-open]')
     got = c.js(_SHIP)
     if fr:
-        c.eq(got['rows'], [['LFXA · Approche à vue inventée, page 2', 'calage faux'], ['LFXA · Approche à vue inventée, plan du terrain, page 2', 'calage bon']],
-             'the list of the export tells the plan from its page, one « page » on each entry')
+        c.eq(got['rows'], [['LFXA · Approche à vue inventée', 'calage faux'], ['LFXA · Approche à vue inventée · plan du terrain', 'calage bon']],
+             'the list of the export tells the plan from its page by the title, as the list does')
     c.eq(len(got['rows']), 2, 'two entries, one per sheet')
     _shot(c, 'L1452_export')
     c.tap('[data-planches] [data-ship-cancel]')
@@ -3770,8 +3769,8 @@ console.log(JSON.stringify(out));
              f'{lang}: the sentence of the heliport sheet says there is no runway; the sheet of an aerodrome and the page keep « not found »', what=f'long {lang}')
         c.eq(got['shorts'][lang], [short[lang][0], short[lang][1], short[lang][1]], f'{lang}: the short word: the new one for the heliport sheet, the old one for the others', what=f'short {lang}')
         word = got['insetWords'][i]
-        c.eq(got['title_' + lang], [f'Heliport, {word}', f'{natures[lang]}, {word}', f'Vue du terrain, {plan_words[lang]}'],
-             f'{lang}: the title: « <name>, encart », without a name the nature first; the sheet of an aerodrome keeps its plan word', what=f'title {lang}')
+        c.eq(got['title_' + lang], [f'Heliport · {word}', f'{natures[lang]} · {word}', f'Vue du terrain · {plan_words[lang]}'],
+             f'{lang}: the title: « <name> · encart », the point of the Map (23 Dec 2026), without a name the nature first; the sheet of an aerodrome keeps its plan word', what=f'title {lang}')
 
 
 @case('K3671', 'Cartes: the line of a heliport sheet that no runway calibrates — « <name>, encart » with the word « pas de piste pour la caler », and its detail says there is no runway to calibrate it on; the sheet of an aerodrome beside it keeps « plan du terrain » and « extrémités de piste introuvables » (SOG-1000, the picture for the ergonomist)',
@@ -5079,4 +5078,63 @@ def k2382(c):
     _shot(c, 'K2382_vide')
     c.tap('[data-planches] [data-empty-list] [data-chip=verified]')
     c.eq(len(c.js(_LIST)['rows']), 1, 'the name of the chip in the sentence leads to it')
+    c.check_errors()
+
+
+@case('K2383', 'A SHEET of a document of several PAGES says its page — « Approche à vue · page 2 », « … · page 1 · plan du terrain » — by the words the Map uses (frame/lib/kept_charts.js `sheetPieces`); a document of one '
+      'page says no number; Cartes counts the pages on the WHOLE queue (provisional until AeroDB serves `pages`)',
+      'K', tags=('data', 'planches'), static=True,
+      rule='the ergonomist, 23 Dec 2026 and 1 Jan 2027: two things with the same name, no; the page is the PDF page; one function for Cartes and the Map')
+def k2383(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = r"""
+const base = process.argv[1];
+const [K, M, X] = await Promise.all(['frame/lib/kept_charts.js', 'modules/data/planches_model.js', 'modules/data/planches_texts.js'].map(f => import(new URL(f, base).href)));
+const o = {}, A = 'a'.repeat(64), B = 'b'.repeat(64), C = 'c'.repeat(64), T = X.TXP, row = i => r => r[i], fr = row(0), pieces = K.sheetPieces || (() => null);
+o.shared = [typeof K.sheetPieces, Object.isFrozen(K.PAGE_WORD), K.PAGE_WORD?.length];
+o.page = [0, 1, 2, 3].map(i => pieces({ page: 2 }, true, row(i)));
+o.plan = [pieces({ page: 1, drawing: 'plan' }, true, fr), pieces({ page: 1, drawing: 'plan' }, false, fr), pieces({ page: 2, drawing: 'plan', kind: 'VACH' }, true, fr)];
+o.none = [pieces({ page: 2 }, false, fr), pieces({ page: 0 }, true, fr), pieces({ page: 1.5 }, true, fr), pieces({ page: '2' }, true, fr), pieces({}, true, fr), pieces(null, true, fr)];
+const queue = [{ sha256: A, page: 1 }, { sha256: A, page: 2 }, { sha256: C, page: 1 }, { sha256: C, page: 1, drawing: 'plan' }, { sha256: B, page: 1 }, null, { sha256: 7 }];
+const several = M.severalOf || (() => null);
+o.several = [several(queue, A), several(queue, B), several(queue, C), several(queue, 'd'), several(queue, 'd', true), several(null, A), several(null, A, true)];
+const card = (page, extra = {}) => ({ kind: 'VAC', icao: 'LFXC', sha256: A, page, name: 'Approche à vue inventée', ...extra });
+o.title = [M.titleOf(card(1), fr, T, true), M.titleOf(card(2), fr, T, true), M.titleOf(card(1, { drawing: 'plan' }), fr, T, true), M.titleOf(card(1), fr, T, false), M.titleOf(card(1, { part: 2 }), fr, T), M.titleOf(card(2), fr, T)];
+o.twins = ['part' in T, 'planWord' in T, 'planWordOf' in T];
+console.log(JSON.stringify(o));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script, c.root.as_uri() + '/'], capture_output=True, text=True, encoding='utf-8', timeout=60, cwd=str(c.root))
+    c.ok(r.returncode == 0, r.stderr[-600:], 'the modules load under node', what='node')
+    got = json.loads(r.stdout.strip().splitlines()[-1])
+    c.eq(got['shared'], ['function', True, 4], 'the shared file gives the pieces, and the word of the page as a frozen row of four languages', what='shared')
+    c.eq(got['page'], [['page 2'], ['page 2'], ['Seite 2'], ['página 2']], 'the page of the PDF, in four languages', what='page')
+    c.eq(got['plan'], [['page 1', 'plan du terrain'], ['plan du terrain'], ['page 2', 'encart']], 'the page, then the drawing; not numbered, the drawing alone; an inset says « encart »', what='plan')
+    c.eq(got['none'], [[]] * 6, 'not numbered, page 0, a page that is not a whole number, no page, no sheet: nothing, never « page undefined »', what='none')
+    c.eq(got['several'], [True, False, False, False, True, False, True], 'distinct pages of one document in the queue; the plan of a page is not another page; a document the queue does not show: what the caller asks', what='several')
+    name = 'Approche à vue inventée'
+    c.eq(got['title'], [f'{name} · page 1', f'{name} · page 2', f'{name} · page 1 · plan du terrain', name, name, name],
+         'two sheets of one document never carry the same name; one sheet alone says no number; the `part` of a card is no longer read (AeroDB refuses it in the queue)', what='titles')
+    c.eq(got['twins'], [False, False, False], 'Cartes has no words of its own for the page or the drawing', what='twins')
+
+
+@case('K2384', 'Cartes: the two pages of one VAC carry two titles in the list and on the open chart (« Approche à vue inventée · page 1 », « … · page 2 »), a VAC of one page says no number — the rule of the sheet names on the screen, in four languages',
+      'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
+      rule='the ergonomist, 23 Dec 2026: two things with the same name, no; the page is the page of the PDF')
+def k2384(c):
+    page = {'fr': 'page', 'en': 'page', 'de': 'Seite', 'es': 'página'}[c.lang]
+    two = card('vac', 'LFXC', 'VAC', 'pending', 'grid', name='Approche à vue inventée', controlled=True, residualPt=1.3)
+    second = {**two, 'page': 2}
+    one = card('vacb', 'LFXD', 'VAC', 'pending', 'grid', name='Vue du terrain', controlled=True, residualPt=.8)
+    _open(c, cards=[two, second, one])
+    c.eq(c.js(_LIST)['rows'], [f'Approche à vue inventée · {page} 1', f'Approche à vue inventée · {page} 2', 'Vue du terrain'],
+         'the two pages of one document say their page, the document of one page says nothing more')
+    c.eq(len(set(c.js(_LIST)['rows'])), 3, 'no two lines carry the same name')
+    c.page.locator('[data-planches] [data-groups] [data-key]').nth(1).click()
+    c.until("!!document.querySelector('[data-planches] [data-head] h2')", timeout=15000, what='the open chart has its title')
+    c.eq(c.text('[data-planches] [data-head] h2'), f'LFXC · Approche à vue inventée · {page} 2', 'the open chart carries the same name as its line')
     c.check_errors()

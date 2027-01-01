@@ -239,7 +239,9 @@ const grouped = () => M.groups(V.cards, {
   airfields: V.airfields
 });
 const shownList = () => M.visible(grouped(), V.open);
-const nameOf = c => `${c.icao} · ${M.titleOf(c, t, TXP)}`;
+/** Le titre d'une carte : sa feuille se nomme par sa page quand son document en a plusieurs (les mots de la feuille : kept_charts.js sheetPieces, ceux de la Carte). */
+const titleOf = c => M.titleOf(c, t, TXP, M.severalOf(V.cards, c.sha256));
+const nameOf = c => `${c.icao} · ${titleOf(c)}`;
 /** Un verdict peut-il être écrit par ce poste ? Sinon les gestes qui jugent ou calent sont éteints, la cause dessous. */
 const canWrite = () => typeof V.ctx.aerodb?.chartVerdict === 'function';
 
@@ -263,7 +265,7 @@ function drawList() {
       const k = M.keyOf(c),
         dot = c.status === 'nogrid' ? '' : `<span class="pl-dot" data-s="${esc(c.status)}" aria-hidden="true"></span>`,
         word = M.wordOf(V.reread.view(c), t, TXP);
-      const line = (w, tail = '') => `<button type="button" class="pl-row ${cls}" data-key="${esc(k)}" aria-current="${V.key === k}">${dot}<span class="pl-t">${esc(M.titleOf(c, t, TXP))}</span>${w}</button>${tail}`;
+      const line = (w, tail = '') => `<button type="button" class="pl-row ${cls}" data-key="${esc(k)}" aria-current="${V.key === k}">${dot}<span class="pl-t">${esc(titleOf(c))}</span>${w}</button>${tail}`;
       // une page SANS calage, quelle qu'en soit la cause (pas de calage automatique, pas de cadre, pas de point, graduations trop rares d'une SID ou d'une STAR…) : le lien « Caler à la main »
       // suit la ligne DANS la ligne, sans hauteur de plus (l'ergonome, 22 et 23 déc. 2026 : une seule règle) ; il a sa colonne,
       // à droite, sur TOUTE la hauteur de la ligne : deux cibles côte à côte, le titre (coupé par « … » avant la colonne) ouvre la carte, le lien son calage à la main, aucun recouvrement
@@ -1341,6 +1343,7 @@ function frame() {
     state: res => V?.ctx.launcher?.state?.(res),
     busyLink: () => V?.ctx.launcher?.busy?.link?.() || null,
     cardOf: key => V.cards.find(c => M.keyOf(c) === key) || null,
+    cards: () => V.cards,
     signal: V.off.signal
   });
 }
