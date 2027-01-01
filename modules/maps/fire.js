@@ -6,7 +6,9 @@
 // Interface:
 //   fireRead()            -> reads both lists at mount (S.scoop, S.hosp); the boxes and the Map are redone when they arrive
 //   scoopAvail(), hospAvail() -> true when the workstation has the family (otherwise its box is off, « pas encore sur ce poste »)
-//   hospCodes()           -> Set of the base codes of the hospital heliports (layers.js adHidden: drawn by « Hôpitaux » only)
+//   hospCodes()           -> Set of the base codes of the hospital heliports (layers.js adHidden: drawn by « Hôpitaux » only; their own
+//                            sign, the cross: render.js `hosp`)
+//   siteNames(pl), paintSiteNames(ctx) -> the names of the water areas and of the pelicandromes asked of the collision pass, then written
 //   drawScoop(ctx, toC, W, H, zoomOn) -> the touch targets [{ x, y, s }]; a full sign for a listed site, a hollow one for a site the
 //                            order marks « (à tester) » (the sign does not lie); names from the « pelicanNames » threshold
 //   scoopTap(x, y)        -> true when the card of a site is shown (name, zone and department, « à tester », the sentence of Données)
@@ -34,6 +36,9 @@ import {
 import {
   pelAvail
 } from './pelican.js';
+import {
+  tagBoxes
+} from './paint_aids.js';
 
 /** The sites kept at most (AeroDB's bound), the one tint of the water (the pelican sites' own), the sites of one card at most. */
 const MAX_SITES = 400,
@@ -90,11 +95,12 @@ export function drawScoop(ctx, toC, W, H, zoomOn) {
     const q = toC(+s.lat, +s.lon);
     if (!(q.x > -10 && q.y > -10 && q.x < W + 10 && q.y < H + 10)) continue;
     scoopSign(ctx, q.x, q.y, s.toTest === true, paper);
-    if (names) MapsRender.kit.halo(ctx, s.name, q.x + 9, q.y, 11, TINT);
     hits.push({
       x: q.x,
       y: q.y,
-      s
+      s,
+      name: names ? String(s.name || '') : '', // written by siteNames, through the collision pass
+      tint: TINT
     });
   }
   ctx.restore();
@@ -181,6 +187,7 @@ function paintSign(cv, kind) {
   const g = window.MapsRender?.themed && S.theme ? window.MapsRender.themed(raw, S.theme) : raw;
   if (kind === 'heli') window.SiaAero?.drawAerodrome?.(g, {
     type: 'HP',
+    hosp: true, // le signe d'une hélistation d'hôpital (la croix), pas celui de « Hélistation » de Terrains
     public: true,
     bearing: 45
   }, {
@@ -203,10 +210,57 @@ export function fireFill() {
     if (box && box.disabled === on) box.disabled = !on;
     if (box && !on && box.checked) box.checked = false; // no data: the box is off, whatever was chosen (the choice is kept)
     if (say && say.hidden !== on) say.hidden = on;
-    if (lg && lg.hidden === on) lg.hidden = !on;
+    // la légende d'une famille : case cochée seulement (l'ergonome, 01/01/2027 : décochée, aucun de ses signes n'est sur la Carte, et la
+    // feuille reste courte au téléphone)
+    const show = on && !!box?.checked;
+    if (lg && lg.hidden === show) lg.hidden = !show;
   }
   const key = `${S.theme?.dark ? 1 : 0}|${window.devicePixelRatio || 1}`;
   if (el.dataset.key === key || !window.SiaAero?.drawAerodrome) return;
   el.dataset.key = key;
   for (const cv of el.querySelectorAll('canvas[data-sign]')) paintSign(cv, cv.dataset.sign);
+}
+
+// ---------------------------------------------------------------- names of the sites (water areas, pelicandromes)
+const NAME_FONT = '700 11px Arial,sans-serif',
+  NAME_H = 16;
+let measurer = null;
+const textWidth = text => {
+  measurer ||= document.createElement('canvas').getContext('2d');
+  measurer.font = NAME_FONT;
+  return measurer.measureText(text).width;
+};
+/** The names of the water areas and of the pelicandromes drawn at this image (S.scoopHits, S.pelHits: `name` when their zoom writes
+ *  them), asked of the ONE collision pass of the Map (pl, in the coordinates of the view) at the rank `siteName`: after the route, its
+ *  names, TOC and TOD, the aerodromes and the flight's procedures (the ergonomist, 1 Jan 2027: « la route et ses noms gagnent
+ *  toujours »). A name without a free place is not written; its point stays drawn. One function for both families (SOG-1026). The
+ *  places taken are kept in S.siteNames, written by paintSiteNames over the layers, after the pass. */
+export function siteNames(pl) {
+  const out = S.siteNames = [];
+  if (!pl) return;
+  for (const h of [...(S.pelHits || []), ...(S.scoopHits || [])]) {
+    if (!h.name) continue;
+    const w = Math.ceil(textWidth(h.name)) + 4;
+    MapsRender.kit.ask(pl, {
+      layer: 'screenLabels',
+      rank: 'siteName',
+      key: `site:${h.name}@${Math.round(h.x)},${Math.round(h.y)}`,
+      anchor: {
+        x: h.x,
+        y: h.y
+      },
+      boxes: tagBoxes(h, w, NAME_H),
+      paint: r => out.push({
+        text: h.name,
+        x: r.x0 + 2,
+        y: (r.y0 + r.y1) / 2,
+        tint: h.tint,
+        r // the place taken (the cases)
+      })
+    });
+  }
+}
+/** The names the pass placed (siteNames), written with their halo, in the tint of their family. */
+export function paintSiteNames(ctx) {
+  for (const n of S.siteNames || []) MapsRender.kit.halo(ctx, n.text, n.x, n.y, 11, n.tint);
 }

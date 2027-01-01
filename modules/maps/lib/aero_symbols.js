@@ -1144,7 +1144,37 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(g, 0, s * .06);
     };
-    if (ad.type === 'HP') {
+    if (ad.type === 'HP' && ad.hosp) {
+      // V3 maps (SOG-1026, l'ergonome, 01/01/2027) : une hélistation d'hôpital — la croix blanche du balisage d'une hélistation
+      // d'hôpital, le H dedans, dans la famille des signes des terrains (le trait, le H) : une FORME à elle, pas une couleur ; sans les quatre
+      // repères d'un terrain ouvert, que ses bras prolongeraient
+      const a = s * .5,
+        e = s * 1.35;
+      ctx.beginPath();
+      ctx.moveTo(-a, -e);
+      [
+        [a, -e],
+        [a, -a],
+        [e, -a],
+        [e, a],
+        [a, a],
+        [a, e],
+        [-a, e],
+        [-a, a],
+        [-e, a],
+        [-e, -a],
+        [-a, -a]
+      ].forEach(([x, y]) => ctx.lineTo(x, y));
+      ctx.closePath();
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = main;
+      ctx.font = `700 ${s * 1.1}px Arial,sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('H', 0, s * .06);
+    } else if (ad.type === 'HP') {
       circle('#fff');
       glyph('H');
       ticks();

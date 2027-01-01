@@ -54,6 +54,9 @@ import {
 } from './pelican.js';
 import {
   drawScoop,
+  hospCodes,
+  paintSiteNames,
+  siteNames,
   scoopAvail
 } from './fire.js'; // SOG-1026 : les zones d'écopage du groupe « Feu et secours »
 import {
@@ -1072,7 +1075,11 @@ function draw() {
     cov,
     coverZoom: COVER_ZOOM,
     runwayZoom: S.runwayZoom,
-    reserve: pick ? pl => pick.reserve(viewPlacer(pl, mx, my)) : procs ? pl => procs.reserve(viewPlacer(pl, mx, my)) : null,
+    reserve: pick ? pl => pick.reserve(viewPlacer(pl, mx, my)) : pl => {
+      const v = viewPlacer(pl, mx, my);
+      procs?.reserve(v);
+      siteNames(v); // SOG-1026 : les noms des plans d'eau et des pélicandromes, à leur rang dans la passe
+    },
     legs: mission || pick ? null : S.route?.path || null,
     dim: pick ? DIM : 0,
     routeFade: typing ? DRAFT_FADE : 0, // SOG-1029 : la route d'avant estompée derrière celle que Carburant écrit
@@ -1139,6 +1146,7 @@ function draw() {
     // un terrain fermé (la nature « ferme » d'AeroDB) n'est pas dessiné, sur toute carte (l'ergonome, 23 déc. 2026)
     // ... nor is one the boxes of « Terrains » hide (layers.js adHidden)
     closed: (off => a => S.ctx.aerodb?.natureOf?.(a) === 'ferme' || off(a))(adHidden()),
+    hosp: hospCodes(), // une hélistation d'hôpital : la croix, son signe (SOG-1026)
     gc: gcScreen(mission, pick, toC),
     // un vol qui nomme une mission : la vue vol, la mission en surimpression (zones en aplat léger, points à rôle ; SOG-0193 L1)
     aside: !mission && S.missionAside && S.mission ? {
@@ -1184,6 +1192,7 @@ function draw() {
   inView();
   // mode choix : rien par-dessus les procédures à choisir (ni dégagement, ni TOC / TOD, ni points de report, ni vents, ni position)
   if (altn && !pick) drawAltn(ctx, toC, altn, true, !S.adHits.some(h => h.a.icao === altn.id));
+  if (!pick) paintSiteNames(ctx); // les noms des plans d'eau et des pélicandromes là où la passe les a posés (SOG-1026)
   if (!pick && !typing) drawPlanOnMap(ctx, toC, (got0.plan || []).map(p => ({
     ...p,
     r: p.r && moved(p.r, mx, my)

@@ -54,7 +54,7 @@ export async function pelRead() {
 /** Vrai si l'appareil a des pélicandromes à montrer : sinon la case n'est pas dessinée (comme « Couverture »). */
 export const pelAvail = () => !!S?.pel?.sites?.length;
 
-/** Dessine les sites dans la vue, sous le seuil « pelican » ; leur nom à droite sous le seuil « pelicanNames ». zoomOn(clé) dit si
+/** Dessine les sites dans la vue, sous le seuil « pelican » ; leur nom, sous le seuil « pelicanNames », est demandé à la passe de collision (fire.js siteNames, SOG-1026). zoomOn(clé) dit si
  *  un seuil est atteint (draw.js). Rend les cibles du toucher : [{ x, y, s }]. */
 export function drawPelican(ctx, toC, W, H, zoomOn) {
   const hits = [];
@@ -76,11 +76,12 @@ export function drawPelican(ctx, toC, W, H, zoomOn) {
     ctx.stroke();
     ctx.fillStyle = TINT;
     ctx.fill();
-    if (names) MapsRender.kit.halo(ctx, s.name, q.x + 9, q.y - 1, 11, TINT);
     hits.push({
       x: q.x,
       y: q.y,
-      s
+      s,
+      name: names ? String(s.name || '') : '', // written by fire.js siteNames, through the collision pass (SOG-1026)
+      tint: TINT
     });
   }
   ctx.restore();

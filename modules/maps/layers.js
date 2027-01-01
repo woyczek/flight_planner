@@ -485,9 +485,9 @@ export function setLayer(key, value, keep = false) {
     delete S.noted.contoursFar;
   }
   saveUi();
-  if (key === 'cov' || key ===
-    'pelican' || key?.startsWith('adf')
-  ) { // la couche n'entre pas dans le profil d'affichage : ni données relues ni profil refait (les pélicandromes sont lus au montage)
+  if (key === 'cov' || key === 'pelican' || key === 'scoop' || key === 'hosp' || key?.startsWith('adf')) {
+    // la couche n'entre pas dans le profil d'affichage : ni données relues ni profil refait (les pélicandromes, les plans d'eau et les
+    // hôpitaux sont lus au montage, fire.js)
     schedule();
     return got('tune')?.tuneVis();
   }
@@ -801,7 +801,10 @@ export function layersEvents() {
       setLayer(c.dataset.layer, Math.round(+c.value));
       fillLayers();
     } else if (c.dataset.layer === 'corridor') corridorSwitch(c.checked);
-    else setLayer(c.dataset.layer, c.checked);
+    else {
+      setLayer(c.dataset.layer, c.checked);
+      if (c.closest('.mp-layer-fire')) fireFill(); // « Feu et secours » : la légende d'une famille suit sa case (SOG-1026)
+    }
   });
   S.layersEl.addEventListener('input', e => {
     const c = e.target.closest('input[type="range"][data-layer]');

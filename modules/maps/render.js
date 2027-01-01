@@ -1538,6 +1538,9 @@
     [
       'procTag'
     ], // SOG-0760 : les noms des procédures du vol et de leurs points, APRÈS les points de la route, TOC / TOD et les terrains : ils les laissent lisibles
+    [
+      'siteName'
+    ], // SOG-1026 : les noms des plans d'eau et des pélicandromes (fire.js siteNames) : la route et ses noms gagnent toujours
     ['airway', 'track'],
     ['fix'],
     ['obstacle'],
@@ -1645,6 +1648,8 @@
     // closed(a) : vrai pour un terrain fermé (la nature « ferme » lue par AeroDB, natureOf) — ni symbole, ni code, ni nom, à aucun zoom ; un terrain gardé reste
     // dessiné (le point du pilote n'est jamais caché) ; null : aucun
     closed = null,
+    // hosp : les codes (en capitales) des hélistations d'hôpital (fire.js hospCodes) : leur signe à elles, la croix (SOG-1026) ; null : aucun
+    hosp = null,
     // view : { W, H } la taille de la vue quand le canevas déborde (10 % de chaque côté) : le zoom effectif est celui de
     // la vue ; null : W × H (SPEC § 5)
     view = null,
@@ -1885,16 +1890,24 @@
           pts = drawPoints(c, {
             ...shown,
             // un terrain de la route : son nom est la seule boîte de ce point (rang 1, toujours écrit, SPEC § 3)
-            aerodromes: adName || routeAds.size ? (shown.aerodromes || []).map(a => adCode(a) && (adName || routeAds.has(adCode(
-              a))) ? {
-              ...a,
-              ...(adName ? {
-                label: adName(a) || adCode(a)
-              } : {}),
-              ...(routeAds.has(adCode(a)) ? {
-                end: true
-              } : {})
-            } : a) : shown.aerodromes,
+            // une hélistation d'hôpital : marquée `hosp`, son signe (SOG-1026)
+            aerodromes: adName || routeAds.size || hosp?.size ? (shown.aerodromes || []).map(a => {
+              const k = adCode(a),
+                end = !!k && routeAds.has(k),
+                h = !!k && !!hosp?.has(String(k).toUpperCase());
+              return k && (adName || end || h) ? {
+                ...a,
+                ...(adName ? {
+                  label: adName(a) || k
+                } : {}),
+                ...(end ? {
+                  end: true
+                } : {}),
+                ...(h ? {
+                  hosp: true
+                } : {})
+              } : a;
+            }) : shown.aerodromes,
             navaids: navShown
           }, toC, W, H, scale, bbox, pl, navShown.length && !navAll ? {
             ...profile,

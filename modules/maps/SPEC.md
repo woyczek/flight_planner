@@ -1180,7 +1180,7 @@ Layers content like the others, **off by default**, kept per mode on the device 
 
 `pelican.js` reads at the mount `aerodb.pelicandromes({ country, limit: 500 })` for each country of a closed list (`fr`:
 the file of the `pelican/import` job, SOG-0083; the cleaning is aerodb's, SOG-0521). One symbol (a drop, one tint, never
-a tint chosen by the category or the status), the name beside it from `pelicanNames`; on a flight map and on a mission
+a tint chosen by the category or the status), the name from `pelicanNames`, placed by the collision pass (§ 6.13, `siteNames`); on a flight map and on a mission
 map. A touch (22 px at the finger, 12 px at the mouse) opens a card filled by `textContent` (`showTip` takes a node):
 the name, then « code · category · status » for three sites at most (« + n autre(s) » beyond), then once « Position de
 chargement à vérifier ; pas pour la navigation réelle. ». The category and the status are free texts of an untrusted
@@ -1196,13 +1196,21 @@ its box**, off and greyed, with « Pas encore sur ce poste · Données » under 
 pilot is kept. « Plan d'eau » and « Hélistation » stay in « Terrains » (K3558): fields where one lands.
 - **Scooping areas**: `aerodb.scoopZones()` (one source: published, workstation or delivered; points only, at most 400). A point and its name from
   the thresholds `pelican` / `pelicanNames`; a **full** sign for a listed site, a **hollow** one for a site the national order marks « (à tester) »
-  (`toTest`, the document's own word, SOG-0849) — the sign does not lie; one legend line each under the box. A touch opens a card: the name, « zone ·
+  (`toTest`, the document's own word, SOG-0849) — the sign does not lie; one legend line each under the box, **shown only while the box is ticked**
+  (the ergonomist, 1 Jan 2027: unticked, none of its signs is on the Map; the sheet stays short on a phone; the same for every family). A touch opens a card: the name, « zone ·
   department · à tester », then once the sentence of Données « Liste à vérifier avant le vol : l'ordre d'opérations fait foi. ». Default: the rule of the
   pelican sites (unticked on a flight, ticked on a fire mission map).
 - **Hospitals**: `aerodb.hospitalHeliports()` (the SIA list linked to the base; the position is the base's). A hospital heliport belongs to
-  « Hôpitaux » ONLY: drawn by that box, whatever « Hélistation », never twice (`adHidden`); its sign is a heliport's, said once in the legend line
-  « Hélistation d'hôpital ». Default: the rule of « Hélistation » (ticked for a helicopter). The flight's aerodromes stay drawn.
-Cases K3724, K3725, K3726 (four languages), D373, D378, D377.
+  « Hôpitaux » ONLY: drawn by that box, whatever « Hélistation », never twice (`adHidden`); **its own sign** (the ergonomist, 1 Jan 2027: the two
+  must be told apart when both boxes are ticked): the white cross of a hospital helipad's marking with its H, in the stroke of the aerodromes'
+  signs, without the four marks of an open field (its arms would lengthen them) — `lib/aero_symbols.js` `drawAerodrome` on `ad.hosp`, set by
+  `render.js` from the option `hosp` (`fire.js` `hospCodes`); said once in the legend line « Hélistation d'hôpital ». Default: the rule of « Hélistation » (ticked for a helicopter). The flight's aerodromes stay drawn.
+- **Names of the water areas and of the pelican sites**: asked of the ONE collision pass of the Map (`fire.js` `siteNames`, one function for both
+  families, rank `siteName` after the route, its names, TOC / TOD, the aerodromes and the flight's procedures: the route always wins); a name
+  without a free place is not written, its point stays; written after the pass (`paintSiteNames`).
+- **The words taken from Données** (« Zones d'écopage », the sentence of the card) are a copy (no common place between the two modules) held
+  equal by the static case K3727.
+Cases K3724, K3725, K3726 (four languages), K3727, D373, D378, D377.
 
 ## 7. The sheet
 

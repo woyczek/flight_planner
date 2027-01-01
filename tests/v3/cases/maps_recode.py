@@ -28397,16 +28397,24 @@ def _k3558_open(c, craft=None):
 # « (à tester) »), one hospital heliport (a code of the SIA form, LF + 3 digits: invented), and the ordinary heliport XXHP of K3558
 _FIRE_SCOOP = {'schema': 'scoop-ono', 'version': 1, 'edition': 2026, 'readAt': '2026-12-01', 'read': 2, 'sites': [
     {'zone': 'OUEST', 'dept': '79', 'deptName': 'Deux-Sèvres', 'name': 'PLAN D EAU ESSAI NORD', 'lat': 46.43, 'lon': -0.62, 'toTest': False},
-    {'zone': 'OUEST', 'dept': '79', 'deptName': 'Deux-Sèvres', 'name': 'PLAN D EAU ESSAI SUD', 'lat': 46.35, 'lon': -0.78, 'toTest': True}]}
+    {'zone': 'OUEST', 'dept': '79', 'deptName': 'Deux-Sèvres', 'name': 'PLAN D EAU ESSAI SUD', 'lat': 46.35, 'lon': -0.78, 'toTest': True},
+    # on the arrival LFXD itself: its name yields to the route's (the collision pass), its point stays
+    {'zone': 'OUEST', 'dept': '79', 'deptName': 'Deux-Sèvres', 'name': 'PLAN D EAU SUR LA ROUTE', 'lat': 46.45, 'lon': -0.55, 'toTest': False}]}
 _FIRE_HOSP_AD = {'icao': 'LF901', 'name': 'HOPITAL INVENTE', 'type': 'HP', 'lat': 46.37, 'lon': -0.60, 'elev': 100, 'hardLen': 0, 'public': True}
 _FIRE_HOSP = {'schema': 'helistations-sia', 'version': 1, 'country': 'fr', 'edition': '2025-06-12', 'helistations': [{'id': 'LF901', 'name': 'HOPITAL INVENTE'}]}
+# the texts written on the Map with their box on the canvas (px of the canvas element's CSS box): a name of a site never covers one of the route
+_FIRE_TEXTS_JS = """() => { if (!CanvasRenderingContext2D.prototype.__fireText) { const o = CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText = function (t, x, y, w) { if (this.canvas === window.__mp.S.canvas) { const m = this.measureText(String(t)).width, M = this.getTransform(),
+      d = window.devicePixelRatio || 1, a = this.textAlign, x0 = a === 'center' ? x - m / 2 : a === 'right' || a === 'end' ? x - m : x, p = (X, Y) => ({ x: (M.a * X + M.c * Y + M.e) / d, y: (M.b * X + M.d * Y + M.f) / d }),
+      q0 = p(x0, y - 7), q1 = p(x0 + m, y + 7); (window.__fireTexts ||= []).push({ t: String(t), x0: q0.x, y0: q0.y, x1: q1.x, y1: q1.y }) }
+    return o.call(this, t, x, y, w) }; CanvasRenderingContext2D.prototype.__fireText = true } window.__fireTexts = []; return true }"""
 _FIRE_READ = """() => { const S = window.__mp.S, L = S.layersEl, g = L?.querySelector('.mp-layer-fire');
   return { title: g?.querySelector('.mp-lm-title')?.textContent.trim(), rows: [...(g?.querySelectorAll('[data-lf]') || [])].map(d => ({ k: d.dataset.lf,
     label: d.querySelector('label').textContent.trim(), on: d.querySelector('input').checked, off: d.querySelector('input').disabled,
     none: window.__t.shown(d.querySelector('[data-lf-none]')) ? d.querySelector('[data-lf-none]').textContent.replace(/[\u00a0\u202f]/g, ' ').trim() : '',
     link: d.querySelector('[data-lf-none] a')?.getAttribute('href') || '',
     lg: [...d.querySelectorAll('[data-lf-lg] li')].filter(li => window.__t.shown(li)).map(li => li.textContent.trim()) })),
-    scoop: (S.scoopHits || []).map(h => h.s.name).sort(), drawn: [...new Set((S.adHits || []).map(h => window.MapsRender.adCode(h.a)))].filter(k => ['LF901', 'XXHP'].includes(k)).sort() } }"""
+    scoop: (S.scoopHits || []).map(h => h.s.name).sort(), names: (S.siteNames || []).map(n => n.text).sort(), drawn: [...new Set((S.adHits || []).map(h => window.MapsRender.adCode(h.a)))].filter(k => ['LF901', 'XXHP'].includes(k)).sort() } }"""
 
 
 def _fire_open(c, scoop=True, hosp=True, craft='C172'):
@@ -28430,6 +28438,14 @@ def _fire_open(c, scoop=True, hosp=True, craft='C172'):
     c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.68, 46.39], zoom: 10 }); return true }")
     c.tap('[data-mp="layers"]')
     c.until("() => !!window.__mp.S.layersEl?.querySelector('.mp-layer-fire')", timeout=8000, what='the group « Feu et secours »')
+
+
+def _fire_route_names(c):
+    """One draw recorded: the names of the route written (LFXC, LFXD, TOC, TOD), sorted."""
+    c.js(_FIRE_TEXTS_JS)
+    c.js("async () => { (await import('/modules/maps/draw.js')).schedule(); return true }")
+    c.wait(1200)
+    return c.js("() => [...new Set((window.__fireTexts || []).map(x => x.t.split(' ')[0]).filter(t => /^(LFXC|LFXD|TOC|TOD)$/.test(t)))].sort()")
 
 
 def _fire_box(c, key):
@@ -28489,14 +28505,25 @@ def k3724(c):
          [_FIRE_WORDS['title'][c.lang], ['scoop', 'hosp', 'pelican'], [_FIRE_WORDS['scoop'][c.lang], _FIRE_WORDS['hosp'][c.lang]]],
          'the group, its three families in order, their words', what='group')
     s = _fire_row(c, 'scoop')
-    c.eq([s['on'], s['off'], s['none'], s['lg'], g['scoop']], [False, False, '', _FIRE_WORDS['lg'][c.lang], []],
-         'a flight without a mission: unticked (the rule of the pelican sites), enabled, its two signs said, nothing drawn', what='default')
+    c.eq([s['on'], s['off'], s['none'], s['lg'], g['scoop']], [False, False, '', [], []],
+         'a flight without a mission: unticked (the rule of the pelican sites), enabled, no legend (none of its signs is on the Map), nothing drawn', what='default')
+    route0 = _fire_route_names(c)   # the names of the route written before the sites
     _fire_box(c, 'scoop')
-    c.until("() => (window.__mp.S.scoopHits || []).length === 2", timeout=8000, what='ticked: the two sites drawn')
+    c.until("() => (window.__mp.S.scoopHits || []).length === 3", timeout=8000, what='ticked: the three sites drawn')
+    c.eq(_fire_row(c, 'scoop')['lg'], _FIRE_WORDS['lg'][c.lang], 'ticked: its two signs said under the box', what='legend')
+    # the names through the collision pass: the route's win — the name of the site on LFXD never covers a name of the route, its point stays
+    c.until("() => (window.__mp.S.siteNames || []).length >= 2", timeout=8000, what='the names of the sites placed')
+    _fire_route_names(c)
+    nm = c.js("""() => { const S = window.__mp.S, hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0, T = window.__fireTexts || [],
+        route = T.filter(x => /^(LFXC|LFXD|TOC|TOD)\\b/.test(x.t)), site = T.filter(x => /^PLAN D EAU/.test(x.t));
+      return { route: [...new Set(route.map(x => x.t.split(' ')[0]))].sort(), sites: site.map(x => x.t).sort(),
+        over: site.filter(s => route.some(r => hit(s, r))).map(s => s.t), onRoute: (S.scoopHits || []).some(h => h.s.name === 'PLAN D EAU SUR LA ROUTE') } }""")
+    c.ok(nm['route'] == route0 and 'LFXC' in route0 and nm['sites'] and not nm['over'] and nm['onRoute'], [route0, nm],
+         'the route keeps every name it had before the sites; the names of the sites are written and none covers a name of the route; the site on the route is drawn', what='names')
     c.tap('.f-sheet-close')
     c.wait(600)
     px = c.js("""() => { const S = window.__mp.S, c = S.canvas, r = c.getBoundingClientRect(), b = S.box.getBoundingClientRect(), k = c.width / r.width, x2 = c.getContext('2d');
-      return Object.fromEntries((S.scoopHits || []).map(h => [h.s.toTest ? 'test' : 'full', [...x2.getImageData(Math.round((b.left + h.x - r.left) * k), Math.round((b.top + h.y - r.top) * k), 1, 1).data].slice(0, 3)])) }""")
+      return Object.fromEntries((S.scoopHits || []).filter(h => / (NORD|SUD)$/.test(h.s.name)).map(h => [h.s.toTest ? 'test' : 'full', [...x2.getImageData(Math.round((b.left + h.x - r.left) * k), Math.round((b.top + h.y - r.top) * k), 1, 1).data].slice(0, 3)])) }""")
     c.ok(px['full'][2] - px['full'][0] > 80 and min(px['test']) > 180, px, 'the listed site full (the water tint), the site « à tester » hollow (the paper)', what='signs')
     h = next(x for x in c.js("() => (window.__mp.S.scoopHits || []).map(h => ({ name: h.s.name, x: Math.round(h.x), y: Math.round(h.y) }))") if x['name'].endswith('SUD'))
     o = c.js("() => { const r = window.__mp.S.box.getBoundingClientRect(); return [r.left, r.top] }")
@@ -28510,6 +28537,7 @@ def k3724(c):
     _fire_shot(c, 'K3724')
     _fire_box(c, 'scoop')
     c.until("() => (window.__mp.S.scoopHits || []).length === 0", timeout=8000, what='unticked: no site drawn')
+    c.eq(_fire_row(c, 'scoop')['lg'], [], 'unticked again: no legend', what='legend off')
     c.check_errors()
 
 
@@ -28529,16 +28557,30 @@ def k3725(c):
     _fire_open(c, scoop=False)
     c.until("() => !window.__mp.S.layersEl.querySelector('[data-lf=hosp] input').disabled", timeout=8000, what='the list read: the box enabled')
     r = _fire_row(c, 'hosp')
-    c.eq([r['on'], r['none'], len(r['lg'])], [False, '', 1], 'an aeroplane: unticked, its legend line once', what='default')
+    c.eq([r['on'], r['none'], len(r['lg'])], [False, '', 0], 'an aeroplane: unticked, no legend (none of its signs is on the Map)', what='default')
     c.wait(1200)
     c.eq(c.js(_FIRE_READ)['drawn'], [], 'unticked, « Hélistation » unticked: neither heliport drawn', what='unticked')
     _fire_box(c, 'hosp')
     c.until("() => (window.__mp.S.adHits || []).some(h => window.MapsRender.adCode(h.a) === 'LF901')", timeout=8000, what='ticked: the hospital heliport drawn')
     c.eq(c.js(_FIRE_READ)['drawn'], ['LF901'], '« Hôpitaux » ticked, « Hélistation » unticked: the hospital drawn, the ordinary heliport not', what='hospital only')
+    c.eq(len(_fire_row(c, 'hosp')['lg']), 1, 'ticked: its legend line once', what='legend')
     _fire_shot(c, 'K3725')
-    # « Hélistation » ticked, « Hôpitaux » unticked: the ordinary heliport only — the hospital is never drawn by « Hélistation »
+    # both boxes ticked: the hospital and the ordinary heliport side by side, each with ITS sign — the hospital's cross, the heliport's circle (the ergonomist)
     c.js("() => { window.__mp.S.layersEl.querySelector('[data-ad-lg] input[data-layer=adfHeli]').scrollIntoView({ block: 'center' }); return true }")
     c.tap('.mp-dbody [data-ad-lg] input[data-layer="adfHeli"]')
+    c.until("() => (window.__mp.S.adHits || []).some(h => window.MapsRender.adCode(h.a) === 'XXHP')", timeout=8000, what='« Hélistation » ticked: the ordinary heliport drawn')
+    signs = c.js("""() => Object.fromEntries((window.__mp.S.adHits || []).filter(h => ['LF901', 'XXHP'].includes(window.MapsRender.adCode(h.a)))
+      .map(h => [window.MapsRender.adCode(h.a), !!h.a.hosp]))""")
+    c.eq(signs, {'LF901': True, 'XXHP': False}, 'both drawn, the hospital with its own sign (the cross), the ordinary heliport with the heliport\'s', what='two signs')
+    c.tap('.f-sheet-close')
+    c.wait(600)
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.64, 46.335], zoom: 11.4 }); return true }")
+    c.wait(1500)
+    c.shot(f'K3725_cote_{390 if c.width == 390 else 1440}_{c.lang}.png')
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.68, 46.39], zoom: 10 }); return true }")
+    c.tap('[data-mp="layers"]')
+    c.until("() => !!window.__mp.S.layersEl?.querySelector('.mp-layer-fire')", timeout=8000, what='the sheet again')
+    # « Hélistation » ticked, « Hôpitaux » unticked: the ordinary heliport only — the hospital is never drawn by « Hélistation »
     _fire_box(c, 'hosp')
     c.until("() => !(window.__mp.S.adHits || []).some(h => window.MapsRender.adCode(h.a) === 'LF901')", timeout=8000, what='« Hôpitaux » unticked: the hospital gone')
     c.eq(c.js(_FIRE_READ)['drawn'], ['XXHP'], '« Hélistation » ticked: the ordinary heliport, never the hospital', what='heliport only')
@@ -28565,6 +28607,11 @@ def k3726(c):
     c.eq(c.js("() => (window.__mp.S.pelHits || []).length"), 0, 'unticked: no site drawn', what='unticked')
     _fire_box(c, 'pelican')
     c.until("() => (window.__mp.S.pelHits || []).length > 0", timeout=8000, what='ticked: the sites drawn')
+    # their names through the same collision pass as the water areas (fire.js siteNames, one function for both): each written once, where the pass put it
+    _fire_route_names(c)
+    pn = c.js("""() => { const S = window.__mp.S, want = (S.pelHits || []).filter(h => h.name).map(h => h.name), T = window.__fireTexts || [];
+      return { want: want.length, placed: (S.siteNames || []).filter(n => want.includes(n.text)).length, twice: want.filter(n => T.filter(x => x.t === n).length > 1) } }""")
+    c.ok(pn['want'] > 0 and pn['placed'] > 0 and not pn['twice'], pn, 'the names of the pelican sites asked of the pass and written once each', what='names')
     _fire_box(c, 'pelican')
     c.until("() => (window.__mp.S.pelHits || []).length === 0", timeout=8000, what='unticked again: none drawn')
     c.check_errors()
@@ -29292,3 +29339,26 @@ def k3721(c):
     c.settle()
     c.shot(f'K3721_{c.design}_1440_{c.lang}_procedures.png')
     c.check_errors()
+
+
+@case('K3727', 'The words of « Feu et secours » taken from Données are the SAME: the name « Zones d’écopage » and the sentence « Liste à vérifier avant '
+      'le vol : l’ordre d’opérations fait foi. », word for word in the four languages, between the texts of the Map and those of Données', 'K',
+      tags=('maps', 'data'), static=True,
+      rule='The ergonomist and the relay, 1 Jan 2027 (SOG-1026): « une chose, un nom dans la suite » — no third copy; the Map keeps a copy (no '
+      'common place between the two modules), this case holds it equal; red before: « Scooping zones / Wasseraufnahmezonen / Zonas de carga de agua »')
+def k3727(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the texts were not read')
+        return
+    url = lambda p: (ROOT / p).resolve().as_uri()
+    script = (f"const d = await import({json.dumps(url('modules/data/texts.js'))}), m = await import({json.dumps(url('modules/maps/texts.js'))});"
+              "console.log(JSON.stringify({ dName: d.TX.scoop.name, dRemind: d.TX.scoop.remind, mName: m.TX.layerNames.scoop, mRemind: m.TX.scoopRemind }));")
+    out = subprocess.run([node, '--input-type=module', '-e', script], capture_output=True, text=True, encoding='utf-8', cwd=str(ROOT), timeout=60)
+    c.ok(out.returncode == 0, out.stderr[-400:], 'both texts modules are read by Node')
+    got = json.loads(out.stdout)
+    c.eq(got['mName'], got['dName'], 'the name of the family on the Map is the one of Données, in the four languages', what='« Zones d’écopage »')
+    c.eq(got['mRemind'], got['dRemind'], 'the sentence of the card on the Map is the one of Données, in the four languages', what='the operations order')
+    c.eq(len(got['mName']), 4, 'four languages', what='languages')
