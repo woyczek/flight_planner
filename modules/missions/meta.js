@@ -29,7 +29,7 @@ export const meta = {
     'assign.js', 'assign_view.js', 'pilot_state.js', // SOG-0443 : « Affecter… » — le calcul pur et l'écran
     'assign_drafts.js', // SOG-1016 : les affectations gardées en brouillon, lues aussi par Coordination
     // SOG-0826 L3 : les pilotes libres de « Affecter cette mission », la règle de Coordination (free.js importe dispos.js ; I26)
-    '../cpco/free.js', '../cpco/dispos.js', '../cpco/drafts.js',
+    '../cpco/free.js', '../cpco/dispos.js', '../cpco/drafts.js', '../cpco/week_read.js', '../cpco/register.js',
     // 30 déc. 2026 : la flotte dans « Affecter cette mission » (assign_fleet.js), l'état et ses mots chez Features (I26)
     'assign_fleet.js', '../aircraft/fleet_state_read.js', '../aircraft/fleet_state.js', '../aircraft/registry_read.js',
     '../aircraft/fleet_costs.js', '../aircraft/fleet_history.js', '../../frame/lib/fuel_units.js',

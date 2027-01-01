@@ -68,6 +68,12 @@ import * as PS from './pilot_state.js'; // L4b : l'état d'un pilote (occupé, d
 import {
   judgeOf
 } from '../cpco/drafts.js'; // SOG-1016 : ce qu'un autre brouillon prend, les mots de « À affecter » (Coordination)
+import {
+  readDocs
+} from '../cpco/week_read.js'; // les disponibilités d'une semaine, et qui n'a pas pu être lu (SOG-1022, Coordination)
+import {
+  unreadText
+} from '../cpco/register.js'; // la phrase qui nomme ces pilotes
 import * as F from '../cpco/free.js'; // SOG-0826 L3 : « libre » un jour donné, la règle de la Semaine de Coordination (un contrat)
 
 export const TX = {
@@ -261,7 +267,6 @@ const STYLE = `[data-module="missions"] [data-pane="mission"].ms-sheet[data-assi
 const esc = globalThis.FrameEsc,
   PATH = 'missions/affectations.json', // le seul document écrit
   SEVEN = 7, // lignes d'affectation (et pilotes libres d'un groupe) montrées avant « {n} autres »
-  FREE_DIR = 'disponibilites/', // les disponibilités des pilotes, lues seulement (SOG-0826 L3)
   FREE_CFG = 'config/disponibilites.json', // les catégories de la compagnie, facultatif
   TOKEN = /^var\(--sog-[a-z0-9-]{1,30}\)$/, // la couleur d'une plage : un jeton du design, rien d'autre n'entre dans l'attribut style
   DAY = 864e5;
@@ -630,25 +635,22 @@ function whenOf(v) {
   };
 }
 
-/** Lit les disponibilités d'une semaine et de la semaine d'AVANT (un fichier par pilote chacune, weekFilesFor) et les catégories ;
+/** Lit les disponibilités d'une semaine et de la semaine d'AVANT (un fichier par pilote chacune, readDocs) et les catégories ;
  *  faux si le formulaire a changé d'ici là. La semaine d'avant est le `prev` de freeOn (Affectation, L4) : la plage du dimanche soir
- *  qui finit le lundi, vue entière à l'heure. Une lecture refusée ou absente : personne (la liste dit alors « Aucun pilote libre »). */
+ *  qui finit le lundi, vue entière à l'heure. `unread` : les pilotes dont le fichier de la semaine du jour est là et ne se lit pas ; la
+ *  liste les nomme (SOG-1022). Ceux de la semaine d'avant ne sont pas nommés : elle n'ajoute que l'heure de début d'une plage, le fichier
+ *  du lundi dit déjà si le pilote est libre. */
 async function loadWeek(w, week, before) {
   const data = w.ctx.data,
-    get = p => Promise.resolve().then(() => data.get(p)).catch(() => null),
-    [paths, cfg] = await Promise.all([Promise.resolve().then(() => data.list?.(FREE_DIR)).catch(() => null), get(FREE_CFG)]),
-    read = async wk => {
-        const files = F.weekFilesFor(paths, wk),
-          docs = await Promise.all(files.map(f => get(f.path)));
-        return Object.fromEntries(files.map((f, i) => [f.tri, docs[i]]));
-      },
-      [weeks, prev] = await Promise.all([read(week), read(before)]);
+    [now, earlier, cfg] = await Promise.all([readDocs(data, week), readDocs(data, before), Promise.resolve().then(() => data.get(
+      FREE_CFG)).catch(() => null)]);
   if (W !== w || w.free?.week !== week) return false;
 
   w.free = {
     week,
-    weeks,
-    prev,
+    weeks: now.docs,
+    unread: now.unread,
+    prev: earlier.docs,
     cfg
   };
   return true;
@@ -747,7 +749,9 @@ function freeHtml(w, v) {
     t
   }))) + (off.length ? groupHtml(w, w.tt(TX.freeOther), off, picked, true) : '');
 
-  return `<section class="ms-asfree" data-as-free-list>${body}<p class="ms-asfnote">${esc(w.tt(TX.freeNote))}</p></section>`;
+  // un fichier qui ne se lit pas : ce pilote manque à la liste, elle le dit (SOG-1022)
+  const unread = unreadText(w.tt, w.free.unread);
+  return `<section class="ms-asfree" data-as-free-list>${body}${unread ? `<p class="ms-asfnone" data-unread-week>${esc(unread)}</p>` : ''}<p class="ms-asfnote">${esc(w.tt(TX.freeNote))}</p></section>`;
 }
 
 /** La liste des pilotes libres redessinée sur place (la date ou l'heure a changé, la semaine est lue) : les champs ne sont pas touchés,

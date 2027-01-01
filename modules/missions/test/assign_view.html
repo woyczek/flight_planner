@@ -92,6 +92,7 @@
         puts: [],
         gets: [], // les chemins lus (L4 : la semaine d'avant lue aussi)
         store,
+        broken,
         t: (row, v) => String(row[0]).replace(/\{(\w+)\}/g, (_, k) => v?.[k] ?? ''),
         // la troisième valeur (key, at, action : « Annuler » de « Retirer ») gardée à part : `notes` garde sa forme [kind, text]
         notify: (text, kind, o) => {
@@ -105,6 +106,7 @@
           },
           // l'enveloppe du cadre : le texte, et la valeur (null pour un JSON cassé, comme frame_data.js) ; broken : un texte illisible
           read: async p => {
+            c.gets.push(p);
             if (broken.has(p)) return {
               text: broken.get(p),
               value: null
@@ -120,7 +122,7 @@
             c.puts.push(p);
             store.set(p, structuredClone(v));
           },
-          list: async prefix => [...store.keys()].filter(k => k.startsWith(prefix)),
+          list: async prefix => [...store.keys(), ...broken.keys()].filter(k => k.startsWith(prefix)),
           watch: () => () => {},
           sync: async () => {}
         }
@@ -727,6 +729,26 @@
     '[data-as-free-list]'));
   setWhen('', '');
   ck('L3 : sans date lisible, pas de liste', !q('[data-as-free-list]'));
+
+  // SOG-1022 : un fichier qui ne se lit pas, ce pilote est nommé avec la liste
+  const unreadOf = () => qa('[data-as-free-list] [data-unread-week]').map(e => e.textContent),
+    MNO = 'Disponibilités illisibles pour MNO : on ne peut pas dire si ce pilote est libre.';
+  cf.broken.set('disponibilites/MNO/2026-W52.json', '{ "pilot": "MNO", <<<<<<<');
+  setWhen('2026-12-21', '19:00');
+  await readyFree();
+  ck('SOG-1022 : un fichier illisible : le pilote nommé une fois, avec la liste ; il n’est pas un pilote libre', J(unreadOf().map(x => x
+    .replace(/[\u00a0\u202f]/g, ' '))) === J([MNO]) && J(freeOf('.ms-asfgroup:not([data-quiet])')) === J([
+    'ABC'
+  ]) && !q('[data-as-free="MNO"]'), unreadOf());
+  setWhen('2026-12-22', '10:00');
+  ck('SOG-1022 : « Aucun pilote libre… » n’est jamais seul quand un fichier n’a pas pu être lu', text('.ms-asfnone') ===
+    'Aucun pilote libre le mardi 22 décembre.' && unreadOf().length === 1, text('[data-as-free-list]'));
+  setWhen('2026-12-28', '01:00');
+  await readyFree();
+  ck('SOG-1022 : le lundi d’après, le fichier illisible est celui de la semaine d’avant : il ne change pas qui est libre, personne n’est nommé',
+    text('.ms-asfnone') === 'Aucun pilote libre le lundi 28 décembre.' && unreadOf().length === 0, text(
+      '[data-as-free-list]'));
+  cf.broken.clear();
 
   // ABC affecté le 21 à 19:00Z : il n'est plus libre ce jour-là
   setWhen('2026-12-21', '19:00');

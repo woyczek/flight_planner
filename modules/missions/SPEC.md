@@ -295,6 +295,7 @@ crew. V3 reads it as it is and adds to it; the mission file stays immutable.
   « Garder en brouillon » is in the sheet, which lists the drafts of the mission; the whole list and « Enregistrer (n) » are in « À affecter » (Coordination), which opens a draft by
   `#missions?open=<id>&assign=&draft=<id of the draft>` (N426). An assignment already saved is opened from its line in the sheet and replaced; its pilot does not change there (N427).
   Under Pilote, Convoyeur and the registration, the sheet also says what ANOTHER draft takes: `judgeOf` of `modules/cpco/drafts.js`, the rule and the words of « À affecter » (N426).
+  With the list of the free pilots, those whose availability file of the week cannot be read are named, once (SOG-1022, N429; `readDocs` and `unreadText` of Coordination).
   Nothing of the sheet moves while typing: the free pilots and the states follow when a field is left. The "lu" of V2 (`assignmentsRead:v1`, local) becomes the device's own record (`policy: 'cache'`),
   with the `read_at` the V2 document planned but never wrote: written once on "Ouvrir".
 - **Access model, said**: the assignment is repository data readable by every pilot of the airline (the fleet's

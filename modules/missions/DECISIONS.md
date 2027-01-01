@@ -532,6 +532,8 @@
     kept in `assigned_at`: the Journal of Coordination would otherwise say that the one who withdrew the ferry pilot had assigned the pilot of the mission. « Undo » keeps it too.
     Assigning again writes a new line, without `assigned_at`.
   - Not repaired: a ferry pilot withdrawn before this fix is still named on the line of the mission until that pilot is assigned again.
+- **1 Jan 2027 — the free pilots name those whose file cannot be read** (SOG-1022, the ergonomist, N429): `readDocs` of Coordination replaces the reading of the sheet, and its `unreadText`
+  says it, once, under the list. Only for the week of the take-off: the week before gives the hour a slot of Sunday night began, never who is free on Monday (the file of Monday says it).
 - **1 Jan 2027 — assignments kept as drafts** (SOG-1016, the ergonomist, mock-up accepted; `assign_drafts.js`, case N425, bench `test/assign_drafts.html`).
   - A draft keeps the ENTRY, not a finished line: who assigns and when are read on saving, and the entry goes through `check` again with the mission as it is that day.
   - A type, a team or a departure the mission no longer has keeps its draft, with the reason. Without an answer of the repository, what the draft kept of the mission serves.

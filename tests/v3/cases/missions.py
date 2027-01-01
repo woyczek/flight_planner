@@ -5627,7 +5627,7 @@ def n181(c):
 def n88(c):
     # the pure bench (assign.js), then the screen bench (assign_view.js on a fake ctx) — I28: each opened by its path
     # L4b: and the state of a pilot or an aircraft (pilot_state.js, shared with the Week of Coordination)
-    for path, least in (('modules/missions/test/assign.html', 112), ('modules/missions/test/assign_view.html', 49),
+    for path, least in (('modules/missions/test/assign.html', 112), ('modules/missions/test/assign_view.html', 52),
                         ('modules/missions/test/pilot_state.html', 10)):
         c.page.goto(f'{c.base}/{path}', wait_until='load')
         try:
@@ -23671,12 +23671,16 @@ _AD_INDEX = {'updatedAt': '2026-12-20T08:00:00.000Z', 'assignments': [
      'rendezvous_at': 'H-30', 'by': 'MNO', 'updated_at': '2026-12-20T07:00:00.000Z'}]}
 
 
-def _ad_open(c, query='assign=&at=2026-12-23T20:00:00Z', drafts=()):
-    """The sheet of X-905A, « Affecter cette mission » open by its address; the index above; drafts: what the device keeps."""
+def _ad_open(c, query='assign=&at=2026-12-23T20:00:00Z', drafts=(), weeks=(), broken=()):
+    """The sheet of X-905A, « Affecter cette mission » open by its address; the index above; drafts: what the device keeps; weeks: [pilot, week, ranges] of the
+    availability files, broken: the same, cut short."""
+    week = lambda p, w, rs: {'schema': 3, 'pilot': p, 'week': w, 'tz': 'UTC', 'ranges': [{'start': a, 'end': b, 'cat': 'tout'} for a, b in rs]}
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     c.js(_DW_CLEAR)
-    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION], ['missions/affectations.json', json.dumps(_AD_INDEX)]])
-    c.open(f'missions?open=X-905A&{query}', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache'], [_AD_FILE, {'drafts': list(drafts)}, 'cache']])
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION], ['missions/affectations.json', json.dumps(_AD_INDEX)]] +
+         [[f'disponibilites/{p}/{w}.json', _broken(week(p, w, rs))] for p, w, rs in broken])
+    c.open(f'missions?open=X-905A&{query}', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache'], [_AD_FILE, {'drafts': list(drafts)}, 'cache']] +
+           [[f'disponibilites/{p}/{w}.json', week(p, w, rs), 'document'] for p, w, rs in weeks])
     c.until(f"!!document.querySelector('{_AS_BOX} [data-as-line]')", timeout=20000, what='the sheet and the assignments of X-905A')
     c.settle()
 
@@ -23837,3 +23841,36 @@ def n427(c):
     c.eq([_ad_note(c), [x['callsign'] for x in c.doc(P)['assignments']]], [norm(tx(ADT, 'changed', c.lang)), ['TEST21', 'TEST77']], 'the work of the other one is not overwritten', what='changed')
     c.check_errors()
     c.js(_DW_CLEAR)
+
+
+@case('N429', 'Missions › « Affecter cette mission »: a pilot whose availability file cannot be read is named with the list of the free pilots, once; « Aucun pilote libre… » is never alone then; '
+      'a file of the week before, which only gives the hour a night slot began, names nobody', 'N', tags=('missions',), designs=('standard',), screens=True, langs4=True,
+      rule='SOG-1022 (the ergonomist, 1 Jan 2027): a pilot whose file cannot be read is never left out without a word; the sentence of Coordination (modules/cpco/register.js unreadText)')
+def n429(c):
+    free = f'{_AS_BOX} [data-as-free-list]'
+    texts = lambda sel: [norm(x) for x in c.js(f"[...document.querySelectorAll('{free} {sel}')].map(e => e.textContent)")]
+    names = lambda: c.js(f"[...document.querySelectorAll('{free} [data-as-free]')].map(e => e.dataset.asFree)")
+    said = lambda k, p: norm(tx('modules/cpco/register.js', k, c.lang).replace('{p}', p))
+    ready = lambda w: c.until(f"!!document.querySelector('{free}:not([data-wait])')", timeout=8000, what=w)
+    slot = [['2026-12-23T18:00', '2026-12-23T23:00']]
+    try:
+        _ad_open(c, weeks=[['ABC', '2026-W52', slot], ['ABC', '2026-W53', [['2026-12-28T00:00', '2026-12-28T04:00']]]], broken=[['MNO', '2026-W52', slot]])
+        ready('the pilots of the week')
+        c.eq([names(), texts('[data-unread-week]')], [['ABC'], [said('unread1', 'MNO')]], 'ABC is free, MNO is named: we cannot tell', what='one')
+        c.js(f"document.querySelector('{free}').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'N429_{c.design}_{c.width}_{c.lang}_liste.png')
+        _as_fill(c, 'date', '2026-12-28')
+        _as_fill(c, 'time', '01:00')
+        c.until(f"!!document.querySelector('{free}:not([data-wait]) [data-as-free=ABC]')", timeout=8000, what='Monday 28, the next week')
+        c.eq(texts('[data-unread-week]'), [], 'the file of the week before changes nobody: nobody is named', what='monday')
+        _ad_open(c, broken=[['ABC', '2026-W52', slot], ['MNO', '2026-W52', slot]])
+        ready('a week of which nothing can be read')
+        rows = texts('.ms-asfnone')
+        c.eq([names(), rows[1:]], [[], [said('unread', 'ABC, MNO')]], '« Aucun pilote libre… », then both are named', what='none')
+        c.ok(rows[0].startswith(norm(tx(ASV, 'freeNone', c.lang)).split('{d}')[0].strip()), rows, 'nobody is free as far as we can read', what='none free')
+        c.ok(c.js(f"(() => {{ const e = document.querySelector('{free}'); return e.scrollWidth <= e.clientWidth + 1 }})()"), '', 'the sentence stays in the sheet', what='width')
+        c.js(f"document.querySelector('{free}').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'N429_{c.design}_{c.width}_{c.lang}_aucun.png')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
