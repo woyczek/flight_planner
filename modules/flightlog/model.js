@@ -286,7 +286,8 @@ export function filter(flights, {
   ].join(' ')).includes(w)));
 }
 
-/** Totaux (V2 totals / tiles) : nombre de vols, minutes de bloc, vols sans CR, trois types les plus volés ; et le découpage du bloc
+/** Totaux (V2 totals / tiles) : nombre de vols, minutes de bloc, vols sans CR, trois types les plus volés et le nombre des autres
+ *  (typesMore : la ligne dit ce qu'elle laisse de côté, « et 2 autres ») ; et le découpage du bloc
  *  « Activité » (l'ergonome, 30 déc. 2026 — UN seul calcul, celui des tuiles, sur la même liste) : par mois (« AAAA-MM »), par année
  *  (« AAAA ») et par aéronef (immatriculation, son type le plus fréquent), chacun { flights, blockMinutes }, les mois et années du plus
  *  récent, les aéronefs du plus volé (puis du plus d'heures, puis par immatriculation) ; un vol sans immatriculation (une session réseau)
@@ -320,14 +321,16 @@ export function totals(list) {
       if (f.type) g.seen[f.type] = (g.seen[f.type] || 0) + 1;
     }
   }
-  const desc = m => [...m].sort((a, b) => b[0].localeCompare(a[0])),
+  const ranked = Object.entries(byType).sort((a, b) => b[1] - a[1]),
+    desc = m => [...m].sort((a, b) => b[0].localeCompare(a[0])),
     ms = [...month.keys()].sort(),
     idx = k => +k.slice(0, 4) * 12 + +k.slice(5, 7);
   return {
     flights: list.length,
     blockMinutes: list.reduce((s, f) => s + (f.block || 0), 0),
     noReport: list.filter(lacksReport).length,
-    types: Object.entries(byType).sort((a, b) => b[1] - a[1]).slice(0, 3),
+    types: ranked.slice(0, 3),
+    typesMore: Math.max(0, ranked.length - 3),
     byMonth: desc(month).map(([k, g]) => ({
       month: k,
       ...g

@@ -46,6 +46,9 @@ import {
   fold,
   wireFolds
 } from '../../frame/lib/fold.js'; // le pli de la suite (le bloc « Activité ») et son écouteur
+import {
+  plural
+} from '../../frame/lib/plural.js'; // l'accord d'un nom avec son nombre (« et 1 autre », « et 2 autres »)
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 
 export {
@@ -77,6 +80,9 @@ const TX = {
   tFlights: ['vols', 'flights', 'Flüge', 'vuelos'],
   tBlock: ['heures de bloc', 'block hours', 'Blockstunden', 'horas bloque'],
   tNoCr: ['sans CR', 'without report', 'ohne Bericht', 'sin informe'],
+  // au-delà de trois types, ceux que la ligne ne montre pas sont comptés (singulier, pluriel : frame/lib/plural.js)
+  typesMore1: ['et {n} autre', 'and {n} other', 'und {n} weiteres', 'y {n} otro'],
+  typesMore: ['et {n} autres', 'and {n} others', 'und {n} weitere', 'y {n} otros'],
   // le bloc « Activité » (l'ergonome, 30 déc. 2026) : une conclusion que les tuiles ne disent pas, puis par mois (ou par année) et par aéronef
   act: ['Activité', 'Activity', 'Aktivität', 'Actividad'],
   // un nombre et son nom ne se séparent jamais (espace insécable, l'ergonome, 30 déc. 2026)
@@ -522,7 +528,7 @@ function renderBody() {
   };
   S.body.innerHTML = `
     <div class="f-tiles"><div><b>${tot.flights}</b><span>${esc(tt(TX.tFlights))}</span></div><div><b>${F.hm(tot.blockMinutes)}</b><span>${esc(tt(TX.tBlock))}</span></div><div><b>${tot.noReport}</b><span>${esc(tt(TX.tNoCr))}</span></div></div>
-    ${tot.types.length ? `<p class="f-muted">${esc(tt(TX.types, { l: tot.types.map(([k, n]) => `${k} ×${n}`).join(', ') }))}</p>` : ''}
+    ${tot.types.length ? `<p class="f-muted">${esc(tt(TX.types, { l: typesText(tot) }))}</p>` : ''}
     ${activityHtml(tot, +v.days)}
     ${fleetHtml(wide)}
     ${S.kept ? `<div class="f-row"><button type="button" class="fl-chip" data-do="clearfilters" aria-label="${esc(tt(TX.filtersKept, { l: keptFilters() }))}" title="${esc(tt(TX.filtersKept, { l: keptFilters() }))}">${esc(keptFilters())} ✕</button></div>` : ''}
@@ -537,6 +543,12 @@ function renderBody() {
     ${fold({ cls: 'f-card', key: 'more', open: S.moreOpen, title: tt(TX.more), body: `<div class="f-row">
       <button type="button" data-do="csv">${esc(tt(TX.csv))}</button><button type="button" data-do="refresh">${esc(tt(TX.refresh))}</button>
       <label class="f-btn fl-file">${esc(tt(TX.landFile))}<input type="file" accept=".csv,text/csv" data-landfile></label></div>` })}`;
+}
+/** La liste des types de la ligne sous les tuiles : « XTA1 ×4, XTB2 ×3, XTC3 ×2 et 2 autres » (les autres comptés, jamais tus). */
+function typesText(tot) {
+  const l = tot.types.map(([k, n]) => `${k} ×${n}`).join(', '),
+    n = tot.typesMore;
+  return n > 0 ? `${l} ${tt(plural(S.ctx.lang?.() || 'fr', n, [TX.typesMore1, TX.typesMore]), { n })}` : l;
 }
 /** Case du bloc : sa durée, ou « — » (un CR sans heures le dit en infobulle). */
 function blockCell(f) {

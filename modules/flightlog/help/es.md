@@ -6,7 +6,7 @@ diario del sitio de la aerolínea y sus conexiones IVAO o VATSIM, sin duplicados
 ## Cómo usarlo
 
 <a id="flightlog-totals"></a>**Los totales.** Arriba, tres casillas: el número de vuelos, las horas bloque y los vuelos que aún no tienen informe,
-para el período elegido. Justo debajo, los tres tipos de aeronave que más ha volado.
+para el período elegido. Justo debajo, los tres tipos de aeronave que más ha volado y luego cuántos otros hay («y 2 otros»).
 
 <a id="flightlog-fleet"></a>**El estado de las aeronaves.** Plegado bajo « Actividad »: para cada aeronave de la flota de su compañía, el aeródromo donde está (el de su último informe, o el del sitio cuando el sitio la muestra en otro lugar en una fecha posterior, marcado « (sitio) »), el combustible a bordo anotado en ese informe, sus horas de vuelo y el tiempo hasta su próxima revisión cuando la ficha del tipo da el umbral. « Ninguna revisión registrada »: el umbral se ha pasado, pero no hay ninguna revisión anotada desde la que contar. Desplegado, muestra el mapa de los aeródromos; lo que no se conoce se dice (« combustible desconocido », « ningún vuelo registrado »); toque una marca para resaltar sus aeronaves; las filas se ordenan por aeródromo. El fondo del mapa viene de Internet (OpenFreeMap), pedido solo cuando el mapa está en pantalla; sin conexión, un fondo liso con los contornos de los países.
 

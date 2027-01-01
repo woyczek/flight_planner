@@ -43,7 +43,8 @@ for this pilot (V2 `defa_log.js` record fields). The website module writes it wh
 
 ## 4. Screen
 
-- **Three tiles**: flights, block hours, flights without a report; below, the three most flown types.
+- **Three tiles**: flights, block hours, flights without a report; below, the three most flown types, then how many
+  others the line leaves out (« et 2 autres », « et 1 autre »: `frame/lib/plural.js`; K2850).
 - **État des aéronefs** (SOG-0988): the view of `aircraft/fleet_state_view.js` (aircraft SPEC § 3 ter), folded under « Activité » with its
   sentence (« 4 aéronefs sur 2 terrains »), drawn after the list of flights from the same reading of `cr/` (`reports.js`: every author; the list
   keeps mine). Reads `airline/` (the fleet, its defaults, the sheets). No block when the fleet has no aircraft.

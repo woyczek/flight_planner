@@ -23,6 +23,7 @@ export const meta = {
     '../../frame/lib/fold.js', // le pli du bloc « Activité » (I66)
     'debrief.js', '../stats/landings.js', '../stats/fuel_text.js', '../../frame/lib/csv.js',
     '../../frame/lib/fuel_units.js', // SOG-0894 L2 : le débriefing d'un vol
+    '../../frame/lib/plural.js', // l'accord de « et {n} autre(s) » de la ligne des types (I26)
     // SOG-0988 : les comptes rendus du dépôt (une lecture), l'état des aéronefs (calcul et vue d'aircraft), sa carte (socle de la Carte)
     'reports.js', '../aircraft/fleet_state.js', '../aircraft/fleet_history.js', '../aircraft/fleet_costs.js',
     '../aircraft/costs_view.js',

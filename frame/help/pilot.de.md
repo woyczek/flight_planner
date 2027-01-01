@@ -746,7 +746,7 @@ der Website der Fluggesellschaft und Ihre IVAO- oder VATSIM-Verbindungen, ohne D
 ## So geht’s
 
 <a id="flightlog-totals"></a>**Die Summen.** Oben drei Felder: die Anzahl der Flüge, die Blockstunden und die Flüge, die noch keinen Bericht haben,
-für den gewählten Zeitraum. Direkt darunter die drei Muster, die Sie am meisten geflogen sind.
+für den gewählten Zeitraum. Direkt darunter die drei Muster, die Sie am meisten geflogen sind, dann die Zahl der übrigen („und 2 weitere“).
 
 <a id="flightlog-fleet"></a>**Der Zustand der Luftfahrzeuge.** Unter « Aktivität » eingeklappt: für jedes Luftfahrzeug der Flotte Ihrer Gesellschaft der Flugplatz, auf dem es steht (der seines letzten Berichts, oder der der Website, wenn die Website es später anderswo zeigt, markiert « (Website) »), der in diesem Bericht notierte Kraftstoff an Bord, seine Flugstunden und die Zeit bis zur nächsten Wartung, wenn das Datenblatt des Typs die Schwelle angibt. « Keine Wartung erfasst »: die Schwelle ist überschritten, aber keine Wartung ist notiert, ab der gezählt werden kann. Aufgeklappt zeigt er die Karte der Flugplätze; was nicht bekannt ist, wird gesagt (« Kraftstoff unbekannt », « kein Flug erfasst »); tippen Sie auf eine Marke, um ihre Luftfahrzeuge hervorzuheben; die Zeilen sind nach Flugplatz geordnet. Der Kartenhintergrund kommt aus dem Internet (OpenFreeMap), nur angefragt, wenn die Karte zu sehen ist; ohne Verbindung ein einfarbiger Hintergrund mit den Umrissen der Länder.
 

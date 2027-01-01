@@ -2701,3 +2701,29 @@ def k2851(c):
       return r.getBoundingClientRect().right <= cell.getBoundingClientRect().right - (over ? em : 0) + 0.5 }""")
     c.eq(cut, True, 'the long callsign XXXLONG 4321 is whole on its row', what='callsign not cut')
     c.eq(c.js("document.documentElement.scrollWidth <= window.innerWidth"), True, 'no horizontal scroll', what='page fits the window')
+
+
+# K2850: the line of the types under the tiles shows the three most flown types; beyond three it says how many it leaves out
+# (« … et 2 autres », « … et 1 autre » by the frame's plural rule), and nothing more when there are three or fewer.
+@case('K2850', 'Mes vols: the types line says what it leaves out — « et 2 autres », « et 1 autre » — beyond its three types', 'K',
+      tags=('flightlog',), designs=('standard',), langs4=False,
+      rule='ergonomist 23/12: a line that cuts without saying so tells a wrong count of the types flown')
+def k2850(c):
+    _k285_clock(c)
+    types = ['XTA1'] * 4 + ['XTB2'] * 3 + ['XTC3'] * 2 + ['XTD4']
+    docs = [_k285_cr(f'2027-06-{1 + i:02d}', f'XT{i}', t, 'LFXC', 'LFXC', tl={'tz': 'Z', 'offBlock': '08:00', 'onBlock': '09:00'}) for i, t in enumerate(types)]
+    docs.append(_k285_cr('2027-06-11', 'XT10', 'XTE5', 'LFXD', 'LFXD', tl={'tz': 'Z', 'offBlock': '08:00', 'onBlock': '09:00'}))
+    c.open('flightlog', docs=docs)
+    c.until("!!document.querySelector('[data-module=flightlog] .f-item')", timeout=10000, what='the list')
+    c.wait(800)
+    line = lambda: norm(c.text('[data-module=flightlog] .f-tiles + p.f-muted') or '')
+    c.shot(f'K2850_types_{c.js("window.innerWidth")}.png')
+    c.eq(c.count('[data-module=flightlog] .f-item'), 11, 'eleven flights of five types', what='lines of the list')
+    c.eq(line(), 'Types : XTA1 ×4, XTB2 ×3, XTC3 ×2 et 2 autres', 'five types: the three most flown, then the two left out are counted', what='types line, five types')
+    find = "(v) => { const i = document.querySelector('[data-module=flightlog] input[data-k=find]'); i.value = v; i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})) }"
+    c.page.evaluate(find, 'LFXC')
+    c.wait(300)
+    c.eq(line(), 'Types : XTA1 ×4, XTB2 ×3, XTC3 ×2 et 1 autre', 'searching LFXC leaves four types: one left out, in the singular', what='types line, four types')
+    c.page.evaluate(find, 'XTB2')
+    c.wait(300)
+    c.eq(line(), 'Types : XTB2 ×3', 'one type: nothing is left out, nothing is added', what='types line, one type')

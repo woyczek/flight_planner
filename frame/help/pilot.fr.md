@@ -710,7 +710,7 @@ journal du site de la compagnie et vos connexions IVAO ou VATSIM, sans doublon.
 ## Comment s’en servir
 
 <a id="flightlog-totals"></a>**Les totaux.** En haut, trois cases : le nombre de vols, les heures de bloc et les vols qui n’ont pas encore de
-compte rendu, pour la période choisie. Juste dessous, les trois types d’aéronefs que vous avez le plus volés.
+compte rendu, pour la période choisie. Juste dessous, les trois types d’aéronefs que vous avez le plus volés, puis le nombre des autres (« et 2 autres »).
 
 <a id="flightlog-fleet"></a>**L’état des aéronefs.** Replié sous « Activité » : pour chaque aéronef de la flotte de votre compagnie, le terrain où il est (celui de son dernier compte rendu, ou celui du site quand le site le montre ailleurs à une date plus récente, marqué « (site) »), le carburant à bord noté dans ce compte rendu, ses heures de vol et le temps avant sa prochaine révision quand la fiche du type en donne le seuil. « Aucune révision enregistrée » : le seuil est passé, mais aucune révision n’est notée à partir de laquelle compter. Déplié, il montre la carte des terrains ; ce qui n’est pas connu est dit (« carburant inconnu », « aucun vol enregistré ») ; touchez une marque pour surligner ses aéronefs ; les lignes sont rangées par terrain. Le fond de la carte vient d’Internet (OpenFreeMap), demandé seulement quand la carte est à l’écran ; sans connexion, un fond uni avec les contours des pays.
 
