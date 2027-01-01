@@ -271,11 +271,28 @@ def select_cases(args, registry):
             return False
         cases = [c for c in cases if hit(c)]
         header += f' | --grep {args.grep}'
+        say_grep(toks, cases, registry)
     if args.tag:
         tags = set(csv(args.tag))
         cases = [c for c in cases if tags & set(c.tags)]
         header += f' | --tag {args.tag}'
     return cases, header, touched
+
+
+def say_grep(toks, cases, registry):
+    """What `--grep` chose, said out loud (1 Jan 2027, the relay: `--grep K371` played the one case K371 when K3710 to K3717 were meant, three times in a morning):
+    the ids of a short selection are listed; a token shaped like a case id that names NO case, or that is the beginning of other ids, says so (those cases are NOT selected)."""
+    ids = list(registry)
+    for t in toks:
+        if len(t) >= 2 and t[0].isalpha() and t[1:].isdigit():
+            exact = [i for i in ids if i.lower() == t]
+            more = [i for i in ids if i.lower().startswith(t) and i.lower() != t]
+            if not exact:
+                print(f'WARNING --grep {t.upper()}: no case has this id, it selects nothing' + (f' ({len(more)} ids begin with it: {", ".join(more[:6])}{" ..." if len(more) > 6 else ""}; name them, no prefix is matched)' if more else ''), flush=True)
+            elif more:
+                print(f'WARNING --grep {t.upper()}: selects the case {exact[0]} ONLY; {len(more)} other ids begin with it and are NOT selected: {", ".join(more[:8])}{" ..." if len(more) > 8 else ""} (name them, no prefix is matched)', flush=True)
+    if 0 < len(cases) <= 12:
+        print(f'--grep selects {len(cases)} case(s): ' + ', '.join(c.id for c in cases), flush=True)
 
 
 def areas_text(sel):
