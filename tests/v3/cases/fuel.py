@@ -25650,7 +25650,7 @@ def k3676(c):
     c.until(f"({_RH_TOKENS}).includes('N0120')", timeout=6000, what='a speed and level group on a radial point')
 
 
-@case('K3677', 'Route helper: no small map above the field (SOG-1029) — the row above it keeps only the « Vol Y / Vol Z » skeletons, no drawing, '
+@case('K3677', 'Route helper: no small map above the field (SOG-1029) — only the « Vol Y / Vol Z » skeletons stay, under « Auto », no drawing, '
       'no fold button on the title line, nothing kept for a fold', 'F', tags=('fuel', 'aerodb', 'layout'), designs=('standard',), screens=False,
       langs4=False,
       rule='SOG-1029 (the user, 1 Jan 2027: « Là, on a une petite carte moche. »; the fiche: « La petite carte disparaît partout : dessin, zoom, '
@@ -25661,8 +25661,8 @@ def k3677(c):
     c.until(f"!!document.querySelector('{band} [data-tpl=Y]')", timeout=6000, what='the row of the skeletons')
     got = c.js(f"""(() => {{ const b = document.querySelector('{band}'), f = document.querySelector('{FUEL} [data-k=rtext]');
       return [b.querySelectorAll('svg, [data-zoom]').length, document.querySelectorAll('{FUEL} [data-do=rstrip]').length,
-        [...b.querySelectorAll('[data-tpl]')].map(x => x.dataset.tpl), b.getBoundingClientRect().bottom <= f.getBoundingClientRect().top + 1] }})()""")
-    c.eq(got, [0, 0, ['Y', 'Z'], True], 'no drawing, no zoom, no fold button; the two skeletons, above the field', what='row')
+        [...b.querySelectorAll('[data-tpl]')].map(x => x.dataset.tpl), b.getBoundingClientRect().left >= f.getBoundingClientRect().right - 1] }})()""")
+    c.eq(got, [0, 0, ['Y', 'Z'], True], 'no drawing, no zoom, no fold button; the two skeletons, right of the field (under « Auto », SOG-1029)', what='row')
     c.eq((c.doc('cache/fuel/ui.json') or {}).get('routeMapFolded'), None, 'nothing kept for a fold', what='unkept')
 
 
@@ -25779,26 +25779,35 @@ def k3697(c):
     c.check_errors()
 
 
-@case('K3700', 'Route helper at 390 px: when the « Vol Y / Vol Z » buttons stop being offered, their row takes no height: the field '
-      'comes up by the row, no more', 'F', tags=('fuel', 'aerodb', 'layout'), designs=('standard',), screens=False, langs4=False,
-      rule='The relay, 31 Dec 2026, kept the row in place (the field did not move); the ergonomist, 1 Jan 2027 (SOG-1029, second pass), '
-      'wants the empty row without height: the field comes up by the height of the row and nothing else moves')
+@case('K3700', 'Route helper: the « Vol Y / Vol Z » skeletons sit under « Auto », right of the field; when they leave at the first point typed, '
+      'neither the top nor the height of the field changes; at 390 the field keeps at least its former width less the width of « Auto »', 'F',
+      tags=('fuel', 'aerodb', 'layout'), designs=('standard',), screens=True, langs4=False,
+      rule='The relay, 31 Dec 2026: nothing moves under the fingers (the field jumped by 52 px); the ergonomist, 1 Jan 2027 (SOG-1029, second pass): '
+      'no blank row above the field either — the skeletons go to the column of « Auto »; red before: the row above the field, the field moves up')
 def k3698(c):
-    c.page.set_viewport_size({'width': 390, 'height': 844})
+    wide = c.width != 390
+    if wide:
+        c.page.set_viewport_size({'width': 1440, 'height': 900})
     _rh_open(c)
-    z = f'{FUEL} [data-do="rtpl"][data-tpl="Z"]'
-    top = f"Math.round(document.querySelector('{FUEL} [data-k=rtext]').getBoundingClientRect().top + window.scrollY)"
+    size = "(f => { const r = f.getBoundingClientRect(); return [Math.round(r.top + window.scrollY), Math.round(r.height), Math.round(r.width)] })(document.querySelector('" + FUEL + " [data-k=rtext]'))"
     c.until(f"window.__t.shown(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))", timeout=8000, what='the skeleton is offered')
     c.settle()
-    before = c.js(top)
-    # the row with its margin: from its top to the top of the field's row
-    row = c.js(f"(s => Math.round(s.nextElementSibling.getBoundingClientRect().top - s.getBoundingClientRect().top))(document.querySelector('{FUEL} [data-rstrip]'))")
-    _rh_fill(c, 'LFXC VALPE LFXD')
-    c.page.locator(_RH_FIELD).blur()
-    c.until(f"!window.__t.shown(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))", timeout=8000, what='no longer offered')
+    geo = c.js(f"""(() => {{ const f = document.querySelector('{FUEL} [data-k=rtext]').getBoundingClientRect(), a = document.querySelector('{FUEL} [data-do=rauto]').getBoundingClientRect(),
+      row = document.querySelector('{FUEL} .fu-rrow').getBoundingClientRect(), z = document.querySelector('{FUEL} [data-tpl=Z]').getBoundingClientRect();
+      return {{ right: z.left >= f.right - 1 && a.left >= f.right - 1, under: z.top >= a.bottom - 1, auto: Math.round(a.width), row: Math.round(row.width), field: Math.round(f.width) }} }})()""")
+    c.ok(geo['right'] and geo['under'], geo, 'the skeletons right of the field, under « Auto »', what='place')
+    if not wide:
+        c.ok(geo['field'] >= geo['row'] - 8 - 2 * geo['auto'] - 1, geo, 'at 390 the field keeps its former width (the row less « Auto ») less « Auto »', what='width')
+    w = 390 if not wide else 1440
+    c.shot(f'K3700_{w}_vide.png')
+    before = c.js(size)
+    _rh_fill(c, '')
+    c.page.keyboard.type('LFXC VALPE ')   # the departure, then the first point of the route
+    c.until(f"!window.__t.shown(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))", timeout=8000, what='the first point typed: no longer offered')
     c.settle()
-    c.ok(row > 0 and abs(before - c.js(top) - row) <= 1, [before, c.js(top), row], 'the field comes up by the row, no more', what='row gone')
-    c.eq(c.js(f"Math.round(document.querySelector('{FUEL} [data-rstrip]').getBoundingClientRect().height)"), 0, 'the empty row takes no height', what='empty row')
+    after = c.js(size)
+    c.eq(after[:2], before[:2], 'neither the top nor the height of the field changes', what='no jump')
+    c.shot(f'K3700_{w}_premier_point.png')
     c.check_errors()
 
 

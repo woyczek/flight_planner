@@ -1874,9 +1874,14 @@ ${PROC_STYLE}
 [data-module="fuel"] .fu-ptgrp{border-left:3px solid var(--sog-border);padding-left:8px;display:block}
 [data-module="fuel"] .fu-ptgrp>summary{cursor:pointer;min-height:var(--sog-touch,44px);display:flex;align-items:center}
 [data-module="fuel"] .fu-rrow>label{position:relative} /* la liste de complétion du champ de route s'y pose (§ 10.31) */
-[data-module="fuel"] .fu-rrow{display:flex;gap:8px;align-items:flex-end} /* champ de la route + « Auto » : le champ prend la place restante */
-[data-module="fuel"] .fu-rrow>.f-field{flex:1 1 0;min-width:0}
-[data-module="fuel"] .fu-rrow>button{flex:none;min-width:56px;min-height:var(--sog-touch,44px);margin-bottom:2px}
+/* champ de la route + la colonne d'« Auto » (SOG-1029, l'ergonome, 01/01/2027) : « Auto » en tête, « Vol Y / Vol Z » empilés dessous ; le champ prend la place
+   restante et reste en haut de la rangée : quand les squelettes partent, ni son haut ni sa hauteur ne changent (K3700) */
+[data-module="fuel"] .fu-rrow{display:flex;gap:8px;align-items:flex-start}
+[data-module="fuel"] .fu-rrow>.f-field{flex:1 1 0;min-width:0;align-content:start} /* ses rangées (libellé, champ) jamais étirées par la colonne voisine */
+[data-module="fuel"] .fu-rside{flex:none;display:flex;flex-direction:column;gap:8px;padding-top:1.4em;width:112px} /* largeur FIXE : le libellé du champ ne se replie pas autrement quand les squelettes partent ; au plus deux fois « Auto » (K3700) */
+@media (min-width:700px){[data-module="fuel"] .fu-rside{width:168px}}
+[data-module="fuel"] .fu-rside [data-rstrip] button{line-height:1.2;padding-top:4px;padding-bottom:4px}
+[data-module="fuel"] .fu-rside button{min-width:56px;min-height:var(--sog-touch,44px)}
 [data-module="fuel"] .fu-top{justify-content:space-between;align-items:center;gap:8px}
 [data-module="fuel"] .fu-top>.f-tabs{margin:0}
 /* la puce de la mission (SOG-0193 L2) : à la taille du texte, teinte d'accent, cible de 44 px ; son volet par-dessus l'étape, à droite
@@ -2009,7 +2014,7 @@ function renderPlanBody() {
       <div class="f-grid fu-themes" data-themes></div>
     </div>`)}
   ${sec(1, `<div class="f-card" data-block="route"><h2>${esc(tt(TX.route))}</h2>
-      <div data-rstrip></div><div class="fu-rrow"><label class="f-field">${esc(tt(TX.routeText))}<textarea data-k="rtext" rows="3" autocapitalize="characters" spellcheck="false" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-rtsug">${esc(r.text || '')}</textarea><div class="fu-sug" id="fu-rtsug" data-rtsug role="listbox" aria-label="${esc(tt(S.RC.texts.listLabel))}" hidden></div></label><button type="button" data-do="rauto" title="${esc(tt(TX.rautoHint))}" aria-label="${esc(tt(TX.rautoHint))}">${esc(tt(TX.rauto))}</button></div>
+      <div class="fu-rrow"><label class="f-field">${esc(tt(TX.routeText))}<textarea data-k="rtext" rows="3" autocapitalize="characters" spellcheck="false" aria-autocomplete="list" aria-expanded="false" aria-controls="fu-rtsug">${esc(r.text || '')}</textarea><div class="fu-sug" id="fu-rtsug" data-rtsug role="listbox" aria-label="${esc(tt(S.RC.texts.listLabel))}" hidden></div></label><div class="fu-rside"><button type="button" data-do="rauto" title="${esc(tt(TX.rautoHint))}" aria-label="${esc(tt(TX.rautoHint))}">${esc(tt(TX.rauto))}</button><div data-rstrip></div></div></div>
       <p class="f-msg" data-kind="warn" data-rholes hidden></p><p class="f-muted" data-nobaseline hidden></p><p class="f-muted" data-autowait id="fu-autowait" hidden></p>
       <div class="f-row fu-reng" data-reng${S.routeEngine ? '' : ' hidden'}><button type="button" data-do="rcompute">${esc(tt(TX.rCompute))}</button><button type="button" data-do="rcheck">${esc(tt(TX.rCheck))}</button></div><p class="f-muted" data-rengnone${S.routeEngine === false ? '' : ' hidden'}>${esc(tt(TX.rNeedLauncher))}</p><div class="fu-rbound" data-rbound hidden></div><div class="fu-rnoproc" data-rnoproc hidden></div>
       <div data-routealts></div>

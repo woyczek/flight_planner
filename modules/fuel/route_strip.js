@@ -1,6 +1,6 @@
-// V3 fuel — SOG-1005, the row above the route field: the two skeletons of a Y or Z flight. SOG-1029 (the user, 1 Jan 2027: « c'était sur
+// V3 fuel — SOG-1005, the two skeletons of a Y or Z flight, under « Auto » right of the route field (SOG-1029, second pass). SOG-1029 (the user, 1 Jan 2027: « c'était sur
 // la carte en sidecar … Là, on a une petite carte moche. »): the small local drawing of the route left; the route typed is written on the
-// Map beside (routecomplete.js, the « route-draft » event). The completion does not depend on this row.
+// Map beside (routecomplete.js, the « route-draft » event). The completion does not depend on them.
 // Interface:
 //   createRouteStrip(element, host) -> { templates(on), destroy() }
 //     host = { t, onTemplate('Y' | 'Z') }
@@ -11,7 +11,7 @@ import {
 
 const esc = globalThis.FrameEsc;
 
-const STYLE = `[data-rstrip] .fu-rsbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+const STYLE = `[data-rstrip] .fu-rsbar{display:flex;flex-direction:column;gap:8px}
 [data-rstrip] .fu-rsbar button{min-height:var(--sog-touch,44px)}
 [data-rstrip] .fu-rsbar[data-off]{display:none}`;
 
@@ -28,8 +28,8 @@ export function createRouteStrip(element, host) {
   element.addEventListener('mousedown', keep);
   element.addEventListener('click', click);
   return {
-    /** The skeletons shown or not (the page says when no route is written); without them the row takes no height (the ergonomist,
-     *  SOG-1029: an empty row left some sixty pixels blank under « Route »). */
+    /** The skeletons shown or not (the page says when no route is written). They sit under « Auto », right of the field (the ergonomist,
+     *  SOG-1029): without them nothing is left blank and the field neither moves nor changes height (K3700). */
     templates(on) {
       element.querySelector('.fu-rsbar')?.toggleAttribute('data-off', !on);
     },
