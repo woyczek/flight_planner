@@ -511,10 +511,12 @@ export const hazardWord = cls => TX.hz[cls] || TX.hz.other;
 
 /** Les niveaux : ceux du message, sinon bâtis de la base et du sommet (en pieds : le flux ne dit pas niveau de vol ou altitude) ; '' sans niveau.
  *  Une seule borne : « jusqu'à 35 000 ft », « à partir de 30 000 ft » (TX.lvUpTo, TX.lvFrom ; jamais un tiret seul). La carte, le brief du vol
- *  (headOf) et la bulle des coupes de la Carte (sigmet_coupe.js) le lisent : une écriture partout. */
+ *  (headOf) et la bulle des coupes de la Carte (sigmet_coupe.js) le lisent : une écriture partout. Les milliers s'écrivent dans la langue de l'écran
+ *  (« 35 000 ft », « 35,000 ft », « 35.000 ft » ; l'ergonome, 1er janv. 2027 : plus le français partout), la langue lue de `tt` lui-même. */
 export function levelsOf(s, tt) {
   if (s.levelText) return s.levelText;
-  const f = v => Math.round(v).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' ft',
+  const lang = tt(['fr', 'en', 'de', 'es']),
+    f = v => Math.round(v).toLocaleString(lang).replace(/\u202f|\u00a0/g, ' ') + ' ft',
     b = s.baseFt == null ? '' : s.baseFt === 0 ? 'SFC' : f(s.baseFt),
     t = s.topFt == null ? '' : f(s.topFt);
   if (!b && !t) return '';

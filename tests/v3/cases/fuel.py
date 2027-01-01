@@ -21504,10 +21504,11 @@ def k3710(c):
          'a zone crossed twice (under it in the climb, over it in cruise): the line shows the passage its reason speaks of, the second one at 136 NM, over it '
          '(red before: the FIRST passage, at 8 NM in the climb, with « Au-dessous de votre niveau. »)', what='twice')
     c.eq(got['levels'], [['jusqu\u2019à 35 000 ft', 'à partir de 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', '', 'à partir de SFC'],
-                         ['up to 35 000 ft', 'from 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', '', 'from SFC'],
-                         ['bis 35 000 ft', 'ab 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', '', 'ab SFC'],
-                         ['hasta 35 000 ft', 'desde 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', '', 'desde SFC']],
-         'one bound: « jusqu\'à … », « à partir de … » in the four languages (red before: « –35 000 ft », « 30 000 ft– »); two bounds and none unchanged', what='levels')
+                         ['up to 35,000 ft', 'from 30,000 ft', 'SFC–12,000 ft', '30,000 ft–40,000 ft', '', 'from SFC'],
+                         ['bis 35.000 ft', 'ab 30.000 ft', 'SFC–12.000 ft', '30.000 ft–40.000 ft', '', 'ab SFC'],
+                         ['hasta 35.000 ft', 'desde 30.000 ft', 'SFC–12.000 ft', '30.000 ft–40.000 ft', '', 'desde SFC']],
+         'one bound: « jusqu\'à … », « à partir de … » in the four languages (red before: « –35 000 ft », « 30 000 ft– »); two bounds and none unchanged; the thousands '
+         'in the language of the screen (the ergonomist, 1 Jan 2027; red before: « 35 000 ft » in all four)', what='levels')
 
 
 @case('K3715', 'SOG-1003 lot 3: the fold « {o} que votre vol ne rencontre pas » of the SIGMET card is drawn EMPTY while closed — hundreds of SIGMET of the world are not '

@@ -1428,7 +1428,8 @@ the airline's settings are read as the device holds them, without that question.
   of the world are not redrawn at each change of the route, the level or the hour: Sécurisation, 1 Jan 2027); its lines are written when it opens, and a card drawn
   while it is open (its key `sigoff`, kept like the other folds) draws them with it. K3715. The levels of a SIGMET with one bound (`levelsOf(s, tt)`, the one writing
   of the card, the brief and the Map's section bubble): « jusqu’à 35 000 ft », « à partir de 30 000 ft » (en « up to », « from »; de « bis », « ab »; es « hasta »,
-  « desde »), never a lone dash; two bounds « 30 000 ft–40 000 ft » as before. K3710.
+  « desde »), never a lone dash; two bounds « 30 000 ft–40 000 ft » as before. The thousands in the language of the screen (« 35,000 ft », « 35.000 ft »; the
+  ergonomist, 1 Jan 2027), the language read from `tt` itself. K3710.
 - **Two truths of the line** (ergonomist, 28 Dec 2026, from the captures): the validity says the DAY before each hour as soon as its start, its end and the passage are not all on the same UTC day (`validOf(tt, s, whenS)`, the frame's `fmtDayZ`: « valable 28/12 20:10Z – 29/12 02:10Z »; on one day, « valable 20:10Z–21:10Z » as before) — the card, the brief and the Map's section say it by this function; and the verdict sentence loses « à votre niveau » when the SIGMET gives no levels or the flight has no altitude there (`onSayOf(tt, it)`: « Sur votre route et à votre heure. »), the class `on` unchanged. For one flight the card and the brief say the same line and the same validity (one classification). F495 to F497.
 - **Recomputed, not re-read**, when the route, the level or the hour changes (`renderAloft` → `sigRender`; the classification is kept
   while the read and the points are the same). `sigmetOf()` returns `{ state, res: { items, undrawn, noLevel }, n, at }` for the flight brief.
