@@ -23512,7 +23512,7 @@ def n421(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/drafts.html') from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 29, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (29 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 30, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (30 at least)')
 
 
 @case('N422', 'Coordination › À affecter, « Brouillons (4) » at the head of the list: one line per draft by take-off, its states under it, « Enregistrer (4) »; the line of a mission '
@@ -23573,7 +23573,7 @@ def n423(c):
 
         c.tap(f'{_CQ} [data-do=draft-save]')
         count(1)
-        c.ok('3 affectations enregistrées. Pas enregistrées : 1.' in norm(' '.join(c.notes())), c.notes(), 'one note: what is saved, what is not')
+        c.ok('3 affectations enregistrées, 1 pas enregistrée.' in norm(' '.join(c.notes())), c.notes(), 'one note: what is saved, what is not')
         c.eq(c.js(_CQ_ROWS)[0][:2], ['X-906A STU', 'Pas enregistrée : la mission n’a plus le type ZZZD.'], 'the refused one stays, with its reason', what='refused')
         c.eq([live(), ids()], [['X-901A GHI', 'X-902A ABC', 'X-902A GHI', 'X-904A ABC'], ['draft4']], 'three assignments in the file, one draft left', what='saved')
         c.shot(f'N423_{c.design}_{c.width}_fr_refusee.png')
@@ -23581,6 +23581,11 @@ def n423(c):
         c.tap(undo)
         count(4)
         c.eq([live(), ids()], [['X-901A GHI'], ['draft1', 'draft2', 'draft3', 'draft4']], 'one « Annuler »: nothing assigned, the drafts are back', what='undone')
+
+        _cq_open(c, _cq_list()[3:])
+        c.tap(f'{_CQ} [data-do=draft-save]')
+        c.until("document.querySelector('#fNotes .f-note')?.textContent.includes('Aucune affectation enregistrée.')", timeout=8000, what='nothing could be saved: the note says it')
+        c.eq([c.count(undo), ids(), live()], [0, ['draft4'], ['X-901A GHI']], 'nothing written, so no « Annuler »; the draft stays', what='none saved')
 
         _cq_open(c, _cq_list(), broken=True)
         c.tap(f'{_CQ} [data-do=draft-save]')

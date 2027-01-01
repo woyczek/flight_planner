@@ -29,7 +29,8 @@
   import * as Q from '../drafts.js?v=0';
   import * as DR from '../../missions/assign_drafts.js?v=0';
   import {
-    TX as VTX
+    TX as VTX,
+    savedText
   } from '../drafts_view.js?v=0';
   const out = document.getElementById('out'),
     rows = [];
@@ -243,6 +244,18 @@
       ['liste', VTX]
     ]) is(`quatre langues, les mêmes valeurs : ${what}`, Object.entries(table).filter(([, r]) => r.length !== 4 || r.some(x => !x) ||
     new Set(r.map(x => (x.match(/\{\w+\}/g) || []).sort().join())).size !== 1).map(([k]) => k), []);
+  is('la note d’« Enregistrer » : une phrase, singulier et pluriel des deux côtés', [0, 1, 2, 3].map(li => [
+    [3, 1],
+    [1, 2],
+    [4, 0],
+    [1, 0],
+    [0, 2]
+  ].map(([n, no]) => savedText(tr(li), n, no)).join(' ')), [
+    '3 affectations enregistrées, 1 pas enregistrée. 1 affectation enregistrée, 2 pas enregistrées. 4 affectations enregistrées. 1 affectation enregistrée. Aucune affectation enregistrée.',
+    '3 assignments saved, 1 not saved. 1 assignment saved, 2 not saved. 4 assignments saved. 1 assignment saved. No assignment saved.',
+    '3 Zuweisungen gespeichert, 1 nicht gespeichert. 1 Zuweisung gespeichert, 2 nicht gespeichert. 4 Zuweisungen gespeichert. 1 Zuweisung gespeichert. Keine Zuweisung gespeichert.',
+    '3 asignaciones guardadas, 1 sin guardar. 1 asignación guardada, 2 sin guardar. 4 asignaciones guardadas. 1 asignación guardada. Ninguna asignación guardada.'
+  ]);
   is('par décollage, puis mission, puis pilote', Q.inOrder(read([dr(1, 'X-902A', 'JKL', '20:00'), dr(2, 'X-901A', 'GHI', '20:00'), dr(3,
     'X-903A', 'ABC', '18:00')])).map(x => x.value.pilot), ['ABC', 'GHI', 'JKL']);
   is('un index illisible : rien n’est inventé', one(A1, {

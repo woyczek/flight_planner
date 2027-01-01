@@ -54,9 +54,12 @@ export const TX = {
   ],
   undo: ['Annuler', 'Undo', 'Rückgängig', 'Deshacer'],
   onRow: ['En brouillon : {p}', 'Draft: {p}', 'Entwurf: {p}', 'Borrador: {p}'],
-  saved1: ['1 affectation enregistrée.', '1 assignment saved.', '1 Zuweisung gespeichert.', '1 asignación guardada.'],
-  saved: ['{n} affectations enregistrées.', '{n} assignments saved.', '{n} Zuweisungen gespeichert.', '{n} asignaciones guardadas.'],
-  refusedN: ['Pas enregistrées : {n}.', 'Not saved: {n}.', 'Nicht gespeichert: {n}.', 'Sin guardar: {n}.'],
+  // la note d'« Enregistrer », une phrase : « 3 affectations enregistrées », « , 1 pas enregistrée », un point (savedText)
+  saved1: ['1 affectation enregistrée', '1 assignment saved', '1 Zuweisung gespeichert', '1 asignación guardada'],
+  saved: ['{n} affectations enregistrées', '{n} assignments saved', '{n} Zuweisungen gespeichert', '{n} asignaciones guardadas'],
+  but1: [', 1 pas enregistrée', ', 1 not saved', ', 1 nicht gespeichert', ', 1 sin guardar'],
+  but: [', {n} pas enregistrées', ', {n} not saved', ', {n} nicht gespeichert', ', {n} sin guardar'],
+  savedNone: ['Aucune affectation enregistrée.', 'No assignment saved.', 'Keine Zuweisung gespeichert.', 'Ninguna asignación guardada.'],
   refused: ['Pas enregistrée : {e}', 'Not saved: {e}', 'Nicht gespeichert: {e}', 'Sin guardar: {e}'],
   ferry: ['Convoyage', 'Ferry flight', 'Überführung', 'Traslado']
 };
@@ -85,6 +88,15 @@ export const draftHref = x => `#missions?open=${encodeURIComponent(x.mission.id)
 
 /** La ligne « Brouillons ({n}) » d'une plage ouverte de la Semaine ; '' sans brouillon. */
 export const lineHtml = (t, n, href) => n ? `<a class="cq-go" data-drafts-go href="${esc(href)}">${esc(t(TX.title, { n }))}</a>` : '';
+
+/** Ce que dit la note d'« Enregistrer » : n enregistrées, no refusées ; '' quand il n'y a rien des deux. */
+export function savedText(t, n, no) {
+  if (!n) return no ? t(TX.savedNone) : '';
+  const part = (one, many, k) => t(k === 1 ? one : many, {
+    n: k
+  });
+  return `${part(TX.saved1, TX.saved, n)}${no ? part(TX.but1, TX.but, no) : ''}.`;
+}
 
 /** Voir l'en-tête. */
 export function createDrafts(ctx, {
@@ -187,14 +199,8 @@ export function createDrafts(ctx, {
       if (d) refused.set(seal(d), refusalText(t, x));
     }
     if (r.error) fail(r.error, r.detail);
-    const n = r.saved.length,
-      no = r.refused.length,
-      text = [n ? t(n === 1 ? TX.saved1 : TX.saved, {
-        n
-      }) : '', no ? t(TX.refusedN, {
-        n: no
-      }) : ''].filter(Boolean).join(' ');
-    if (text) ctx.notify(text, no ? 'warn' : 'ok', r.undo ? undo(r.undo) : {
+    const text = savedText(t, r.saved.length, r.refused.length);
+    if (text) ctx.notify(text, r.refused.length ? 'warn' : 'ok', r.undo ? undo(r.undo) : {
       at: 'gesture'
     });
   }

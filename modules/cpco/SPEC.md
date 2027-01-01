@@ -113,7 +113,8 @@ The mock-up E4 validated by the ergonomist on 23 Dec 2026, with its eight answer
   than two hours after it (`OCCUPY_MS`, what a mission occupies everywhere). Exactly two hours: nothing. His hours are those he declared,
   Sunday to Monday included; a file that cannot be read says nothing, never « n’a pas déclaré ».
 - « Enregistrer ({n}) » goes through Missions (`assign_drafts.js` saveDrafts): one reading, one write, one « Annuler » for the whole. A draft
-  the mission of today refuses stays with « Pas enregistrée : … »; the note says both counts.
+  the mission of today refuses stays with « Pas enregistrée : … »; the note is one sentence, « 3 affectations enregistrées, 1 pas enregistrée. »;
+  nothing written: « Aucune affectation enregistrée. », without « Annuler ».
 - Nothing left: « Aucune mission à affecter. »; no register: « Aucune mission dans le registre. »; both with « Registre des missions ».
 - An index or a register that cannot be read (or an index longer than the lines read): a floating notification, a neutral line that stays
   (« Affectations illisibles : la liste ne peut pas être établie. ») and no list, never « nobody is assigned ».
