@@ -4448,7 +4448,7 @@ def l33(c):
     c.until("!!document.querySelector('[data-module=data] [data-data-head]')", timeout=20000, what='the screen again')
     c.settle()
     _all_open(c)
-    c.until("!!document.querySelector('[data-set=route]')", timeout=8000, what='the row')
+    c.until("document.querySelector('[data-set=route]')?.dataset.state === 'ok'", timeout=12000, what='the row reads the view of the launcher again')      # « non lu » until the answer comes
     c.eq(row()[:2], ['ok', cur.isoformat()], 'found again at the next opening', what='row after reload')
     # ---- nothing in Downloads: said, no question
     st['views'] = [_view('done', step='Terminé', jid='j3', result={'ok': True, 'dry': True, 'files': [], 'taken': [], 'failed': [], 'rad': [], 'fra': [], 'commit': None})]
