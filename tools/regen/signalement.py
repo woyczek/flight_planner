@@ -59,7 +59,7 @@ MAX_TEXT = 5000        # SOG-0647 : la même que la page (frame/help/signaler.js
 FILE_MAX = 4 * 1024 * 1024
 KINDS = ('bug', 'regression', 'ergonomics', 'performance', 'request')
 LANGS = ('fr', 'en', 'de', 'es')
-DESIGNS = ('standard', 'cabinet', 'field', 'metro', 'swiss', 'cupertino', 'material', 'aqua')
+DESIGNS = ('standard', 'cabinet', 'field', 'metro', 'swiss', 'cupertino', 'material', 'aqua', 'flightlog', 'black')
 SIZES = ('phone', 'tablet', 'desktop')
 TONES = ('day', 'night')
 # l'écran d'où l'on vient : les modules de la suite et les écrans du cadre (tests/v3 K232 compare cette liste aux dossiers de modules/)
