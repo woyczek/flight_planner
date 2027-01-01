@@ -14,7 +14,7 @@ name comes from OUR table, never from the file), the name of the site, a positio
 any other mark: not drawn, counted (`other`). A row-looking line that does not read: counted (`unreadable`); a position out of its bounds: counted (`invalid`).
 Result { ok, dry, file: { name, size, sha256 } | null, read, sites, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict, unread, edition, written, published?, commit?, reason?, message? }; reason: 'no-file', 'too-large' (size, cap),
 'pdf' (the reader of PDF is missing, too old or stopped: the message is the FIXED phrase of pdf_guard), 'no-annex', 'too-many' (n, cap), 'not-shown', 'changed', 'failed'.
-`unread` (SOG-1031): the rows counted as `unreadable` or `invalid`, each NAMED BY ITS PLACE, never by a word of the PDF: [{ rank (among the lines of the annex that look like a row, 1…), page (1… of the annex), dept (a number of OUR table, or ''), deptName (OUR table), why: 'unreadable' | 'invalid' }], 40 at most (the counts stay complete).
+`unread` (SOG-1031): the rows counted as `unreadable` or `invalid`, each NAMED BY ITS PLACE, never by a word of the PDF: [{ rank (among the lines of the annex that look like a row, 1…), page (1… of the annex), line (among the lines of ITS page that look like a row, 1…), dept (a number of OUR table, or ''), deptName (OUR table), why: 'unreadable' | 'invalid' }], 40 at most (the counts stay complete).
 The file: { schema: 'scoop-ono', version: 1, source: { name, short }, edition, readAt, file, read, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict, unread, sites: [{ zone, dept, listedDept, deptName, name, lat, lon, toTest }] }.
 Standard library only (the PDF is read by the child of pdf_guard)."""
 import datetime
@@ -144,12 +144,14 @@ def parse(texts):
 
     def miss(why, page, dept):
         if len(out['unread']) < MAX_UNREAD:
-            out['unread'].append({'rank': rank, 'page': page, 'dept': dept if dept in DEPT else '', 'deptName': DEPT.get(dept, ''), 'why': why})
+            out['unread'].append({'rank': rank, 'page': page, 'line': line, 'dept': dept if dept in DEPT else '', 'deptName': DEPT.get(dept, ''), 'why': why})
     for page, p in enumerate(run, 1):
+        line = 0      # the place of the line in ITS page, among the lines that look like a row (1, 2, 3…): what the pilot counts by eye on one page
         for ln in p:
             if not ROWISH.search(ln):
                 continue
             rank += 1
+            line += 1
             m = ROW.match(ln)
             if not m or m.group('zone') not in ZONES:
                 out['unreadable'] += 1

@@ -31811,16 +31811,19 @@ def k3746(c):
     RJ = _regen()
     from regen import scoop as S
     got = S.parse([chr(10).join(p) for p in _SCOOP_PAGES])
-    c.eq(got['unread'], [{'rank': 10, 'page': 2, 'dept': '83', 'deptName': 'Var', 'why': 'invalid'}, {'rank': 12, 'page': 2, 'dept': '59', 'deptName': 'Nord', 'why': 'unreadable'}],
-         'the fixture of K1600: the row with minutes 75 is the 10th line of the annex (page 2, Var, invalid), the row of an unknown zone the 12th (page 2, Nord, unreadable); nothing else is named (the counts said one of each)', what='fixture')
+    c.eq(got['unread'], [{'rank': 10, 'page': 2, 'line': 5, 'dept': '83', 'deptName': 'Var', 'why': 'invalid'}, {'rank': 12, 'page': 2, 'line': 7, 'dept': '59', 'deptName': 'Nord', 'why': 'unreadable'}],
+         'the fixture of K1600: the row with minutes 75 is the 10th line of the annex and the 5th of its page (page 2, Var, invalid), the row of an unknown zone the 12th and the 7th (page 2, Nord, unreadable); nothing else is named (the counts said one of each)', what='fixture')
     c.eq((got['unreadable'], got['invalid']), (1, 1), 'the counts are unchanged', what='counts')
     odd = [['Zone Département Nom Latitude Longitude', "Var LAC A  N 43°00'   E 006°00' ", "SUD 83 Var LAC B  N 43°00'   E 006°00' ", "SUD 99 LAC C  N 43°00'   E 006°00' ", "SUD 2B - Haute-Corse  N 42°00'   E 009°00' ", "SUD 13 - Bouches-du-Rhône LAC D  N 43°00'   E 005°00' "]]
     one = S.parse([chr(10).join(p) for p in odd])
-    c.eq(one['unread'], [{'rank': 1, 'page': 1, 'dept': '', 'deptName': '', 'why': 'unreadable'}, {'rank': 2, 'page': 1, 'dept': '83', 'deptName': 'Var', 'why': 'unreadable'},
-                         {'rank': 3, 'page': 1, 'dept': '', 'deptName': '', 'why': 'unreadable'}, {'rank': 4, 'page': 1, 'dept': '2B', 'deptName': 'Haute-Corse', 'why': 'unreadable'}],
+    c.eq(one['unread'], [{'rank': 1, 'page': 1, 'line': 1, 'dept': '', 'deptName': '', 'why': 'unreadable'}, {'rank': 2, 'page': 1, 'line': 2, 'dept': '83', 'deptName': 'Var', 'why': 'unreadable'},
+                         {'rank': 3, 'page': 1, 'line': 3, 'dept': '', 'deptName': '', 'why': 'unreadable'}, {'rank': 4, 'page': 1, 'line': 4, 'dept': '2B', 'deptName': 'Haute-Corse', 'why': 'unreadable'}],
          'a line that does not read is named by its rank and by the department it BEGINS with when that is a number of our table (nothing otherwise); a row without a name is unreadable too; the 5th line reads and is not named', what='lines')
     words = json.dumps(got['unread'] + one['unread'])
     c.ok(not any(w in words for w in ('LAC', 'ANSE', 'BAIE', 'Savoie', 'MARS')), words, 'no word of the PDF is carried: the values are numbers, a department of OUR table and a closed word')
+    two = S.parse([chr(10).join(p) for p in (odd[0], ['Zone Département Nom Latitude Longitude', "SUD 13 - Bouches-du-Rhône LAC E  N 43°00'   E 005°00' ", "SUD 13 - Bouches-du-Rhône LAC F  N 43°99'   E 005°00' "])])
+    c.eq([(u['rank'], u['page'], u['line']) for u in two['unread']], [(1, 1, 1), (2, 1, 2), (3, 1, 3), (4, 1, 4), (7, 2, 2)],
+         'the line restarts at 1 on every page of the annex while the rank goes on: the 2nd row of the second page is the 7th of the annex', what='line per page')
     many = [['Zone Département Nom Latitude Longitude'] + ["EST 52 - Haute Marne X%d  N 48°99'   E 005°00'" % i for i in range(60)]]
     big = S.parse([chr(10).join(p) for p in many])
     c.eq((big['invalid'], len(big['unread']), big['unread'][0]['rank'], big['unread'][-1]['rank']), (60, 40, 1, 40), 'sixty rows out: the counts say sixty, the list names the first forty (bounded)', what='bound')
@@ -31845,7 +31848,7 @@ def k3746(c):
             r = run(dry=False, file={'name': plan['file']['name'], 'size': plan['file']['size'], 'sha256': plan['file']['sha256']})
         finally:
             S.read_pdf = was
-        want = [{'rank': 10, 'page': 2, 'dept': '83', 'deptName': 'Var', 'why': 'invalid'}, {'rank': 12, 'page': 2, 'dept': '59', 'deptName': 'Nord', 'why': 'unreadable'}]
+        want = [{'rank': 10, 'page': 2, 'line': 5, 'dept': '83', 'deptName': 'Var', 'why': 'invalid'}, {'rank': 12, 'page': 2, 'line': 7, 'dept': '59', 'deptName': 'Nord', 'why': 'unreadable'}]
         doc = json.load(open(os.path.join(data, 'local', 'scoop', 'ono.json'), encoding='utf-8'))
         pub = json.load(open(os.path.join(data, 'scoop', 'ono.json'), encoding='utf-8'))
         c.eq((plan['unread'], r['ok'], r['unread'], doc['unread'], pub['unread']), (want, True, want, want, want), 'the plan, the result of the take, the file of the workstation and the published copy all carry the list', what='carried')
@@ -31853,17 +31856,18 @@ def k3746(c):
     if not node:
         c.skip('node is not here: the cleaner of the page is not run')
         return
-    hostile = {'schema': 'scoop-ono', 'version': 1, 'sites': [], 'unread': [{'rank': 10, 'page': 2, 'dept': '83', 'deptName': 'Var', 'why': 'invalid', 'name': 'LAC'}, {'rank': 10 ** 9, 'page': 2, 'why': 'invalid'}, {'rank': 3, 'page': 2, 'why': '<b>x</b>'},
-                                                                  {'rank': 4, 'page': 99, 'why': 'invalid'}, {'rank': 5, 'page': 1, 'dept': '<b>', 'deptName': 'A\x00B<i>', 'why': 'unreadable'}, {'rank': 0, 'page': 1, 'why': 'invalid'}, {'rank': 1.5, 'page': 1, 'why': 'invalid'}, 'x', None]
+    hostile = {'schema': 'scoop-ono', 'version': 1, 'sites': [], 'unread': [{'rank': 10, 'page': 2, 'line': 5, 'dept': '83', 'deptName': 'Var', 'why': 'invalid', 'name': 'LAC'}, {'rank': 10 ** 9, 'page': 2, 'why': 'invalid'}, {'rank': 3, 'page': 2, 'why': '<b>x</b>'},
+                                                                  {'rank': 4, 'page': 99, 'why': 'invalid'}, {'rank': 5, 'page': 1, 'line': 10 ** 6, 'dept': '<b>', 'deptName': 'A\x00B<i>', 'why': 'unreadable'}, {'rank': 0, 'page': 1, 'why': 'invalid'}, {'rank': 1.5, 'page': 1, 'why': 'invalid'}, 'x', None]
                + [{'rank': 7, 'page': 1, 'why': 'invalid'}] * 60}
     script = ("global.window={};require(process.argv[1]);const o=window.AeroDBScoop.clean(JSON.parse(process.argv[2]));"
-              "process.stdout.write(JSON.stringify({unread:o.unread,ok:o.ok,keys:Object.keys(o.unread[0]||{}),none:window.AeroDBScoop.clean({schema:'scoop-ono',version:1,sites:[]}).unread,str:window.AeroDBScoop.clean({schema:'scoop-ono',version:1,sites:[],unread:'x'}).unread}));")
+              "process.stdout.write(JSON.stringify({unread:o.unread,ok:o.ok,keys:Object.keys(o.unread[0]||{}),old:window.AeroDBScoop.clean({schema:'scoop-ono',version:1,sites:[],unread:[{rank:10,page:2,dept:'83',deptName:'Var',why:'invalid'}]}).unread,none:window.AeroDBScoop.clean({schema:'scoop-ono',version:1,sites:[]}).unread,str:window.AeroDBScoop.clean({schema:'scoop-ono',version:1,sites:[],unread:'x'}).unread}));")
     run = subprocess.run([node, '-e', script, str((c.root / 'frame' / 'aerodb' / 'scoop.js').resolve()), json.dumps(hostile)], capture_output=True, text=True, encoding='utf-8', timeout=60)
     c.eq(run.returncode, 0, run.stderr[-500:], what='node')
     out = json.loads(run.stdout)
     c.eq((out['ok'], out['keys'], out['unread'][0], out['unread'][1], len(out['unread']), out['none'], out['str']),
-         (True, ['rank', 'page', 'dept', 'deptName', 'why'], {'rank': 10, 'page': 2, 'dept': '83', 'deptName': 'Var', 'why': 'invalid'}, {'rank': 5, 'page': 1, 'dept': '', 'deptName': 'A B i', 'why': 'unreadable'}, 33, [], []),
-         'the cleaner keeps the five closed fields and nothing else (the name the file adds is dropped); an entry whose rank is out of bounds or not whole, whose page is out of the annex, or whose word is not the closed one is dropped; no control character; only the first forty entries of the file are looked at (nine hostile ones, then thirty-one good: 2 + 31 kept); a file without the list or with a text for it gives an empty list', what='clean')
+         (True, ['rank', 'page', 'line', 'dept', 'deptName', 'why'], {'rank': 10, 'page': 2, 'line': 5, 'dept': '83', 'deptName': 'Var', 'why': 'invalid'}, {'rank': 5, 'page': 1, 'line': 0, 'dept': '', 'deptName': 'A B i', 'why': 'unreadable'}, 33, [], []),
+         'the cleaner keeps the six closed fields (`line` 1…1000, else 0: a file written before the field, or a value out of bounds, is still read: the screen then says the page and the department only) and nothing else (the name the file adds is dropped); an entry whose rank is out of bounds or not whole, whose page is out of the annex, or whose word is not the closed one is dropped; no control character; only the first forty entries of the file are looked at (nine hostile ones, then thirty-one good: 2 + 31 kept); a file without the list or with a text for it gives an empty list', what='clean')
+    c.eq(out['old'], [{'rank': 10, 'page': 2, 'line': 0, 'dept': '83', 'deptName': 'Var', 'why': 'invalid'}], 'a file written before the field is still read: its entries keep their place and say `line` 0 (the screen then says the page and the department only)', what='old file')
 
 
 @case('K1601', "SOG-0849 lot 1: aerodb.scoopZones() — the scooping zones of the national order, the published list of the data repository (scoop/ono.json) first, else the workstation file through the launcher's read-only job scoop/zones, cleaned again (neither file is trusted): known fields only, the zone from the closed list, bounded position, "

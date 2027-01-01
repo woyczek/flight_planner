@@ -13,6 +13,7 @@
     MAX_UNREAD: 40,
     MAX_RANK: 10000,
     MAX_PAGE: 12,
+    MAX_LINE: 1000,
     TEXT: 60,
     ZONES: Object.freeze(['NORD', 'OUEST', 'PARIS', 'EST', 'SUD-EST', 'SUD-OUEST', 'SUD']),
     SOURCE: Object.freeze({
@@ -28,7 +29,7 @@
     v.replace(/[؜​‎‏‪-‮⁠-⁤⁦-⁯￹-￻﻿]/g, '').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, ' ').replace(/\s+/g, ' ')
     .trim().slice(0, n) : '';
   /** Le fichier compilé, nettoyé : { ok: true, edition, readAt, counts: { read, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict }, rejected, source,
-   *  unread: [{ rank, page, dept, deptName, why }] (SOG-1031 : les lignes non lues NOMMÉES PAR LEUR PLACE dans l'annexe, jamais par un mot du PDF ; 40 au plus),
+   *  unread: [{ rank, page, line, dept, deptName, why }] (`line` : le rang dans SA page, absent d'un fichier écrit avant : 0) (SOG-1031 : les lignes non lues NOMMÉES PAR LEUR PLACE dans l'annexe, jamais par un mot du PDF ; 40 au plus),
    *  sites: [{ zone, dept, listedDept, deptName, name, lat, lon, toTest }] } ou { ok: false, reason: 'invalid' }. Un site dont le nom, la zone ou la position manque ou sort des bornes est écarté
    *  et compté (`rejected`) ; `sites` ne compte que ce qui est gardé ici, jamais le mot du fichier. Aucun axe : « de préférence face au vent » est le mot de l'écran. */
   function clean(doc) {
@@ -65,6 +66,7 @@
     for (const u of (Array.isArray(ownKey(doc, 'unread')) ? doc.unread : []).slice(0, SCOOP.MAX_UNREAD)) {
       const rank = ownKey(u, 'rank'),
         page = ownKey(u, 'page'),
+        line = ownKey(u, 'line'),
         why = ownKey(u, 'why'),
         dept = text(ownKey(u, 'dept'), 3).toUpperCase();
       if (!Number.isInteger(rank) || rank < 1 || rank > SCOOP.MAX_RANK || !Number.isInteger(page) || page < 1 || page > SCOOP.MAX_PAGE ||
@@ -72,6 +74,8 @@
       unread.push(Object.freeze({
         rank,
         page,
+        line: Number.isInteger(line) && line >= 1 && line <= SCOOP.MAX_LINE ? line :
+        0, // 0 : un fichier écrit avant ce champ, ou une valeur hors bornes : l'écran dit alors la page et le département seulement
         dept: /^(\d{2,3}|2[AB])$/.test(dept) ? dept : '',
         deptName: text(ownKey(u, 'deptName'), 40),
         why
