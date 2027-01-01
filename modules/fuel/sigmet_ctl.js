@@ -319,6 +319,7 @@ export function createSigmetCtl(api) {
       at: A.at,
       cached: A.cached,
       missing: A.missing || [],
+      skipped: A.skipped || 0, // SR.sigmetLines : la ligne des écartés (jamais une relecture : relire ne les rendrait pas lisibles)
       usUnread,
       ...(S().sigFail ? {
         fail: S().sigFail
@@ -436,7 +437,7 @@ export function createSigmetCtl(api) {
       ...(later ? {
         later: later.text
       } : {}),
-      on: [...lines.filter(l => l.kind === 'missing').map(l => ({
+      on: [...lines.filter(l => l.kind === 'missing' || l.kind === 'skipped').map(l => ({
         text: l.text,
         source: 'aviationweather.gov'
       })), ...(st.res?.items || []).filter(x => x.cls === 'on').map(x => ({

@@ -21568,6 +21568,57 @@ def f468(c):
     c.eq(got['empty'], got['none'], 'an EMPTY list is not « no FIR »: nothing is sorted, the four stay', what='empty list')
 
 
+
+@case('K3716', 'A SIGMET the frame\'s reader set aside (`skipped`) is said like a partial read: one warning line under the source, « 1 SIGMET reçu n’a pas pu être lu : il '
+      'n’est pas dans la liste. » (two written forms, the plural for several), the head line loses its green OK, and the flight brief carries the same line as a point of '
+      'attention; none set aside: no line, the green OK comes back', 'K', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='The ergonomist, 1 Jan 2027: no new mechanism — a third cause of sigmetLines(), drawn like `missing`, `fresh` false, a point of attention of the brief; not a '
+           'read failure (no retry: reading again would not make it readable). Invented SIGMET, bench of the controller as K3714')
+def k3716(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => {
+      const C = await import('/modules/fuel/sigmet_ctl.js?v=0'), B = await import('/modules/fuel/brief.js'), R = await import('/modules/fuel/sigmet_route.js?v=0'),
+        Sg = await import('/frame/lib/sigmet.js'), WH = await import('/modules/fuel/wx_hours.js?v=0'), F = await import('/frame/lib/fold.js'),
+        PL = await import('/frame/lib/plural.js');
+      const now = Math.floor(Date.now() / 1000), t0 = now + 3600,
+        box = (la, lo, h) => [{ lat: la - h, lon: lo - h }, { lat: la - h, lon: lo + h }, { lat: la + h, lon: lo + h }, { lat: la + h, lon: lo - h }],
+        items = Sg.readIsigmets([{ icaoId: 'ZZZF', firId: 'ZZZF', firName: 'ZZZF ESSAI', seriesId: '1', hazard: 'ICE', qualifier: 'SEV', validTimeFrom: now - 3600,
+          validTimeTo: now + 86400, base: 20000, top: 35000, coords: box(60, 20, 0.4), rawSigmet: 'WSZZ31 ZZZF ESSAI' }]),
+        ttOf = L => (row, v = {}) => PL.agree(String(row[L]), v, ['fr', 'en', 'de', 'es'][L]).replace(/\\{(\\w+)\\}/g, (m, k) => v[k] ?? m),
+        T = e => e ? e.textContent.replace(/[\\n\\t ]+/g, ' ').trim() : null;
+      const run = skipped => {
+        const body = document.createElement('div'); body.innerHTML = '<div data-block="sigmet"><div data-sigmet></div></div>';
+        const st = { flight: { route: { points: [{ id: 'LFXC', lat: 47.1569, lon: -1.6078 }, { id: 'LFXD', lat: 43.4367, lon: 5.215 }], distanceNm: 366 },
+            level: { ft: 27000 }, profile: { tocNm: 62, todNm: 78 } },
+          sigmet: { items, at: Date.now(), missing: [], us: false, skipped }, ctx: { weather: { sigmet: async () => { throw new Error('no read on the bench') } } },
+          body, sigBusy: true, sigReading: 0 };
+        const ctl = C.createSigmetCtl({ S: () => st, gone: () => false, tt: ttOf(0), esc: x => String(x), fold: o => F.fold(o), distTxt: n => Math.round(n) + ' NM',
+          ageHtml: () => '', wxCause: () => '', wxWhen: () => t0, flightClock: t => WH.clockOf({ t0: t, tasKt: 300, totalNm: 366 }), fpNow: () => null, briefSync: () => {} });
+        ctl.render();
+        const b = body.querySelector('[data-sigmet]'), br = B.briefSource('sigmet')();
+        return { lines: [...b.querySelectorAll('[data-sigskipped]')].map(x => [T(x), x.classList.contains('f-warn')]),
+          afterSource: !!b.querySelector('[data-sigsource] + [data-sigskipped]'), ok: !!b.querySelector('[data-sighead] .f-badge[data-kind="ok"]'),
+          head: T(b.querySelector('[data-sighead]')), brief: (br.on || []).map(x => x.text) };
+      };
+      return { zero: run(0), one: run(1), two: run(2),
+        langs: [0, 1, 2, 3].map(L => [1, 3].map(n => R.sigmetLines(ttOf(L), { skipped: n })[0]?.text)), kinds: R.sigmetLines(ttOf(0), { skipped: 1 }).map(l => l.kind) };
+    }""")
+    one = '1 SIGMET reçu n’a pas pu être lu\u202f: il n’est pas dans la liste.'
+    two = '2 SIGMET reçus n’ont pas pu être lus\u202f: ils ne sont pas dans la liste.'
+    c.eq([got['zero']['lines'], got['zero']['ok'], got['zero']['brief']], [[], True, []], 'none set aside: no line, the green OK, nothing in the brief', what='zero')
+    c.eq([got['one']['lines'], got['one']['afterSource'], got['one']['ok'], got['one']['brief']], [[[one, True]], True, False, [one]],
+         'one set aside: the singular line in the warning style right under the source, no green OK, the same line as a point of attention of the brief '
+         '(red before: no line, the green OK « aucun ne touche la route »)', what='one')
+    c.ok(got['one']['head'] and 'aucun ne touche la route' in got['one']['head'], got['one']['head'], 'the head line keeps its words, muted', what='head words')
+    c.eq([got['two']['lines'], got['two']['ok'], got['two']['brief']], [[[two, True]], False, [two]], 'two set aside: the plural form', what='two')
+    c.eq(got['kinds'], ['skipped'], 'its own kind in sigmetLines', what='kind')
+    c.eq(got['langs'], [[one, '3 SIGMET reçus n’ont pas pu être lus\u202f: ils ne sont pas dans la liste.'],
+                        ['1 SIGMET received could not be read: it is not in the list.', '3 SIGMET received could not be read: they are not in the list.'],
+                        ['1 empfangenes SIGMET konnte nicht gelesen werden: Es steht nicht in der Liste.',
+                         '3 empfangene SIGMET konnten nicht gelesen werden: Sie stehen nicht in der Liste.'],
+                        ['1 SIGMET recibido no se ha podido leer: no está en la lista.', '3 SIGMET recibidos no se han podido leer: no están en la lista.']],
+         'her words in the four languages, one and several', what='languages')
+
 def _sig_stub(c, mode='ok'):
     """The weather layer's `sigmet` answered by the test (the frame's owner adds the real one): the module is served with `ctx.weather` overlaid, so the
     frozen layer is never touched. mode 'ok': one SIGMET over the whole route, valid now; 'absent': no method; 'down': the source does not answer;

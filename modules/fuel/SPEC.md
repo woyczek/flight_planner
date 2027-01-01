@@ -1414,6 +1414,10 @@ the airline's settings are read as the device holds them, without that question.
   read is under 30 min old, k = 0 AND no SIGMET without an area is listed (m = 0), else muted. The FIRs of the title: their names (else codes), three at most, then « et k
   autres » (`firsOf`). The source line says the total read only when n + m + the discarded (`zoneless`) make it, else « lus à hh:mmZ » alone. K3667. The total read counts the SIGMET the frame's reader set aside (`skipped`, an hour it cannot
   represent: never shown, never lost in silence): with one of them the shown ones no longer make the total and the source line drops it (1 Jan 2027, K3713).
+  They are said like a partial read (the ergonomist, 1 Jan 2027): a line of `sigmetLines` of its own kind `skipped`, under the source in the warning style,
+  « 1 SIGMET reçu n’a pas pu être lu : il n’est pas dans la liste. » / « {n} SIGMET reçus n’ont pas pu être lus : ils ne sont pas dans la liste. » (two written
+  forms); the head line loses its green OK and keeps its words; the flight brief carries the same line as a point of attention; none set aside, no line. Not a
+  read failure: no retry, the 30 min guard kept. K3716.
   The SIGMET with an area that the flight does not meet (counted in n, neither `on` nor `near`: `classify` `off`) have their line too (SOG-1003 lot 3, the ergonomist,
   31 Dec 2026; her words of 1 Jan 2027): folded at the end of the card under « {o} que votre vol ne rencontre pas »; those the route crosses far from its level
   or its hour first, by entry distance, with their passage (the one the reason speaks of, when the route crosses the zone more than once) and, muted, what misses

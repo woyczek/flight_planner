@@ -3473,3 +3473,14 @@ The ergonomist, 31 Dec 2026: « SIGMET hors route : compté (« 2 … : 1 sur la
 - Case K3710 (pure bench, invented SIGMET); looked at on the real card at 390 and 1280 through the stubbed read of F464.
 - Sécurisation's remark (1 Jan 2027, relayed): 400 SIGMET off the route made 316 KB of folded HTML, redone at every change. The fold is drawn empty
   while closed (`h.lazy`, `h.isOpen` in `sigmet_ctl.js`) and filled by `offHtml` at its opening; the pure bench without `lazy` keeps the whole body. K3715.
+
+## SIGMET set aside by the reader: said like a partial read (1 Jan 2027)
+
+The ergonomist, 1 Jan 2027: « pas de mécanisme neuf » — the SIGMET the frame's reader set aside (`skipped`) are a third cause of `sigmetLines`.
+
+- Kind `skipped`, drawn like `missing` (f-warn under the source, `data-sigskipped`), `fresh` false (no green OK, the head line muted with its words), a point
+  of attention of the brief. Her words, two written forms in the four languages; zero: no line.
+- Unlike `missing`, no `wxFailAt` and `sigLast` kept: reading again would not make it readable, the site is not loaded for nothing.
+- No floating notification: a `missing` line has none either (only a failed read calls `readFailure`).
+- The Map's sections do not read `sigmetLines` nor `skipped` and never say « rien sur la route »: they stay silent, the set-aside SIGMET has no band.
+- Case K3716 (bench of the controller, invented SIGMET); red before: no line, the green OK.

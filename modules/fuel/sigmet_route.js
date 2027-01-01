@@ -99,6 +99,17 @@ export const TX = {
       'Internationale SIGMET nicht gelesen: nur die der USA.', 'SIGMET internacionales no leídos: solo los de Estados Unidos.'
     ]
   },
+  // des SIGMET reçus que le lecteur du cadre a écartés (une heure qu'il ne sait pas représenter…) : jamais montrés, dits par cette ligne, comme une
+  // lecture partielle (sigmetLines, sorte 'skipped' ; l'ergonome, 1er janv. 2027) ; deux formes écrites, jamais « (s) »
+  skippedOne: [`1 SIGMET reçu n’a pas pu être lu${NN}: il n’est pas dans la liste.`, '1 SIGMET received could not be read: it is not in the list.',
+    '1 empfangenes SIGMET konnte nicht gelesen werden: Es steht nicht in der Liste.',
+    '1 SIGMET recibido no se ha podido leer: no está en la lista.'
+  ],
+  skippedMany: [`{n} SIGMET reçus n’ont pas pu être lus${NN}: ils ne sont pas dans la liste.`,
+    '{n} SIGMET received could not be read: they are not in the list.',
+    '{n} empfangene SIGMET konnten nicht gelesen werden: Sie stehen nicht in der Liste.',
+    '{n} SIGMET recibidos no se han podido leer: no están en la lista.'
+  ],
   // le vol touche les États-Unis et leur famille n'a pas été demandée (route changée, FIR arrivées après la borne) : encre ordinaire, sans
   // notification ; s'ajoute aux SIGMET listés, REMPLACE la phrase verte quand il n'y en a pas ; la carte et le brief disent la même
   usUnread: [`SIGMET des États-Unis${NN}: pas encore lus pour cette route.`, 'US SIGMETs: not read yet for this route.',
@@ -472,16 +483,24 @@ export const missingOf = list => (Array.isArray(list) ? list : []).filter(k => O
 /** Les phrases d'une lecture partielle, une par famille manquante (la carte de Carburant et les coupes de la Carte disent les mêmes). */
 export const missingLines = (tt, list) => missingOf(list).map(k => tt(TX.missing[k]));
 
-/** Les lignes d'état d'une lecture, LA règle à un seul endroit (la carte, le brief et la coupe de la Carte la lisent) :
- *  st = { missing (familles demandées sans réponse), usUnread (le vol touche les États-Unis, leur famille n'a pas été demandée) } →
- *  [{ kind: 'missing' (avertissement : à vérifier ailleurs) | 'usUnread' (encre ordinaire : le bouton les lit), text }]. Deux causes, deux
- *  sorties, JAMAIS les deux lignes des États-Unis : demandés sans réponse, l'avertissement seul. */
+/** Les lignes d'état d'une lecture, LA règle à un seul endroit (la carte et le brief du vol la lisent ; les coupes de la Carte lisent `missing`
+ *  à part et ne disent jamais « rien sur la route ») :
+ *  st = { missing (familles demandées sans réponse), skipped (SIGMET reçus que le lecteur du cadre a écartés), usUnread (le vol touche les
+ *  États-Unis, leur famille n'a pas été demandée) } → [{ kind: 'missing' | 'skipped' (avertissement : la lecture est partielle, la tête perd son
+ *  OK vert, le brief en fait un point d'attention) | 'usUnread' (encre ordinaire : le bouton les lit), text }]. JAMAIS les deux lignes des
+ *  États-Unis : demandés sans réponse, l'avertissement seul. Zéro écarté : aucune ligne. */
 export function sigmetLines(tt, st) {
-  const miss = missingOf(st?.missing);
+  const miss = missingOf(st?.missing),
+    skip = Number.isSafeInteger(+st?.skipped) && +st.skipped > 0 ? +st.skipped : 0;
   return [...miss.map(k => ({
     kind: 'missing',
     text: tt(TX.missing[k])
-  })), ...(st?.usUnread && !miss.includes('airsigmet') ? [{
+  })), ...(skip ? [{
+    kind: 'skipped',
+    text: tt(skip === 1 ? TX.skippedOne : TX.skippedMany, {
+      n: skip
+    })
+  }] : []), ...(st?.usUnread && !miss.includes('airsigmet') ? [{
     kind: 'usUnread',
     text: tt(TX.usUnread)
   }] : [])];
@@ -626,8 +645,9 @@ export function cardHtml(h, st) {
     t = hhmmZ(st.at / 1000),
     lines = sigmetLines(tt, st),
     usUnread = lines.some(l => l.kind === 'usUnread'),
-    fresh = st.nowMs - st.at < FRESH_MIN * 60000 && !lines.some(l => l.kind ===
-      'missing'), // une lecture partielle n'est jamais dite « rien sur la route » en vert
+    warn = l => l.kind === 'missing' || l.kind === 'skipped', // une lecture partielle : une famille sans réponse, ou des SIGMET écartés
+    fresh = st.nowMs - st.at < FRESH_MIN * 60000 && !lines.some(
+      warn), // une lecture partielle n'est jamais dite « rien sur la route » en vert
     on = res.items.filter(x => x.cls === 'on'),
     near = res.items.filter(x => x.cls === 'near'),
     // SOG-1003 lot 1 : n (avec une zone) + m (sans zone, listés) + les écartés (sans zone, hors du vol) refont le total lu ; sinon la source le tait
@@ -638,7 +658,8 @@ export function cardHtml(h, st) {
   let html = (st.fail ? p('f-muted', st.fail === true ? tt(TX.failedPlain) : tt(TX.failed, {
     why: st.fail
   }), ' data-sigstate="failed"') : '') + top;
-  html += lines.map(l => l.kind === 'missing' ? p('f-warn', l.text, ' data-sigmissing') : `<p data-sigus>${esc(l.text)}</p>`).join('');
+  html += lines.map(l => warn(l) ? p('f-warn', l.text, l.kind === 'skipped' ? ' data-sigskipped' : ' data-sigmissing') :
+    `<p data-sigus>${esc(l.text)}</p>`).join('');
   if (res.noLevel) html += p('f-muted', tt(TX.noLevel), ' data-signolevel');
   // la ligne de tête : les SIGMET avec une zone et ceux sur la route. « Aucun » ne se dit JAMAIS tant que les SIGMET des États-Unis d'un vol qui
   // les touche ne sont pas lus ; le OK vert seulement quand rien n'est sur la route ET qu'aucun SIGMET sans zone ne reste à considérer (m = 0)
