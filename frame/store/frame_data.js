@@ -298,8 +298,11 @@
     .startsWith(prefix);
 
   // ---------------------------------------------------------------- fusion à trois voies
-  /** Date d'une fiche (updated_at, updatedAt) ; '' sans date. */
-  const stampOf = v => v && typeof v === 'object' ? String(v.updated_at || v.updatedAt || '') : '';
+  /** Ce qu'un champ dit comme texte : un texte ou un nombre, sinon '' (un objet comme {"toString": 1}, écrit par n'importe quel pilote, ne se
+   *  lit pas : String() lèverait au milieu de la fusion des fichiers de deux appareils). */
+  const textOrEmpty = x => typeof x === 'string' || typeof x === 'number' ? String(x) : '';
+  /** Date d'une fiche (updated_at, updatedAt) ; '' sans date, ou si le champ ne se lit pas. */
+  const stampOf = v => v && typeof v === 'object' ? textOrEmpty([v.updated_at, v.updatedAt].find(x => textOrEmpty(x)) ?? '') : '';
   /** L'instant d'une date ISO en millisecondes ; 0 sans date ou illisible. Les dates se comparent par l'instant, jamais comme
    *  du texte (« …50Z » se range après « …50.400Z », « 09:…+02:00 » après « 07:…Z ») : la seule règle du cadre (SOG-0037, 6 nov. 2026 ;
    *  liveCheck de app.js compare de même). */
@@ -370,7 +373,9 @@
       };
     },
     /** Journal en ajout seul ({ entries: [...] }) : réunion, triée par date (at), jamais de perte. */
-    journal(base, local, remote) {
+    journal(base, local, remote, path) {
+      // des entrées qui ne sont pas une liste : le fichier le plus récent gagne, l'autre est gardé (comme une fiche), jamais une levée
+      if ([local, remote].some(v => v?.entries && !Array.isArray(v.entries))) return merge.record(base, local, remote, path);
       const seen = new Set(),
         entries = [];
       for (const e of [...(local?.entries || []), ...(remote?.entries || [])]) {
@@ -380,7 +385,7 @@
           entries.push(e);
         }
       }
-      entries.sort((a, b) => String(a?.at || '').localeCompare(String(b?.at || '')));
+      entries.sort((a, b) => textOrEmpty(a?.at).localeCompare(textOrEmpty(b?.at)));
       return {
         value: {
           ...remote,
@@ -393,30 +398,54 @@
     /** Liste de fiches identifiées par une clé (champ field, clé key(fiche)) : fusion fiche par fiche, comme
      *  tools/data_sync.py ; fiche modifiée des deux côtés : la plus récente, la perdante gardée. */
     keyed(field, key) {
-      return (base, local, remote) => {
-        const map = v => new Map((v?.[field] || []).map(x => [key(x), x])),
-          b = map(base),
-          o = map(local),
-          t = map(remote),
+      return (base, local, remote, path) => {
+        // une liste qui n'en est pas une : le fichier le plus récent gagne, l'autre est gardé (comme une fiche), jamais une levée
+        if ([base, local, remote].some(v => v?.[field] && !Array.isArray(v[field]))) return merge.record(base, local, remote, path);
+        // une ligne dont la clé ne se lit pas (key() dit null : un objet où un texte était attendu) n'a pas d'identité : elle est à elle
+        // seule (son contenu), réunie et supprimée comme les autres, jamais confondue avec une autre ni effacée
+        const split = v => {
+            const ok = new Map(),
+              bad = new Map();
+            for (const x of v?.[field] || []) {
+              let k = null;
+              try {
+                k = key(x);
+              } catch {
+                // illisible : gardée telle quelle
+              }
+              if (k === null) bad.set(JSON.stringify(x), x);
+              else ok.set(k, x);
+            }
+            return [ok, bad];
+          },
+          [
+            [b, bb],
+            [o, ob],
+            [t, tb]
+          ] = [base, local, remote].map(split),
           out = [],
           lost = [];
         const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
-        for (const k of new Set([...o.keys(), ...t.keys()])) {
-          const x = b.get(k),
-            y = o.get(k),
-            z = t.get(k);
-          if (y === undefined || z === undefined) {
-            const other = y === undefined ? z : y;
-            if (x !== undefined && same(other, x)) continue; // supprimée d'un côté, inchangée de l'autre
-            out.push(other);
-          } else if (same(y, z) || same(z, x)) out.push(y);
-          else if (same(y, x)) out.push(z);
-          else {
-            const yWins = notOlder(y, z);
-            out.push(yWins ? y : z);
-            lost.push(yWins ? z : y);
+        const unite = (b, o, t) => {
+          for (const k of new Set([...o.keys(), ...t.keys()])) {
+            const x = b.get(k),
+              y = o.get(k),
+              z = t.get(k);
+            if (y === undefined || z === undefined) {
+              const other = y === undefined ? z : y;
+              if (x !== undefined && same(other, x)) continue; // supprimée d'un côté, inchangée de l'autre
+              out.push(other);
+            } else if (same(y, z) || same(z, x)) out.push(y);
+            else if (same(y, x)) out.push(z);
+            else {
+              const yWins = notOlder(y, z);
+              out.push(yWins ? y : z);
+              lost.push(yWins ? z : y);
+            }
           }
-        }
+        };
+        unite(b, o, t);
+        unite(bb, ob, tb);
         return {
           value: {
             ...remote,
@@ -512,7 +541,14 @@
   const ruleFrom = m => typeof m === 'function' ? m : /^keyed:/.test(m || '') ? (() => {
     const [, field, keys] = m.split(':'),
       ks = String(keys || 'id').split('+');
-    return merge.keyed(field, x => ks.map(k => x?.[k] ?? '').join('|'));
+    // un champ de la clé se lit comme texte, nombre ou booléen (rien : vide) ; autre chose (un objet, une liste), ou une ligne qui n'est pas
+    // une fiche : pas de clé (null), la ligne reste telle quelle (keyed)
+    const part = v => v === undefined || v === null ? '' : ['string', 'number', 'boolean'].includes(typeof v) ? String(v) : null;
+    return merge.keyed(field, x => {
+      if (!isObj(x)) return null;
+      const parts = ks.map(k => part(x[k]));
+      return parts.includes(null) ? null : parts.join('|');
+    });
   })() : m === 'journal' ? merge.journal : merge.record;
   /** Enregistre ce qu'un module lit et écrit (préfixes, politiques, règles de fusion). */
   function declare(decl = {}) {
