@@ -651,7 +651,8 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   in its route's style and never frames nor zooms for them; `null` when the field is left. No Map beside: the list alone. The small
   local map above the field (SOG-1005: drawing, zoom, legend, « Replier la carte », its fold kept in `routeMapFolded`) is gone; the « Vol Y / Vol Z »
   skeletons (`route_strip.js`) sit under « Auto », right of the field, stacked (the ergonomist, second pass); when they leave (a route
-  written), neither the top nor the height of the field changes (the relay's rule of 31 Dec 2026, K3700). Meanwhile the Map fades the flight's previous route and drops its TOC and TOD; the field left, they are
+  written), neither the top, the height nor the width of the field changes (the relay's rule of 31 Dec 2026, K3700); at 390 the list of
+  proposals runs from the left edge of the field to the right edge of the column of « Auto » (the ergonomist, 1 Jan 2027). Meanwhile the Map fades the flight's previous route and drops its TOC and TOD; the field left, they are
   back. A line of the list without room for its name keeps its dot alone (accepted); the line reached always has its name. K3720, K3722.
 - **A typed airway**: in « A VOIE B », a word of airway form between two named points is an airway when the base has an airway of that
   name near A (a ±2° box), and then never a point of the same identifier elsewhere; without such an airway the identifier stays a

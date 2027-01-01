@@ -25783,7 +25783,8 @@ def k3697(c):
       'neither the top nor the height of the field changes; at 390 the field keeps at least its former width less the width of « Auto »', 'F',
       tags=('fuel', 'aerodb', 'layout'), designs=('standard',), screens=True, langs4=False,
       rule='The relay, 31 Dec 2026: nothing moves under the fingers (the field jumped by 52 px); the ergonomist, 1 Jan 2027 (SOG-1029, second pass): '
-      'no blank row above the field either — the skeletons go to the column of « Auto »; red before: the row above the field, the field moves up')
+      'no blank row above the field either — the skeletons go to the column of « Auto »; at 390 the list runs to the right edge of « Auto »; red '
+      'before: the list as wide as the field')
 def k3698(c):
     wide = c.width != 390
     if wide:
@@ -25806,7 +25807,13 @@ def k3698(c):
     c.until(f"!window.__t.shown(document.querySelector('{FUEL} [data-do=rtpl][data-tpl=Z]'))", timeout=8000, what='the first point typed: no longer offered')
     c.settle()
     after = c.js(size)
-    c.eq(after[:2], before[:2], 'neither the top nor the height of the field changes', what='no jump')
+    c.eq(after, before, 'neither the top, the height nor the width of the field changes (it does not widen when the skeletons leave)', what='no jump')
+    if not wide:
+        # at 390 the list of proposals runs from the left edge of the field to the right edge of the column of « Auto » (the ergonomist, 1 Jan 2027)
+        c.until(f"window.__t.shown(document.querySelector('{FUEL} [data-rtsug]'))", timeout=6000, what='the list is open')
+        span = c.js(f"""(() => {{ const l = document.querySelector('{FUEL} [data-rtsug]').getBoundingClientRect(), f = document.querySelector('{FUEL} [data-k=rtext]').getBoundingClientRect(),
+          a = document.querySelector('{FUEL} [data-do=rauto]').getBoundingClientRect(); return [Math.round(l.left - f.left), Math.round(l.right - a.right)] }})()""")
+        c.ok(abs(span[0]) <= 1 and abs(span[1]) <= 1, span, 'the list from the left edge of the field to the right edge of « Auto »', what='list width')
     c.shot(f'K3700_{w}_premier_point.png')
     c.check_errors()
 

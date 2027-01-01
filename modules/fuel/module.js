@@ -1882,6 +1882,9 @@ ${PROC_STYLE}
 @media (min-width:700px){[data-module="fuel"] .fu-rside{width:168px}}
 [data-module="fuel"] .fu-rside [data-rstrip] button{line-height:1.2;padding-top:4px;padding-bottom:4px}
 [data-module="fuel"] .fu-rside button{min-width:56px;min-height:var(--sog-touch,44px)}
+/* à 390, la liste des propositions va du bord gauche du champ au bord droit de la colonne d'« Auto » (l'ergonome, 01/01/2027) : la colonne a sa largeur FIXE
+   (112 px, 8 px d'écart) ; le champ, lui, ne s'élargit pas quand les squelettes partent (K3700) */
+@media (max-width:699px){[data-module="fuel"] .fu-rrow .fu-sug{right:-120px;max-width:none}}
 [data-module="fuel"] .fu-top{justify-content:space-between;align-items:center;gap:8px}
 [data-module="fuel"] .fu-top>.f-tabs{margin:0}
 /* la puce de la mission (SOG-0193 L2) : à la taille du texte, teinte d'accent, cible de 44 px ; son volet par-dessus l'étape, à droite
