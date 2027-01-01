@@ -1722,10 +1722,10 @@ def k2725(c):
     c.eq(c.js("[...document.querySelectorAll('[data-module=flightlog] .f-tiles b')].map(b => b.textContent)"), ['4', '4:45', '1'],
          'tiles: 4 flights, 1:30 + 1:30 + 1:00 + 0:45 = 4:45, 1 without report', what='tiles')
     c.shot(f'K2725_list_{c.js("window.innerWidth")}.png')
-    c.js("() => { const i = document.querySelector('[data-module=flightlog] input[data-k=find]'); i.value = 'LFXD'; i.dispatchEvent(new Event('input', {bubbles: true})) }")
+    c.js("() => { const i = document.querySelector('[data-module=flightlog] input[data-k=find]'); i.value = 'LFXD'; i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})) }")
     c.wait(300)
     c.eq(c.count('[data-module=flightlog] .f-item'), 3, 'searching LFXD: both legs of 20/12 and the log line of 21/12', what='lines after search')
-    c.js("() => { const i = document.querySelector('[data-module=flightlog] input[data-k=find]'); i.value = ''; i.dispatchEvent(new Event('input', {bubbles: true})) }")
+    c.js("() => { const i = document.querySelector('[data-module=flightlog] input[data-k=find]'); i.value = ''; i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})) }")
     c.wait(300)
     c.tap('[data-module=flightlog] [data-key]:nth-child(2) .f-item')
     c.wait(300)
@@ -2496,6 +2496,7 @@ def k3466(c):
     # a single aircraft
     c.page.select_option(f'{_FL} [data-k=days]', '365')
     c.page.fill(f'{_FL} [data-k=find]', 'F-XQ12')
+    c.page.press(f'{_FL} [data-k=find]', 'Tab')
     c.wait(600)
     if lang == 'fr':
         c.eq(_act_state(c)['say'], norm('Toujours sur F-XQ12. Ce mois-ci\u202f: 2 vols\u202f; le mois dernier\u202f: 3.'), 'one aircraft: « Toujours sur … »', what='only')
@@ -2727,3 +2728,33 @@ def k2850(c):
     c.page.evaluate(find, 'XTB2')
     c.wait(300)
     c.eq(line(), 'Types : XTB2 ×3', 'one type: nothing is left out, nothing is added', what='types line, one type')
+
+
+@case('K3718', 'Mes vols: the search acts when the field is left or on Enter, never on a key — typing « F-XQ34 » changes neither the list nor the tiles '
+      'and the field keeps its focus; Enter limits them; emptied and left, all the flights come back', 'K',
+      tags=('flightlog',), designs=('standard',), screens=True,
+      rule='the user, 24 Dec 2026: « Jamais rien « pendant la frappe » !!! En sortant du champ. » (a list and tiles recomputed and the view written at '
+           'each key were not the autocompletion exception); red before: 3 flights after the first keys; invented reports only')
+def k3718(c):
+    _act_open(c)
+    f = f'{_FL} [data-k=find]'
+    state = lambda: c.js(f"""() => ({{ list: document.querySelectorAll('{_FL} .f-list > [data-key]').length,
+      tiles: document.querySelector('{_FL} .f-tiles b')?.textContent, focus: document.activeElement?.matches?.('{f}') || false,
+      value: document.querySelector('{f}')?.value }})""")
+    c.page.click(f)
+    c.page.keyboard.type('F-XQ34', delay=40)
+    c.wait(600)
+    c.eq(state(), {'list': 14, 'tiles': '14', 'focus': True, 'value': 'F-XQ34'},
+         'typed, not left: the list and the tiles unchanged, the field keeps its focus and its text (red before: 3 flights at the first keys)', what='typing')
+    c.page.keyboard.press('Enter')
+    c.wait(500)
+    st = state()
+    c.eq([st['list'], st['tiles'], st['value']], [3, '3', 'F-XQ34'], 'Enter: the 3 flights of F-XQ34, the tiles follow', what='enter')
+    c.page.fill(f, '')
+    c.wait(300)
+    c.eq(state()['list'], 3, 'emptied but not left: still the search', what='emptied')
+    c.page.press(f, 'Tab')
+    c.wait(500)
+    st = state()
+    c.eq([st['list'], st['tiles']], [14, '14'], 'left: all the flights again', what='left')
+    c.check_errors()

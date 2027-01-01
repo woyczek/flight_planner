@@ -737,7 +737,7 @@ para el período elegido. Justo debajo, los tres tipos de aeronave que más ha v
 <a id="flightlog-tracks-journals"></a>**Los registros.** El Fuel Phase Monitor es el script de la suite para X-Plane (FlyWithLua) que escribe un registro de cada vuelo: fases, combustible, posición, altitud. Esos registros están en el equipo del simulador: con el lanzador en ese equipo, la página los lee en la carpeta Output de X-Plane. En otro equipo lo dice, y «Elegir registros» abre archivos FuelPhaseMonitor que usted haya copiado; el botón de carpeta, junto a las opciones, abre otros. Los trayectos no se guardan ni se envían.
 
 <a id="flightlog-filters"></a>**Los filtros.** Elija el período (7 días, 31 días, 1 año, todo), busque un indicativo, un tipo, una matrícula, un
-aeródromo, una misión o un número de informe, o marque «Sin informe» para ver solo los vuelos que esperan uno. Sus
+aeródromo, una misión o un número de informe (la búsqueda se lanza con Intro o al salir del campo), o marque «Sin informe» para ver solo los vuelos que esperan uno. Sus
 elecciones se quedan en el dispositivo: en la visita siguiente, una pastilla las recuerda («1 año · LFRS ✕») y las
 quita de un toque. Un «—» en lugar del bloque: un informe sin horas.
 

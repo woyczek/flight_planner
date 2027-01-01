@@ -721,7 +721,7 @@ compte rendu, pour la période choisie. Juste dessous, les trois types d’aéro
 <a id="flightlog-tracks-journals"></a>**Les journaux.** Le Fuel Phase Monitor est le script de la suite pour X-Plane (FlyWithLua) qui écrit un journal de chaque vol : phases, carburant, position, altitude. Ces journaux sont sur le poste du simulateur : avec le lanceur sur ce poste, la page les lit dans le dossier Output de X-Plane. Ailleurs, elle le dit, et « Choisir des journaux » ouvre des fichiers FuelPhaseMonitor que vous avez copiés ; le bouton à dossier, à côté des choix, en ouvre d’autres. Les trajets ne sont ni enregistrés ni envoyés.
 
 <a id="flightlog-filters"></a>**Les filtres.** Choisissez la période (7 jours, 31 jours, un an, tout), cherchez un indicatif, un type, une
-immatriculation, un terrain, une mission ou un numéro de compte rendu, ou cochez « Sans CR » pour ne voir que les vols
+immatriculation, un terrain, une mission ou un numéro de compte rendu (la recherche part à Entrée ou en quittant le champ), ou cochez « Sans CR » pour ne voir que les vols
 qui en attendent un. Vos choix restent sur l’appareil : à la visite suivante, une puce les rappelle (« 1 an · LFRS ✕ »)
 et les retire d’un appui. Un « — » à la place du bloc : compte rendu sans heures.
 

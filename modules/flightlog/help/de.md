@@ -17,7 +17,7 @@ für den gewählten Zeitraum. Direkt darunter die drei Muster, die Sie am meiste
 <a id="flightlog-tracks-journals"></a>**Die Protokolle.** Der Fuel Phase Monitor ist das Skript der Suite für X-Plane (FlyWithLua), das zu jedem Flug ein Protokoll schreibt: Phasen, Kraftstoff, Position, Höhe. Diese Protokolle liegen auf dem Simulatorrechner: Mit dem Starter auf diesem Rechner liest die Seite sie im Output-Ordner von X-Plane. Anderswo sagt sie es, und „Protokolle wählen“ öffnet kopierte FuelPhaseMonitor-Dateien; die Ordner-Schaltfläche neben der Auswahl öffnet weitere. Die Strecken werden weder gespeichert noch gesendet.
 
 <a id="flightlog-filters"></a>**Die Filter.** Wählen Sie den Zeitraum (7 Tage, 31 Tage, 1 Jahr, alle), suchen Sie nach einem Rufzeichen, einem
-Muster, einem Kennzeichen, einem Flugplatz, einem Einsatz oder einer Berichtsnummer, oder setzen Sie das Häkchen bei
+Muster, einem Kennzeichen, einem Flugplatz, einem Einsatz oder einer Berichtsnummer (die Suche startet mit der Eingabetaste oder beim Verlassen des Feldes), oder setzen Sie das Häkchen bei
 „Ohne Bericht“, um nur die Flüge zu sehen, die auf einen warten. Ihre Auswahl bleibt auf dem Gerät: Beim nächsten
 Besuch erinnert ein Chip daran („1 Jahr · LFRS ✕“) und entfernt sie mit einem Tippen. Ein „—“ statt der Blockzeit:
 ein Bericht ohne Zeiten.

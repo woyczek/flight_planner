@@ -718,7 +718,7 @@ report yet, for the chosen period. Just below, the three aircraft types you have
 <a id="flightlog-tracks-journals"></a>**The journals.** The Fuel Phase Monitor is the suite’s script for X-Plane (FlyWithLua) that writes a journal of each flight: phases, fuel, position, altitude. These journals are on the simulator computer: with the launcher on that computer, the page reads them in the X-Plane Output folder. Elsewhere it says so, and “Choose journals” opens FuelPhaseMonitor files you have copied; the folder button next to the choices opens others. The tracks are neither saved nor sent.
 
 <a id="flightlog-filters"></a>**The filters.** Choose the period (7 days, 31 days, 1 year, all), search for a callsign, a type, a registration, an
-airfield, a mission or a report number, or tick “Without report” to see only the flights waiting for one. Your choices
+airfield, a mission or a report number (the search runs on Enter or when you leave the field), or tick “Without report” to see only the flights waiting for one. Your choices
 stay on the device: at the next visit a chip recalls them ("1 year · LFRS ✕") and removes them in one tap. A "—"
 instead of the block time: a report without times.
 

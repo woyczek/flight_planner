@@ -720,8 +720,13 @@ function onInput(e) {
   if (e.target.matches?.('[data-landfile]') && e.type === 'change') return landFile(e.target);
   const k = e.target.dataset?.k;
   if (!k) return;
+  // la recherche agit à la sortie du champ, à Entrée ou à son ✕ (change, search), jamais à la touche (l'utilisateur, 24 déc. 2026 :
+  // « Jamais rien pendant la frappe ») : ni liste, ni tuiles, ni écriture de la vue pendant la saisie
+  if (e.target.type === 'search' && e.type === 'input') return;
+  const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  if (e.type !== 'input' && S.view[k] === v) return; // Entrée puis la sortie du champ : la même valeur n'est posée qu'une fois
   S.kept = false; // filtres touchés dans cette visite : la puce des filtres repris s'en va
-  S.view[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  S.view[k] = v;
   S.ctx.data.put(VIEW, S.view, {
     policy: 'cache'
   });
@@ -906,6 +911,7 @@ export async function mount(el, ctx) {
   ctx.helpAnchor?.(() => S?.open ? 'flightlog-detail' : S?.started ? 'flightlog-current' : 'flightlog-list');
   S.body.addEventListener('input', onInput);
   S.body.addEventListener('change', onInput);
+  S.body.addEventListener('search', onInput, true); // le ✕ et Entrée du champ de recherche (l'événement ne remonte pas)
   S.body.addEventListener('click', onClick);
   // le bloc « Activité » garde son état replié ou déplié d'un dessin à l'autre (le pli retenu du cadre)
   wireFolds(S.body, (key, open) => {
