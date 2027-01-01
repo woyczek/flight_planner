@@ -532,15 +532,22 @@ window.SOG_FRAME_DB = 'sogFrame-test-drafts'; // SOG-0840 : jamais la base de l'
     const noHour = await crew();
     noHour[1].form.time = '';
     const empty = await nothing(noHour);
+    ck('une heure illisible : refusé, rien n’est écrit', J(empty) === J(['', 0, 'JKL entry', false, true]), empty);
     await edit(l => {
       l.find(x => x.pilot === 'GHI').ferry.takeoff = '2027-02-28T17:00:00.000Z';
     });
-    const far = await nothing(await crew());
-    ck('une heure illisible, ou un convoyage deux jours avant, que la saisie ne sait pas dire : refusé, jamais changé de jour sans un mot',
-      J([empty, far]) === J([
-        ['', 0, 'JKL entry', false, true],
-        ['', 0, 'GHI entry', false, true]
-      ]), [empty, far]);
+    const before8 = structuredClone(await index()),
+      far = await D.saveMoves(ctx, await crew());
+    ck('un convoyage deux jours avant garde son jour : son heure seule change', far.saved.length === 2 && (await lineOf('GHI')).ferry
+      .takeoff === '2027-02-28T18:30:00.000Z' && (await lineOf('JKL')).ferry.takeoff === T('18:30'), [far, await index()]);
+    await far.undo();
+    puts = [];
+    const idle = await D.saveMoves(ctx, [await move({
+      mission: 'X-901A',
+      pilot: 'GHI'
+    }, {})]);
+    ck('rien n’a bougé : rien n’est écrit, c’est rendu, et il n’y a rien à annuler', idle.same === true && idle.saved.length === 1 && !
+      idle.undo && puts.length === 0 && (await index()).length === before8.length, [idle, puts]);
     for (const [pilot, type, team] of [
         ['PQR', 'EC25', 'A'],
         ['STU', 'H160', 'B']
@@ -572,6 +579,137 @@ window.SOG_FRAME_DB = 'sogFrame-test-drafts'; // SOG-0840 : jamais la base de l'
         ['EC25', 'A', '2027-03-03T19:00:00.000Z', 'Recherche en mer'],
         ['H160', 'B', '2027-03-03T19:00:00.000Z', 'Recherche en mer']
       ]), [kept8, two8]);
+
+    // ---- 9. une affectation rouverte (assign.js edited, SOG-1038) : des lignes écrites ailleurs
+    const old9 = {
+        mission: 'X-901A',
+        pilot: 'GHI',
+        callsign: 'TEST31',
+        takeoff: T('19:00'),
+        status: 'confirmée',
+        by: 'ABC',
+        updated_at: T('01:00'),
+        aircraft: {
+          type: 'EC25',
+          registration: 'F-XQ12'
+        }
+      },
+      convoy9 = {
+        mission: 'X-901A',
+        pilot: 'DEF',
+        for_pilot: 'GHI',
+        role: 'convoyage',
+        callsign: 'CONV1',
+        takeoff: T('17:00'),
+        status: 'affectée',
+        by: 'ABC',
+        updated_at: T('01:00')
+      },
+      leg9 = {
+        from: 'LFXD',
+        to: 'LFXC',
+        takeoff: T('17:00'),
+        pilot: 'DEF'
+      },
+      bare = l => Object.fromEntries(Object.entries(l).filter(([k]) => !['updated_at', 'by', 'assigned_at', 'changed_by', 'changed_at']
+        .includes(k))),
+      resave = async (rows, hours = {}) => {
+          await real.put(INDEX, {
+            assignments: rows
+          });
+          const e = A.editOf({
+              assignments: rows
+            }, rows[0]),
+            r = await D.saveEntries(ctx, [{
+              id: '',
+              mission: mission(),
+              form: {
+                ...e.form,
+                ...hours
+              },
+              was: rows[0]
+            }]);
+          return [r.error || (r.refused[0]?.why ?? ''), !!r.same, await index()];
+        },
+        to9 = {
+          callsign: 'TEST32'
+        },
+        only = (got, rows) => got[0] === '' && J(got[2].map(l => Object.entries(bare(l)).sort(([a], [b]) => a < b ? -1 : 1))) === J(rows
+          .map(
+            l => Object.entries(bare(l)).sort(([a], [b]) => a < b ? -1 : 1)));
+    let bad9 = [];
+    for (const [name, rows] of Object.entries({
+        'sans rôle': [old9],
+        'sans signature': [{
+          ...old9,
+          by: undefined
+        }],
+        'convoyeur dans sa ligne seulement': [old9, convoy9],
+        'convoyeur nommé, sans sa ligne': [{
+          ...old9,
+          ferry: leg9
+        }],
+        'convoyeur partagé, sa ligne nomme un autre pilote': [{
+          ...old9,
+          ferry: leg9
+        }, {
+          ...convoy9,
+          for_pilot: 'JKL'
+        }]
+      })) {
+      const clean = JSON.parse(J(rows)),
+        same9 = await resave(clean),
+        one9 = await resave(clean, to9);
+      if (!same9[1] || J(same9[2]) !== J(clean)) bad9.push([name, 'rien touché', same9]);
+      if (!only(one9, [{
+          ...clean[0],
+          ...to9
+        }, ...clean.slice(1)])) bad9.push([name, 'indicatif', one9]);
+    }
+    ck('une ligne écrite ailleurs : rien touché, rien ne change ; l’indicatif changé, lui seul change, et aucune ligne ne s’ajoute', !bad9
+      .length, bad9);
+    const both9 = [{
+        ...old9,
+        ferry: leg9
+      }, convoy9],
+      move9 = await resave(both9, {
+        time: '20:00',
+        ferryTime: '18:00'
+      }),
+      swap9 = await resave(both9, {
+        ferryPilot: 'JKL'
+      }),
+      off9 = await resave(both9, {
+        ferry: ''
+      });
+    ck('le convoyage changé : la ligne du convoyeur suit, et garde son indicatif ; un autre convoyeur, ou plus de convoyage : elle est annulée',
+      only(move9, [{
+        ...both9[0],
+        takeoff: T('20:00'),
+        ferry: {
+          ...leg9,
+          takeoff: T('18:00')
+        }
+      }, {
+        ...convoy9,
+        takeoff: T('18:00')
+      }]) && J(swap9[2].map(l => [l.pilot, l.status, l.for_pilot])) === J([
+        ['GHI', 'confirmée', undefined],
+        ['DEF', 'annulée', 'GHI'],
+        ['JKL', 'affectée', 'GHI']
+      ]) && swap9[2][0].ferry.pilot === 'JKL' && !('ferry' in off9[2][0]) && off9[2][1].status === 'annulée', [move9, swap9, off9]);
+    const wrong9 = [await resave([old9], {
+      type: 'H160'
+    }), await resave([old9], {
+      callsign: '!'
+    }), await resave([old9], {
+      team: 'C'
+    })].map(r => [r[0], J(r[2]) === J([JSON.parse(J(old9))])]);
+    ck('un champ changé se juge toujours : type, indicatif, équipe refusés, rien d’écrit', J(wrong9) === J([
+      ['type', true],
+      ['entry', true],
+      ['team', true]
+    ]), wrong9);
 
     ck('les mots : quatre langues, jamais un texte vide', [...Object.values(D.FAIL), ...Object.values(D.REFUSED)].every(r => r.length ===
       4 &&

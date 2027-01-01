@@ -25,13 +25,14 @@
 //     'left' (tout est enregistré, les brouillons n'ont pas pu être ôtés : les enregistrer encore ne change rien).
 //   undo() → { error } ('' : fait) : tout ou rien ; 'changed' quand une ligne a changé depuis. Absent quand rien n'a été écrit.
 //   saveEntries(ctx, entries) → { saved, refused, error, doc, steps, updated } : le cœur de l'écriture, pour « Affecter » ({ id: '', mission, form }) ;
-//     was : la ligne d'une affectation rouverte (assign.js editOf), error 'changed' quand le fichier ne la tient plus telle quelle.
+//     was : la ligne d'une affectation rouverte (assign.js editOf), error 'changed' quand le fichier ne la tient plus telle quelle ; seuls les
+//     champs changés le sont dans cette ligne (assign.js edited, SOG-1038). same : rien n'avait changé, rien n'est écrit.
 //     whole : tout ou rien, une seule refusée et rien n'est écrit (saved : [], refused : celles qui bloquent).
 //   saveMoves(ctx, [{ was, form }]) → { saved, refused: [{ id, draft, why, v }], error, detail?, doc, steps, undo? } : « déplacer un vol »
 //     (Coordination) : des affectations enregistrées changent d'heure, ensemble ou pas du tout, UNE écriture, celle d'« Affecter ». was et form
 //     viennent d'editOf ; de form, seules les heures sont prises (HOURS : date, time, end, ferryTime), tout le reste est relu de was. La mission
-//     est relue du dépôt ; sans réponse, la ligne elle-même dit ce qu'on en sait. draft : l'entrée telle que reçue. Une heure seule n'a pas de
-//     jour : une fin d'astreinte avant le décollage se lit le lendemain, un convoyage après lui la veille (assign.js shiftOf), à dire à l'écran.
+//     est relue du dépôt ; sans réponse, la ligne elle-même dit ce qu'on en sait. draft : l'entrée telle que reçue. Le jour d'une heure est celui
+//     de hourOf (assign.js), à dire à l'écran : l'écart en jours du fichier s'il en tient un, sinon le lendemain ou la veille.
 //   readIndexSure(ctx) → { doc } ou { error, detail } ; putIndex(ctx, doc) → { error, detail } : l'index relu pour une écriture, puis écrit.
 //   undoWith(ctx, doc, back, away) → { error } : défaire un enregistrement sans jamais perdre ses brouillons.
 //   errorText(tt, error, detail) et refusalText(tt, { why, v }) → le texte à dire. FAIL, REFUSED : leurs mots, en quatre langues.
@@ -411,14 +412,35 @@ function judged(mission, form) {
   };
 }
 
-/** Une affectation déplacée garde ce que la feuille ne connaît pas dans son astreinte, son convoyage et son aéronef. */
-const keeping = (was, line) => ({
-  ...line,
-  ...Object.fromEntries(['alert', 'ferry', 'aircraft'].filter(k => line[k]).map(k => [k, {
-    ...own(was, k),
-    ...line[k]
-  }]))
-});
+/** Les lignes d'une saisie neuve, ou { why, v }. */
+function fromEntry(x, opts) {
+  const j = judged(x.mission, x.form),
+    l = j.why ? j : linesOf(j, opts);
+  return l.error ? {
+    why: 'input'
+  } : l;
+}
+
+/** Les lignes d'une affectation rouverte (assign.js edited), ou { why, v } ; `whole` : déplacée, un type ou une équipe que la mission n'a plus la
+ *  refuse aussi (Coordination le demande ; la feuille, elle, enregistre ce que personne n'a touché). */
+function rewritten(doc, x, opts, whole) {
+  const {
+    type,
+    team
+  } = x.form,
+    rules = rulesOf(x.mission),
+    lost = x.why || (!whole ? '' : type && !rules.types.includes(type) ? 'type' : team && team.charCodeAt(0) - 65 >= rules.teams ? 'team' :
+      ''),
+    l = lost ? {
+      why: lost
+    } : A.edited(doc, x.was, rules, x.form, opts);
+  return l.why ? {
+    why: ['type', 'team', 'ferryTo'].includes(l.why) ? l.why : 'entry',
+    v: {
+      y: type
+    }
+  } : l;
+}
 
 export async function saveEntries(ctx, entries, {
   whole = false
@@ -449,18 +471,14 @@ export async function saveEntries(ctx, entries, {
       steps: [],
       updated: false
     };
-  // un convoyeur partagé n'a qu'une ligne : le pilote qu'elle nomme est écrit en dernier, elle le nomme encore
-  const named = x => A.listOf(got.doc, x.mission.id).some(l => l.forPilot && l.forPilot === x.form.pilot) ? 1 : 0;
-  for (const x of whole ? [...entries].sort((a, b) => named(a) - named(b)) : entries) {
-    const j = x.why ? x : judged(x.mission, x.form),
-      l = j.why ? null : linesOf(j, opts);
-    if (whole && l?.line) l.line = keeping(x.was, l.line);
-    if (!l || l.error) {
+  for (const x of entries) {
+    const l = x.was ? rewritten(out.doc, x, opts, whole) : fromEntry(x, opts);
+    if (l.why) {
       out.refused.push({
         id: x.id,
         draft: x,
-        why: j.why || 'input',
-        v: j.v || {}
+        why: l.why,
+        v: l.v || {}
       });
       continue;
     }
@@ -478,6 +496,11 @@ export async function saveEntries(ctx, entries, {
     refused: out.refused
   });
   if (!out.saved.length) return out;
+  // rien touché : le fichier dit déjà tout, il n'est pas réécrit
+  if (entries.every(x => x.was) && out.steps.every(st => st.wrote === st.before)) return {
+    ...out,
+    same: true
+  };
   const put = await putIndex(ctx, out.doc);
   return put.error ? stopped(put) : out;
 }
@@ -511,7 +534,6 @@ async function missionsNow(ctx, kept) {
 }
 
 const HOURS = ['date', 'time', 'end', 'ferryTime'];
-const minute = v => Math.floor(Date.parse(v) / 6e4);
 
 /** La mission telle qu'une ligne enregistrée la dit : ce qui sert quand le dépôt ne répond pas. */
 const missionIn = (was, form) => missionOf({
@@ -527,16 +549,6 @@ const joined = (a, b) => a ? {
   types: [...new Set([...a.types, ...b.types])],
   teams: Math.max(a.teams, b.teams)
 } : b;
-
-/** La saisie ne tient que des heures : une ligne dont le convoyage part deux jours avant, ou dont l'astreinte dure plus d'un jour, ne s'y relit
- *  pas. Déplacée, elle changerait de jour sans un mot. */
-function sameDays(was, mission, form) {
-  const v = judged(mission, form).value;
-  return !v || [
-    [v.ferry?.takeoff, own(own(was, 'ferry'), 'takeoff')],
-    [v.standby?.endAt, own(own(was, 'alert'), 'window_end_utc')]
-  ].every(([a, b]) => !a || minute(a) === minute(b));
-}
 
 export async function saveMoves(ctx, moves) {
   const list = moves.map(x => {
@@ -572,7 +584,7 @@ export async function saveMoves(ctx, moves) {
         was: x.was,
         mission: now || {},
         form,
-        ...(now && sameDays(x.was, now, old) ? {} : {
+        ...(now ? {} : {
           why: 'entry'
         })
       };
@@ -584,10 +596,9 @@ export async function saveMoves(ctx, moves) {
     saved: out.saved.map(s => s.x),
     refused: out.refused.map(r => ({
       ...r,
-      draft: r.draft.x,
-      why: r.why === 'input' ? 'entry' : r.why
+      draft: r.draft.x
     })),
-    ...(out.saved.length ? {
+    ...(out.saved.length && !out.same ? {
       undo: async () => {
         const r = await undone(ctx, out.steps);
         return r.error ? r : putIndex(ctx, r.doc);

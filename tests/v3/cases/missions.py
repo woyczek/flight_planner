@@ -23455,7 +23455,7 @@ def n425(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', path) from None
     r = c.js('window.__bench')
-    c.ok(r['fail'] == 0 and r['pass'] >= 33, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:4]}", 'every check of the bench passes (33 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 38, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:4]}", 'every check of the bench passes (38 at least)')
 
 
 # ---- Coordination › « Brouillons » (modules/cpco/drafts.js, drafts_view.js, SOG-1016 lot P2): several assignments prepared, read together, saved together.
@@ -24223,13 +24223,13 @@ _AD_INDEX = {'updatedAt': '2026-12-20T08:00:00.000Z', 'assignments': [
      'rendezvous_at': 'H-30', 'by': 'MNO', 'updated_at': '2026-12-20T07:00:00.000Z'}]}
 
 
-def _ad_open(c, query='assign=&at=2026-12-23T20:00:00Z', drafts=(), weeks=(), broken=()):
-    """The sheet of X-905A, « Affecter cette mission » open by its address; the index above; drafts: what the device keeps; weeks: [pilot, week, ranges] of the
+def _ad_open(c, query='assign=&at=2026-12-23T20:00:00Z', drafts=(), weeks=(), broken=(), index=None):
+    """The sheet of X-905A, « Affecter cette mission » open by its address; the index above, or `index`; drafts: what the device keeps; weeks: [pilot, week, ranges] of the
     availability files, broken: the same, cut short."""
     week = lambda p, w, rs: {'schema': 3, 'pilot': p, 'week': w, 'tz': 'UTC', 'ranges': [{'start': a, 'end': b, 'cat': 'tout'} for a, b in rs]}
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     c.js(_DW_CLEAR)
-    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION], ['missions/affectations.json', json.dumps(_AD_INDEX)]] +
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION], ['missions/affectations.json', json.dumps(index or _AD_INDEX)]] +
          [[f'disponibilites/{p}/{w}.json', _broken(week(p, w, rs))] for p, w, rs in broken])
     c.open(f'missions?open=X-905A&{query}', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache'], [_AD_FILE, {'drafts': list(drafts)}, 'cache']] +
            [[f'disponibilites/{p}/{w}.json', week(p, w, rs), 'document'] for p, w, rs in weeks])
@@ -24599,3 +24599,155 @@ def n441(c):
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
+
+
+# ---- SOG-1038: an assignment opened again in « Affecter » and saved is the one of the file; a field that is changed changes only itself
+_RO_BASE = {'mission': 'X-905A', 'title': 'Recherche cachée', 'pilot': 'JKL', 'callsign': 'TEST31', 'takeoff': '2026-12-23T20:00:00.000Z', 'departure': 'XTST', 'status': 'affectée', 'role': 'mission',
+            'aircraft': {'type': 'EC25', 'registration': 'F-XQ12'}, 'by': 'MNO', 'updated_at': '2026-12-20T07:00:00.000Z'}
+_RO_FILE = 'missions/affectations.json'
+
+
+def _ro_rows(c):
+    return c.doc(_RO_FILE)['assignments']
+
+
+def _ro_save(c, rows, **fields):
+    """The first of `rows` opened from its line, `fields` filled; the day said next to the two hours."""
+    _ad_open(c, index={'updatedAt': '2026-12-20T08:00:00.000Z', 'assignments': rows})
+    c.tap(f'{_AS_BOX} [data-as-edit]')
+    for k, v in fields.items():
+        _as_fill(c, k, v)
+    return {k: norm(c.text(f'{_AS_BOX} [data-as-shift={k}]')) if c.count(f'{_AS_BOX} [data-as-shift={k}]') else None for k in ('end', 'ferry')}
+
+
+def _ro_go(c):
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+    c.tap(f'{_AS_BOX} [data-as-go]')
+    c.until("[...document.querySelectorAll('#fNotes .f-note')].some(n => n.textContent.includes('JKL'))", timeout=6000, what='the note of what is saved, which names JKL')
+    return _ro_rows(c)
+
+
+def _ro_less(l):
+    """A line without what says who wrote it and when."""
+    return {k: v for k, v in l.items() if k not in ('updated_at', 'by', 'assigned_at', 'changed_by', 'changed_at')}
+
+
+def _ro_case(c, rows, words, changes):
+    """`rows` saved untouched: the same lines, and it is said. Then each of `changes` (fields, what the first line becomes, the others)."""
+    try:
+        said = _ro_save(c, rows)
+        c.js(f"document.querySelector('{_AS_BOX} [data-as=ferry]').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'{c.case.id}_{c.design}_{c.width}_{c.lang}.png')
+        c.eq(_ro_go(c), rows, 'opened, nothing touched, saved: the file holds the same assignment', what='untouched')
+        c.eq(_ad_note(c), f"JKL : {norm('rien n’a changé.')}", 'and it is said', what='the note')
+        for k, v in words.items():
+            c.eq(said[k], v, 'the day that is written, next to the hour', what=f'{k}: its day')
+        for fields, first, rest in changes:
+            _ro_save(c, rows, **fields)
+            got = _ro_go(c)
+            c.eq([_ro_less(x) for x in got], [_ro_less({**rows[0], **first})] + [_ro_less({**x, **y}) for x, y in zip(rows[1:], rest or [{}] * len(rows))],
+                 f'{fields}: only this changes', what=' '.join(fields))
+            c.eq([got[0]['by'], got[0].get('changed_by')], ['MNO', 'QRS'], 'who assigned, who changed', what='who')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+_RO = dict(tags=('missions',), designs=('standard',), screens=True, langs4=False)
+_RO_RULE = ('SOG-1038 (the ergonomist, 1 Jan 2027; proven by Coordination on the real code): saved without touching anything, an assignment stays as it is; a field that is changed changes only '
+            'itself; a field the sheet does not know is kept')
+
+
+@case('N452', 'Missions › « Affecter cette mission »: an assignment whose ferry flight leaves more than 24 hours before the mission, opened and saved, keeps its day; the day is said next to the hour',
+      'N', rule=_RO_RULE, **_RO)
+def n452(c):
+    ferry = {'from': 'LFXD', 'to': 'XTST', 'takeoff': '2026-12-22T14:00:00.000Z', 'pilot': 'DEF'}
+    convoy = {'mission': 'X-905A', 'title': 'Recherche cachée', 'pilot': 'DEF', 'takeoff': ferry['takeoff'], 'departure': 'LFXD', 'destination': 'XTST', 'for_pilot': 'JKL',
+              'aircraft': {'type': 'EC25', 'registration': 'F-XQ12'}, 'status': 'affectée', 'role': 'convoyage', 'by': 'MNO', 'updated_at': '2026-12-20T07:00:00.000Z'}
+    at = lambda t: {'ferry': {**ferry, 'takeoff': t}}
+    _ro_case(c, [{**_RO_BASE, 'ferry': ferry}, convoy], {'ferry': 'mar. 22'}, [
+        ({'callsign': 'TEST32'}, {'callsign': 'TEST32'}, None),
+        ({'ferryTime': '15:30'}, at('2026-12-22T15:30:00.000Z'), [{'takeoff': '2026-12-22T15:30:00.000Z'}]),
+        ({'date': '2026-12-24'}, {'takeoff': '2026-12-24T20:00:00.000Z', **at('2026-12-23T14:00:00.000Z')}, [{'takeoff': '2026-12-23T14:00:00.000Z'}])])
+
+
+@case('N453', 'Missions › « Affecter cette mission »: an assignment whose standby lasts more than 24 hours, opened and saved, keeps its end; the day is said next to the hour',
+      'N', rule=_RO_RULE, **_RO)
+def n453(c):
+    alert = {'ready_at_utc': _RO_BASE['takeoff'], 'aerodrome': 'XTST', 'notice_min': 15, 'window_end_utc': '2026-12-25T02:00:00.000Z'}
+    _ro_case(c, [{**_RO_BASE, 'alert': alert}], {'end': 'ven. 25'}, [
+        ({'callsign': 'TEST32'}, {'callsign': 'TEST32'}, None),
+        ({'notice': '30'}, {'alert': {**alert, 'notice_min': 30}}, None),
+        ({'end': '04:00'}, {'alert': {**alert, 'window_end_utc': '2026-12-25T04:00:00.000Z'}}, None)])
+
+
+@case('N454', 'Missions › « Affecter cette mission »: an assignment ready before its take-off, opened and saved, stays ready at its hour; the field says it is the take-off',
+      'N', rule=_RO_RULE, **_RO)
+def n454(c):
+    alert = {'ready_at_utc': '2026-12-23T18:30:00.000Z', 'aerodrome': 'XTST', 'notice_min': 15, 'window_end_utc': '2026-12-23T23:00:00.000Z'}
+    rows = [{**_RO_BASE, 'alert': alert}]
+    _ro_case(c, rows, {'end': ''}, [
+        ({'callsign': 'TEST32'}, {'callsign': 'TEST32'}, None),
+        ({'time': '21:00'}, {'takeoff': '2026-12-23T21:00:00.000Z', 'alert': {**alert, 'ready_at_utc': '2026-12-23T19:30:00.000Z'}}, None)])
+    _ro_save(c, rows)
+    c.eq([_ad_val(c, 'time'), c.count(f'{_AS_BOX} [role=group][aria-label="{tx(ASV, "takeoff", c.lang)}"]')], ['20:00', 1], '20:00 is the take-off, not « Prêt à »', what='the label')
+
+
+@case('N455', 'Missions › « Affecter cette mission »: what the sheet does not know of an assignment (a place of standby, a note of the ferry flight, a place on board, a type the mission no longer has) '
+      'is still in the file once it is opened and saved', 'N', rule=_RO_RULE, **_RO)
+def n455(c):
+    row = {**_RO_BASE, 'callsign': 'test31', 'title': 'Le titre du jour', 'destination': 'LFXE', 'rendezvous_at': 'H-30', 'meet': {'srs': '251.0'}, 'note': 'gardée',
+           'aircraft': {'type': 'H160', 'registration': 'F-XQ12', 'seat': 'left'},
+           'alert': {'ready_at_utc': _RO_BASE['takeoff'], 'aerodrome': 'LFXE', 'notice_min': 15, 'window_end_utc': '2026-12-23T23:00:00.000Z', 'place': 'P4'},
+           'ferry': {'from': 'LFXD', 'to': 'LFXE', 'takeoff': '2026-12-23T18:00:00.000Z', 'pilot': '', 'open': True, 'note': 'plein fait'}}
+    _ro_case(c, [row], {}, [
+        ({'registration': 'F-TEST'}, {'aircraft': {**row['aircraft'], 'registration': 'F-TEST'}}, None),
+        ({'end': '23:30'}, {'alert': {**row['alert'], 'window_end_utc': '2026-12-23T23:30:00.000Z'}}, None),
+        ({'ferryFrom': 'LFXF'}, {'ferry': {**row['ferry'], 'from': 'LFXF'}}, None)])
+
+
+# what a hostile line may hold in place of an hour; the two last, either end of what a date can be
+_RO_BAD = ({'toString': 1}, ['2026-12-23T19:15:00.000Z'], 7, '+275760-09-13T00:00:00.000Z', '-271821-04-20T00:00:00.000Z')
+
+
+@case('N457', 'Missions › « Affecter cette mission »: a standby opened again whose take-off or « ready » is a field no hour can be read from ({"toString": 1}, a list, a number, a date at the '
+      'end of time): the sheet is drawn; saved without a change the line stays as it is; its hour changed, it is saved', 'N', tags=('missions', 'security'), designs=('standard',), screens=False, langs4=False,
+      rule='Sécurisation (1 Jan 2027, on fd43364d82): any pilot writes missions/affectations.json; a field read raw by Date.parse threw, and the sheet was not drawn')
+def n457(c):
+    alert = {'ready_at_utc': _RO_BASE['takeoff'], 'aerodrome': 'XTST', 'notice_min': 15, 'window_end_utc': '2026-12-23T23:00:00.000Z'}
+    rows = [(f'take-off {json.dumps(v)}', {**_RO_BASE, 'alert': alert, 'takeoff': v}) for v in _RO_BAD[:3]]  # no field of a date holds the two others: the sheet opens without a date
+    rows += [(f'ready {json.dumps(v)}', {**_RO_BASE, 'alert': {**alert, 'ready_at_utc': v}}) for v in _RO_BAD]
+    try:
+        for what, row in rows:
+            _ro_save(c, [row])
+            c.eq(_ad_val(c, 'callsign'), 'TEST31', 'the sheet is drawn', what=f'drawn: {what}')
+            c.eq(_ro_go(c), [row], 'nothing changed: the line as it was', what=f'saved: {what}')
+            _ro_save(c, [row], time='21:00')
+            got = _ro_go(c)[0]
+            c.ok(re.match(r'^(2026-12-23T21:00|-271821-04-20T01:00)', str(got['alert']['ready_at_utc'])), got['alert'], 'an hour that can be read', what=f'moved: {what}')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N458', 'Missions bench: the take-off of an assignment opened again is moved while another date of its line is at either end of what a date can be: nothing throws, the date that cannot move '
+      'takes the hour of the sheet', 'N', tags=('missions', 'security'), designs=('standard',), screens=False, langs4=False,
+      rule='Sécurisation (1 Jan 2027, on fd43364d82): « +275760-09-13T00:00:00.000Z » moved by an hour made toISOString throw a RangeError')
+def n458(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    r = c.js("""async () => {
+      const A = await import('/modules/missions/assign.js'), T = h => `2026-12-23T${h}:00.000Z`, out = [], rules = { types: ['EC25'], teams: 0, departure: 'XTST' },
+        base = { mission: 'X-905A', pilot: 'JKL', role: 'mission', callsign: 'TEST31', takeoff: T('20:00'), status: 'affectée', by: 'MNO', aircraft: { type: 'EC25', registration: 'F-XQ12' },
+          alert: { ready_at_utc: T('20:00'), notice_min: 15, window_end_utc: T('23:00') }, ferry: { from: 'LFXD', to: 'XTST', takeoff: T('18:00'), pilot: 'DEF' } };
+      for (const edge of ['+275760-09-13T00:00:00.000Z', '-271821-04-20T00:00:00.000Z']) for (const [block, key] of [['alert', 'ready_at_utc'], ['alert', 'window_end_utc'], ['ferry', 'takeoff']])
+        for (const to of [{ time: '19:00' }, { time: '21:00' }, { date: '2026-12-22' }, { date: '2026-12-24' }, { end: '22:00' }, { ferryTime: '17:00' }]) {
+          const was = { ...base, [block]: { ...base[block], [key]: edge } }, doc = { assignments: [was] }, e = A.editOf(doc, was), name = `${edge.slice(0, 7)} ${key} ${JSON.stringify(to)}`;
+          try {
+            const r = A.edited(doc, was, rules, { ...e.form, ...to }, { by: 'QRS' }), v = r.line?.[block]?.[key];
+            if (r.why || A.affected(doc, r, { by: 'QRS' }).error) out.push(`${name}: ${r.why || 'not written'}`);
+            else if (!Number.isFinite(Date.parse(v))) out.push(`${name}: ${v}`);
+          } catch (x) { out.push(`${name}: ${x.name}`) }
+        }
+      return out }""")
+    c.eq(r, [], 'every date written can be read, nothing throws', what='edges')
+    c.check_errors()

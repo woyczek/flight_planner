@@ -32,7 +32,13 @@
 //   convoyLineOf(mission, value, { by, now }) → la ligne `role: 'convoyage'` du convoyeur quand ce n'est pas le pilote de la mission
 //     (pilot = convoyeur, for_pilot, departure, destination, takeoff), null sinon.
 //   nextCallsign(cs) → l'indicatif de l'ailier (« SOG901 » → « SOG902 », « SOG09 » → « SOG10 »), '' quand cs ne finit pas par un nombre.
-//   affected(doc, { line, convoy }, { by, now }) → { doc, updated, steps } : « Affecter » — la ligne, la ligne du convoyeur, et les
+//   edited(doc, was, rules, form, { by, now }) → { line, convoy, hold } ou { why } : une affectation rouverte puis enregistrée (SOG-1038). On part
+//     de SA ligne (was) ; seuls les champs de `form` qui ne sont plus ceux d'editOf y sont posés, et eux seuls se jugent (rules : ce que check
+//     demande ; why : ses raisons, et 'team'). Le décollage déplacé, « prêt », la fin et le convoyage suivent, chacun à sa distance en jours.
+//     hold : le convoyeur reste le même, aucune ligne de convoyage n'est à annuler.
+//   hourOf(e, form, 'end' | 'ferryTime') → { at, shifted, odd? } | null : l'instant de cette heure ; e : l'affectation rouverte ({ was, form }), ou
+//     null (shiftOf). odd : un jour que l'heure seule ne dirait pas (un convoyage deux jours avant) ; c'est celui du fichier qui vaut.
+//   affected(doc, { line, convoy, hold }, { by, now }) → { doc, updated, steps } : « Affecter » — la ligne, la ligne du convoyeur, et les
 //     anciennes lignes de convoyage du pilote dans cette mission qui ne valent plus (annulées) ; une affectation modifiée garde `by` et
 //     `assigned_at`, et gagne `changed_by` et `changed_at` (le Journal de Coordination) ; steps : [{ wrote, before }] pour
 //     « Annuler » ; ou { error }.
@@ -491,12 +497,16 @@ export function withLine(doc, line, now = Date.now()) {
   if (!r.ok) return {
     error: r.why
   };
-  if (!line || typeof line !== 'object' || !ROLES.includes(own(line, 'role')) || !midOf(own(line, 'mission')) || !triOf(own(line, 'pilot')))
+  if (!line || typeof line !== 'object' || ![...ROLES, '', undefined].includes(own(line, 'role')) || !midOf(own(line, 'mission')) || !triOf(
+      own(line, 'pilot')))
     return {
       error: 'line'
     };
   const lines = r.lines,
     at = rankOf(lines, keyOf(line));
+  if (at < 0 && !ROLES.includes(own(line, 'role'))) return {
+    error: 'line' // une ligne neuve a un de ces deux rôles ; une ligne sans rôle déjà au fichier garde sa clé
+  };
   if (at < 0 && lines.length >= MAX_LINES) return {
     error: 'size'
   };
@@ -612,11 +622,11 @@ function replacing(doc, line, told = false) {
     at = r.ok ? rankOf(r.lines, keyOf(line)) : -1,
     old = at >= 0 ? r.lines[at] : null;
   try {
-    const first = old && own(old, 'status') !== 'annulée' ? triOf(own(old, 'by')) : '';
-    if (!first) return {
+    if (!old || own(old, 'status') === 'annulée') return {
       line,
       same: false
     };
+    const first = triOf(own(old, 'by'));
     // ce que la feuille ne règle pas (le rendez-vous de l'équipage, écrit ailleurs) reste ; un rendez-vous à l'heure dite tombe avec l'heure
     const rest = Object.fromEntries(Object.entries(old).filter(([k, v]) => !SHEET_KEYS.includes(k) && !STAMPS.includes(k) && !(k ===
       'rendezvous_at' && !/^H[+-]/.test(word(v)) && old.takeoff !== line.takeoff)));
@@ -625,7 +635,12 @@ function replacing(doc, line, told = false) {
       ...line
     };
     const bare = l => JSON.stringify(Object.entries(l).filter(([k]) => !STAMPS.includes(k)).sort(([a], [b]) => a < b ? -1 : 1));
-    const same = bare(old) === bare(line),
+    const same = bare(old) === bare(line);
+    if (!first) return {
+      line: same ? old : line, // personne n'a signé l'affectation d'avant
+      same
+    };
+    const
       noFerryman = l => bare(!l.ferry || typeof l.ferry !== 'object' ? l : {
         ...l,
         ferry: {
@@ -664,12 +679,14 @@ const STAMPS = ['updated_at', 'by', 'assigned_at', 'assigned_by', 'changed_by', 
  *  gardés pour « Annuler ». La première erreur arrête tout : rien n'est écrit (le fichier rendu est celui d'avant). */
 export function affected(doc, {
   line,
-  convoy = null
+  convoy = null,
+  hold = false
 } = {}, {
   by,
   now = Date.now()
 } = {}) {
-  const told = (!!convoy && !replacing(doc, convoy).same) || ferryKeysFor(doc, line.mission, line.pilot, convoy?.pilot || '').length > 0,
+  const off = d => hold ? [] : ferryKeysFor(d, line.mission, line.pilot, convoy?.pilot || ''), // les convoyages qui ne valent plus
+    told = (!!convoy && !replacing(doc, convoy).same) || off(doc).length > 0,
     main = replacing(doc, line, told).line,
     first = withLine(doc, main, now);
   if (first.error) return first;
@@ -689,7 +706,7 @@ export function affected(doc, {
     });
     cur = c.doc;
   }
-  for (const ref of ferryKeysFor(cur, line.mission, line.pilot, convoy?.pilot || '')) {
+  for (const ref of off(cur)) {
     const w = withdrawn(cur, ref, {
       by,
       now
@@ -933,6 +950,204 @@ export function isStill(doc, was) {
   const r = readIndex(doc),
     at = r.ok ? rankOf(r.lines, keyOf(was)) : -1;
   return at >= 0 && JSON.stringify(r.lines[at]) === JSON.stringify(was);
+}
+
+const DAY = 864e5,
+  MIN = 6e4;
+const sub = (o, k) => {
+  const v = own(o, k);
+  return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+};
+const LAST = 864e13; // le dernier instant qu'une date JavaScript tient
+const offOf = f => Date.parse(`${f?.date}T${f?.time}:00Z`);
+
+/** L'instant d'une heure du formulaire (voir l'en-tête). */
+export function hourOf(e, form, which) {
+  const dir = which === 'end' ? 1 : -1,
+    off = offOf(form),
+    plain = Number.isFinite(off) ? shiftOf(new Date(off).toISOString(), form[which], dir) : null,
+    at = e && plain ? msOf(which === 'end' ? own(sub(e.was, 'alert'), 'window_end_utc') : own(sub(e.was, 'ferry'), 'takeoff')) : null,
+    off0 = at === null ? NaN : offOf(e.form),
+    plain0 = Number.isFinite(off0) ? shiftOf(new Date(off0).toISOString(), e.form[which], dir) : null;
+  if (!plain0 || Date.parse(plain0.at) === Math.floor(at / MIN) * MIN) return plain;
+  // le fichier tient un autre jour que celui que l'heure seule dirait : rien touché, il reste ; sinon le même écart en jours
+  const day = ms => Math.floor(ms / DAY),
+    now = off === off0 && form[which] === e.form[which] ? at : (day(off) + day(at) - day(off0)) * DAY + Date.parse(plain.at) % DAY;
+  return now === at || dir * (now - off) > 0 ? {
+    at: new Date(now).toISOString(),
+    shifted: day(now) !== day(off),
+    odd: now !== Date.parse(plain.at)
+  } : plain;
+}
+
+/** Une affectation rouverte puis enregistrée (voir l'en-tête). */
+export function edited(doc, was, rules, form, {
+  by,
+  now = Date.now()
+} = {}) {
+  const e = editOf({
+      assignments: [was]
+    }, was),
+    me = triOf(by);
+  if (!e || !me) return {
+    why: 'pilot'
+  };
+  const clean = f => Object.fromEntries(Object.keys(e.form).map(k => {
+      const v = cut(own(f, k), 40).trim();
+      return [k, ['standby', 'ferry'].includes(k) ? v : ['time', 'end', 'ferryTime'].includes(k) ? v.slice(0, 5) : v.toUpperCase()];
+    })),
+    old = clean(e.form),
+    f = clean(form),
+    moved = (...ks) => ks.some(k => f[k] !== old[k]),
+    // un bloc dont la case n'est pas cochée n'a pas de champs
+    block = (on, ...ks) => moved(on) || (f[on] === 'on' && moved(...ks)),
+    inStandby = block('standby', 'notice', 'end'),
+    inFerry = block('ferry', 'ferryFrom', 'ferryTime', 'ferryPilot'),
+    newPilot = moved('ferry') || (f.ferry === 'on' && moved('ferryPilot')),
+    inAircraft = moved('type', 'registration'),
+    later = moved('date', 'time'),
+    departure = cut(rules?.departure, 12).toUpperCase(),
+    to = cut(own(sub(was, 'ferry'), 'to'), 12).toUpperCase(),
+    // ce que personne n'a touché ne se juge pas : le fichier le tient déjà
+    c = check({
+      ...f,
+      pilot: old.pilot,
+      callsign: moved('callsign') ? f.callsign : 'AAA',
+      type: moved('type') ? f.type : '',
+      registration: moved('registration') ? f.registration : '',
+      team: moved('team') ? f.team : '',
+      standby: inStandby ? f.standby : '',
+      ferry: inFerry ? f.ferry : ''
+    }, {
+      types: moved('type') ? rules?.types : [],
+      teams: rules?.teams,
+      departure: ICAO.test(to) ? to : departure
+    }),
+    v = c.value;
+  if (!c.ok) return {
+    why: c.why
+  };
+  if (moved('team') && f.team && !v.team) return {
+    why: 'team' // check lit une équipe inconnue comme « aucune »
+  };
+  const line = Object.fromEntries(Object.entries(was).filter(([k]) => !STAMPS.includes(k))),
+    stamp = {
+      updated_at: new Date(Number.isFinite(now) ? now : Date.now()).toISOString(),
+      by: me
+    },
+    put = (o, k, iso) => {
+      if (iso && msOf(own(o, k)) !== msOf(iso)) o[k] = iso;
+    },
+    flown = l => ({
+      ...sub(l, 'aircraft'),
+      ...(moved('type') ? {
+        type: v.type
+      } : {}),
+      ...(moved('registration') ? {
+        registration: v.registration
+      } : {})
+    });
+  if (moved('callsign')) line.callsign = v.callsign;
+  if (moved('team')) {
+    if (v.team) line.team = v.team;
+    else delete line.team;
+  }
+  if (inAircraft) line.aircraft = flown(was);
+  if (later) {
+    if (msOf(own(was, 'takeoff')) !== null) line.takeoff = v.takeoff; // une astreinte sans décollage n'en gagne pas un
+    if (!/^H[+-]/.test(word(own(was, 'rendezvous_at')))) delete line.rendezvous_at; // à heure fixe : il tombe avec l'heure
+  }
+
+  if (f.standby !== 'on') {
+    if (moved('standby')) delete line.alert;
+  } else if (moved('standby')) Object.assign(line, alertOf(v, departure));
+  else if (inStandby || (later && !Array.isArray(own(was, 'alert')))) {
+    const al = line.alert = {
+        ...sub(was, 'alert')
+      },
+      ready = msOf(own(al, 'ready_at_utc'));
+    if (moved('notice')) al.notice_min = v.standby.noticeMin;
+    if (moved('end') || later) put(al, 'window_end_utc', hourOf(e, f, 'end')?.at);
+    if (later) {
+      const at = ready === null ? NaN : ready + offOf(f) - offOf(old);
+      al.ready_at_utc = Math.abs(at) <= LAST ? new Date(at).toISOString() : v.takeoff; // illisible, ou hors de ce qu'une date tient
+    }
+  }
+
+  if (f.ferry !== 'on') {
+    if (moved('ferry')) delete line.ferry;
+  } else if (moved('ferry')) Object.assign(line, ferryOf(v, departure));
+  else if (inFerry || (later && !Array.isArray(own(was, 'ferry')))) {
+    const leg = line.ferry = {
+      ...sub(was, 'ferry')
+    };
+    if (inFerry && !ICAO.test(to)) leg.to = departure;
+    if (moved('ferryFrom')) leg.from = v.ferry.from;
+    if (moved('ferryTime') || later) put(leg, 'takeoff', hourOf(e, f, 'ferryTime')?.at);
+    if (moved('ferryPilot')) {
+      leg.pilot = v.ferry.pilot;
+      if (leg.pilot) delete leg.open;
+      else leg.open = true;
+    }
+  }
+  return {
+    line: {
+      ...line,
+      ...stamp
+    },
+    convoy: convoyEdited(doc, was, line, {
+      fresh: newPilot,
+      from: moved('ferryFrom'),
+      flown: inAircraft ? flown : null,
+      stamp
+    }),
+    hold: !newPilot
+  };
+}
+
+/** La ligne du convoyeur d'une affectation rouverte : la sienne, où seul ce qui a changé change ; neuve quand le convoyeur vient d'être
+ *  choisi et qu'il n'en a pas. null : rien à écrire (personne, le pilote lui-même, ou une ligne qui sert un autre pilote). */
+function convoyEdited(doc, was, line, {
+  fresh,
+  from,
+  flown,
+  stamp
+}) {
+  const leg = sub(line, 'ferry'),
+    who = triOf(own(leg, 'pilot')),
+    me = triOf(own(was, 'pilot')),
+    id = midOf(own(was, 'mission')),
+    at = own(leg, 'takeoff'),
+    later = msOf(at) !== msOf(own(sub(was, 'ferry'), 'takeoff')),
+    r = readIndex(doc);
+  if (!who || who === me || !r.ok || !(fresh || from || later || flown)) return null;
+  let old = null;
+  eachLine(r.lines, l => {
+    if (!old && own(l, 'role') === 'convoyage' && own(l, 'status') !== 'annulée' && midOf(own(l, 'mission')) === id && triOf(own(l,
+        'pilot')) === who && triOf(own(l, 'for_pilot')) === me) old = l;
+  });
+  if (!old && !fresh) return null;
+  const out = old ? Object.fromEntries(Object.entries(old).filter(([k]) => !STAMPS.includes(k))) : {
+    mission: own(was, 'mission'),
+    title: cut(own(was, 'title'), 120),
+    pilot: who,
+    for_pilot: me,
+    takeoff: at,
+    departure: own(leg, 'from'),
+    destination: own(leg, 'to'),
+    aircraft: {
+      ...sub(line, 'aircraft')
+    },
+    status: 'affectée',
+    role: 'convoyage'
+  };
+  if (old && flown) out.aircraft = flown(old);
+  if (old && later) out.takeoff = at;
+  if (old && from) out.departure = own(leg, 'from');
+  return {
+    ...out,
+    ...stamp
+  };
 }
 
 /** Les trigrammes qui ont un dossier de pilote (voir l'en-tête) : la règle de frame/help/signaler.js (les chemins de

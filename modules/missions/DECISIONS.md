@@ -567,4 +567,16 @@
   The broken line is skipped, and written back as it is: nobody's line is repaired or removed.
 - **1 Jan 2027 — saved assignments moved together** (asked by Coordination for « déplacer un vol », N425): `saveMoves` in `assign_drafts.js`, the writing of « Affecter » and not a
   second one. All or none: one refused and nothing is written. Only the hours come from the caller; the rest is read again from the line, and what the sheet does not know of its
-  standby, ferry flight and aircraft is kept. An hour has no day: a ferry flight two days before, or a standby longer than a day, is refused rather than moved to another day unsaid.
+  standby, ferry flight and aircraft is kept. A type or a team the mission no longer has refuses the move (Coordination).
+- **1 Jan 2027 — an assignment opened again is not built again** (SOG-1038, the ergonomist; the losses proven by Coordination; N452 to N455, and the bench of N425). The sheet
+  rebuilt the whole line from its fields, and a field holds less than the file: an hour without its day, one hour for « ready » and take-off, nothing of what it does not know.
+  - `edited` (`assign.js`) starts from the line itself and sets only the fields that are no longer those of `editOf`. Only these are judged: a type the mission no longer has stays
+    as long as nobody chooses another one, and is listed.
+  - The day of an hour is that of the file when the hour alone would say another (`hourOf`); the sheet writes it next to the hour (« mar. 22 »). The take-off moved, « ready », the end
+    and the ferry flight follow, each at its own distance in days.
+  - Ready before the take-off: the field is labelled « Décollage », since that is the hour it holds.
+  - Nothing changed: nothing is written, and it is said (« rien n'a changé », the words of Données).
+  - The line of the ferry pilot changes only in what changed; it is made or withdrawn only when the ferry pilot changes, or the box. One that names another pilot is left to that pilot.
+  - Any pilot writes the file: an hour is read by `msOf`, never by `Date.parse` on a raw field, which throws on an object; a date moved past what a date can hold takes the hour of
+    the sheet (Sécurisation; N457, N458).
+  - A rendezvous at a fixed hour still goes with the take-off it was made for (SOG-1016); « H-30 » stays.

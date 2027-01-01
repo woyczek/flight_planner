@@ -51,6 +51,9 @@ import * as A from './assign.js';
 import {
   TX as MINE_TX
 } from './assigned_view.js'; // « convoyage sans convoyeur » : les mots de « Mes missions affectées »
+import {
+  msOf
+} from './drawers.js'; // un instant ISO borné, ou null
 import * as FL from './assign_fleet.js'; // les aéronefs de la flotte sous Aéronef, et leur état
 import {
   fmtZ
@@ -115,6 +118,7 @@ export const TX = {
     '{p} está asignado a {m}, despegue {t}.'
   ],
   updated: ['{p} : affectation mise à jour', '{p}: assignment updated', '{p}: Zuweisung aktualisiert', '{p}: asignación actualizada'],
+  same: ['{p} : rien n’a changé.', '{p}: nothing changed.', '{p}: nichts hat sich geändert.', '{p}: nada ha cambiado.'],
   removed: ['{p} n’est plus affecté à {m}.', '{p} is no longer assigned to {m}.', '{p} ist {m} nicht mehr zugewiesen.',
     '{p} ya no está asignado a {m}.'
   ],
@@ -799,12 +803,9 @@ function linesOf(w, key, day, at) {
   });
 }
 
-/** L'instant du convoyage (son heure le jour du décollage, ou la veille) : celui que lit la ligne sous Convoyeur ; NaN sans heure. */
-function ferryAtOf(v) {
-  const {
-    at
-  } = whenOf(v),
-    r = Number.isFinite(at) ? A.shiftOf(new Date(at).toISOString(), v.ferryTime, -1) : null;
+/** L'instant du convoyage (son heure le jour du décollage, la veille, ou le jour que le fichier lui donne) : celui que lit la ligne sous Convoyeur ; NaN sans heure. */
+function ferryAtOf(w, v) {
+  const r = A.hourOf(w.edit, v, 'ferryTime');
   return r ? Date.parse(r.at) : NaN;
 }
 
@@ -821,7 +822,7 @@ function draftSaid(w, v, k, ferry) {
       ferry: ferry ? v.ferry : ''
     },
     rules = {
-      types: w.mission.types,
+      types: typesFor(w),
       teams: 0,
       departure: w.mission.departure
     },
@@ -837,6 +838,7 @@ function draftSaid(w, v, k, ferry) {
     form[aside[c.why] || c.why] = '';
     c = A.check(form, rules);
   }
+  if (c.value?.ferry) c.value.ferry.takeoff = A.hourOf(w.edit, v, 'ferryTime')?.at || c.value.ferry.takeoff;
   return c.ok ? w.memo.said({
     id: w.draftId,
     mission: w.mission,
@@ -852,7 +854,7 @@ const takenHtml = (w, v) => stateHtml(w, {
 
 /** La ligne d'état sous le champ Convoyeur : la même, le jour DU CONVOYAGE (l'ergonome, 23/12). */
 const ferryTakenHtml = (w, v) => {
-  const f = ferryAtOf(v),
+  const f = ferryAtOf(w, v),
     alone = draftSaid(w, v, 'pilot', false);
   // le convoyeur qui est aussi le pilote : ce que la ligne du Pilote dit déjà n'est pas redit
   return stateHtml(w, {
@@ -867,7 +869,7 @@ const ferryTakenHtml = (w, v) => {
 const aircraftTakenHtml = (w, v) => stateHtml(w, {
   registration: v.registration,
   pilot: v.pilot,
-  ferryAt: v.ferry === 'on' ? ferryAtOf(v) : NaN
+  ferryAt: v.ferry === 'on' ? ferryAtOf(w, v) : NaN
 }, whenOf(v).day, whenOf(v).at, 'data-as-rtaken', [], draftSaid(w, v, 'aircraft', true));
 
 /** Les lignes d'état redessinées sur place (un pilote ou la date a changé) : les champs ne sont pas touchés. */
@@ -893,14 +895,10 @@ function updateTaken(w) {
 }
 
 /** « le lendemain » à côté de la fin de l'astreinte, « la veille » à côté du décollage du convoyage : jamais d'interprétation muette
- *  (l'ergonome, L4) ; '' quand l'heure tombe du bon côté, ou sans heure lisible. */
+ *  (l'ergonome, L4) ; le jour lui-même (« mar. 22 ») quand le fichier en tient un autre (SOG-1038) ; '' quand l'heure tombe du bon côté, ou sans heure lisible. */
 function shiftWord(w, v, which) {
-  const {
-    at
-  } = whenOf(v),
-    r = Number.isFinite(at) ? A.shiftOf(new Date(at).toISOString(), which === 'end' ? v.end : v.ferryTime, which === 'end' ? 1 : -1) :
-    null;
-  return r?.shifted ? w.tt(which === 'end' ? TX.nextDay : TX.prevDay) : '';
+  const r = A.hourOf(w.edit, v, which === 'end' ? 'end' : 'ferryTime');
+  return r?.odd ? shortDay(w, r.at) : r?.shifted ? w.tt(which === 'end' ? TX.nextDay : TX.prevDay) : '';
 }
 
 /** Les deux mots redessinés sur place. */
@@ -1017,23 +1015,37 @@ function ferryHtml(w, v) {
   </div>`;
 }
 
+/** « mar. 22 », dans la langue de l'écran. */
+const shortDay = (w, iso) => new Intl.DateTimeFormat(w.ctx.lang?.() || 'fr', {
+  weekday: 'short',
+  day: 'numeric',
+  timeZone: 'UTC'
+}).format(Date.parse(iso));
+
+/** Les types du champ : ceux de la mission, et celui de l'affectation rouverte même quand la mission ne l'a plus (il reste tant que personne
+ *  n'en choisit un autre). */
+const typesFor = w => [...new Set([...w.mission.types, ...(w.edit ? [w.edit.form.type] : [])])];
+
+/** L'affectation rouverte est prête avant son décollage, ou après : l'heure du champ est alors celle du décollage. */
+function readyApart(w) {
+  // le fichier est écrit par n'importe quel pilote : msOf, jamais Date.parse sur un champ brut
+  const ready = msOf(w.edit?.was?.alert?.ready_at_utc),
+    off = msOf(w.edit?.was?.takeoff);
+  return ready !== null && off !== null && ready !== off;
+}
+
 /** Les brouillons de cette mission, sous les boutons : chacun se touche (il se rouvre) et se retire ; puis le lien vers tous, dans « À
  *  affecter », où ils s'enregistrent ensemble. '' sans aucun brouillon sur l'appareil. */
 function draftsHtml(w) {
   if (!w.drafts.length) return '';
   const here = draftsHere(w),
-    day = iso => new Intl.DateTimeFormat(w.ctx.lang?.() || 'fr', {
-      weekday: 'short',
-      day: 'numeric',
-      timeZone: 'UTC'
-    }).format(Date.parse(iso)),
     nb = x => `<span class="ms-nobr">${esc(x)}</span>`,
     row = d => {
       const v = d.value,
         f = v.ferry,
         open = w.tt(MINE_TX.ferryOpen),
         lines = [`<b>${esc(v.pilot)}</b> · ${esc(v.callsign)}`,
-          `<small>${esc(day(v.takeoff))}, ${nb(fmtZ(v.takeoff))} · ${esc(v.type)} ${v.registration ? nb(v.registration) : ''}</small>`,
+          `<small>${esc(shortDay(w, v.takeoff))}, ${nb(fmtZ(v.takeoff))} · ${esc(v.type)} ${v.registration ? nb(v.registration) : ''}</small>`,
           f ? `<small>${esc(w.tt(TX.ferryWord))} ${nb(`${f.from} → ${d.mission.departure}`)}, ${nb(fmtZ(f.takeoff))}${f.pilot ? ` · ${esc(f.pilot)}` : ''}</small>` : '',
           f && !f.pilot ? `<small data-as-state="ferry">${esc(open[0].toUpperCase() + open.slice(1))}.</small>` : ''
         ].filter(Boolean),
@@ -1051,10 +1063,14 @@ function formHtml(w) {
     row = (l, i) => `<div class="ms-asline" data-as-line="${i}"${isOpen(w, l) ? ' data-on' : ''}>${l.role === 'convoyage' ? `<span>${lineHtml(w, l)}</span>` : `<button type="button" class="ms-asopen" data-as-edit="${i}" aria-pressed="${isOpen(w, l)}"><span>${lineHtml(w, l)}</span></button>`}<button type="button" class="f-linkbtn" data-as-remove="${i}">${esc(tt(TX.remove))}</button></div>`,
     rows = w.lines.map(row),
     list = rows.length ? `<div class="ms-aslist" data-as-list><h3>${esc(tt(TX.listHead))}</h3>${rows.slice(0, SEVEN).join('')}${rows.length > SEVEN ? `<details class="ms-more"><summary class="f-muted">${esc(tt(TX.more, { n: rows.length - SEVEN }))}</summary>${rows.slice(SEVEN).join('')}</details>` : ''}</div>` : '',
-    types = w.mission.types.length ? w.mission.types.map(t => `<option value="${esc(t)}"${t === v.type ? ' selected' : ''}>${esc(t)}</option>`).join('') : '<option value="">—</option>',
+    types = (typesFor(w).length ? typesFor(w) : ['']).map(t => `<option value="${esc(t)}"${t === v.type ? ' selected' : ''}>${esc(t || '—')}</option>`).join(''),
+    letters = w.mission.teams.map((n, i) => [String.fromCharCode(65 + i), n]),
+    teams = [...letters, ...(w.edit?.form.team && !letters.some(([k]) => k === w.edit.form.team) ? [
+      [w.edit.form.team, w.edit.form.team]
+    ] : [])],
     sb = v.standby === 'on',
     fy = v.ferry === 'on',
-    when = sb ? TX.ready : TX.takeoff; // l'heure où le pilote d'astreinte est prêt EST le décollage écrit (ready_at_utc)
+    when = sb && !readyApart(w) ? TX.ready : TX.takeoff; // l'heure où le pilote d'astreinte est prêt EST le décollage écrit (ready_at_utc)
   return `<div class="ms-asbar"><button type="button" class="f-linkbtn" data-as-back>${esc(tt(TX.back))}</button><b>${esc([w.id, w.mission.title].filter(Boolean).join(' '))}</b></div>
     ${w.edit ? `<div class="ms-ashead"><h2>${esc(tt(TX.editHead, { p: w.edit.ref.tri }))}</h2><button type="button" class="f-linkbtn" data-as-new>${esc(tt(TX.anew))}</button></div>` : `<h2>${esc(tt(TX.head))}</h2>`}${list}${freeHtml(w, v)}
     <div class="ms-asfields">
@@ -1063,7 +1079,7 @@ function formHtml(w) {
     <label class="f-check ms-ascheck"><input type="checkbox" data-as="standby"${sb ? ' checked' : ''}> ${esc(tt(TX.standby))}</label>
     <div class="f-field" role="group" aria-label="${esc(tt(when))}"><span>${esc(tt(when))}</span><div class="ms-asrow"><input type="date" data-as="date" aria-label="${esc(tt(TX.date))}" value="${esc(v.date)}"><input type="time" data-as="time" aria-label="${esc(tt(TX.time))}" value="${esc(v.time)}"></div></div>
     ${sb ? standbyHtml(w, v) : ''}
-    ${w.mission.teams.length >= 2 ? `<label class="f-field"><span>${esc(tt(TX.team))}</span><select data-as="team"><option value="">${esc(tt(TX.teamNone))}</option>${w.mission.teams.map((n, i) => `<option value="${String.fromCharCode(65 + i)}"${String.fromCharCode(65 + i) === v.team ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
+    ${letters.length >= 2 || w.edit?.form.team ? `<label class="f-field"><span>${esc(tt(TX.team))}</span><select data-as="team"><option value="">${esc(tt(TX.teamNone))}</option>${teams.map(([k, n]) => `<option value="${k}"${k === v.team ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
     <div class="f-field" data-as-aircraft role="group" aria-label="${esc(tt(TX.aircraft))}"><span>${esc(tt(TX.aircraft))}</span><div class="ms-asrow"><select data-as="type" aria-label="${esc(tt(TX.type))}">${types}</select><input data-as="registration" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${esc(tt(TX.registration))}" aria-label="${esc(tt(TX.registration))}" value="${esc(v.registration)}"></div></div>${aircraftTakenHtml(w, v)}${FL.html(w, v.registration)}
     <label class="f-check ms-ascheck"><input type="checkbox" data-as="ferry"${fy ? ' checked' : ''}> ${esc(tt(TX.ferry))}</label>
     ${fy ? ferryHtml(w, v) : ''}
@@ -1197,13 +1213,19 @@ const submit = w => once(w, async () => {
       ...w.mission,
       teams: w.mission.teams.length
     },
-    c = A.check(form, {
+    rules = {
       types: mission.types,
       teams: mission.teams >= 2 ? mission.teams : 0,
       departure: mission.departure
-    });
-  if (!c.ok) return refuse(w, c.why);
-  const v = c.value,
+    },
+    // rouverte : seul ce qui a changé se juge (SOG-1038)
+    c = edit ? A.edited(w.idx, edit.was, rules, form, {
+      by: edit.form.pilot
+    }) : A.check(form, rules);
+  if (c.why) return refuse(w, c.why);
+  const v = edit ? {
+      pilot: edit.form.pilot
+    } : c.value,
     out = await D.saveEntries(w.ctx, [{
       id: draftId,
       mission,
@@ -1226,6 +1248,9 @@ const submit = w => once(w, async () => {
   });
 
   // écrit au premier geste, défait par la note (B1) : la ligne d'avant remise, ou la ligne ajoutée ôtée, et le brouillon revenu
+  if (out.same) return void w.ctx.notify?.(w.tt(TX.same, {
+    p: v.pilot
+  }), 'ok');
   w.ctx.notify?.(out.updated ? w.tt(TX.updated, {
     p: v.pilot
   }) : w.tt(TX.done, {
