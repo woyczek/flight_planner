@@ -29082,6 +29082,7 @@ def k2504(c):
       rule='SOG-1027 (the user: « tracé double. denu3A n’annule pas le trajet via T604 »): the chosen itinerary went on drawing its own way out of '
       'the departure under the SID and its end under the STAR (LFML–EHAM, DENU3A, T604); invented procedures (LFRS XX1A joining at LUGEN, LFML XX2B); red before: the chosen route drawn end to end')
 def k3721(c):
+    c.page.set_viewport_size({'width': 1440, 'height': 900})
     _open_proc(c, _proc_flight())
     hook_map(c)
     c.js("(d) => { window.dispatchEvent(new CustomEvent('fuel-route-alts', { detail: d })); return true }", _alts_doc())
@@ -29097,4 +29098,10 @@ def k3721(c):
     c.js("(d) => { window.dispatchEvent(new CustomEvent('fuel-route-alts', { detail: d })); return true }", one)
     c.until("() => (window.__mp.S.altHits || []).length === 1 && window.__mp.S.alts?.mode === 'check'", timeout=8000, what='the checked route is drawn')
     c.eq(c.js("() => window.__mp.S.altHits[0].q.length"), 2, 'the checked route drawn only between LUGEN and NEPIX', what='checked route')
+    # for the ergonomist: the two proposals again, the whole flight in view (the camera moved after the measures)
+    c.js("(d) => { window.dispatchEvent(new CustomEvent('fuel-route-alts', { detail: d })); return true }", _alts_doc())
+    c.js("() => { window.__mp.S.map.fitBounds([[-2.2, 43.1], [5.8, 47.6]], { duration: 0, padding: 40 }); return true }")
+    c.until("() => (window.__mp.S.altHits || []).length === 2", timeout=8000, what='the two proposed routes drawn again')
+    c.settle()
+    c.shot(f'K3721_{c.design}_1440_{c.lang}_procedures.png')
     c.check_errors()
