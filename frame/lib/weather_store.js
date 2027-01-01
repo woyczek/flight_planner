@@ -575,7 +575,8 @@ ${JSON.stringify(init?.headers || {})}`,
         await Promise.allSettled(busy);
       }
       const gs = await missingGroups(model, cells, dayList, vars, curRun, files);
-      if (gs.length && cacheOnly) return null;
+      // la réserve seule : il manque quelque chose de la base (refusée : null) ; il ne manque QUE 150 et 100 hPa (une addition d'un vol haut) : la réserve est servie, sans eux, et rien n'est demandé
+      if (cacheOnly) return gs.some(g => g.vars.some(v => !HIGH_VARS.has(v))) ? null : [];
       const started = gs.map(g => fetchGroup(g));
       started.forEach((j, k) => {
         j.catch(() => {});
