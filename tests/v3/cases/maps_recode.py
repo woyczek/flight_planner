@@ -24434,8 +24434,9 @@ def k2059(c):
     row = {'sha256': sha, 'page': 1, 'state': 'current', 'aerodrome': 'LFXA', 'genres': ['VAC'], 'title': 'VAC LFXA', 'cycle': '2026-11-26', 'file': 'AD-2.LFXA.pdf'}
     pages = {'state': 'ok', 'pages': [dict(row, georef=geo), dict(row, georef=None, drawing='plan', drawingBox=[40, 60, 380, 330])]}
     _d418(c, {'real_found': True, 'url': _K2051_URL, 'pages': pages, 'local': {'state': 'ok', 'vac': 3, 'aerodromes': {}, 'reading': False, 'unread': []}})
-    got = c.js("() => [...document.querySelectorAll('[data-ad-charts] li[data-chart-kind]')].map(li => [li.dataset.chartKind, li.querySelector('a.mp-fl-open')?.getAttribute('href')])")
-    c.eq(got, [['VAC', _K2051_URL]], 'the row of the VAC and its link, the plan sheet beside its page', what='rows')
+    # [kind, link, the row of the plan not calibrated]: since SOG-1000 (the ergonomist, 31 Dec 2026, K3663) the plan has ITS row, right under the row of its page
+    got = c.js("() => [...document.querySelectorAll('[data-ad-charts] li[data-chart-kind]')].map(li => [li.dataset.chartKind, li.querySelector('a.mp-fl-open')?.getAttribute('href'), !!li.querySelector('[data-chart-inset]')])")
+    c.eq(got, [['VAC', _K2051_URL, False], ['VAC', _K2051_URL, True]], 'the row of the VAC and its link, then the row of its plan sheet (SOG-1000), which opens the same VAC', what='rows')
     c.check_errors()
 
 
