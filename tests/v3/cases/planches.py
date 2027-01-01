@@ -88,7 +88,7 @@ def cards():
            card('ils', 'LFXB', 'IAC', 'pending', 'publisher', name='Approche ILS RWY 27', runway='27'),
            card('vacb', 'LFXB', 'VAC', 'pending', 'grid', controlled=True, residualPt=0.8),
            card('sid', 'LFXC', 'SID', 'pending', 'publisher', name='Départ PELE 2B · RWY 14', runway='14'),
-           card('star', 'LFXD', 'STAR', 'uncalibrated', name='Arrivée MOUET 3C', cause='no-auto'),
+           card('star', 'LFXD', 'STAR', 'uncalibrated', name='Arrivée MOUET 3C', cause='few-graduations'),
            card('reis', 'LFXA', 'SID', 'reissued', 'grid', name='Départ AUBE 5A · RWY 09', runway='09', previous={'sha256': SHA['old'], 'page': 1, 'bytes': 2000, 'georef': {'frame': 'bl', 'box': BOX, 'corners': corners('LFXA')}}),
            card('old', 'LFXD', 'VAC', 'verified', 'manual', verdictAt='2026-12-14T09:00:00Z')]
     for n in (2, 3):
