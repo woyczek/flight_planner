@@ -31140,7 +31140,7 @@ def k1626(c):
     import os
     import tempfile
     from pathlib import Path
-    _eaipl_modules()      # the tools on the path
+    _eaipl_modules()[-1]()      # the tools on the path; its fake SIA is taken off at once (left on, every later read of the same process got « http-404 »: K2529, K2524)
     F = importlib.import_module('eaip_fr_package')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         folder = Path(td) / 'eaip' / '2026-11-26'
