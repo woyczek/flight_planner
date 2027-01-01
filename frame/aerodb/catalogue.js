@@ -2189,6 +2189,42 @@
     localOnly: false,
     lic: ['Domaine public (FAA)', 'Public domain (FAA)', 'Gemeinfrei (FAA)', 'Dominio público (FAA)']
   }, {
+    id: 'awc_sigwx',
+    rhythm: 'none',
+    group: 'base',
+    zones: [], // a LINK only (SOG-1028): no zone is fed, nothing is fetched, built or published; group `base` with no zone is never counted by the screen of the data (`matters`), as the card of albcontrol
+    fetch: {
+      how: 'none'
+    },
+    build: {
+      runtime: 'none',
+      id: null
+    },
+    publish: false,
+    no: null,
+    status: 'used',
+    n: ['Temps significatif prévu : carte de la NOAA', 'Significant weather forecast: NOAA chart',
+      'Vorhergesagtes signifikantes Wetter: NOAA-Karte',
+      'Tiempo significativo previsto: carta de la NOAA'
+    ],
+    url: 'https://aviationweather.gov/sigwx/',
+    gives: [
+      'Un lien, rien d’autre : la carte du monde du temps significatif prévu (échéances de +6 à +48 h) ; le pilote l’ouvre lui-même dans un nouvel onglet, la suite ne télécharge rien.',
+      'A link, nothing else: the world chart of the significant weather forecast (+6 to +48 h); the pilot opens it himself in a new tab, the suite downloads nothing.',
+      'Nur ein Link: die Weltkarte des vorhergesagten signifikanten Wetters (+6 bis +48 h); der Pilot öffnet sie selbst in einem neuen Tab, die Suite lädt nichts herunter.',
+      'Solo un enlace: la carta mundial del tiempo significativo previsto (+6 a +48 h); el piloto la abre él mismo en una pestaña nueva, la suite no descarga nada.'
+    ],
+    pub: 'NOAA (États-Unis)',
+    credit: ['Source : NOAA, Aviation Weather Center (lien)', 'Source: NOAA, Aviation Weather Center (link)',
+      'Quelle: NOAA, Aviation Weather Center (Link)',
+      'Fuente: NOAA, Aviation Weather Center (enlace)'
+    ],
+    localOnly: false,
+    lic: ['Lien sortant seul : aucune donnée reprise.', 'Outgoing link only: no data taken.',
+      'Nur ausgehender Link: keine Daten übernommen.',
+      'Solo enlace saliente: no se toman datos.'
+    ]
+  }, {
     id: 'vatsim',
     account: 'none',
     rhythm: 'none',

@@ -44596,3 +44596,27 @@ def k3745(c):
     launcher = [s for s in got['rows'] if s[0] in ('mora', 'ukmil', 'navcan', 'aircraft', 'sia_helistations', 'eurocontrol_rad')]
     c.eq([r for r in launcher if r[1] != 'none'], [], 'a source the LAUNCHER takes itself, by a fixed address and with no identifier or token (the code of the launcher is the proof: tools/aero_fetch.py, tools/regen/rad.py, AircraftDB/update_aircraft_db.py), is `none`, never `unknown`', what='launcher')
     c.ok(len(by['none']) + sum(len(v) for v in want.values()) == len(got['rows']), '', 'no row is left out: the words partition the rows', what='partition')
+
+
+@case('K3778', "SOG-1028, a LINK only in the catalogue (`awc_sigwx`: « Temps significatif prévu : carte de la NOAA », https://aviationweather.gov/sigwx/): Pré-vol reads `sources().byId('awc_sigwx').url` and opens it itself (https, a new tab); the card feeds no zone, fetches, builds and publishes nothing, is in no group that the screen of the data counts without a zone (`matters`: not `weather`, not `aircraft`), says its four labels, what it gives, its credit and its licence in the four languages (an outgoing link, no data taken), and its address is an https one of 200 signs at most on a host of the NOAA; its id is in the catalogue once", 'K', tags=('aerodb',), static=True,
+      rule="the ergonomist (1 Jan 2027, SOG-1028, on the user's word; relayed by BUGS): « le pilote ouvre lui-même le lien (https, nouvel onglet, noopener noreferrer), adresse prise au catalogue, AUCUNE requête de la suite » — as `albcontrol` (DECISIONS 15 Dec 2026, outgoing link only)")
+def k3778(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("globalThis.window = globalThis;" + (c.root / 'frame' / 'aerodb' / 'airac.js').read_text(encoding='utf-8') + ";" + (c.root / 'frame' / 'aerodb' / 'catalogue.js').read_text(encoding='utf-8') +
+              ";const K = window.AeroCatalogue, s = K.byId('awc_sigwx'); const ids = K.SOURCES.map(x => x.id);"
+              "process.stdout.write(JSON.stringify({ s, dup: ids.filter(x => x === 'awc_sigwx').length - 1, after: ids.indexOf('awc_sigwx') > ids.indexOf('nat') }));")
+    res = subprocess.run([node], input=script, capture_output=True, text=True, encoding='utf-8', timeout=90)
+    try:
+        got = json.loads(res.stdout)
+    except ValueError:
+        raise Fail(f'node did not answer JSON: {(res.stdout + res.stderr)[-600:]}')
+    s = got['s']
+    c.ok(isinstance(s, dict), str(s)[:80], 'the card awc_sigwx is in the catalogue', what='card')
+    c.eq((s['url'], len(s['url']) <= 200, s['url'].startswith('https://'), re.fullmatch(r'https://[a-z.]*aviationweather\.gov/[a-z/]*', s['url']) is not None), ('https://aviationweather.gov/sigwx/', True, True, True), 'the address: https, at most 200 signs, the host of the NOAA (as decided for the SIGMET), the path of the chart', what='url')
+    c.eq((s['zones'], s['fetch'], s['build'], s['publish'], s['status'], s['group'], s['rhythm']), ([], {'how': 'none'}, {'runtime': 'none', 'id': None}, False, 'used', 'base', 'none'), 'a link only: no zone fed, nothing fetched, built or published, and a group with no zone that the screen of the data never counts', what='link only')
+    c.eq([(k, len(s[k]), all(isinstance(x, str) and len(x) > 3 for x in s[k])) for k in ('n', 'gives', 'credit', 'lic')], [(k, 4, True) for k in ('n', 'gives', 'credit', 'lic')], 'the name, what it gives, the credit and the licence in the four languages', what='words')
+    c.eq((s['n'][0], got['dup'], got['after']), ('Temps significatif prévu : carte de la NOAA', 0, True), 'the name the user read, its id once', what='name')

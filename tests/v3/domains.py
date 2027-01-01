@@ -374,6 +374,7 @@ RULES = [
     ('tools/aero_cycles.py', ['K2407'], 'ZONE_SOURCE keeps the primary source of a zone with two profiles (BUGS accord, 22 Dec 2026).'),
     ('shared/aero_zones.js', ['K2406'], 'The source enr51 names the SIA and the five pages of the routes in the four languages (the ergonomist, 22 Dec 2026).'),
     ('frame/aerodb/catalogue.js', ['K3745'], 'Every row of the catalogue says the account to open to fetch it (`account`, closed words; `unknown` when not settled), and `accounts()` groups the ids by it'),
+    ('frame/aerodb/catalogue.js', ['K3778'], 'SOG-1028: the card awc_sigwx, a link only to the NOAA chart of the significant weather forecast.'),
     ('frame/aerodb/catalogue.js', ['K2406'], 'The catalogue of enr51 says the routes and points of the eAIP in the four languages.'),
     ('frame/aerodb/aerodb.js', ['K2404'], 'AeroDB.chartsState / chartsOn: what the reads of the charts are doing, through the public API, valid before the reader is loaded.'),
     ('frame/aerodb/chart_find.js', ['K1541', 'K1551', 'K1565', 'K83'], 'chartFind moved out of aerodb.js (I65): the address and the cycle of the chart of a procedure, body unchanged.'),
