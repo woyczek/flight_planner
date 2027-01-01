@@ -30,7 +30,8 @@ import {
 import {
   loadIndex,
   readSure,
-  unreadText
+  unreadHtml,
+  UNREAD_STYLE
 } from './register.js'; // un fichier lu, absent ou illisible
 import * as D from './dispos.js';
 import {
@@ -80,12 +81,11 @@ export const STYLE = `
 .cq-s{font-size:.85em;border-left:3px solid var(--sog-warn);padding-left:7px;margin:4px 0 0;grid-column:1/-1}
 .cq-s[data-k=refused]{border-left-color:var(--sog-err)}
 .cq-s[data-k=change]{border-left-color:var(--sog-muted)}
-.cq-u{margin:0}
 .cq-l button{min-height:44px}
 .cq>button{align-self:flex-start;min-height:44px}
 .cq-n{white-space:nowrap}
 .cq-go{display:inline-flex;align-items:center;min-height:44px;align-self:flex-start}
-`;
+${UNREAD_STYLE}`;
 
 /** L'adresse qui rouvre un brouillon dans la feuille de Missions. */
 export const draftHref = x => `#missions?open=${encodeURIComponent(x.mission.id)}&assign=&draft=${encodeURIComponent(x.id)}`;
@@ -194,9 +194,6 @@ export function createDrafts(ctx, {
     return `<li data-draft="${esc(x.id)}"><a href="${esc(draftHref(x))}"><span><b class="cq-n">${esc(x.mission.id)}</b> · <b>${esc(v.pilot)}</b> · ${esc(v.callsign)}</span><span class="cq-w">${esc(dayText(atOf(x)))}, <span class="cq-n">${esc(fmtZ(v.takeoff))}</span>${ac ? ` · ${ac}` : ''}</span>${f ? `<span class="cq-w">${esc(t(TX.ferry))} <span class="cq-n">${esc(f.from)} → ${esc(x.mission.departure)}</span>, <span class="cq-n">${esc(fmtZ(f.takeoff))}</span>${f.pilot ? ` · ${esc(f.pilot)}` : ''}</span>` : ''}</a><button type="button" class="f-linkbtn" data-do="draft-drop" data-id="${esc(x.id)}" aria-label="${esc(`${t(TX.remove)} ${x.mission.id} ${v.pilot}`)}">${esc(t(TX.remove))}</button>${states.map(s => `<p class="cq-s" data-k="${s.k}">${esc(s.text)}</p>`).join('')}</li>`;
   }
 
-  /** La ligne des disponibilités qui n'ont pas pu être lues. */
-  const unreadHtml = tris => tris.length ? `<p class="cq-s cq-u" data-unread>${esc(unreadText(t, tris))}</p>` : '';
-
   async function drop(id) {
     const r = await dropDraft(ctx, id);
     if (r.error) fail(r.error);
@@ -223,7 +220,7 @@ export function createDrafts(ctx, {
     load,
     all: () => list,
     of: id => list.filter(x => x.mission.id === id).map(x => x.value.pilot),
-    html: (said = []) => list.length ? `<section class="cq" data-drafts><h3>${esc(t(TX.title, { n: list.length }))}</h3><p class="cq-cut">${esc(t(TX.cut))}</p>${unreadHtml(unread.filter(p => !said.includes(p)))}<ul class="cq-l">${list.map(rowHtml).join('')}</ul><button type="button" class="primary" data-do="draft-save">${esc(t(TX.save, { n: list.length }))}</button></section>` : '',
+    html: (said = []) => list.length ? `<section class="cq" data-drafts><h3>${esc(t(TX.title, { n: list.length }))}</h3><p class="cq-cut">${esc(t(TX.cut))}</p>${unreadHtml(t, unread.filter(p => !said.includes(p)))}<ul class="cq-l">${list.map(rowHtml).join('')}</ul><button type="button" class="primary" data-do="draft-save">${esc(t(TX.save, { n: list.length }))}</button></section>` : '',
     act(b) {
       const what = b.dataset.do;
       if (what !== 'draft-drop' && what !== 'draft-save') return false;

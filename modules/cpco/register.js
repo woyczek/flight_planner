@@ -12,12 +12,14 @@
 //                        comme un fichier absent), un fichier que l'appareil n'a jamais pu lire (hors ligne, refusé). Ne lève jamais.
 //   readSure(data, path) → la même lecture pour un autre .json : { doc } ou null. Ne lève jamais.
 //   unreadText(t, ['GHI']) → « Disponibilités illisibles pour GHI : on ne peut pas dire si ce pilote est libre. » ; '' pour []. t : ctx.t.
+//   unreadHtml(t, tris), UNREAD_STYLE → cette ligne dessinée et son style, les mêmes sur tous les écrans.
 //   isBroken(env) → vrai pour l'enveloppe (data.read) d'un .json qui a un texte et pas de valeur : à ne jamais réécrire
 //                   (seule exception : gesture.js restartWeek, demandé et confirmé par le pilote pour sa propre semaine).
 import {
   shapeOf,
   REGISTRY_NODES_MAX
 } from '../../frame/lib/mission.js'; // un registre à ancres ou trop gros se dit illisible, comme dans Missions
+import '../../frame/lib/esc.js'; // l'échappement HTML du cadre (FrameEsc), une seule définition
 
 /** Le registre des missions, celui que lit Missions. */
 export const REGISTRY = 'missions/mission_registry.yaml';
@@ -56,6 +58,11 @@ export const TX = {
 export const unreadText = (t, tris) => tris.length ? t(tris.length === 1 ? TX.unread1 : TX.unread, {
   p: tris.join(', ')
 }) : '';
+
+/** La même ligne dessinée, LE bloc de tous les écrans (l'ergonome, 01/01/2027 : le trait ambre d'un état, jamais une légende) ; '' pour []. Son style,
+ *  UNREAD_STYLE, est porté par la vue qui le pose. */
+export const unreadHtml = (t, tris) => tris.length ? `<div class="cu-un" data-unread-week>${globalThis.FrameEsc(unreadText(t, tris))}</div>` : '';
+export const UNREAD_STYLE = '.cu-un{font-size:.85em;border-left:3px solid var(--sog-warn);padding-left:7px;margin:0}\n';
 
 /** Un .json dont le texte est là et ne se lit pas (voir l'en-tête). */
 export const isBroken = env => !!env && (env.value ?? null) === null && typeof env.text === 'string' && !!env.text.trim();

@@ -67,7 +67,7 @@ import {
   REGISTRY,
   ASSIGNMENTS,
   loadRegister,
-  unreadText,
+  unreadHtml,
   NOTE_BAD,
   TX as RTX
 } from './register.js'; // le registre des missions, lu comme Missions le lit (L4b), et l'index : lu, absent ou illisible
@@ -666,7 +666,7 @@ export function createWeekView(el, ctx, {
       <section class="cw" data-view="week"${empty ? ' data-empty' : ''}${s.loaded ? ' data-loaded' : ''}><div class="cw-in"><h2 class="f-sr">${esc(t(TX.tab))}</h2>
       <div class="cw-top">${weekHtml()}${s.week !== s.today ? `<button type="button" data-do="today">${esc(t(DTX.thisWeek))}</button>` : ''}
       ${empty || !s.loaded || s.bad ? '' : `<label class="cw-chk"><input type="checkbox" data-do="free"${s.freeOnly ? ' checked' : ''}> ${esc(t(TX.freeOnly))}</label>`}</div>
-      ${s.loaded && s.bad ? `<p class="cw-msg" data-unread>${esc(t(TX.noFree))}</p>` : ''}${s.loaded && s.unread.length ? `<p class="cw-msg" data-unread-week>${esc(unreadText(t, s.unread))}</p>` : ''}
+      ${s.loaded && s.bad ? `<p class="cw-msg" data-unread>${esc(t(TX.noFree))}</p>` : ''}${s.loaded ? unreadHtml(t, s.unread) : ''}
       ${!s.loaded ? '' : empty ? emptyHtml() : phoneHtml() + deskHtml()}</div></section>`; // rien avant la première lecture : jamais « personne » à tort
   }
 

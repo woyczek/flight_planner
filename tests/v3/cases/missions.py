@@ -23546,9 +23546,9 @@ def n422(c):
             c.shot(f'N422_{c.design}_{c.width}_{lang}_brouillons.png')
         c.eq(c.js(f"document.querySelector('{_CQ} [data-draft=draft2] a').getAttribute('href')"), '#missions?open=X-902A&assign=&draft=draft2', 'a draft touched opens the sheet of Missions on it', what='address')
         c.check_errors()
-        c.eq(c.count(f'{_CQ} [data-unread]'), 0, 'every week read: no line about it', what='all read')
+        c.eq(c.count(f'{_CQ} [data-unread-week]'), 0, 'every week read: no line about it', what='all read')
         _cq_open(c, _cq_list(), unread=('ABC', 'STU'))
-        c.eq([norm(x) for x in c.js(f"[...document.querySelectorAll('{_CQ} [data-unread]')].map(e => e.textContent)")],
+        c.eq([norm(x) for x in c.js(f"[...document.querySelectorAll('{_CQ} [data-unread-week]')].map(e => e.textContent)")],
              ['Disponibilidad de ABC, STU ilegible: no se puede decir si estos pilotos están libres.'], 'two weeks that cannot be read: one line, under the title', what='unread')
         c.eq([r for r in c.js(_CQ_ROWS) if r[0] == 'X-906A STU'], [['X-906A STU']], 'never « has not declared being free » of a week that was not read', what='not claimed')
         c.eq(c.js(out), [], 'the line stays on the screen', what='unread bounds')
@@ -23633,7 +23633,7 @@ def n424(c):
       rule='SOG-1022 (the ergonomist, 1 Jan 2027): a pilot whose file cannot be read never appears as one who declared nothing, and is never left out of « Libres ensemble » without a word')
 def n428(c):
     root = f"{CP} {'.cw-phone' if c.width < 760 else '.cw-desk'}"
-    said = lambda: [norm(x) for x in c.js(f"[...document.querySelectorAll('{CP} [data-unread-week], {CP} [data-drafts] [data-unread]')].filter(e => e.offsetParent).map(e => e.textContent)")]
+    said = lambda: [norm(x) for x in c.js(f"[...document.querySelectorAll('{CP} [data-unread-week]')].filter(e => e.offsetParent).map(e => e.textContent)")]
     line = 'Disponibilités illisibles pour GHI, STU : on ne peut pas dire si ces pilotes sont libres.'
     try:
         _cq_open(c, [], 'cpco?view=week', unread=('GHI', 'STU'))
@@ -23641,6 +23641,9 @@ def n428(c):
             c.tap(f'{root} [data-do=day][data-d="4"]')  # Friday 25: GHI has a mission
             c.settle()
         c.eq(said(), [line], 'who, once', what='line')
+        edge = lambda: c.js(f"getComputedStyle(document.querySelector('{CP} [data-unread-week]')).borderLeft")
+        mark = edge()
+        c.ok(mark.startswith('3px solid'), mark, 'the mark of a state, not a legend')
         c.eq([norm(c.text(f'{root} [data-p=GHI] .cw-none')), c.count(f'{root} [data-p=STU]')],
              ['Le fichier de cette semaine est illisible.' if c.width < 760 else 'illisible', 0], 'never « rien de déclaré » of GHI; STU, without a mission, has the line only', what='row')
         c.ok('GHI' not in ' '.join(c.js(f"[...document.querySelectorAll('{root} [data-together]')].map(e => e.textContent)")), 'GHI', 'nobody is free together on an unknown hour')
@@ -23651,6 +23654,7 @@ def n428(c):
 
         _cq_open(c, _cq_list(), 'cpco?view=todo&slot=' + _CE_FIRST.replace(':', '%3A').replace('/', '%2F'), unread=('GHI', 'STU'))
         c.until(f"!!document.querySelector('{_CQ}')", timeout=15000, what='the drafts')
+        c.eq(edge(), mark, 'the same mark on every screen', what='mark')
         c.eq(said(), [line], 'in the band, and not a second time under « Brouillons »', what='band')
         c.shot(f'N428_{c.design}_{c.width}_fr_a_affecter.png')
 

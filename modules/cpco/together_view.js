@@ -11,7 +11,7 @@ import {
   hoursOf
 } from './free.js'; // « 18–22Z »
 import {
-  unreadText
+  unreadHtml
 } from './register.js'; // les disponibilités qui n'ont pas pu être lues
 import {
   TX as DTX
@@ -60,9 +60,9 @@ export const STYLE = `
 .ce-c button>span:not(.f-sr){display:block}
 .ce-n{display:inline-block}
 .ce-for{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:var(--sog-surface);border:1px solid var(--sog-border);border-left:4px solid var(--sog-accent)}
-.ce-for p{margin:0;flex:1;min-width:0}
+.ce-w{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.ce-for p{margin:0}
 .ce-for small{display:block}
-.ce-for .ce-un{border-left:3px solid var(--sog-warn);padding-left:7px;margin-top:4px}
 .ce-for a{min-height:44px;box-sizing:border-box}
 `;
 
@@ -123,6 +123,6 @@ export function createTogether({
 
     /** En tête de « À affecter » : la plage pour laquelle on affecte, ses pilotes (crew, lus à l'instant), ceux dont les disponibilités n'ont pas pu être
      *  lues (unread) et le retour. Ne filtre rien. */
-    banner: (s, crew, back, unread = []) => `<div class="ce-for" data-for-slot><p><b>${esc(t(TX.forSlot, { d: dayText(Math.floor(s.a / DAY) * DAY), h: hours(s) }))}</b>${crew.length ? `<small>${esc(crew.join(', '))}</small>` : ''}${unread.length ? `<small class="ce-un" data-unread-week>${esc(unreadText(t, unread))}</small>` : ''}</p><a class="f-btn" data-back href="${esc(slotHref('week', s))}">‹ ${esc(back)}</a></div>`
+    banner: (s, crew, back, unread = []) => `<div class="ce-for" data-for-slot><div class="ce-w"><p><b>${esc(t(TX.forSlot, { d: dayText(Math.floor(s.a / DAY) * DAY), h: hours(s) }))}</b>${crew.length ? `<small>${esc(crew.join(', '))}</small>` : ''}</p>${unreadHtml(t, unread)}</div><a class="f-btn" data-back href="${esc(slotHref('week', s))}">‹ ${esc(back)}</a></div>`
   };
 }
