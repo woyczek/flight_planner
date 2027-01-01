@@ -21631,11 +21631,11 @@ def n379(c):
            'leads to it')
 def n363(c):
     from lib import ROOT
-    anchors = ['cpco-dispos', 'cpco-week', 'cpco-assign', 'cpco-todo', 'cpco-journal']
+    anchors = ['cpco-dispos', 'cpco-week', 'cpco-together', 'cpco-assign', 'cpco-todo', 'cpco-journal']
     for lang in ('fr', 'en', 'de', 'es'):
         p = ROOT / 'modules' / 'cpco' / 'help' / f'{lang}.md'
         c.ok(p.is_file(), f'modules/cpco/help/{lang}.md is missing', f'the chapter in {lang}', what=f'{lang} chapter')
-        c.eq(re.findall(r'<a id="([\w-]+)">', p.read_text(encoding='utf-8')), anchors, 'one paragraph per tab, and « Affecter depuis la semaine »',
+        c.eq(re.findall(r'<a id="([\w-]+)">', p.read_text(encoding='utf-8')), anchors, 'one paragraph per tab, « Libres ensemble » and « Affecter depuis la semaine »',
              what=f'{lang} paragraphs')
     c.page.clock.set_fixed_time('2026-12-23T16:00:00Z')
     _cpco_entry(c)
@@ -23248,3 +23248,170 @@ def n417(c):
     c.shot(f'N417_{c.design}_{c.width}_{c.lang}_mes_missions.png')
     c.check_errors()
     c.js(_DW_CLEAR)
+
+
+# ---------------------------------------------------------------------------------------------------- « Libres ensemble » (SOG-1015, lot P1)
+# The week of the mock-up (21 to 27 December 2026, the clock on Wednesday 23, 16:00Z), invented pilots: Wednesday the crew changes (three, then two),
+# Thursday two slots overlap, Friday GHI takes off at 21:00Z, Saturday passes midnight, Tuesday nobody is free with another; DEF controls on Wednesday.
+def _ce_slot(day, a, b, cat):
+    at = lambda h: f'2026-12-{day + int(h) // 24:02d}T{int(h) % 24:02d}:{int(h % 1 * 60):02d}'
+    return at(a), at(b), cat
+
+
+_CE_WEEKS = {
+    'ABC': [_ce_slot(22, 18, 19.5, 'tout'), _ce_slot(23, 18, 22, 'tout'), _ce_slot(24, 18, 21, 'tout'), _ce_slot(25, 18, 23, 'tout'), _ce_slot(26, 22, 25, 'tout')],
+    'DEF': [_ce_slot(23, 18, 21, 'exercice_ctrl')],
+    'GHI': [_ce_slot(21, 18, 22, 'tout'), _ce_slot(23, 18, 20, 'tout'), _ce_slot(25, 18, 23, 'tout')],
+    'JKL': [_ce_slot(21, 0, 24, 'conges'), _ce_slot(24, 18, 22, 'defense')],
+    'PQR': [_ce_slot(22, 18, 22, 'tout'), _ce_slot(23, 18, 22, 'secu')],
+    'STU': [_ce_slot(24, 20, 22, 'tout'), _ce_slot(26, 22, 26, 'tout')],
+}
+_CE_FIRST = '2026-12-23T18:00/2026-12-23T20:00'
+_CE_LINES = """r => [...document.querySelectorAll(r + ' [data-do=together]')].map(b => b.dataset.slot.split('/').map(x => x.slice(8).replace('T', ' ')).join(' > '))"""
+
+
+def _ce_index(*more):
+    line = lambda m, p, off: {'mission': m, 'pilot': p, 'role': 'mission', 'status': 'affectée', 'takeoff': off, 'updated_at': '2026-12-20T10:00:00Z', 'by': 'DEF'}
+    return {'updatedAt': '2026-12-20T10:00:00Z', 'assignments': [line('X-901A', 'GHI', '2026-12-25T21:00:00Z')] + [line(*m) for m in more]}
+
+
+def _ce_open(c, target='cpco?view=week', broken=False, lang=None):
+    """Coordination with the week above; the register as a TEXT of the repository; the index cut short when broken. Returns the part of the Week shown."""
+    c.page.clock.set_fixed_time('2026-12-23T16:00:00Z')
+    _cpco_entry(c)
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_DW_CLEAR)
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _CT_REGISTRY], ['missions/X_CO/X-906A/missionX-906A.yaml', _CT_MISSION]] +
+         ([[_CT_INDEX, _broken(_ce_index())]] if broken else []))
+    c.open(target, wait=False, app='company', docs=[[f'disponibilites/{t}/2026-W52.json', _cw_week(t, r), 'document'] for t, r in _CE_WEEKS.items()] +
+           [['device/level.json', {'level': 2}, 'cache']] + ([] if broken else [[_CT_INDEX, _ce_index(), 'document']]))
+    _ce_week(c)
+    return f"{CP} {'.cw-phone' if c.width < 760 else '.cw-desk'}"
+
+
+def _ce_week(c):
+    c.until(f"!!document.querySelector('{CP} [data-view=week][data-loaded] [data-week=\"2026-W52\"]')", timeout=30000, what='Semaine 2026-W52')
+    c.settle()
+
+
+@case('N420', 'Coordination bench: « Libres ensemble » (modules/cpco/together.js, SOG-1015) — the slots where several pilots are free at the same time: the crew that '
+      'changes (18–20Z with three, 20–22Z with two), two slots that overlap rather than one lost (18–21Z and 20–22Z), a mission that cuts, two hours exactly, '
+      'midnight, whole days, the threshold, the controllers counted apart, an unreadable document, the slot in an address, hostile input, 200 pilots',
+      'N', tags=('missions',), designs=('standard',), screens=False,
+      rule='SOG-1015 lot P1 (the ergonomist, 1 Jan 2027): one rule of « libre », the one of free.js; the largest crew first, then the hours not shown yet; less '
+           'than two hours left: the slot is shown whole; a controller is not counted as a pilot')
+def n420(c):
+    c.page.goto(f'{c.base}/modules/cpco/test/together.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/together.html') from None
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 35, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (35 at least)')
+
+
+@case('N418', 'Coordination › Semaine, « Libres ensemble »: under the title of the day at 390, two rows at the head of the table at 1280; a slot opened (in place, in the panel) '
+      'gives each pilot with HIS hours, then the controller, then « Affecter sur cette plage… »; a day without one says it; in the FOUR languages nothing sticks out and the '
+      'day columns stay equal', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='SOG-1015 lot P1, mock-up validated by the ergonomist on 1 Jan 2027: the visual contract')
+def n418(c):
+    wed, thu = ['23 18:00 > 23 20:00', '23 20:00 > 23 22:00'], ['24 18:00 > 24 21:00', '24 20:00 > 24 22:00']
+    words = {'fr': ['Libres ensemble', '3 pilotes + 1 contrôleur', 'Affecter sur cette plage…', 'Semaine'],
+             'en': ['Free together', '3 pilots + 1 controller', 'Assign on this slot…', 'Week'],
+             'de': ['Gemeinsam frei', '3 Piloten + 1 Lotse', 'In diesem Zeitfenster zuweisen…', 'Woche'],
+             'es': ['Libres a la vez', '3 pilotos + 1 controlador', 'Asignar en esta franja…', 'Semana']}
+    out = f"[...document.querySelectorAll('{CP} .cw *')].filter(e => {{ const r = e.getBoundingClientRect(); return r.width > 1 && (r.left < -1 || r.right > innerWidth + 1) }}).map(e => e.className).slice(0, 5)"
+    try:
+        root = _ce_open(c)
+        if c.width < 760:
+            c.eq(c.js(_CE_LINES, root), wed, 'Wednesday: three, then two', what='Wednesday')
+            c.tap(f'{CP} .cw-dow [data-d="3"]')
+            c.until(f"document.querySelector('{CP} .cw-dow [aria-pressed=true]')?.dataset.d === '3'", what='Thursday 24')
+            c.eq(c.js(_CE_LINES, root), thu, 'Thursday: two slots that overlap, none lost', what='Thursday')
+            c.tap(f'{CP} .cw-dow [data-d="1"]')
+            c.until(f"!!document.querySelector('{root} [data-no-slot]')", what='Tuesday 22: no slot')
+            c.eq(norm(c.text(f'{root} [data-no-slot]')), 'Aucune plage où 2 pilotes sont libres ensemble.', 'the sentence of a day without one', what='none')
+            c.shot(f'N418_{c.design}_{c.width}_fr_aucune.png')
+            c.tap(f'{CP} .cw-dow [data-d="2"]')
+        else:
+            c.eq(c.js(_CE_LINES, root), wed + thu + ['25 18:00 > 25 21:00', '26 22:00 > 27 01:00'],
+                 'the week: Friday stops at the take-off of GHI, Saturday passes midnight, in the cell of the day it starts', what='week')
+            c.eq(c.js(f"[...document.querySelectorAll('{root} .ce-r td')].map(t => t.querySelectorAll('button').length)"), [0, 0, 0, 2, 2, 1, 1, 0], 'one cell per day', what='cells')
+        for lang, (head, people, go, tab) in words.items():
+            if lang != 'fr':
+                c.page.add_init_script(f"try {{ localStorage.setItem('sogFrame:lang', '{lang}') }} catch (e) {{}}")
+                c.page.reload(wait_until='load')
+                c.until(f"t => document.querySelector('{CP} .cp-tabs [data-tab=week]')?.textContent.trim() === t", arg=tab, timeout=30000, what=f'Semaine in {lang}')
+                _ce_week(c)
+            if not c.count(f'{root} [data-slot-det]'):  # the address keeps the slot open over a reload
+                c.tap(f'{root} [data-do=together][data-slot="{_CE_FIRST}"]')
+            c.until(f"!!document.querySelector('{root} [data-slot-det]')", what=f'18–20Z opened ({lang})')
+            c.settle()
+            c.ok(head in norm(c.text(f'{root} [data-together]')), c.text(f'{root} [data-together]')[:80], f'the title ({lang})')
+            c.ok(people in norm(c.text(f'{root} [data-slot="{_CE_FIRST}"]')), c.text(f'{root} [data-slot="{_CE_FIRST}"]'), f'the crew and the controller ({lang})')
+            c.eq(norm(c.text(f'{root} [data-slot-go]')), go, f'the gesture ({lang})', what=f'{lang} gesture')
+            c.eq(c.js(out), [], f'nothing sticks out of the screen ({lang})', what=f'{lang} bounds')
+            if c.width >= 760:
+                m = c.js(_CW_MEASURE)
+                c.ok(max(m['ths']) - min(m['ths']) <= 1 and m['wide'] <= 1, m, f'seven equal day columns, no cell wider than its column ({lang}, panel open)')
+            if lang == 'fr':
+                c.eq(c.js(f"[...document.querySelectorAll('{root} [data-slot-det] .ce-p')].map(p => p.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"),
+                     ['ABCPour tout 18–22Z', 'GHIPour tout 18–20Z', 'PQRSécu. civile 18–22Z', 'DEFCtrl exercice 18–21Z'], 'each with HIS hours, the controller last', what='crew')
+            c.shot(f'N418_{c.design}_{c.width}_{lang}_plage.png')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N419', 'Coordination, « Libres ensemble », the gestures: the threshold kept on the device; « Affecter sur cette plage… » leads to « À affecter » headed « Pour mer. 23, 18–20Z » '
+      'with its pilots, the list whole; « Affecter… » opens the form at that hour, without a pilot; « ‹ Semaine » and the Back of the browser give the slot back, open; a pilot '
+      'assigned on another device leaves the slot; an unreadable index: no « Libres ensemble »; a wrong address opens the Week as usual',
+      'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-1015 lot P1 (the ergonomist, 1 Jan 2027): one pilot at a time, in the existing form; coming back leads to the slot; nobody is said free when the assignments cannot be read')
+def n419(c):
+    band = f'{CP} [data-for-slot]'
+    try:
+        root = _ce_open(c)
+        pick = f'{root} [data-do=min]'
+        c.page.locator(pick).select_option('3')
+        c.until(f"document.querySelectorAll('{root} [data-do=together]').length === 1", what='« Au moins 3 pilotes »: one slot of the week is left')
+        c.wait(300)
+        c.page.reload(wait_until='load')
+        _ce_week(c)
+        c.eq([c.js(f"document.querySelector('{pick}').value"), c.js(_CE_LINES, root)], ['3', ['23 18:00 > 23 20:00']], 'the threshold is kept on the device', what='threshold')
+        c.page.locator(pick).select_option('2')
+        c.tap(f'{root} [data-do=together][data-slot="{_CE_FIRST}"]')
+        c.tap(f'{root} [data-slot-go]')
+        c.until(f"!!document.querySelector('{band}')", timeout=15000, what='« À affecter » headed by the slot')
+        c.settle()
+        c.eq([norm(c.text(f'{band} b')), norm(c.text(f'{band} small'))], ['Pour mer. 23, 18–20Z', 'ABC, GHI, PQR'], 'the slot and its pilots, without the controller', what='band')
+        c.eq([r['id'] for r in c.js(_CT_ROWS)], ['X-902A', 'X-903A', 'X-904A', 'X-906A', 'X-908A'], 'the band filters nothing', what='list')
+        c.tap(f'{CP} [data-view=todo] [data-mission="X-906A"] [data-assign]')
+        c.until(f"document.querySelector('{M} .ms-sheet')?.dataset.id === 'X-906A' && !!document.querySelector('{_AS_BOX}')", timeout=20000, what='the form of X-906A')
+        val = lambda k: c.js(f"document.querySelector('{_AS_BOX} [data-as=\"{k}\"]')?.value ?? null")
+        c.eq([val('pilot'), val('date'), val('time')], ['', '2026-12-23', '18:00'], 'no pilot chosen, the take-off at the start of the slot', what='form')
+        c.page.go_back()
+        c.until(f"!document.querySelector('{_AS_BOX}')", what='Back closes the sheet of Missions (a layer of the frame)')
+        c.page.go_back()
+        c.until(f"!!document.querySelector('{band}')", timeout=15000, what='Back: the slot is still at the head of « À affecter »')
+        # a pilot taken on another device meanwhile: GHI takes off at 19:00Z, 18–19Z is not two hours any more
+        _dispos_arrive(c, _CT_INDEX, _ce_index(('X-902A', 'GHI', '2026-12-23T19:00:00Z')))
+        c.until(f"document.querySelector('{band} small')?.textContent === 'ABC, PQR'", timeout=8000, what='GHI, assigned elsewhere, leaves the slot')
+        _dispos_arrive(c, _CT_INDEX, _ce_index())
+        c.until(f"document.querySelector('{band} small')?.textContent === 'ABC, GHI, PQR'", timeout=8000, what='GHI is back')
+        c.tap(f'{band} [data-back]')
+        _ce_week(c)
+        c.eq(c.count(f'{root} [data-slot-det] [data-crew]'), 3, '« ‹ Semaine »: the slot is open again', what='back')
+        c.page.go_back()
+        c.until(f"!!document.querySelector('{band}')", timeout=15000, what='Back: « À affecter »')
+        c.page.go_back()
+        _ce_week(c)
+        c.eq(c.count(f'{root} [data-slot-det] [data-crew]'), 3, 'Back again: the Week, the slot open', what='browser back')
+        # an address that is no slot; an index that cannot be read
+        _ce_open(c, 'cpco?view=week&slot=%3Cb%3E')
+        c.eq([c.count(f'{root} [data-slot-det]'), c.count(f'{root} [data-together]') > 0], [0, True], 'a wrong address: the Week as usual', what='wrong address')
+        _ce_open(c, broken=True)
+        c.eq([c.count(f'{CP} [data-together]'), c.count(f'{CP} [data-view=week] [data-unread]')], [0, 1], 'unreadable: nobody is said free, so no common slot', what='unreadable')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)

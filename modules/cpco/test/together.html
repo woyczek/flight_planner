@@ -1,0 +1,307 @@
+<!doctype html>
+<!-- Banc de « Libres ensemble » (modules/cpco/together.js, SOG-1015 lot P1) : les plages où plusieurs pilotes sont libres en même temps —
+     l'effectif qui change (le mercredi et le jeudi de la maquette), une occupation qui coupe, deux heures pile, le passage de minuit, le
+     seuil, les contrôleurs, la journée entière, un document illisible, l'adresse d'une plage, les entrées hostiles. Trigrammes, terrains
+     (LFXC, LFXD) et missions inventés. Fonctions pures ; page nue ; window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>together — bench</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">together.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  import * as T from '../together.js?v=0';
+  import * as D from '../dispos.js?v=0';
+  import {
+    occupationsOfWeek
+  } from '../week.js?v=0';
+  const out = document.getElementById('out'),
+    rows = [];
+  /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
+  function ck(name, ok, got = '') {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail: ok ? '' : typeof got === 'string' ? got : JSON.stringify(got)
+    });
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows[rows.length - 1].detail}`;
+    out.append(l);
+  }
+  /** Lance f sans laisser passer une exception : { ok, v } ou { ok: false, e }. */
+  const safe = f => {
+    try {
+      return {
+        ok: true,
+        v: f()
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        e: String(e)
+      };
+    }
+  };
+  const W = '2026-W52', // lundi 21 décembre 2026
+    MON = Date.UTC(2026, 11, 21),
+    H = 36e5,
+    CATS = D.DEFAULT_CATEGORIES,
+    same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /** Une plage : jour de décembre, heures (24 et plus : le lendemain), catégorie. */
+  const r = (day, a, b, cat = 'tout') => ({
+    start: D.textOf(Date.UTC(2026, 11, day) + a * H),
+    end: D.textOf(Date.UTC(2026, 11, day) + b * H),
+    cat
+  });
+  /** La semaine relue d'après { TRI: [plages] }, comme la vue la donne ; les fichiers passent par readWeek. */
+  const weekOf = (by, index = null, cats = CATS) => ({
+    models: new Map(Object.entries(by).map(([tri, ranges]) => [tri, D.readWeek(Array.isArray(ranges) ? {
+      schema: 3,
+      pilot: tri,
+      week: W,
+      tz: 'UTC',
+      ranges
+    } : ranges, {
+      tri,
+      week: W,
+      cats
+    })])),
+    occupied: occupationsOfWeek(index, W),
+    cats
+  });
+  const dd = ms => {
+    const d = new Date(ms);
+    return `${d.getUTCDate()} ${d.getUTCHours()}${d.getUTCMinutes() ? `:${d.getUTCMinutes()}` : ''}`;
+  };
+  /** Les lignes en texte : « 23 18 > 23 20 ABC GHI + DEF ». */
+  const say = (by, index, cats) => T.slotsOfWeek(weekOf(by, index, cats)).map(s =>
+    `${dd(s.a)} > ${dd(s.b)} ${s.pilots.map(p => p.p).join(' ')}${s.controllers.length ? ` + ${s.controllers.map(p => p.p).join(' ')}` : ''}`);
+  const is = (name, got, want) => ck(name, same(got, want), got);
+
+  // ---- l'effectif change
+  const WED = {
+      ABC: [r(23, 18, 22)],
+      GHI: [r(23, 18, 20)],
+      PQR: [r(23, 18, 22, 'secu')],
+      DEF: [r(23, 18, 21, 'exercice_ctrl')]
+    },
+    THU = {
+      ABC: [r(24, 18, 21)],
+      JKL: [r(24, 18, 22, 'defense')],
+      STU: [r(24, 20, 22)]
+    };
+  is('mercredi : 18–20Z à trois, puis 20–22Z à deux', say(WED), ['23 18 > 23 20 ABC GHI PQR + DEF', '23 20 > 23 22 ABC PQR']);
+  is('jeudi : deux plages de deux heures et plus qui se recoupent, aucune perdue', say(THU), ['24 18 > 24 21 ABC JKL',
+    '24 20 > 24 22 JKL STU'
+  ]);
+  is('un effectif plus grand pendant une heure seulement : la plage reste entière, sans lui', say({
+    ABC: [r(23, 18, 22)],
+    GHI: [r(23, 18, 22)],
+    PQR: [r(23, 19, 20)]
+  }), ['23 18 > 23 22 ABC GHI']);
+  is('une heure de plus à deux après deux heures à trois : la plage à deux est montrée entière', say({
+    ABC: [r(23, 18, 21)],
+    GHI: [r(23, 18, 21)],
+    PQR: [r(23, 18, 20)]
+  }), ['23 18 > 23 20 ABC GHI PQR', '23 18 > 23 21 ABC GHI']);
+
+  // ---- la règle de « libre » est celle de free.js
+  const at = (pilot, takeoff, more = {}) => ({
+    assignments: [{
+      mission: 'X-901A',
+      pilot,
+      role: 'mission',
+      takeoff,
+      departure: 'LFXC',
+      destination: 'LFXD',
+      aircraft: {
+        type: 'ZZZC'
+      },
+      ...more
+    }]
+  });
+  is('une mission coupe la plage : GHI, 18–23Z, décolle à 21:00Z', say({
+    ABC: [r(25, 18, 23)],
+    GHI: [r(25, 18, 23)]
+  }, at('GHI', '2026-12-25T21:00:00Z')), ['25 18 > 25 21 ABC GHI']);
+  is('une mission au milieu : deux plages de part et d\'autre', say({
+    ABC: [r(25, 14, 23)],
+    GHI: [r(25, 14, 23)]
+  }, at('GHI', '2026-12-25T18:00:00Z')), ['25 14 > 25 18 ABC GHI', '25 20 > 25 23 ABC GHI']);
+  is('deux heures pile : une plage', say({
+    ABC: [r(22, 18, 20)],
+    GHI: [r(22, 17, 20)]
+  }), ['22 18 > 22 20 ABC GHI']);
+  is('une minute de moins : rien', say({
+    ABC: [r(22, 18, 20)],
+    GHI: [r(22, 18 + 1 / 60, 22)]
+  }), []);
+  is('bout à bout, jamais ensemble : rien', say({
+    ABC: [r(22, 18, 20)],
+    GHI: [r(22, 20, 22)]
+  }), []);
+  is('« Vol hors compagnie », « Congés », « Sol seulement » n\'ouvrent rien', say({
+    ABC: [r(22, 18, 22)],
+    GHI: [r(22, 18, 22, 'vol_hors')],
+    JKL: [r(22, 18, 22, 'conges')],
+    PQR: [r(22, 18, 22, 'sol')]
+  }), []);
+
+  // ---- minuit, la journée, plus de 24 heures
+  const night = T.slotsOfWeek(weekOf({
+    ABC: [r(26, 22, 25)],
+    STU: [r(26, 22, 26)]
+  }));
+  ck('une plage qui passe minuit est UNE plage du jour où elle commence', night.length === 1 && dd(night[0].a) === '26 22' && dd(night[0]
+      .b) === '27 1' &&
+    night[0].day === MON + 5 * 24 * H && !night[0].whole, night);
+  is('une plage de la veille et une du jour : la plage commune est du jour où ELLE commence', say({
+    STU: [r(25, 22, 28)],
+    PQR: [r(26, 0, 24)]
+  }), ['26 0 > 26 4 PQR STU']);
+  const whole = T.slotsOfWeek(weekOf({
+    ABC: [r(22, 0, 72)],
+    PQR: [r(22, 0, 72)],
+    GHI: [r(23, 10, 14)]
+  }));
+  is('trois journées à deux, quatre heures à trois au milieu : coupées par jour', whole.map(s => `${dd(s.a)} > ${dd(s.b)} ${s.pilots.length} ${s.whole}`), [
+    '22 0 > 23 0 2 true', '23 0 > 23 10 2 false', '23 10 > 23 14 3 false', '23 14 > 24 0 2 false', '24 0 > 25 0 2 true'
+  ]);
+  ck('au-delà de 24 heures, les heures d\'un pilote sont celles du jour de la plage', whole[0].pilots[0].whole === true && dd(whole[2]
+      .pilots[0].a) === '23 0' &&
+    dd(whole[2].pilots[0].b) === '24 0' && dd(whole[2].pilots[1].a) === '23 10', whole[2]);
+
+  // ---- le seuil, les contrôleurs, les heures de chacun, le thème
+  const wed = T.slotsOfWeek(weekOf(WED));
+  is('le seuil : au moins trois ne garde que la plage à trois, inchangée', wed.filter(s => s.pilots.length >= 3).map(s => [dd(s.a), dd(s
+    .b)]), [
+    ['23 18', '23 20']
+  ]);
+  is('un pilote seul n\'est pas une plage commune', say({
+    ABC: [r(23, 18, 22)]
+  }), []);
+  is('chacun avec SES heures', wed[0].pilots.map(p => `${p.p} ${dd(p.a)}-${dd(p.b)} ${p.cat}`), ['ABC 23 18-23 22 tout', 'GHI 23 18-23 20 tout', 'PQR 23 18-23 22 secu']);
+  is('le contrôleur, ses heures, à part', wed[0].controllers.map(p => `${p.p} ${dd(p.a)}-${dd(p.b)} ${p.cat}`), ['DEF 23 18-23 21 exercice_ctrl']);
+  is('« Ctrl exercice » ne fait pas un second pilote', say({
+    ABC: [r(23, 18, 22)],
+    DEF: [r(23, 18, 22, 'exercice_ctrl')]
+  }), []);
+  is('un contrôleur une heure seulement sur la plage, ou « Ctrl hors compagnie » : pas compté', say({
+    ABC: [r(23, 18, 22)],
+    GHI: [r(23, 18, 22)],
+    DEF: [r(23, 21, 24, 'exercice_ctrl')],
+    JKL: [r(23, 18, 22, 'ctrl_hors')]
+  }), ['23 18 > 23 22 ABC GHI']);
+  const theme = (...cats) => T.slotsOfWeek(weekOf(Object.fromEntries(cats.map((c, i) => [`AB${'CDEF' [i]}`, [r(23, 18, 22, c)]]))))[0]?.theme;
+  is('ce que tous ouvrent', [theme('tout', 'tout'), theme('tout', 'secu'), theme('secu', 'defense'), theme('tout', 'exercice_vol'), theme(
+      'tout', 'secu', 'defense'),
+    theme('secu', 'secu_perso')
+  ], ['tout', 'secu', null, 'exercice_vol', null, 'secu_perso']);
+  const own = D.categoriesOf({
+    categories: [{
+      id: 'sarlib',
+      groupe: 'dispo',
+      label: ['SAR'],
+      open: ['SAR', 'HEMS']
+    }, {
+      id: 'hems',
+      groupe: 'dispo',
+      label: ['HEMS'],
+      open: ['HEMS', 'FIRE']
+    }, {
+      id: 'civ',
+      groupe: 'dispo',
+      label: ['Civil'],
+      open: 'domain:secu'
+    }]
+  });
+  const ownTheme = (a, b) => T.slotsOfWeek(weekOf({
+    ABC: [r(23, 18, 22, a)],
+    GHI: [r(23, 18, 22, b)]
+  }, null, own))[0]?.theme;
+  is('les catégories de la compagnie : la plus étroite, seulement si l\'autre l\'ouvre en entier', [ownTheme('civ', 'sarlib'), ownTheme(
+    'sarlib', 'hems')], ['sarlib', null]);
+
+  // ---- qui est libre de a à b, l'adresse d'une plage
+  const S = T.slotOf('2026-12-23T18:00/2026-12-23T20:00');
+  is('les pilotes de la plage, sans le contrôleur', T.crewOf(weekOf(WED), S.a, S.b), ['ABC', 'GHI', 'PQR']);
+  is('une plage que plus personne ne couvre', T.crewOf(weekOf(WED), S.a - 2 * H, S.b), []);
+  is('l\'adresse aller et retour', T.slotText(S), '2026-12-23T18:00/2026-12-23T20:00');
+  is('l\'heure donnée au formulaire ; le jour seul pour une journée entière', [T.slotAt(S), T.slotAt(T.slotOf(
+    '2026-12-23T00:00/2026-12-24T00:00'))], [
+    '2026-12-23T18:00:00Z', '2026-12-23'
+  ]);
+  is('une adresse qui n\'est pas une plage : rien', [undefined, null, 7, '', 'x', '2026-12-23T18:00', '2026-12-23T18:00/2026-12-23T19:59',
+    '2026-12-23T20:00/2026-12-23T18:00',
+    '2026-12-23T18:00/2026-12-25T18:00', '2026-02-31T18:00/2026-02-31T21:00', '2026-12-23T18:00/2026-12-23T20:00/x', '<b>/<i>', '9'
+    .repeat(5000)
+  ].map(T.slotOf).filter(Boolean), []);
+  is('le seuil relu', [2, 8, 1, 9, 2.5, '3', null, NaN].map(T.minOf), [2, 8, 2, 2, 2, 2, 2, 2]);
+
+  // ---- entrées hostiles
+  is('un document illisible ou d\'un autre pilote ne compte pas', say({
+    ABC: [r(23, 18, 22)],
+    GHI: [r(23, 18, 22)],
+    JKL: 'x',
+    PQR: {
+      schema: 3,
+      pilot: 'ZZZ',
+      week: W,
+      ranges: [r(23, 18, 22)]
+    },
+    STU: null
+  }), ['23 18 > 23 22 ABC GHI']);
+  for (const x of [undefined, {}, {
+      models: null
+    }, {
+      models: {
+        ABC: 1
+      }
+    }, {
+      models: new Map([
+        ['ABC', null],
+        ['GHI', {
+          ranges: 'x'
+        }]
+      ]),
+      occupied: 7
+    }]) {
+    const g = safe(() => T.slotsOfWeek(x));
+    ck(`ne lève pas : ${JSON.stringify(x) ?? 'rien'}`, g.ok && same(g.v, []), g);
+  }
+  const many = {};
+  for (let i = 0; i < 200; i++) many[String.fromCharCode(65 + i / 26 % 26, 65 + i % 26, 65 + i % 7)] = Array.from({
+    length: 40
+  }, (_, k) => r(21, k * 4.2 + i % 20 / 60, k * 4.2 + 2.1 + i % 31 / 60)).filter(x => x.end < '2026-12-28');
+  const t0 = performance.now(),
+    big = T.slotsOfWeek(weekOf(many));
+  ck('200 pilotes, 40 plages chacun : moins de deux secondes', big.length > 0 && performance.now() - t0 < 2000, `${big.length} lignes, ${Math.round(performance.now() - t0)} ms`);
+
+  window.__bench = {
+    done: true,
+    pass: rows.filter(r => r.ok).length,
+    fail: rows.filter(r => !r.ok).length,
+    rows: rows.filter(r => !r.ok)
+  };
+  const h = document.createElement('div');
+  h.textContent = `${window.__bench.pass} PASS · ${window.__bench.fail} FAIL`;
+  out.prepend(h);
+</script>
+</body>
+</html>
