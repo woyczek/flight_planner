@@ -13,6 +13,7 @@ fonctionnalités d'affectation de mission »), the fact and the mock-up v3 of SO
 | L3 | the assignment: the free pilots of the day in « Affecter cette mission » of Missions (`free.js`, a contract) | `free.js` done; screen: mock-up |
 | E4 | « À affecter » (`#cpco?view=todo`, the third tab): the missions of the register no pilot is assigned to, read only (`todo.js`, `todo_view.js`) | done (30 Dec) |
 | P1 | « Libres ensemble » in the « Semaine » (SOG-1015): the slots where several pilots are free at the same time, then « À affecter » at that hour (`together.js`, `together_view.js`) | done (1 Jan 2027) |
+| P4 | one day hour by hour in the « Semaine » (SOG-1018): the flights of the day and what is left to settle, read only (`day.js`, `day_view.js`) | done (1 Jan 2027) |
 | L5 | « Journal » (`#cpco?view=journal`, the last tab): the LAST action of each assignment line — assigned or withdrawn, by which device, when — the most recent first, read only (`journal.js`, `journal_view.js`) | done (24 Dec) |
 
 ## 2. « Mes disponibilités » (`#cpco?view=dispos`, the default view)
@@ -89,6 +90,23 @@ taken for a pilot who declared nothing. He is named once above the week: « Disp
 pilotes sont libres. ». His row, when a mission gives him one: « illisible » under his name (the table), « Le fichier de cette semaine est
 illisible. » (the day). « Personne n’a encore déclaré… » is not said then. « À affecter » from a slot has the sentence in its band, and the line
 under « Brouillons » does not repeat it.
+
+### One day, hour by hour (SOG-1018, lot P4)
+
+The mock-up validated by the ergonomist on 1 Jan 2027 with six changes. READ ONLY: nothing is assigned from here, every line leads to a mission.
+
+- From 760 px the head of a day is a button, with « 5 à régler » when something is left to settle; it opens the day in place of the table, with
+  « ‹ Semaine » and the row of the seven days. Below 760 px, one line under the title of the day, « Heure par heure · 6 missions, 5 à régler »,
+  unfolds in place. One state for both; the address carries it (`&day=2026-12-23`), and « Libres seulement » is not shown with an open day.
+- « À régler ({n}) », by hour, one line each: a pilot or an aircraft taken twice (the pair said once, both missions are links), an aircraft given to
+  two pilots of one mission, a pilot who declared nothing of the week, who is not free at the take-off, who is free less than two hours after it
+  (or less than the whole standby), a ferry without a ferry pilot. « Rien à régler ce jour. » otherwise. The rule is the one of the drafts
+  (`drafts.js` factsOf). A flight whose take-off has passed is drawn and has nothing left to settle.
+- The timeline: 00 to 24 h, one block per mission, one line per flight. A mission, a ferry and what is to assign are drawn two hours long with an open
+  end; a standby has both ends. A legend under it. A flight belongs to the day it leaves, a standby to every day it covers.
+- To assign, at an hour: a ferry without a ferry pilot, a mission withdrawn from its pilot (its take-off then; `todo.js`, once the register is read).
+  The others have no date in the register: one line, « 3 missions n’ont ni pilote ni heure. », leads to « À affecter ».
+- The assignments unreadable: the heads are text, no count, no day. A list stops at 100 lines and says how many more there are.
 
 ### « Libres ensemble » (SOG-1015, lot P1)
 

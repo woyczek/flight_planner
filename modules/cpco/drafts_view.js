@@ -25,7 +25,7 @@ import {
 } from './drafts.js';
 import {
   CONFIG,
-  PREFIX
+  weekDocs
 } from './week_read.js';
 import {
   loadIndex,
@@ -33,7 +33,6 @@ import {
   unreadHtml,
   UNREAD_STYLE
 } from './register.js'; // un fichier lu, absent ou illisible
-import * as D from './dispos.js';
 import {
   fmtZ
 } from '../../frame/lib/time.js';
@@ -146,30 +145,19 @@ export function createDrafts(ctx, {
     const states = new Map();
     let blind = [];
     if (drafts.length) {
-      const asked = weeksOf(drafts),
-        // les fichiers qui existent : un pilote sans fichier n'a rien déclaré ; sans cette liste, on ne sait pas
-        names = await Promise.resolve().then(() => ctx.data.list(PREFIX)).catch(() => null),
-        weekDoc = async ({
-            tri,
-            week
-          }) => {
-            const path = D.weekPath(tri, week);
-            if (!Array.isArray(names)) return undefined;
-            return names.includes(path) ? (await readSure(ctx.data, path))?.doc : null;
-          },
-          [index, cfg, docs] = await Promise.all([loadIndex(ctx.data), readSure(ctx.data, CONFIG), Promise.all(asked.map(weekDoc))]),
-          weeks = new Map(asked.map((a, i) => [`${a.tri}|${a.week}`, docs[i]])),
-          hours = {
-            drafts,
-            weekOf: (tri, week) => weeks.get(`${tri}|${week}`),
-            config: cfg?.doc
-          },
-          judge = judgeOf({
-            ...hours,
-            index: index?.doc ?? null,
-            t,
-            lang: ctx.t(['fr', 'en', 'de', 'es'])
-          });
+      const [index, cfg, weekOf] = await Promise.all([loadIndex(ctx.data), readSure(ctx.data, CONFIG), weekDocs(ctx.data, weeksOf(
+          drafts))]),
+        hours = {
+          drafts,
+          weekOf,
+          config: cfg?.doc
+        },
+        judge = judgeOf({
+          ...hours,
+          index: index?.doc ?? null,
+          t,
+          lang: ctx.t(['fr', 'en', 'de', 'es'])
+        });
       for (const x of drafts) states.set(x.id, judge(x));
       blind = unreadOf(hours);
     }

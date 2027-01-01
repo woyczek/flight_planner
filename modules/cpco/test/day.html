@@ -1,0 +1,349 @@
+<!doctype html>
+<!-- Banc de la journée du Centre (modules/cpco/day.js, SOG-1018) : les vols d'un jour et ce qui reste à y régler — un par état (pris deux fois, aéronef
+     pris deux fois, rien déclaré, pas libre, libre jusqu'à, sans convoyeur), chacun dit une fois ; un vol parti ; un fichier qui ne se lit pas ;
+     l'astreinte qui passe minuit ; le convoyage de la veille ; une mission retirée ; un fichier hostile ; une adresse. Trigrammes, missions,
+     immatriculations et heures inventés. Fonctions pures ; page nue ; window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>day — bench</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">day.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  import * as Y from '../day.js?v=0';
+  import {
+    factsOf,
+    weeksOf
+  } from '../drafts.js';
+  import {
+    createDayView
+  } from '../day_view.js?v=0';
+  const tr = (row, v = {}) => String(row[0]).replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
+  const out = document.getElementById('out'),
+    rows = [];
+  /** Une vérification : le texte obtenu, le texte attendu. */
+  function is(name, got, want) {
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    rows.push({
+      name,
+      ok,
+      detail: ok ? '' : JSON.stringify(got)
+    });
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows[rows.length - 1].detail}`;
+    out.append(l);
+  }
+  const W = '2026-W52', // lundi 21 décembre 2026
+    NOW = Date.UTC(2026, 11, 23, 6),
+    week = (pilot, list, w = W) => ({
+      schema: 1,
+      pilot,
+      week: w,
+      ranges: list.map(([a, b, cat = 'tout']) => ({
+        start: `2026-12-${a}`,
+        end: b.length > 8 ? b : `2026-12-${b}`,
+        cat
+      }))
+    }),
+    WEEKS = {
+      ABC: week('ABC', [
+        ['23T18:00', '23T23:00']
+      ]),
+      DEF: week('DEF', [
+        ['23T18:00', '23T22:00'],
+        ['27T20:00', '2026-12-28T00:00']
+      ]),
+      GHI: week('GHI', [
+        ['23T19:00', '24T00:00']
+      ]),
+      JKL: week('JKL', [
+        ['23T12:00', '23T20:00']
+      ]),
+      STU: week('STU', [
+        ['23T14:00', '23T18:00']
+      ]),
+      VWX: week('VWX', [])
+    },
+    at = (d, h) => `2026-12-${d}T${h}:00Z`,
+    line = (mission, pilot, takeoff, registration = '', more = {}) => ({
+      mission,
+      pilot,
+      role: 'mission',
+      title: `Objet ${mission}`,
+      takeoff,
+      departure: 'LFXC',
+      aircraft: {
+        type: 'EC25',
+        registration
+      },
+      status: 'affectée',
+      ...more
+    }),
+    convoy = (pilot, d, h) => ({
+      ferry: {
+        from: 'LFXD',
+        to: 'LFXC',
+        takeoff: at(d, h),
+        pilot
+      }
+    }),
+    LINES = [
+      line('X-906A', 'MNO', at(23, '09:00')),
+      line('X-904A', 'JKL', null, 'F-ZXCD', {
+        alert: {
+          ready_at_utc: at(23, '13:00'),
+          window_end_utc: at(23, '19:00'),
+          notice_min: 15
+        }
+      }),
+      line('X-905A', 'DEF', at(23, '21:00'), 'F-ZXCE', convoy('', 23, '17:30')),
+      line('X-901A', 'ABC', at(23, '19:00'), 'F-ZXCA', convoy('STU', 23, '15:00')),
+      line('X-902A', 'ABC', at(23, '20:00'), 'F-ZXCB'),
+      line('X-902A', 'GHI', at(23, '20:00'), 'FZXCA')
+    ],
+    /** Les sept jours d'un fichier ; weeks : les disponibilités, undefined : illisible. */
+    days = (lines, o = {}) => {
+      const doc = Array.isArray(lines) ? {
+          schema: 1,
+          assignments: lines
+        } : lines,
+        weeks = o.weeks || WEEKS,
+        weekOf = (tri, w) => w !== W ? null : tri in weeks ? weeks[tri] : null,
+        now = o.now ?? NOW;
+      return Y.daysOf({
+        doc,
+        week: W,
+        facts: factsOf({
+          index: doc,
+          weekOf,
+          now
+        }),
+        weekOf,
+        now,
+        open: o.open
+      });
+    },
+    hm = ms => ms === null ? '-' : new Date(ms).toISOString().slice(8, 16).replace('T', ' '),
+    say = r => [r.k, r.m, r.who || r.p || '', r.a ? `${r.a.m}@${hm(r.a.at)} ${r.b.m}@${hm(r.b.at)}` : r.q ? `${r.p}+${r.q}` : hm(r.at)].join(' '),
+    todo = (lines, k, o) => days(lines, o)[k].todo.map(say),
+    bar = b => `${b.kind}${b.p ? ` ${b.p}` : ''} ${hm(b.from)}-${hm(b.to).slice(3)}${b.known ? '' : '?'}${b.warn ? ' !' : ''}`,
+    bars = (lines, k, o) => days(lines, o)[k].missions.map(m => `${m.id}: ${m.bars.map(bar).join(', ')}`);
+
+  // ---- la journée du mercredi 23
+  const WED = days(LINES)[2];
+  is('un par état, par heure, chaque paire dite une fois', WED.todo.map(say), [
+    'never X-906A MNO 23 09:00', 'ferry X-905A  23 17:30', 'twice X-901A ABC X-901A@23 19:00 X-902A@23 20:00',
+    'twice X-901A F-ZXCA X-901A@23 19:00 X-902A@23 20:00', 'until X-905A DEF 23 22:00'
+  ]);
+  is('les vols, par première heure ; la fin connue de l’astreinte seulement ; ce qui est à régler marqué', bars(LINES, 2), [
+    'X-906A: mission MNO 23 09:00-11:00? !', 'X-904A: standby JKL 23 13:00-19:00',
+    'X-901A: ferry STU 23 15:00-17:00?, mission ABC 23 19:00-21:00? !',
+    'X-905A: noferry 23 17:30-19:30? !, mission DEF 23 21:00-23:00? !',
+    'X-902A: mission ABC 23 20:00-22:00? !, mission GHI 23 20:00-22:00? !'
+  ]);
+  is('l’objet, l’aéronef, la route', [WED.missions[2].title, WED.missions[2].bars[1].registration, WED.missions[2].bars[0].route, WED
+    .missions[3].bars[0].route
+  ], [
+    'Objet X-901A', 'F-ZXCA', 'LFXD → LFXC', 'LFXD → LFXC'
+  ]);
+  is('les autres jours : rien', days(LINES).map(d => [d.missions.length, d.todo.length].join()), ['0,0', '0,0', '5,5', '0,0', '0,0', '0,0',
+    '0,0'
+  ]);
+
+  // ---- un vol parti
+  is('20:30Z : les vols partis restent dessinés, seul le vol à venir se règle', [todo(LINES, 2, {
+    now: Date.UTC(2026, 11, 23, 20, 30)
+  }), bars(LINES, 2, {
+    now: Date.UTC(2026, 11, 23, 20, 30)
+  }).length], [
+    ['until X-905A DEF 23 22:00'], 5
+  ]);
+  is('un vol à venir, son convoyage déjà passé : plus de ligne pour lui', todo([LINES[2]], 2, {
+    now: Date.UTC(2026, 11, 23, 18)
+  }), ['until X-905A DEF 23 22:00']);
+
+  // ---- les heures déclarées
+  is('déclaré, mais pas à cette heure', todo([line('X-910A', 'ABC', at(23, '08:00'))], 2), ['notFree X-910A ABC 23 08:00']);
+  is('un fichier sans une plage : rien déclaré', todo([line('X-910A', 'VWX', at(23, '08:00'))], 2), ['never X-910A VWX 23 08:00']);
+  is('un fichier qui ne se lit pas n’accuse personne', todo([line('X-910A', 'ABC', at(23, '08:00'))], 2, {
+    weeks: {
+      ABC: undefined
+    }
+  }), []);
+  is('le fichier d’un autre pilote non plus', todo([line('X-910A', 'ABC', at(23, '08:00'))], 2, {
+    weeks: {
+      ABC: WEEKS.DEF
+    }
+  }), []);
+  const standby = (end, d = 23, a = '18:00') => line('X-911A', 'ABC', null, '', {
+    alert: {
+      ready_at_utc: at(d, a),
+      window_end_utc: end
+    }
+  });
+  is('une astreinte : libre jusqu’à sa fin, pas deux heures', [todo([standby(at(23, '23:00'))], 2), todo([standby(at(23, '23:30'))], 2)], [
+    [],
+    ['until X-911A ABC 23 23:00']
+  ]);
+
+  // ---- minuit et le bout de la semaine
+  const night = [standby(at(24, '04:00'), 23, '22:00')];
+  is('une astreinte qui passe minuit est des deux jours ; ce qui reste à régler, de celui où elle commence', [bars(night, 2), bars(night,
+    3), todo(night, 2), todo(night, 3)], [
+    ['X-911A: standby ABC 23 22:00-04:00 !'],
+    ['X-911A: standby ABC 23 22:00-04:00 !'],
+    ['until X-911A ABC 23 23:00'],
+    []
+  ]);
+  is('une mission de 23:00Z n’est que du jour où elle part', [bars([line('X-912A', 'GHI', at(23, '23:00'))], 2).length, bars([line('X-912A',
+    'GHI', at(23, '23:00'))], 3).length], [1, 0]);
+  const monday = [line('X-913A', 'DEF', at(28, '08:00'), 'F-ZXCE', convoy('', 27, '18:00'))];
+  is('le convoyage du dimanche pour une mission du lundi suivant', [bars(monday, 6), todo(monday, 6)], [
+    ['X-913A: noferry 27 18:00-20:00? !'],
+    ['ferry X-913A  27 18:00']
+  ]);
+  is('le dimanche soir demande aussi la semaine suivante', weeksOf(Y.itemsOf({
+    assignments: [line('X-914A', 'DEF', at(27, '23:00'))]
+  }, W)).map(x => `${x.tri} ${x.week}`), ['DEF 2026-W52', 'DEF 2026-W53']);
+
+  // ---- les paires
+  is('le convoyeur pris deux fois : son convoyage et sa mission, à leurs heures', todo([line('X-901A', 'ABC', at(23, '19:00'), '', convoy(
+    'STU', 23, '15:00')), line('X-915A', 'STU', at(23, '16:00'))], 2), [
+    'twice X-901A STU X-901A@23 15:00 X-915A@23 16:00'
+  ]);
+  is('… et c’est le convoyage qui est marqué, pas la mission qu’il sert', bars([line('X-901A', 'ABC', at(23, '19:00'), '', convoy('STU', 23,
+    '15:00')), line('X-915A', 'STU', at(23, '16:00'))], 2), [
+    'X-901A: ferry STU 23 15:00-17:00? !, mission ABC 23 19:00-21:00?', 'X-915A: mission STU 23 16:00-18:00? !'
+  ]);
+  is('un aéronef donné à deux pilotes de la même mission : une ligne', todo([line('X-902A', 'GHI', at(23, '20:00'), 'F-ZXCA'), line(
+    'X-902A', 'ABC', at(23, '20:00'), 'F-ZXCA')], 2), [
+    'same X-902A F-ZXCA ABC+GHI'
+  ]);
+  is('une paire à cheval sur minuit est dite chaque jour', [2, 3].map(k => todo([line('X-916A', 'GHI', at(23, '22:30')), line('X-917A',
+    'GHI', at(24, '00:15'))], k).filter(x => x.startsWith('twice')).length), [1, 1]);
+  is('le pilote qui convoie pour sa mission n’est pas pris deux fois', todo([line('X-901A', 'STU', at(23, '16:00'), '', convoy('STU', 23,
+    '14:30'))], 2), []);
+  is('un convoyage sans heure : dit, pas dessiné', [todo([line('X-901A', 'STU', at(23, '15:00'), '', {
+    ferry: {
+      from: 'LFXD',
+      pilot: ''
+    }
+  })], 2), bars([line('X-901A', 'STU', at(23, '15:00'), '', {
+    ferry: {
+      from: 'LFXD',
+      pilot: ''
+    }
+  })], 2)], [
+    ['ferry X-901A  -'],
+    ['X-901A: mission STU 23 15:00-17:00?']
+  ]);
+
+  // ---- les missions sans pilote
+  const open = [{
+    id: 'X-907A',
+    title: 'Fret',
+    withdrawn: {
+      takeoff: Date.parse(at(23, '16:00')),
+      readyAt: null
+    }
+  }, {
+    id: 'X-920A',
+    title: 'Sans rien',
+    withdrawn: null
+  }, {
+    id: 'X-921A',
+    title: 'Sans heure',
+    withdrawn: {
+      takeoff: null,
+      readyAt: null
+    }
+  }];
+  is('une mission retirée à son pilote, à son heure d’alors ; les autres ne sont d’aucun jour', [bars([], 2, {
+    open
+  }), todo([], 2, {
+    open
+  }), Y.restOf(open), Y.restOf(null)], [
+    ['X-907A: open 23 16:00-18:00?'],
+    [], 2, 0
+  ]);
+  const gone = {
+    ...LINES[0],
+    status: 'annulée',
+    updated_at: at(22, '10:00')
+  };
+  is('une ligne annulée n’est pas un vol ; la semaine demande alors le registre', [bars([gone], 2), Y.withdrawnIn({
+    assignments: [gone]
+  }, W), Y.withdrawnIn({
+    assignments: LINES
+  }, W), Y.withdrawnIn({
+    assignments: [gone]
+  }, '2026-W53')], [
+    [], true, false, false
+  ]);
+
+  // ---- des entrées hostiles
+  is('rien ne lève : un index absent, une liste qui n’en est pas une, des lignes quelconques', [null, {}, {
+    assignments: 'x'
+  }, {
+    assignments: [null, 3, [], {}, {
+      pilot: 'ABC'
+    }, line('__proto__', 'ABC', at(23, '19:00')), line('X-901A', 'ABC', 'demain'), line('X-901A', 'ABC', at(23, '19:00'), '', {
+      ferry: [1]
+    })]
+  }].map(d => days(d).reduce((n, x) => n + x.missions.length, 0)), [0, 0, 0, 1]);
+  is('une semaine qui n’existe pas', [Y.daysOf({
+    doc: null,
+    week: 'x',
+    facts: () => []
+  }), Y.itemsOf(null, 'x')], [
+    [],
+    []
+  ]);
+  is('un jour dans une adresse', [Y.dayText(Y.dayOfText('2026-12-23')), ...['2026-02-30', '2026-12-23T10:00', 'x', '', undefined].map(v =>
+    Number.isNaN(Y.dayOfText(v)))], [
+    '2026-12-23', true, true, true, true, true
+  ]);
+
+  // ---- un fichier écrit exprès : 2 000 lignes à la même heure, le même pilote ou le même aéronef
+  const L = i => String.fromCharCode(65 + i % 26, 65 + Math.floor(i / 26) % 26, 65 + Math.floor(i / 676) % 26),
+    flood = one => Array.from({
+      length: 2000
+    }, (_, i) => line(`X-${100 + i % 900}${'ABC'[Math.floor(i / 900)]}`, one ? 'ABC' : L(i), at(23, '19:00'), 'F-ZXCA')),
+    t0 = performance.now(),
+    floods = [true, false].map(one => days(flood(one))[2]),
+    took = performance.now() - t0,
+    html = createDayView({
+      t: tr,
+      dayLong: String
+    }).desk(floods[1], '', 0);
+  is('2 000 lignes : moins de 4 s, et une page qui dit ce qu’elle ne dessine pas', [took < 4000, html.length < 300000, (html.match(
+    /Et \d+ autres\./g) || []).at(-1)], [
+    true, true, 'Et 1900 autres.'
+  ]);
+
+  const n = rows.filter(r => !r.ok).length;
+  window.__bench = {
+    done: true,
+    pass: rows.length - n,
+    fail: n,
+    rows: rows.filter(r => !r.ok)
+  };
+</script>
+</body>
+</html>

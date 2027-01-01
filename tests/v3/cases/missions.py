@@ -23875,6 +23875,209 @@ def n435(c):
     c.ok(r['fail'] == 0 and r['pass'] >= 15, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (15 at least)')
 
 
+# ---- Coordination › Semaine, one day hour by hour (SOG-1018): the flights of the day and what is left to settle; read only.
+_DJ = 'modules/cpco/day_view.js'
+_DJ_DAY = '2026-12-23'
+
+
+def _dj_line(m, p, h, title, kind='EC25', reg='', **more):
+    """An invented assignment of Wednesday 23 December 2026 at h (HH:MM, UTC)."""
+    return {'mission': m, 'pilot': p, 'role': 'mission', 'title': title, 'takeoff': f'{_DJ_DAY}T{h}:00Z', 'departure': 'LFXC', 'aircraft': {'type': kind, 'registration': reg}, 'status': 'affectée', **more}
+
+
+def _dj_ferry(h, pilot=''):
+    return {'from': 'LFXD', 'to': 'LFXC', 'takeoff': f'{_DJ_DAY}T{h}:00Z', 'pilot': pilot}
+
+
+_DJ_WEEKS = {  # MNO has declared nothing
+    'ABC': [(f'{_DJ_DAY}T18:00', f'{_DJ_DAY}T23:00', 'tout')], 'DEF': [(f'{_DJ_DAY}T18:00', f'{_DJ_DAY}T22:00', 'tout')], 'GHI': [(f'{_DJ_DAY}T19:00', '2026-12-24T00:00', 'secu')],
+    'JKL': [(f'{_DJ_DAY}T12:00', f'{_DJ_DAY}T20:00', 'tout')], 'PQR': [('2026-12-21T18:00', '2026-12-21T22:00', 'defense')], 'STU': [(f'{_DJ_DAY}T14:00', f'{_DJ_DAY}T18:00', 'tout')]}
+_DJ_INDEX = {'schema': 1, 'assignments': [
+    _dj_line('X-906A', 'MNO', '09:00', 'Patrouille inventée', 'F406'),
+    _dj_line('X-904A', 'JKL', '13:00', 'Évacuation inventée', 'EC45', 'F-ZXCD', alert={'ready_at_utc': f'{_DJ_DAY}T13:00:00Z', 'window_end_utc': f'{_DJ_DAY}T19:00:00Z', 'notice_min': 15}),
+    _dj_line('X-905A', 'DEF', '21:00', 'Surveillance inventée', 'F406', 'F-ZXCE', ferry=_dj_ferry('17:30')),
+    _dj_line('X-901A', 'ABC', '19:00', 'Recherche inventée', 'EC25', 'F-ZXCA', ferry=_dj_ferry('15:00', 'STU')),
+    _dj_line('X-902A', 'ABC', '20:00', 'Feu inventé', 'AS50', 'F-ZXCB'), _dj_line('X-902A', 'GHI', '20:00', 'Feu inventé', 'EC25', 'F-ZXCA'),
+    _dj_line('X-907A', 'JKL', '16:00', 'Fret inventé', status='annulée', updated_at='2026-12-22T10:00:00Z', by='PQR')]}
+_DJ_REGISTRY = 'missions:\n' + ''.join(
+    f'  - {{ id: {i}, family: TESTCOORD, title: {t}, folder: X_CO/{i}, files: [mission{i}.yaml] }}\n'
+    for i, t in (('X-901A', 'Recherche inventée'), ('X-907A', 'Fret inventé'), ('X-921A', 'Essai un'), ('X-922A', 'Essai deux'), ('X-923A', 'Essai trois')))
+
+
+def _dj_open(c, target='cpco?view=week', clock='06:00', index=_DJ_INDEX, texts=(), skip=()):
+    """Coordination on Wednesday 23 December 2026 with the invented day; index None: cut short; skip: the pilots whose file is given by texts."""
+    c.page.clock.set_fixed_time(f'{_DJ_DAY}T{clock}:00Z')
+    _cpco_entry(c)
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_DW_CLEAR)
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _DJ_REGISTRY]] + ([[_CT_INDEX, _broken(_DJ_INDEX)]] if index is None else []) + list(texts))
+    c.open(target, wait=False, app='company', docs=[[f'disponibilites/{t}/2026-W52.json', _cw_week(t, r), 'document'] for t, r in _DJ_WEEKS.items() if t not in skip] +
+           [['device/level.json', {'level': 2}, 'cache']] + ([] if index is None else [[_CT_INDEX, index, 'document']]))
+    c.until(f"!!document.querySelector('{CP} [data-view=week][data-loaded]')", timeout=30000, what='the Semaine read')
+    c.settle()
+
+
+def _dj_say(c, key, path=_DJ, **v):
+    return norm(re.sub(r'\{(\w+)\}', lambda m: str(v[m.group(1)]), tx(path, key, c.lang)))
+
+
+def _dj_texts(c, sel):
+    return [norm(x) for x in c.js(f"[...document.querySelectorAll({json.dumps(sel)})].map(e => e.innerText)")]
+
+
+def _dj_todo(c):
+    """The five lines of the day, in the language of the run."""
+    say = lambda k, **v: _dj_say(c, k, **v)
+    two = {'m': 'X-901A', 't': '19:00Z', 'n': 'X-902A', 'u': '20:00Z'}
+    return ['X-906A ' + say('never', p='MNO'), 'X-905A ' + say('noFerry', t='17:30Z'), 'X-901A ' + say('twice', p='ABC', **two), 'X-901A ' + say('twice', p='F-ZXCA', **two),
+            'X-905A ' + _dj_say(c, 'until', 'modules/cpco/drafts.js', p='DEF', t='22:00Z')]
+
+
+@case('N436', 'Coordination › Semaine, one day hour by hour: the bench of modules/cpco/day.js (one line per thing to settle, a pair said once, the days of a flight, the flight gone, the file that cannot be '
+      'read, 2 000 hostile lines) passes', 'N', tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=False,
+      rule='SOG-1018 (the ergonomist, 1 Jan 2027): the calculation is the one of the drafts (drafts.js), not a second rule')
+def n436(c):
+    c.page.goto(f'{c.base}/modules/cpco/test/day.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/day.html') from None
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 27, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (27 at least)')
+
+
+@case('N437', 'Coordination › Semaine on a wide screen: the head of a day is a button with what is left to settle; it opens the day in place of the table — « À régler (5) », one line per state, the two '
+      'missions of a pair as links, then 24 hours with the missions, a standby, the ferries and the withdrawn mission at their place, a legend, the missions without an hour', 'N',
+      tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=True,
+      rule='SOG-1018, the mock-up and its six changes (the ergonomist, 1 Jan 2027): « À régler », never « conflit »; a mission has no drawn end, a standby has one; amber means « à régler » and nothing else')
+def n437(c):
+    D = f'{CP} .cw-desk'
+    try:
+        _dj_open(c)
+        heads = c.js(f"[...document.querySelectorAll('{D} thead .cw-dh')].map(b => [b.dataset.d, (b.querySelector('.cd-n') || {{}}).textContent || '', Math.round(b.getBoundingClientRect().height) >= 44])")
+        c.eq([[d, norm(n), h] for d, n, h in heads], [[str(k), _dj_say(c, 'left', n=5) if k == 2 else '', True] for k in range(7)], 'seven buttons; a count on Wednesday only', what='heads')
+        c.shot(f'N437_{c.design}_{c.width}_{c.lang}_semaine.png')
+        c.tap(f'{D} .cw-dh[data-d="2"]')
+        c.until(f"!!document.querySelector('{D} [data-rest]')", timeout=15000, what='the day, and the register read')
+        c.eq([c.count(f'{D} .cw-grid'), c.count(f'{D} .cw-dow button'), c.attr(f'{D} .cw-dow [aria-pressed=true]', 'data-d')], [0, 7, '2'], 'the day in place of the table, the row of the days', what='day')
+        c.eq(_dj_texts(c, f'{D} .cd h4'), [_dj_say(c, 'todo', n=5)], 'the title', what='title')
+        c.eq(_dj_texts(c, f'{D} .cd-todo li'), _dj_todo(c), 'one line per state, by hour', what='to settle')
+        c.eq(c.js(f"[...document.querySelectorAll('{D} [data-k=twice]')].map(r => [...r.querySelectorAll('a')].map(a => a.getAttribute('href').split('=')[1]))"),
+             [['X-901A', 'X-901A', 'X-902A']] * 2, 'the mission of the line, then BOTH missions of the sentence', what='links')
+        bars = c.js(f"""[...document.querySelectorAll('{D} .cd-m')].map(m => [m.dataset.m, ...[...m.querySelectorAll('.cd-b')].map(b => {{
+          const r = b.getBoundingClientRect(), t = b.parentElement.getBoundingClientRect();
+          return [b.dataset.k, b.textContent, Math.round((r.left - t.left) / t.width * 48) / 2, Math.round(r.width / t.width * 48) / 2, 'end' in b.dataset, 'warn' in b.dataset];
+        }})])""")
+        c.eq(bars, [['X-906A', ['mission', 'MNO', 9, 2, False, True]], ['X-904A', ['standby', 'JKL', 13, 6, True, False]],
+                    ['X-901A', ['ferry', 'STU', 15, 2, False, False], ['mission', 'ABC', 19, 2, False, True]], ['X-907A', ['open', '', 16, 2, False, False]],
+                    ['X-905A', ['noferry', '', 17.5, 2, False, True], ['mission', 'DEF', 21, 2, False, True]],
+                    ['X-902A', ['mission', 'ABC', 20, 2, False, True], ['mission', 'GHI', 20, 2, False, True]]],
+             'each flight at its hour; only the standby has an end; only what is to settle is amber', what='bars')
+        c.ok(_dj_say(c, 'length') in norm(c.text(f'{D} .cd-key')), norm(c.text(f'{D} .cd-key')), 'the legend says the two hours', what='legend')
+        c.ok(norm(c.text(f'{D} [data-rest]')).startswith(_dj_say(c, 'rest', n=3)), norm(c.text(f'{D} [data-rest]')), 'three missions of the register have neither a pilot nor an hour', what='rest')
+        c.eq(c.count(f'{D} .cd [data-assign], {D} .cd [href*=assign]'), 0, 'read only: nothing is assigned from here', what='read only')
+        c.shot(f'N437_{c.design}_{c.width}_{c.lang}_jour.png')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N438', 'Coordination › Semaine, the gestures of a day on a wide screen: another day with nothing to settle says so; « ‹ Semaine » and Escape give the table back; the address keeps the day, the way back '
+      'from the sheet of a mission finds it open; the evening, the flights gone stay drawn and are no longer to settle', 'N',
+      tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=False,
+      rule='SOG-1018 (the ergonomist, 1 Jan 2027): « Rien à régler ce jour. »; a flight whose take-off has passed is drawn, without a line to settle')
+def n438(c):
+    D = f'{CP} .cw-desk'
+    try:
+        _dj_open(c, f'cpco?view=week&day={_DJ_DAY}')
+        c.until(f"document.querySelectorAll('{D} .cd-todo li').length === 5", what='the day of the address, open')
+        c.tap(f'{D} .cw-dow [data-d="4"]')
+        c.eq([norm(c.text(f'{D} [data-clear]')), c.count(f'{D} .cd-g'), norm(c.text(f'{D} [data-none]'))], ['Rien à régler ce jour.', 0, 'Aucune mission ce jour.'], 'Friday 25', what='clear')
+        c.eq(c.js('location.hash'), '#cpco?view=week&day=2026-12-25', 'the address follows the day', what='address')
+        c.shot(f'N438_{c.design}_{c.width}_fr_rien.png')
+        c.page.keyboard.press('Escape')
+        c.until(f"!!document.querySelector('{D} .cw-grid')", what='Escape: the table')
+        c.eq([c.js('location.hash'), c.js("document.activeElement.dataset.d")], ['#cpco?view=week', '4'], 'the address too; the focus is on the head of Friday', what='escape')
+        c.tap(f'{D} .cw-cell[data-p=ABC][data-d="2"]')
+        c.until(f"!!document.querySelector('{D} .cw-side')", what='the panel of a pilot')
+        c.page.keyboard.press('Escape')
+        c.until(f"!document.querySelector('{D} .cw-side')", what='Escape closes the panel too')
+        c.tap(f'{D} .cw-dh[data-d="2"]')
+        c.tap(f'{D} [data-do=week]')
+        c.until(f"!!document.querySelector('{D} .cw-grid')", what='« ‹ Semaine »: the table')
+
+        c.tap(f'{D} .cw-dh[data-d="2"]')
+        c.tap(f'{D} [data-k=twice] span a[href$="X-902A"]')
+        c.until("location.hash.startsWith('#missions?open=X-902A')", what='the sheet of X-902A')
+        c.page.go_back()
+        c.until(f"document.querySelectorAll('{D} .cd-todo li').length === 5", timeout=15000, what='back: Wednesday open')
+
+        _dj_open(c, f'cpco?view=week&day={_DJ_DAY}', clock='20:30')
+        c.until(f"document.querySelectorAll('{D} .cd-m').length >= 5", what='20:30Z: the flights gone are still drawn')
+        c.eq(_dj_texts(c, f'{D} .cd-todo li'), ['X-905A DEF n’est libre que jusqu’à 22:00Z.'], 'only the flight to come', what='gone')
+        c.eq(c.count(f'{D} .cd-b[data-warn]'), 1, 'one amber flight left', what='amber')
+        c.shot(f'N438_{c.design}_{c.width}_fr_soir.png')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N439', 'Coordination › Semaine on a phone: under the title of the day, one line « Heure par heure », with the missions and what is left to settle; touched, it unfolds in place — the lines to settle, then '
+      'the flights by hour — and folds again; it stays unfolded from one day to the next', 'N',
+      tags=('missions',), designs=('standard',), screens=False, phone=True, langs4=True,
+      rule='SOG-1018 (the ergonomist, 1 Jan 2027): on a phone a list by hour, never a timeline; every line leads to its mission')
+def n439(c):
+    P = f'{CP} .cw-phone'
+    try:
+        _dj_open(c)
+        c.until(f"document.querySelector('{P} .cd-fold small')?.textContent.startsWith('6')", timeout=15000, what='the withdrawn mission counted once the register is read')
+        c.eq([norm(c.text(f'{P} .cd-fold small')), c.attr(f'{P} [data-do=hours]', 'aria-expanded')], [f"{_dj_say(c, 'missions', n=6)}, {_dj_say(c, 'left', n=5)}", 'false'], 'folded', what='fold')
+        c.shot(f'N439_{c.design}_390_{c.lang}_ferme.png')
+        c.tap(f'{P} [data-do=hours]')
+        c.eq(_dj_texts(c, f'{P} .cd-todo li'), _dj_todo(c), 'the same lines as on a wide screen', what='to settle')
+        rows = c.js(f"[...document.querySelectorAll('{P} .cd-ho li')].map(r => [r.querySelector('time').textContent, r.querySelector('b').textContent, r.dataset.kind, r.querySelector('a').getAttribute('href'), r.getBoundingClientRect().height >= 44])")
+        want = [('09:00Z', 'X-906A', 'mission'), ('13–19Z', 'X-904A', 'standby'), ('15:00Z', 'X-901A', 'ferry'), ('16:00Z', 'X-907A', 'open'), ('17:30Z', 'X-905A', 'noferry'),
+                ('19:00Z', 'X-901A', 'mission'), ('20:00Z', 'X-902A', 'mission'), ('20:00Z', 'X-902A', 'mission'), ('21:00Z', 'X-905A', 'mission')]
+        c.eq(rows, [[t, m, k, f'#missions?open={m}', True] for t, m, k in want], 'by hour, each a link to its mission, 44 px', what='hours')
+        c.ok(c.js('document.scrollingElement.scrollWidth <= innerWidth'), c.js('document.scrollingElement.scrollWidth'), 'nothing wider than the phone', what='width')
+        c.shot(f'N439_{c.design}_390_{c.lang}_ouvert.png')
+        c.tap(f'{P} .cw-dow [data-d="4"]')
+        c.eq([norm(c.text(f'{P} .cd-fold small')), norm(c.text(f'{P} [data-clear]'))], [_dj_say(c, 'noMission'), _dj_say(c, 'clear')], 'Friday, still unfolded', what='friday')
+        c.tap(f'{P} [data-do=hours]')
+        c.eq([c.count(f'{P} .cd-in'), c.js('location.hash')], [0, '#cpco?view=week'], 'folded, and out of the address', what='folded')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N440', 'Coordination › Semaine, the day when a file cannot be read or is hostile: the availability of MNO unreadable, he is named above and never said to have declared nothing; the assignments unreadable, no '
+      'button and no count; a title written as HTML stays a text; a week declared on another device removes its line', 'N',
+      tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=False,
+      rule='SOG-1018 and SOG-1022: what could not be read is said, never taken for a fact; the file of the assignments is written by any pilot')
+def n440(c):
+    D = f'{CP} .cw-desk'
+    day = f'cpco?view=week&day={_DJ_DAY}'
+    mno = 'disponibilites/MNO/2026-W52.json'
+    try:
+        hostile = {**_DJ_INDEX, 'assignments': [{**_DJ_INDEX['assignments'][0], 'title': '<img src=x onerror="window.__pwn=1">'}]}
+        _dj_open(c, day, index=hostile)
+        c.until(f"document.querySelectorAll('{D} .cd-todo li').length === 1", what='MNO has declared nothing')
+        c.eq([c.count(f'{D} .cd img'), c.js('window.__pwn ?? null'), '<img' in c.text(f'{D} .cd-m a')], [0, None, True], 'a text, as it is', what='hostile')
+        _dispos_arrive(c, mno, _cw_week('MNO', [(f'{_DJ_DAY}T08:00', f'{_DJ_DAY}T12:00', 'tout')]))
+        c.until(f"!!document.querySelector('{D} [data-clear]')", timeout=8000, what='MNO declares his morning: nothing left to settle')
+
+        _dj_open(c, day, texts=[[mno, _broken(_cw_week('MNO', _DJ_WEEKS['ABC']))]])
+        c.until(f"document.querySelectorAll('{D} .cd-todo li').length === 4", what='four lines: nothing is said of MNO')
+        c.ok('MNO' not in ' '.join(_dj_texts(c, f'{D} .cd-todo li')) and 'MNO' in norm(c.text(f'{CP} [data-unread-week]')), _dj_texts(c, f'{D} .cd-todo li'), 'named above, accused of nothing', what='unread')
+
+        _dj_open(c, index=None)
+        c.eq([c.count(f'{D} .cw-dh'), c.count(f'{D} .cw-grid thead th[scope=col]'), c.count(f'{CP} .cd-fold'), c.count(f'{CP} [data-unread]')], [0, 8, 0, 1],
+             'assignments unreadable: the heads are text, the line above says it', what='index')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
 ASV, ADT = 'modules/missions/assign_view.js', 'modules/missions/assign_drafts.js'
 _AD_FILE = 'device/missions/assign_drafts.json'
 _AD_INDEX = {'updatedAt': '2026-12-20T08:00:00.000Z', 'assignments': [

@@ -17,10 +17,12 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `free.js` | « libre » on a given day, the CONTRACT with « Affecter » of Missions: `weekFilesFor`, `freeOn`, `declaredOn`; imports `dispos.js` and `OCCUPY_MS` of `../missions/assigned.js` |
 | `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips; L4b: `missionChoices`, `assignHref` |
 | `week_view.js` | the view « Semaine » (read only) |
-| `week_read.js` | `loadWeek(data, week)` → `{ cats, models, index, unread }`; `readDocs(data, week)` → `{ docs, unread }` (`unread`: the pilots whose file is there and cannot be read; said by `register.js` `unreadHtml` with `UNREAD_STYLE`, the same block on every screen): the files of one week of the airline, for the « Semaine » and for « À affecter » when it comes from a slot |
+| `day.js` | the pure part of one day hour by hour (SOG-1018): `itemsOf(doc, week)`, the assignments in the form the rule of the drafts judges; `daysOf(…)`, the flights and what is left to settle of the seven days; `dayText`, `dayOfText`, the day in an address (`#cpco?view=week&day=2026-12-23`) |
+| `day_view.js` | its pieces of page, laid by `week_view.js`: `createDayView({ t, dayLong })` → `{ desk, phone, count }` |
+| `week_read.js` | `loadWeek(data, week)` → `{ cats, config, models, index, unread }`; `weekDocs(data, asked)` → `weekOf(tri, week)`, the files the rule of the drafts asks for; `readDocs(data, week)` → `{ docs, unread }` (`unread`: the pilots whose file is there and cannot be read; said by `register.js` `unreadHtml` with `UNREAD_STYLE`, the same block on every screen): the files of one week of the airline, for the « Semaine » and for « À affecter » when it comes from a slot |
 | `together.js` | the pure part of « Libres ensemble »: `slotsOfWeek`, `crewOf`, the slot in an address (`slotText`, `slotOf`, `slotAt`), the threshold (`minOf`) |
 | `together_view.js` | its pieces of page, laid by `week_view.js` and `todo_view.js` |
-| `drafts.js` | the pure part of « Brouillons » (SOG-1016): `judgeOf` (what is said of a draft before it is saved), `unreadOf` (the pilots whose hours could not be read), `weeksOf`, `inOrder` |
+| `drafts.js` | the pure part of « Brouillons » (SOG-1016): `factsOf` (THE rule: taken, free, without a ferry pilot; for a draft and for a saved line), `judgeOf` (the same, in words, for a draft before it is saved), `unreadOf` (the pilots whose hours could not be read), `weeksOf`, `inOrder` |
 | `drafts_view.js` | the list of « À affecter » (`createDrafts`) and the line of an opened slot (`lineHtml`) |
 | `register.js` | the register of the missions read once for the « Semaine » and « À affecter »: `REGISTRY`, `loadRegister(data)` |
 | `todo.js` | the pure part of « À affecter »: `unassignedOf(register, index, now)`, null when the index cannot be read; `assignFormHref(m, now)`; `orderedMissions(register, index, now)`, the whole register in the order of the list of the « Semaine » |
@@ -32,6 +34,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `test/strip.html` | the bench of `strip.js` (case N435); the gestures on the screen are cases N433 (each gesture, its note, « Annuler ») and N434 (given up, clicks, sheet, phone) |
 | `test/gesture.html` | the bench of `gesture.js` (case N368); the screen is cases N365 to N367 |
 | `test/free.html` | the bench of `free.js`, the contract (case N320) |
+| `test/day.html` | the bench of `day.js` (case N436); the screen is cases N437 (wide, four languages), N438 (gestures, address, flights gone), N439 (phone) and N440 (unreadable or hostile files) |
 | `test/week.html` | the bench of `week.js` (case N318); the screen is case N319 |
 | `test/together.html` | the bench of `together.js` (case N420); the screen is case N418 (390 and 1280, four languages), the gestures N419 |
 | `test/drafts.html` | the bench of `drafts.js` (case N421); the list is case N422 (390 and 1280, four languages), its gestures N423, the line of the Semaine N424 |
@@ -51,7 +54,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
   874e70f802: `{ TRI: [{ from, to, kind, mission, takeoff, ferryAt?, readyAt?, endAt?, route?, label }] }`). WIRED: `week.js`
   imports it with `lineOf` and calls it as it is, `occupationsOf(index, { from: Monday, to: Monday + 7 days })`, the week shown. `week.js` groups the entries of one mission in ONE chip per (pilot, mission); `free.js` reads every entry as
   it is.
-- Reads `missions/mission_registry.yaml` (« À affecter »; the « Semaine » at the first « Affecter à une mission… » only) as Missions reads it (`register.js`, with `loadIndex` for the assignments: read, absent or unreadable): `data.read`, the
+- Reads `missions/mission_registry.yaml` (« À affecter »; the « Semaine » at the first « Affecter à une mission… », with a day open hour by hour, or when the week has a withdrawn mission) as Missions reads it (`register.js`, with `loadIndex` for the assignments: read, absent or unreadable): `data.read`, the
   frame's js-yaml with the CORE schema, `shapeOf` (aliases or a huge document: unreadable, said in a floating notification),
   `readRegistry` of `frame/lib/mission.js`, without the organisation's missions, recent series first. Never written.
 - Writes `disponibilites/<TRI>/<week>.json` of the device's trigram only, merge `record` (one file per pilot and per week, one writer).

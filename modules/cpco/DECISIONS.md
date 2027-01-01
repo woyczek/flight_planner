@@ -161,3 +161,12 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
 - **1 Jan 2027 — the strip needs a mouse, not only the width** (SOG-1017): under a finger a pull is a scroll, and a slot would be drawn by mistake.
 - **1 Jan 2027 — the note of a gesture of the strip leaves by itself after 12 s** (the ergonomist), by the `ms` the frame already has: it covers the evening of
   Saturday and Sunday, where the next gesture falls. « Annuler » leaves with it; the sheet stays to correct. The other notes of the view wait for a click.
+- **1 Jan 2027 — one day hour by hour, in place of the table** (SOG-1018, the ergonomist, mock-up validated with six changes; the specification said « in the
+  panel of the day »: 260 px wide and of one pilot, 24 hours do not fit). « À régler », not « conflits »: three lines out of five are not conflicts.
+  Amber means that and nothing else. Two hours per mission is THE number of the suite (`OCCUPY_MS`), so its end is not drawn as if it were known.
+  The drafts are not in it: a draft is not a fact.
+- **1 Jan 2027 — one rule for a draft and for a saved assignment** (SOG-1018, the condition of the ergonomist). `drafts.js` now says the FACTS (`factsOf`), and
+  `judgeOf` puts them in words; the day reads the same facts. Mine: a standby is free to its end, which is known; a ferry is settled on the day it
+  leaves, not on the day of its mission; a pair across midnight is said on both days.
+- **1 Jan 2027 — a file written on purpose does not freeze the day** (the precedent of the security session on the drafts): an aircraft is compared with the lines of its
+  hours only (`drafts.js` near), a list draws 100 lines and says how many more there are. 2,000 lines at one hour: 4.5 s before, 0.4 s now.
