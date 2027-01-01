@@ -14,10 +14,10 @@
 //     kind : 'taken' | 'ferry' | 'standby' (une ligne par mission qui l'occupe ce jour-là, par heure ; occupationsOf d'assigned.js), puis
 //     'declared' (une ligne par plage déclarée, par heure ; cat : sa catégorie). text : la phrase, dans la langue.
 //     t : la traduction de l'appelant (ctx.t du cadre : ses espaces fines) ; absente, la même règle est appliquée ici.
-//   stateOn(src, { pilot } | { registration }, dayMs, { lang, at, t, mission }) : LA fonction, paramétrée par la clé (l'ergonome, 23/12 :
+//   stateOn(src, { pilot } | { registration, pilot, ferryAt }, dayMs, { lang, at, t, mission }) : LA fonction, paramétrée par la clé (l'ergonome, 23/12 :
 //     une seule règle d'état pour le pilote et pour l'aéronef). Pilote : pilotStateOn ci-dessus. Immatriculation : [{ kind: 'aircraft',
-//     mission, text }], les lignes non annulées d'une AUTRE mission (`mission` : celle qu'on affecte) à moins de deux heures de `at`
-//     (assign.js aircraftTakenOn) ; sans `at` lisible, []. Un état, jamais un avertissement : encre ordinaire, rien ne bloque.
+//     mission, text }], les AUTRES affectations non annulées à moins de deux heures de `at` (assign.js aircraftTakenOn), celles de la même mission
+//     comprises (SOG-1016) ; l'affectation jugée est celle de `pilot` dans `mission`, ferryAt : l'heure de son convoyage (ms) ; sans `at` lisible, []. Un état, jamais un avertissement : encre ordinaire, rien ne bloque.
 //   WORDS : les lignes [fr, en, de, es].
 // Ne lève jamais : une entrée hostile donne [].
 
@@ -33,7 +33,7 @@ import {
 } from '../../frame/lib/time.js'; // l'heure de la suite, « 20:00Z »
 import {
   aircraftTakenOn
-} from './assign.js'; // le conflit d'aéronef : la même immatriculation sur une autre mission à moins de deux heures (la lecture d'« Affecter »)
+} from './assign.js'; // le conflit d'aéronef : la même immatriculation dans une autre affectation à moins de deux heures (la lecture d'« Affecter »)
 
 const DAY = 864e5,
   LANGS = ['fr', 'en', 'de', 'es'];
@@ -90,7 +90,7 @@ export function pilotStateOn(src, tri, dayMs, opts) {
 export function stateOn(src, key, dayMs, opts) {
   try {
     const k = key !== null && typeof key === 'object' && !Array.isArray(key) ? key : {};
-    if (Object.hasOwn(k, 'registration')) return aircraftLines(src, k.registration, dayMs, opts);
+    if (Object.hasOwn(k, 'registration')) return aircraftLines(src, k, dayMs, opts);
     return Object.hasOwn(k, 'pilot') ? pilotLines(src, k.pilot, dayMs, opts) : [];
   } catch {
     return [];
@@ -123,7 +123,7 @@ function common(dayMs, opts) {
 }
 
 /** L'aéronef (voir le contrat). */
-function aircraftLines(src, registration, dayMs, opts) {
+function aircraftLines(src, key, dayMs, opts) {
   const s = src !== null && typeof src === 'object' && !Array.isArray(src) ? src : {};
   if (!Number.isFinite(dayMs)) return [];
   const {
@@ -132,9 +132,14 @@ function aircraftLines(src, registration, dayMs, opts) {
     z,
     at
   } = common(dayMs, opts),
+    registration = key.registration,
     reg = typeof registration === 'string' ? registration.trim().toUpperCase() : '';
   if (at === undefined) return [];
-  return aircraftTakenOn(s.idx, reg, at, typeof o.mission === 'string' ? o.mission : '').map(x => ({
+  return aircraftTakenOn(s.idx, reg, at, {
+    mission: typeof o.mission === 'string' ? o.mission : '',
+    pilot: key.pilot,
+    ferryAt: key.ferryAt
+  }).map(x => ({
     kind: 'aircraft',
     mission: x.mission,
     text: t(WORDS.aircraftTaken, {

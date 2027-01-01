@@ -33,12 +33,15 @@
 //     (pilot = convoyeur, for_pilot, departure, destination, takeoff), null sinon.
 //   nextCallsign(cs) → l'indicatif de l'ailier (« SOG901 » → « SOG902 », « SOG09 » → « SOG10 »), '' quand cs ne finit pas par un nombre.
 //   affected(doc, { line, convoy }, { by, now }) → { doc, updated, steps } : « Affecter » — la ligne, la ligne du convoyeur, et les
-//     anciennes lignes de convoyage du pilote dans cette mission qui ne valent plus (annulées) ; steps : [{ wrote, before }] pour
+//     anciennes lignes de convoyage du pilote dans cette mission qui ne valent plus (annulées) ; une affectation modifiée garde `by` et
+//     `assigned_at`, et gagne `changed_by` et `changed_at` (le Journal de Coordination) ; steps : [{ wrote, before }] pour
 //     « Annuler » ; ou { error }.
 //   withdrawnAll(doc, ref, { by, now }) → { doc, line, steps, ferryOpen? } : « Retirer » une ligne de mission retire aussi les lignes de
 //     convoyage écrites pour son pilote ; « Retirer » un convoyeur l'ôte aussi des lignes de mission qui le nomment (SOG-1020 : le trajet et
 //     l'heure gardés, ferryOpen vrai) ; ou { error } (ceux de withdrawn).
 //   restoredAll(doc, steps, { now }) → { doc } : « Annuler » d'un geste de plusieurs lignes, à rebours, TOUT ou rien ; ou { error }.
+//     Un même geste peut écrire deux fois la même ligne (deux affectations qui partagent leur convoyeur) : sa première forme revient.
+//   visibleOf(id, mission) → { id, title, departure, types, teams } : ce que celui qui affecte voit de la mission ; null si elle ne se lit pas.
 //   keyOf(line) → « mission|pilot|role » : la clé de la règle de fusion.
 //   withLine(doc, line, now) → { doc, updated, before } (updated : la clé existait déjà, non annulée ; before : la ligne de la clé
 //     telle qu'avant, null si elle est ajoutée — pour « Annuler ») ou { error: 'shape' | 'size' | 'line' } ; rôle 'mission' ou
@@ -61,8 +64,11 @@
 //     Tout est non fiable : un champ refusé reste vide (''). « assign= » vide, sans at (« À affecter » de Coordination) : {}, le formulaire
 //     s'ouvre avec ses champs frais, comme un toucher sur « Affecter… ».
 //   meOf(trigram) → le trigramme de l'auteur validé comme drawers_view.js le fait (bookPath : rogné, trois lettres), '' sinon.
-//   aircraftTakenOn(doc, registration, atMs, missionId) → [{ mission, takeoff }] : les lignes NON annulées d'une AUTRE mission qui ont la
-//     même immatriculation (tirets à part) à moins d'OCCUPY_MS (deux heures) de atMs — le conflit d'aéronef, dit sous le champ, jamais bloquant.
+//   aircraftTakenOn(doc, registration, atMs, { mission, pilot, ferryAt }) → [{ mission, pilot, takeoff }] : les AUTRES affectations non annulées
+//     qui ont la même immatriculation (tirets à part) à moins d'OCCUPY_MS (deux heures) — celles de la même mission comprises (SOG-1016). Un
+//     aéronef sert au décollage de la mission et à celui du convoyage d'avant : les deux comptent, des deux côtés (ferryAt : le convoyage de
+//     celle qu'on juge). L'affectation jugée est celle de ce pilote dans cette mission, son convoyeur compris ; une affectation ne se dit
+//     qu'une fois, à l'heure la plus proche (takeoff), pilot : son pilote. Un état dit sous le champ, jamais bloquant.
 
 import {
   own
@@ -90,8 +96,9 @@ import {
 } from '../../frame/lib/time.js'; // deux chiffres
 import {
   triOf,
-  midOf
-} from '../../frame/lib/mission.js'; // le trigramme et l'identifiant de mission : les règles du lecteur, les mêmes que bookPath
+  midOf,
+  pilotView
+} from '../../frame/lib/mission.js'; // le trigramme et l'identifiant de mission (les règles du lecteur, les mêmes que bookPath), la partie visible (SOG-0448)
 
 /** Au plus tant de lignes lues dans le fichier : au-delà, rien n'est écrit (jamais les lignes des autres tronquées). */
 export const MAX_LINES = 2000;
@@ -105,6 +112,29 @@ const TRIGRAMS_MAX = 400, // trigrammes proposés dans la liste du champ « Pilo
 // Les règles de lecture de assigned.js (mine : cut, TRI, CALLSIGN, TYPE, ICAO) sont IMPORTÉES, plus recopiées ; chaque ligne construite
 // est tout de même REPASSÉE par mine() et seanceOf() (lineOf) : une divergence se voit au banc, jamais dans le fichier.
 // l'immatriculation (SOG-0443 : facultative) : la règle du lecteur, REG, de 2 à 10 signes depuis SOG-0442 (décision de l'ergonome du 04/12)
+
+/** Ce que celui qui affecte voit de la mission : sa partie VISIBLE (pilotView, mine: false) — l'identifiant de la fiche, le titre, le
+ *  terrain de départ (son OACI) et les types d'aéronef, rien d'un tiroir. null pour une mission illisible. */
+export function visibleOf(id, mission) {
+  const v = pilotView(mission, [], {
+    mine: false
+  });
+  if (!v || typeof id !== 'string') return null;
+  const types = [];
+  for (const a of (Array.isArray(v.aircraft) ? v.aircraft : []).slice(0, 20)) {
+    const t = typeof a?.type === 'string' ? a.type.trim().toUpperCase() : '';
+    if (TYPE.test(t) && !types.includes(t)) types.push(t);
+  }
+  return {
+    id,
+    title: typeof v.title === 'string' ? v.title : '',
+    departure: typeof v.origin?.icao === 'string' ? v.origin.icao : '',
+    types,
+    // les équipes de la mission par leur nom, dans l'ordre du fichier (la lettre est leur rang : A, B…) ; vingt-cinq au plus
+    teams: (Array.isArray(v.teams) ? v.teams : []).slice(0, 25).map((t, i) => typeof t?.name === 'string' && t.name.trim() ? t.name.trim()
+      .slice(0, 40) : String.fromCharCode(65 + i))
+  };
+}
 
 /** Le trigramme de l'auteur d'une écriture (voir l'en-tête). */
 export const meOf = v => triOf(v);
@@ -239,7 +269,8 @@ function standbyIn(i, takeoff) {
 }
 
 /** Le convoyage de la saisie : son départ (un OACI de quatre signes, le champ commun des terrains), son heure (avant la mission, sinon
- *  la veille), son convoyeur (tout trigramme, le pilote de la mission compris) ; la mission doit avoir un départ ; { value } ou { why }. */
+ *  la veille), son convoyeur (tout trigramme, le pilote de la mission compris ; vide : personne encore, SOG-1016) ; la mission doit avoir un
+ *  départ ; { value } ou { why }. */
 function ferryIn(i, takeoff, departure) {
   const from = cut(own(i, 'ferryFrom'), 8).toUpperCase(),
     at = takeoff ? shiftOf(takeoff, cut(own(i, 'ferryTime'), 5), -1) : null,
@@ -251,7 +282,7 @@ function ferryIn(i, takeoff, departure) {
   if (!at) return {
     why: 'ferryTime'
   };
-  if (!TRI.test(pilot)) return {
+  if (pilot && !TRI.test(pilot)) return {
     why: 'ferryPilot'
   };
   if (!ICAO.test(to)) return {
@@ -315,7 +346,8 @@ export function lineOf(mission, value, {
     // L4 : l'astreinte et le convoyage écrits, lus tels quels par standbyOf et ferryLegOf (un champ que le lecteur jette : rien d'écrit)
     standbyOk = !line.alert || (read?.standby?.readyAt === line.alert.ready_at_utc && read.standby.endAt === line.alert.window_end_utc &&
       read.standby.noticeMin === line.alert.notice_min),
-    ferryOk = !line.ferry || line.ferry.pilot !== line.pilot || (read?.ferryLeg?.from === line.ferry.from && read.ferryLeg.to === line
+    ferryOk = !line.ferry || (line.ferry.open ? read?.ferryOpen === true : line.ferry.pilot !== line.pilot) || (read?.ferryLeg?.from ===
+      line.ferry.from && read.ferryLeg.to === line
       .ferry.to && read.ferryLeg.takeoff === line.ferry.takeoff);
   return same && standbyOk && ferryOk && seance.assigned ? line : null;
 }
@@ -334,16 +366,20 @@ function alertOf(v, dep) {
   };
 }
 
-/** Le convoyage d'avant la mission (`ferry`, la forme de ferryLegOf) : du terrain choisi au départ de la mission. */
+/** Le convoyage d'avant la mission (`ferry`, la forme de ferryLegOf) : du terrain choisi au départ de la mission ; sans convoyeur, la forme
+ *  que lit ferryOpenIn (`pilot` '' et `open`). */
 function ferryOf(v, dep) {
   const f = v.ferry;
-  if (!f || !ICAO.test(f.from || '') || !ICAO.test(dep) || !TRI.test(f.pilot || '') || msOf(f.takeoff) === null) return {};
+  if (!f || !ICAO.test(f.from || '') || !ICAO.test(dep) || (f.pilot && !TRI.test(f.pilot)) || msOf(f.takeoff) === null) return {};
   return {
     ferry: {
       from: f.from,
       to: dep,
       takeoff: new Date(msOf(f.takeoff)).toISOString(),
-      pilot: f.pilot
+      pilot: f.pilot || '',
+      ...(f.pilot ? {} : {
+        open: true
+      })
     }
   };
 }
@@ -359,7 +395,7 @@ export function convoyLineOf(mission, value, {
     now
   });
   const f = main?.ferry;
-  if (!f || f.pilot === main.pilot) return null;
+  if (!f?.pilot || f.pilot === main.pilot) return null; // sans convoyeur, ou convoyé par lui-même : pas de ligne
 
   const line = {
       mission: main.mission,
@@ -532,41 +568,14 @@ function touched(l, now) {
 /** « Annuler » après « Retirer » ou « Affecter » (voir l'en-tête) : `before` remise à la place de sa clé (ôtée si elle est null)
  *  tant que la ligne y est encore `wrote`. Une autre écriture entre les deux (un autre appareil, une ré-affectation) n'est jamais
  *  écrasée : 'gone'. */
-export function restored(doc, wrote, before, {
-  now = Date.now()
-} = {}) {
-  const r = readIndex(doc);
-  if (!r.ok) return {
-    error: r.why
-  };
-  const bad = v => !v || typeof v !== 'object' || Array.isArray(v);
-  if (bad(wrote) || (before !== null && (bad(before) || keyOf(before) !== keyOf(wrote)))) return {
-    error: 'gone'
-  };
-
-  const at = rankOf(r.lines, keyOf(wrote));
-  if (at === -2) return {
-    error: 'shape'
-  };
-
-  let line;
-  try {
-    if (at < 0 || JSON.stringify(r.lines[at]) !== JSON.stringify(wrote)) return {
-      error: 'gone'
-    };
-    line = before === null ? null : touched(before, now);
-  } catch {
-    return {
-      error: 'shape'
-    };
-  }
-
-  if (line) r.lines[at] = line;
-  else r.lines.splice(at, 1); // la ligne qu'« Affecter » venait d'ajouter : le fichier redevient tel qu'avant le geste
-  const out = written(doc, r.lines, now);
-  return out.error ? out : {
-    doc: out.doc,
-    line
+export function restored(doc, wrote, before, opts) {
+  const r = restoredAll(doc, [{
+    wrote,
+    before
+  }], opts);
+  return r.error ? r : {
+    doc: r.doc,
+    line: r.lines[0]
   };
 }
 
@@ -590,6 +599,40 @@ function ferryKeysFor(doc, missionId, pilot, keepPilot = '') {
   return out;
 }
 
+/** La ligne qui prend la place d'une autre, non annulée (SOG-1016) : qui a affecté le pilote, et quand, restent (`by`, `assigned_at`) ;
+ *  `changed_by` et `changed_at` disent qui l'a modifiée, et quand. Une clé neuve ou annulée : la ligne telle quelle. → { line, same } (same : la
+ *  ligne du fichier dit déjà tout ce qu'on écrirait ; c'est elle qui est rendue, rien n'est « modifié »). */
+function replacing(doc, line) {
+  const r = readIndex(doc),
+    at = r.ok ? rankOf(r.lines, keyOf(line)) : -1,
+    old = at >= 0 ? r.lines[at] : null;
+  try {
+    const first = old && own(old, 'status') !== 'annulée' ? triOf(own(old, 'by')) : '';
+    if (!first) return {
+      line,
+      same: false
+    };
+    const bare = l => JSON.stringify(Object.entries(l).filter(([k]) => !STAMPS.includes(k)).sort(([a], [b]) => a < b ? -1 : 1));
+    const same = bare(old) === bare(line);
+    return {
+      line: same ? old : {
+        ...line,
+        by: first,
+        assigned_at: own(old, 'assigned_at') ?? own(old, 'updated_at') ?? '',
+        changed_by: line.by,
+        changed_at: line.updated_at
+      },
+      same
+    };
+  } catch {
+    return {
+      line,
+      same: false
+    };
+  }
+}
+const STAMPS = ['updated_at', 'by', 'assigned_at', 'assigned_by', 'changed_by', 'changed_at'];
+
 /** « Affecter » (voir l'en-tête) : chaque ligne écrite par withLine, chaque convoyage qui ne vaut plus annulé par withdrawn ; les pas
  *  gardés pour « Annuler ». La première erreur arrête tout : rien n'est écrit (le fichier rendu est celui d'avant). */
 export function affected(doc, {
@@ -599,19 +642,21 @@ export function affected(doc, {
   by,
   now = Date.now()
 } = {}) {
-  const first = withLine(doc, line, now);
+  const main = replacing(doc, line).line,
+    first = withLine(doc, main, now);
   if (first.error) return first;
 
   const steps = [{
-    wrote: line,
+    wrote: main,
     before: first.before
   }];
   let cur = first.doc;
-  if (convoy) {
-    const c = withLine(cur, convoy, now);
+  const ferry = convoy && replacing(cur, convoy);
+  if (ferry && !ferry.same) { // un convoyage que rien ne change garde sa ligne : le Journal ne le dit pas modifié
+    const c = withLine(cur, ferry.line, now);
     if (c.error) return c;
     steps.push({
-      wrote: convoy,
+      wrote: ferry.line,
       before: c.before
     });
     cur = c.doc;
@@ -724,24 +769,57 @@ export function withdrawnAll(doc, ref, opts = {}) {
   };
 }
 
-/** « Annuler » d'un geste de plusieurs lignes (voir l'en-tête) : chaque pas défait à rebours ; une ligne changée depuis : 'gone', et
- *  le fichier n'est pas touché (jamais un geste défait à moitié). */
+/** « Annuler » d'un geste de plusieurs lignes (voir l'en-tête) : une ligne changée depuis : 'gone', et le fichier n'est pas touché (jamais un
+ *  geste défait à moitié). Une ligne que le geste a écrite plusieurs fois : sa dernière forme est attendue, celle d'avant la première revient. */
 export function restoredAll(doc, steps, {
   now = Date.now()
 } = {}) {
-  if (!Array.isArray(steps) || !steps.length || steps.length > 20) return {
-    error: 'gone'
+  const gone = {
+      error: 'gone'
+    },
+    r = readIndex(doc),
+    bad = v => !v || typeof v !== 'object' || Array.isArray(v),
+    byKey = new Map(),
+    put = [];
+  if (!r.ok) return {
+    error: r.why
   };
-  let cur = doc;
-  for (const st of steps.slice().reverse()) {
-    const r = restored(cur, st?.wrote, st?.before ?? null, {
-      now
-    });
-    if (r.error) return r;
-    cur = r.doc;
+  if (!Array.isArray(steps) || !steps.length || steps.length > 2 * MAX_LINES) return gone;
+  try {
+    for (const st of steps) {
+      const wrote = st?.wrote,
+        before = st?.before ?? null;
+      if (bad(wrote) || (before !== null && (bad(before) || keyOf(before) !== keyOf(wrote)))) return gone;
+      const k = keyOf(wrote),
+        first = byKey.get(k);
+      byKey.set(k, {
+        wrote,
+        before: first ? first.before : before
+      });
+    }
+    for (const [k, {
+        wrote,
+        before
+      }] of byKey) {
+      const at = rankOf(r.lines, k);
+      if (at === -2) return {
+        error: 'shape'
+      };
+      if (at < 0 || JSON.stringify(r.lines[at]) !== JSON.stringify(wrote)) return gone;
+      const line = before === null ? null : touched(before, now);
+      if (line) r.lines[at] = line;
+      else r.lines.splice(at, 1); // la ligne qu'« Affecter » venait d'ajouter : le fichier redevient tel qu'avant le geste
+      put.push(line);
+    }
+  } catch {
+    return {
+      error: 'shape'
+    };
   }
-  return {
-    doc: cur
+  const out = written(doc, r.lines, now);
+  return out.error ? out : {
+    doc: out.doc,
+    lines: put
   };
 }
 
@@ -843,26 +921,45 @@ export function askedOf(query, id) {
 
 /** Le conflit d'aéronef (voir l'en-tête) : la V2 le contrôlait à l'affectation ; la décision 37 de l'ergonome le met en attente, la
  *  variante codée est la plus probable — un avertissement sous le champ, comme la ligne d'état du pilote, qui n'empêche pas d'affecter. */
-export function aircraftTakenOn(doc, registration, atMs, missionId) {
+export function aircraftTakenOn(doc, registration, atMs, {
+  mission = '',
+  pilot = '',
+  ferryAt = NaN
+} = {}) {
   const reg = String(registration ?? '').trim().toUpperCase(),
     r = readIndex(doc),
-    out = [];
-  if (!REG.test(reg) || !Number.isFinite(atMs) || !r.ok) return out;
+    mine = [atMs, ferryAt].filter(Number.isFinite),
+    found = new Map(); // `mission|pilote servi` → l'heure la plus proche
+  if (!REG.test(reg) || !Number.isFinite(atMs) || !r.ok) return [];
   try {
     for (const l of r.lines) {
-      if (!l || typeof l !== 'object' || Array.isArray(l) || own(l, 'status') === 'annulée' || own(l, 'mission') === missionId) continue;
-      const ac = own(l, 'aircraft'),
-        lr = ac && typeof ac === 'object' ? String(own(ac, 'registration') ?? '').trim().toUpperCase() : '',
-        t = Date.parse(String(own(l, 'takeoff') ?? ''));
-      if (sameReg(lr, reg) && Number.isFinite(t) && Math.abs(t - atMs) < OCCUPY_MS) out.push({
-        mission: cut(own(l, 'mission'), 20),
-        takeoff: new Date(t).toISOString()
-      });
+      if (!l || typeof l !== 'object' || Array.isArray(l) || own(l, 'status') === 'annulée') continue;
+      const ac = own(l, 'aircraft');
+      if (!ac || typeof ac !== 'object' || !sameReg(own(ac, 'registration'), reg)) continue;
+      const convoy = own(l, 'role') === 'convoyage',
+        id = cut(own(l, 'mission'), 20),
+        who = (convoy && triOf(own(l, 'for_pilot'))) || triOf(own(l, 'pilot')),
+        key = `${id}|${who}`;
+      if (id === mission && who === triOf(pilot)) continue;
+      for (const v of [own(l, 'takeoff'), convoy ? null : own(own(l, 'ferry'), 'takeoff')]) {
+        const t = msOf(v),
+          gap = t === null ? NaN : Math.min(...mine.map(m => Math.abs(t - m)));
+        if (gap < OCCUPY_MS && !(found.get(key)?.gap <= gap)) found.set(key, {
+          gap,
+          t,
+          id,
+          who
+        });
+      }
     }
   } catch {
     return [];
   }
-  return out.slice(0, 5);
+  return [...found.values()].slice(0, 5).map(x => ({
+    mission: x.id,
+    pilot: x.who,
+    takeoff: new Date(x.t).toISOString()
+  }));
 }
 
 /** Aujourd'hui, l'heure ronde suivante, en UTC (les valeurs des champs date et heure ; le procédé de depField, screen_flight.js). */

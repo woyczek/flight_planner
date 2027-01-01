@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Missions, « Assign this mission »: a ferry flight can be assigned without a ferry pilot yet; an aircraft already planned is also said for another crew of the same mission and for a ferry flight; an assignment changed keeps who made it and when, next to who changed it (SOG-1016). The drafts of assignments (`assign_drafts.js`: kept on the device, saved together in one write, taken back at once) are ready for the screens to come.
 - **« Tactique » (`tactique`) design, for computers, replaces « Noir » (`black`)** (`frame/design/tactique.css`, `tokens.css`): V2's navy and cyan design, dark by nature with a dimmer night, cyan corner brackets on cards, Orbitron on block titles only, the mission reader as a beige cardboard folder; `black` removed; registration lines left to Frame; cases H15, H16 (H11, H12 removed).
 - Coordination, Journal: after a ferry pilot is withdrawn, or a withdrawal taken back, the assignment of the pilot of the mission keeps its own hour (`assigned_at`, SOG-1020); before, it took the hour of the withdrawal.
 - Report a problem: the design « Tactique » (tactique), the dark design of V3, is accepted in the context of a report — the launcher would answer bad-fields and refuse the whole report written from a computer with it (DESIGNS of tools/regen/signalement.py; K262 names it).

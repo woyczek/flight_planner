@@ -16,6 +16,7 @@ addresses).
 | `pilot/<TRI>/missions/<ID>.json` | missions (`drawers_view.js`), each pilot his own only | the pilot's record of a mission (SOG-0441): the play, the real departure, one key per drawer opened by gesture or finding; `record` merge; another pilot's record is read as an untrusted input (`drawers.js`, `docs/technique/AFFECTATION_MISSIONS.md` § 11) | missions |
 | `cache/missions/seen_<ID>.json` | missions (`drawers_view.js`) | the openings of other pilots this device has seen (an open drawer stays open); policy cache | missions |
 | `cache/missions/read.json` | missions | `{ <id>: read_at }`, the device's own "lu" (policy cache) | missions |
+| `device/missions/assign_drafts.json` | missions (`assign_drafts.js`, its only writer; Coordination calls it) | the assignments kept as drafts: `{ drafts: [{ id, at, mission, form }] }`; policy cache, never leaves the device | missions, cpco (`readDrafts`) |
 | `cache/missions/status.json` | missions | one status line (assigned missions with a rendezvous in the next seven days), `go: '#missions'` | frame (status block) |
 
 - Pure rules in `frame/lib/mission.js` (reader of the three V2 shapes — since 10 Nov 2026 also the sheet's fields, bounded:

@@ -194,7 +194,7 @@
       }
     }]
   };
-  ck('stateOn { registration } : « F-TEST est déjà prévu sur X-901A à 20:00Z. » à 21:00Z ; rien pour la mission elle-même, ni sans heure',
+  ck('stateOn { registration } : « F-TEST est déjà prévu sur X-901A à 20:00Z. » à 21:00Z ; rien pour l’affectation jugée elle-même, ni sans heure',
     J(so({
       idx: acIdx
     }, {
@@ -209,7 +209,8 @@
     }]) && J(so({
       idx: acIdx
     }, {
-      registration: 'F-TEST'
+      registration: 'F-TEST',
+      pilot: acIdx.assignments[0].pilot
     }, MON, {
       at: at(21),
       mission: 'X-901A'

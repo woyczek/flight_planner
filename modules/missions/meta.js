@@ -27,6 +27,7 @@ export const meta = {
     'skeleton.js',
     'editor_skel_view.js', // SOG-0664 : le squelette de « Créer une mission » (Création) — le calcul pur et son groupe dans l'atelier
     'assign.js', 'assign_view.js', 'pilot_state.js', // SOG-0443 : « Affecter… » — le calcul pur et l'écran
+    'assign_drafts.js', // SOG-1016 : les affectations gardées en brouillon, lues aussi par Coordination
     // SOG-0826 L3 : les pilotes libres de « Affecter cette mission », la règle de Coordination (free.js importe dispos.js ; I26)
     '../cpco/free.js', '../cpco/dispos.js',
     // 30 déc. 2026 : la flotte dans « Affecter cette mission » (assign_fleet.js), l'état et ses mots chez Features (I26)
@@ -85,7 +86,8 @@ export const meta = {
     'airline/', 'pilot/',
     'cache/missions/', // SOG-0441 : les carnets des pilotes de la mission, le vol courant ; ce que l'appareil a vu ouvert
     // SOG-0826 L3 : les pilotes libres de « Affecter cette mission » — leurs plages par semaine, les catégories ; jamais écrits
-    'disponibilites/', 'config/disponibilites.json'
+    'disponibilites/', 'config/disponibilites.json',
+    'device/missions/' // SOG-1016 : les affectations gardées en brouillon
   ], // les missions et leur registre ; les comptes rendus (« volée le … ») ; les catégories de la compagnie
   // titre lisible d'un fichier de mission en attente de synchronisation (la carte Synchronisation des Réglages, Simplification 1er nov.
   // 2026) : « A-001A Titre » (le titre lu dans le texte YAML, sans le lire en entier) ; [fr, en, de, es], ou null ; pur, sans lecture
@@ -110,6 +112,9 @@ export const meta = {
     merge: 'record'
   }, {
     prefix: 'cache/missions/', // sur l'appareil seul : les ouvertures des autres déjà vues
+    policy: 'cache'
+  }, {
+    prefix: 'device/missions/assign_drafts.json', // SOG-1016 : les affectations en brouillon, sur cet appareil seulement (assign_drafts.js)
     policy: 'cache'
   }, {
     prefix: 'cache/sort/', // SOG-0487 : le tri du registre, gardé sur l'appareil (sortlist.js : cache/sort/registry.json)

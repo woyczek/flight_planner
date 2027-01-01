@@ -55,9 +55,6 @@ import * as FL from './assign_fleet.js'; // les aéronefs de la flotte sous Aér
 import {
   fmtZ
 } from '../../frame/lib/time.js'; // l'heure de la suite, « 20:00Z »
-import {
-  pilotView
-} from '../../frame/lib/mission.js'; // la partie visible de la mission (SOG-0448) : la règle du lecteur, écrite une fois
 import '../../frame/lib/esc.js'; // SOG-0927 : l'échappement HTML du cadre (FrameEsc), une seule définition
 import {
   createAdField
@@ -253,7 +250,6 @@ const esc = globalThis.FrameEsc,
   FREE_CFG = 'config/disponibilites.json', // les catégories de la compagnie, facultatif
   TOKEN = /^var\(--sog-[a-z0-9-]{1,30}\)$/, // la couleur d'une plage : un jeton du design, rien d'autre n'entre dans l'attribut style
   DAY = 864e5;
-const TYPE = /^[A-Z0-9]{2,8}$/; // un type d'aéronef de la mission (la règle de assigned.js)
 const BAD = {
   pilot: TX.badPilot,
   callsign: TX.badCallsign,
@@ -273,29 +269,6 @@ const AT = {
   ferryTo: 'ferryFrom'
 };
 let W = null; // le formulaire d'une fiche : une à la fois
-
-/** Ce que celui qui affecte voit de la mission : sa partie VISIBLE (pilotView, mine: false) — l'identifiant de la fiche, le titre, le
- *  terrain de départ (son OACI) et les types d'aéronef, rien d'un tiroir. null pour une mission illisible. */
-function visibleOf(id, mission) {
-  const v = pilotView(mission, [], {
-    mine: false
-  });
-  if (!v || typeof id !== 'string') return null;
-  const types = [];
-  for (const a of (Array.isArray(v.aircraft) ? v.aircraft : []).slice(0, 20)) {
-    const t = typeof a?.type === 'string' ? a.type.trim().toUpperCase() : '';
-    if (TYPE.test(t) && !types.includes(t)) types.push(t);
-  }
-  return {
-    id,
-    title: typeof v.title === 'string' ? v.title : '',
-    departure: typeof v.origin?.icao === 'string' ? v.origin.icao : '',
-    types,
-    // les équipes de la mission par leur nom, dans l'ordre du fichier (la lettre est leur rang : A, B…) ; vingt-cinq au plus
-    teams: (Array.isArray(v.teams) ? v.teams : []).slice(0, 25).map((t, i) => typeof t?.name === 'string' && t.name.trim() ? t.name.trim()
-      .slice(0, 40) : String.fromCharCode(65 + i))
-  };
-}
 
 /** La fiche se ferme ou le module se démonte : le bouton et le formulaire retirés, la fiche rendue à elle-même. */
 export function stop() {
@@ -318,7 +291,7 @@ export function show(host, {
   const sheet = host?.closest?.('.ms-sheet') || null,
     row = sheet?.querySelector('.ms-actions') || null,
     slot = row?.querySelector('[data-actslot]') || row,
-    vis = ctx && sheet && slot && Number(ctx.level) >= 2 ? visibleOf(id, mission) : null;
+    vis = ctx && sheet && slot && Number(ctx.level) >= 2 ? A.visibleOf(id, mission) : null;
   if (!vis) return stop();
   if (!W || W.id !== vis.id || W.ctx !== ctx) {
     stop();
@@ -724,10 +697,12 @@ const ferryTakenHtml = (w, v) => {
   }, whenOf(v).day, whenOf(v).at).map(o => o.text));
 };
 
-/** La ligne d'état sous le champ Aéronef : la même immatriculation sur une autre mission à moins de deux heures (la décision 37
- *  tranchée : un état, comme celle du pilote). */
+/** La ligne d'état sous le champ Aéronef : la même immatriculation dans une autre affectation à moins de deux heures (la décision 37
+ *  tranchée : un état, comme celle du pilote), celles de cette mission comprises (SOG-1016). */
 const aircraftTakenHtml = (w, v) => stateHtml(w, {
-  registration: v.registration
+  registration: v.registration,
+  pilot: v.pilot,
+  ferryAt: v.ferry === 'on' ? ferryAtOf(v) : NaN
 }, whenOf(v).day, whenOf(v).at, 'data-as-rtaken');
 
 /** Les lignes d'état redessinées sur place (un pilote ou la date a changé) : les champs ne sont pas touchés. */
@@ -1014,7 +989,7 @@ async function submit(w) {
         by,
         now
       }),
-      other = v.ferry && v.ferry.pilot !== v.pilot, // un autre convoyeur : sa ligne `convoyage`
+      other = v.ferry?.pilot && v.ferry.pilot !== v.pilot, // un autre convoyeur : sa ligne `convoyage`
       convoy = other ? A.convoyLineOf(w.mission, v, {
         by,
         now

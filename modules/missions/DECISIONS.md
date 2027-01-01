@@ -532,3 +532,15 @@
     kept in `assigned_at`: the Journal of Coordination would otherwise say that the one who withdrew the ferry pilot had assigned the pilot of the mission. « Undo » keeps it too.
     Assigning again writes a new line, without `assigned_at`.
   - Not repaired: a ferry pilot withdrawn before this fix is still named on the line of the mission until that pilot is assigned again.
+- **1 Jan 2027 — assignments kept as drafts** (SOG-1016, the ergonomist, mock-up accepted; `assign_drafts.js`, case N425, bench `test/assign_drafts.html`).
+  - A draft keeps the ENTRY, not a finished line: who assigns and when are read on saving, and the entry goes through `check` again with the mission as it is that day.
+  - A type, a team or a departure the mission no longer has keeps its draft, with the reason. Without an answer of the repository, what the draft kept of the mission serves.
+  - One read and one write for the lot: line by line would ask for as many synchronisations. « Annuler » takes back all of it or nothing (`restoredAll`, one pass, a line
+    written twice by the same gesture included: two pilots who share their ferry pilot).
+  - One draft per pilot and mission, the last one; a draft opened again is replaced even when its pilot changed.
+  - On the device only: it carries trigrams and is nobody else's business until saved. A hundred at most; beyond, refused and said — never one thrown out, they are entries.
+  - Two tabs: each write of the drafts is conditional on the text read, and starts again when it changed.
+  - Saved but not removed from the drafts (the device's storage refuses): said; saving them again changes nothing, the key of the line is the same.
+  - A ferry flight can be left without a ferry pilot (the refusal of 23 Dec is lifted): written as `pilot: ''`, `open: true`, the form SOG-1020 reads.
+  - An assignment changed keeps who made it and when (`by`, `assigned_at`) and gains `changed_by`, `changed_at`: the Journal says both. A line that nothing changes is left alone, saved again or not.
+  - An aircraft already planned (`aircraftTakenOn`) now counts the same mission, whatever the hour, and the ferry flight on both sides; said, never blocked (the ergonomist).

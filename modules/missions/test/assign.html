@@ -537,7 +537,7 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
   });
   ck('L4 convoyage : une heure plus tardive que la mission se lit LA VEILLE, et le dit (prevDay)', fyPrev.value?.ferry?.takeoff ===
     '2026-11-17T21:00:00.000Z' && fyPrev.value.ferry.prevDay === true, fyPrev);
-  ck('L4 convoyage : départ « XT123 » (une hélistation : pas un OACI) ou vide → ferryFrom ; heure vide → ferryTime ; convoyeur vide → ferryPilot ; mission sans départ → ferryTo',
+  ck('L4 convoyage : départ « XT123 » (une hélistation : pas un OACI) ou vide → ferryFrom ; heure vide → ferryTime ; convoyeur « AB » → ferryPilot ; mission sans départ → ferryTo',
     chk({
       ...FY,
       ferryFrom: 'XT123'
@@ -549,7 +549,7 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       ferryTime: ''
     }).why === 'ferryTime' && chk({
       ...FY,
-      ferryPilot: ''
+      ferryPilot: 'AB'
     }).why === 'ferryPilot' && A.check(input(FY), {
       types: TYPES
     }).why === 'ferryTo');
@@ -629,6 +629,27 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
     .nextCallsign('ALPHA') === '' && A.nextCallsign('') === '' && A.nextCallsign(null) === '' && A.nextCallsign(
       'ABCDEFGHIJK9') === '');
   // les gestes de plusieurs lignes : « Affecter » avec un autre convoyeur, puis « Annuler » ; « Retirer » emporte le convoyage
+  const fyOpen = chk({
+      ...FY,
+      ferryPilot: ''
+    }),
+    LO = A.lineOf(MISSION, fyOpen.value, {
+      by: 'QRS',
+      now: NOW
+    });
+  ck('SOG-1016 un convoyage sans convoyeur s’affecte : sa ligne garde le trajet et l’heure, `pilot` vide et `open` ; pas de ligne de convoyeur, personne n’est pris',
+    fyOpen.ok && J(LO?.ferry) === J({
+      from: 'LFXC',
+      to: 'XTST',
+      takeoff: '2026-11-18T15:00:00.000Z',
+      pilot: '',
+      open: true
+    }) && A.convoyLineOf(MISSION, fyOpen.value, {
+      by: 'QRS',
+      now: NOW
+    }) === null && A.listOf({
+      assignments: [LO]
+    }, ID)[0]?.ferryOpen === true && Object.keys(occupationsOf([LO], {})).join() === 'ABC', [fyOpen, LO]);
   const g1 = A.affected(base, {
     line: LB,
     convoy: CV
@@ -1199,12 +1220,18 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       }]
     },
     acAt = Date.UTC(2026, 11, 24, 10, 0),
-    acOf = (d, r, at, id) => typeof A.aircraftTakenOn === 'function' ? A.aircraftTakenOn(d, r, at, id) : 'absent';
-  ck('aircraftTakenOn : la même immatriculation (« f-test » est F-TEST) sur une autre mission à moins de deux heures ; ni une annulée, ni une autre immatriculation, ni la mission elle-même',
-    J(acOf(acDoc, ' f-test ', acAt, 'X-905A')) === J([{
+    acOf = (d, r, at, mission, pilot, ferryAt) => A.aircraftTakenOn(d, r, at, {
+      mission,
+      pilot,
+      ferryAt
+    });
+  ck('aircraftTakenOn : la même immatriculation (« f-test » est F-TEST) sur une autre mission à moins de deux heures ; ni une annulée, ni une autre immatriculation, ni l’affectation jugée',
+    J(acOf(acDoc, ' f-test ', acAt, 'X-905A', 'ABC')) === J([{
       mission: 'X-901A',
+      pilot: acDoc.assignments[0].pilot,
       takeoff: '2026-12-24T09:00:00.000Z'
-    }]) && J(acOf(acDoc, 'F-TEST', acAt, 'X-901A')) === '[]' && J(acOf(acDoc, 'F-TEST', Date.UTC(2026, 11, 24, 11, 0), 'X-905A')) ===
+    }]) && J(acOf(acDoc, 'F-TEST', acAt, 'X-901A', acDoc.assignments[0].pilot)) === '[]' && J(acOf(acDoc, 'F-TEST', Date.UTC(2026, 11, 24,
+      11, 0), 'X-905A')) ===
     '[]' && J(acOf(acDoc, 'F-AUTR', acAt, 'X-905A')) === '[]', acOf(acDoc, ' f-test ', acAt, 'X-905A'));
   ck('aircraftTakenOn : sans immatriculation lisible, sans heure, ou un fichier illisible : rien, jamais une exception', [
     [acDoc, '', acAt],
@@ -1216,6 +1243,7 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
 
   ck('aircraftTakenOn : une immatriculation écrite sans tiret (« FTEST ») est la même', J(acOf(acDoc, 'ftest', acAt, 'X-905A')) === J([{
     mission: 'X-901A',
+    pilot: acDoc.assignments[0].pilot,
     takeoff: '2026-12-24T09:00:00.000Z'
   }]), acOf(acDoc, 'ftest', acAt, 'X-905A'));
 
@@ -1293,10 +1321,11 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
     fNew = A.affected(fOut.doc, {
       line: fLine('GHI', {})
     }, fBy);
-  ck('SOG-1020 qui a affecté le pilote, et quand, reste dans la ligne (by, assigned_at), même retiré, annulé et retiré encore ; une nouvelle affectation l’efface',
+  ck('SOG-1020 qui a affecté le pilote, et quand, reste dans la ligne (by, assigned_at), même retiré, annulé, retiré encore et modifié',
     fMain.by === 'STU' && fMain.assigned_at === fBase.assignments[0].updated_at && fBack.doc.assignments.every(l => l.by === 'STU' && l
       .assigned_at === fBase.assignments[0].updated_at) && fAgain.doc.assignments[0].assigned_at === fBase.assignments[0].updated_at &&
-    fAgain.doc.assignments[0].by === 'STU' && fAgain.doc.assignments[1].by === 'JKL' && !('assigned_at' in fNew.doc.assignments[0]), [
+    fAgain.doc.assignments[0].by === 'STU' && fAgain.doc.assignments[1].by === 'JKL' && fNew.doc.assignments[0].assigned_at === fBase
+    .assignments[0].updated_at, [
       fMain, fBack.doc, fAgain.doc, fNew.doc
     ]);
 
@@ -1356,6 +1385,126 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
       [{}, false],
       ['x', false]
     ].every(([f, want]) => J(fOpen(f)) === J([want, 'GHI'])), [fLeg, null, {}].map(fOpen));
+
+  // SOG-1016 : l'aéronef pris dans la même mission, et par un convoyage
+  const aLine = (pilot, h, more) => fLine(pilot, {
+      takeoff: fAt(h),
+      aircraft: {
+        type: 'EC25',
+        registration: 'F-XQ12'
+      },
+      ...more
+    }),
+    aSaid = (doc, h, pilot, ferryH = NaN, mission = 'X-901A') => A.aircraftTakenOn(doc, 'F-XQ12', F0 + h * H, {
+      mission,
+      pilot,
+      ferryAt: F0 + ferryH * H
+    }).map(x => `${x.mission} ${x.pilot} ${x.takeoff.slice(11, 16)}`).join(),
+    aCrew = fDoc(aLine('GHI', 19), aLine('JKL', 19));
+  ck('SOG-1016 deux équipages de la même mission sur le même aéronef : dit, même à la même heure ; jamais l’affectation jugée elle-même',
+    aSaid(aCrew, 19, 'GHI') === 'X-901A JKL 19:00' && aSaid(aCrew, 20, 'MNO') === 'X-901A GHI 19:00,X-901A JKL 19:00' && aSaid(aCrew, 21,
+      'MNO') === '', [aSaid(aCrew, 19, 'GHI'), aSaid(aCrew, 20, 'MNO')]);
+  const aFerry = pilot => ({
+      ferry: {
+        ...fLeg,
+        takeoff: fAt(15),
+        pilot
+      }
+    }),
+    aDef = {
+      ...fConvoy('DEF', 'GHI'),
+      aircraft: {
+        registration: 'F-XQ12'
+      }
+    };
+  ck('SOG-1016 le convoyage occupe l’aéronef aussi, volé par le pilote, par un autre ou par personne encore ; dit une seule fois, à l’heure la plus proche',
+    ['GHI', 'DEF', ''].every(p => aSaid(fDoc(aLine('GHI', 19, aFerry(p)), ...(p === 'DEF' ? [aDef] : [])), 14, 'MNO', NaN, 'X-905A') ===
+      'X-901A GHI 15:00') && aSaid(fDoc(aLine('GHI', 19, aFerry('DEF')), aDef), 19, 'GHI', 15) === '' && aSaid(fDoc(aLine('GHI', 15)), 20,
+      'MNO', 16, 'X-905A') === 'X-901A GHI 15:00', ['GHI', 'DEF', ''].map(p => aSaid(fDoc(aLine('GHI', 19, aFerry(p))), 14, 'MNO', NaN,
+      'X-905A')));
+
+  // SOG-1016 : une affectation modifiée, ce que lit le Journal
+  const cAt = h => ({
+      by: h > 12 ? 'QRS' : 'ABC',
+      now: Date.UTC(2026, 11, 20, h)
+    }),
+    cIso = h => new Date(cAt(h).now).toISOString(),
+    cLines = (h, pilot, more) => ({
+      line: fLine('GHI', {
+        updated_at: cIso(h),
+        by: cAt(h).by,
+        ferry: {
+          ...fLeg,
+          pilot
+        },
+        ...more
+      }),
+      convoy: pilot ? {
+        ...fConvoy(pilot, 'GHI'),
+        updated_at: cIso(h),
+        by: cAt(h).by
+      } : null
+    }),
+    cStamp = l => ['by', 'assigned_at', 'changed_by', 'changed_at', 'updated_at'].map(k => l[k] ?? '').join(),
+    c1 = A.affected(fDoc(), cLines(10, ''), cAt(10)),
+    c2 = A.affected(c1.doc, cLines(14, 'DEF'), cAt(14)),
+    c3 = A.affected(c2.doc, cLines(16, 'DEF', {
+      callsign: 'TEST99'
+    }), cAt(16)),
+    c4 = A.withdrawnAll(c3.doc, fRef('DEF'), {
+      by: 'JKL',
+      now: cAt(18).now
+    }),
+    c5 = A.affected(A.withdrawnAll(c3.doc, {
+      ...fRef('GHI'),
+      role: 'mission'
+    }, cAt(18)).doc, cLines(20, ''), cAt(20));
+  ck('SOG-1016 une affectation modifiée garde qui l’a faite et quand, et dit qui l’a modifiée et quand ; le retrait du convoyeur n’y touche pas ; réaffectée après un retrait, tout repart',
+    J([c1, c2, c3, c4, c5].map(x => cStamp(x.doc.assignments[0]))) === J([
+      `ABC,,,,${cIso(10)}`, `ABC,${cIso(10)},QRS,${cIso(14)},${cIso(14)}`, `ABC,${cIso(10)},QRS,${cIso(16)},${cIso(16)}`,
+      `ABC,${cIso(10)},QRS,${cIso(16)},${cIso(18)}`, `QRS,,,,${cIso(20)}`
+    ]), [c1, c2, c3, c4, c5].map(x => cStamp(x.doc.assignments[0])));
+  ck('SOG-1016 le convoyage que la modification ne change pas garde sa ligne ; « Annuler » rend l’affectation d’avant', cStamp(c3.doc
+    .assignments[1]) === `QRS,,,,${cIso(14)}` && c3.steps.length === 1 && cStamp(A.restoredAll(c3.doc, c3.steps, fBy).doc.assignments[
+    0]) === `ABC,${cIso(10)},QRS,${cIso(14)},${new Date(fBy.now).toISOString()}`, [cStamp(c3.doc.assignments[1]), c3.steps.length]);
+
+  const c6 = A.affected(c3.doc, cLines(21, 'DEF', {
+    callsign: 'TEST99'
+  }), cAt(21));
+  ck('SOG-1016 affecter encore la même chose ne change aucune ligne : le Journal ne dit pas une modification', J(c6.doc?.assignments) ===
+    J(c3.doc.assignments) && c6.updated === true && J(A.restoredAll(c6.doc, c6.steps, fBy).doc?.assignments?.length) === '2', c6);
+
+  // SOG-1016 : « Annuler » d'un lot
+  const many = Array.from({
+      length: 30
+    }, (_, i) => fLine(`A${String.fromCharCode(65 + i % 26)}${i > 25 ? 'Z' : 'Y'}`, {})),
+    lot = (doc, lines) => lines.reduce((a, l) => {
+      const r = A.affected(a.doc, l, fBy);
+      return {
+        doc: r.doc,
+        steps: [...a.steps, ...r.steps]
+      };
+    }, {
+      doc,
+      steps: []
+    }),
+    lotMany = lot(fBase, many.map(line => ({
+      line
+    }))),
+    lotTwin = lot(fDoc(), ['GHI', 'JKL'].map(p => ({
+      line: fLine(p, {
+        ferry: {
+          ...fLeg,
+          pilot: 'DEF'
+        }
+      }),
+      convoy: fConvoy('DEF', p)
+    })));
+  ck('SOG-1016 « Annuler » défait trente affectations d’un coup, et deux qui partagent leur convoyeur (la même ligne écrite deux fois)',
+    lotMany.steps.length === 30 && J(A.restoredAll(lotMany.doc, lotMany.steps).doc?.assignments) === J(fBase.assignments) && lotTwin.steps
+    .length === 4 && J(A.restoredAll(lotTwin.doc, lotTwin.steps).doc?.assignments) === '[]', [A.restoredAll(lotMany.doc, lotMany.steps)
+      .error, A.restoredAll(lotTwin.doc, lotTwin.steps)
+    ]);
 
   window.__bench = {
     done: true,

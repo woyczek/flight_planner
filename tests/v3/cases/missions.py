@@ -5627,7 +5627,7 @@ def n181(c):
 def n88(c):
     # the pure bench (assign.js), then the screen bench (assign_view.js on a fake ctx) — I28: each opened by its path
     # L4b: and the state of a pilot or an aircraft (pilot_state.js, shared with the Week of Coordination)
-    for path, least in (('modules/missions/test/assign.html', 66), ('modules/missions/test/assign_view.html', 49),
+    for path, least in (('modules/missions/test/assign.html', 111), ('modules/missions/test/assign_view.html', 49),
                         ('modules/missions/test/pilot_state.html', 10)):
         c.page.goto(f'{c.base}/{path}', wait_until='load')
         try:
@@ -23415,3 +23415,19 @@ def n419(c):
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
+
+
+@case('N425', 'Missions bench: assignments kept as drafts — kept on the device, replaced, removed, saved together in one write, taken back at once',
+      'N', tags=('missions', 'security'), designs=('standard',), screens=False,
+      rule='SOG-1016 (the ergonomist, 1 Jan 2027: several assignments prepared, read together, saved together): a draft keeps the entry, not the line — who and when '
+           'are read on saving; device/missions/assign_drafts.json never leaves the device; one read and ONE write of missions/affectations.json for the lot, one '
+           '« Annuler » for all of it or nothing; a type, a team or a departure the mission no longer has keeps its draft, with the reason; a failed write keeps every draft')
+def n425(c):
+    path = 'modules/missions/test/assign_drafts.html'
+    c.page.goto(f'{c.base}/{path}', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=60000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', path) from None
+    r = c.js('window.__bench')
+    c.ok(r['fail'] == 0 and r['pass'] >= 23, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:4]}", 'every check of the bench passes (23 at least)')

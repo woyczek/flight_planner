@@ -1,0 +1,363 @@
+<!doctype html>
+<!-- Banc des affectations gardées en brouillon (modules/missions/assign_drafts.js, SOG-1016) : gardées, remplacées, retirées, enregistrées
+     ensemble en une écriture, défaites d'un coup. La couche de données est celle du cadre (frame/store/frame_data.js), sans dépôt ni réseau ;
+     données inventées (X-901A, LFXC, LFXD, F-XQ12). Le cas N425 l'ouvre et lit window.__bench. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>assign_drafts — bench</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+</style>
+<script>
+window.SOG_FRAME_DB = 'sogFrame-test-drafts'; // SOG-0840 : jamais la base de l'appli
+</script>
+<script src="../../../frame/store/frame_data.js?v=0"></script>
+</head>
+<body>
+<h1 style="font-size:16px">assign_drafts.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  const out = document.getElementById('out'),
+    rows = [],
+    J = v => JSON.stringify(v);
+
+  function ck(name, ok, got = '') {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail: ok ? '' : J(got)
+    });
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows.at(-1).detail}`;
+    out.append(l);
+  }
+  const done = () => {
+    window.__bench = {
+      done: true,
+      pass: rows.filter(r => r.ok).length,
+      fail: rows.filter(r => !r.ok).length,
+      rows: rows.filter(r => !r.ok)
+    };
+  };
+
+  async function bench() {
+    const D = await import('../assign_drafts.js?v=0'),
+      A = await import('../assign.js?v=0'),
+      {
+        meta
+      } = await import('../meta.js?v=0'),
+      FD = window.FrameData,
+      INDEX = 'missions/affectations.json',
+      real = FD.adapter(meta),
+      yaml = (id, type, origin = true) =>
+      `mission: { id: ${id}, type: SAR }\ntitle: Recherche en mer\naircraft: [{ type: ${type} }]\n${origin ? 'origin: { name: Terrain (LFXC), lat: 45.0, lon: 1.0 }\n' : ''}`,
+      fileOf = id => `missions/X_TEST/${id}/mission${id}.yaml`;
+    let puts = [],
+      syncs = 0,
+      deny = '', // un chemin dont l'écriture est refusée
+      before = null; // un autre onglet : joué juste avant l'écriture suivante des brouillons
+    const data = {
+        ...real,
+        sync: () => void syncs++,
+        list: async () => ['X-901A', 'X-905A'].map(fileOf), // l'arbre du dépôt : X-909A n'y est pas
+        put: async (path, value, opts) => {
+          if (path === deny) throw new Error('stockage plein');
+          if (path === D.DRAFTS && before) {
+            const job = before;
+            before = null;
+            await job();
+          }
+          puts.push(path);
+          return real.put(path, value, opts);
+        }
+      },
+      ctx = {
+        data,
+        identity: {
+          trigram: 'QRS'
+        },
+        t: (row, v = {}) => row[0].replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m)
+      },
+      mission = (id = 'X-901A', more = {}) => ({
+        id,
+        title: 'Recherche en mer',
+        departure: 'LFXC',
+        types: ['EC25'],
+        teams: [],
+        ...more
+      }),
+      form = (pilot, more = {}) => ({
+        pilot,
+        callsign: 'TEST31',
+        date: '2027-03-02',
+        time: '19:00',
+        type: 'EC25',
+        registration: 'F-XQ12',
+        ...more
+      }),
+      ferry = pilot => ({
+        ferry: 'on',
+        ferryFrom: 'LFXD',
+        ferryTime: '17:00',
+        ferryPilot: pilot
+      }),
+      keep = (pilot, more, m) => D.keepDraft(ctx, {
+        mission: m || mission(),
+        form: form(pilot, more)
+      }),
+      list = async () => (await D.readDrafts(data)).drafts,
+        who = async () => (await list()).map(d => `${d.mission.id} ${d.value.pilot} ${d.value.callsign}`),
+          index = async () => (await data.get(INDEX))?.assignments || [],
+            said = async () => (await index()).map(l => `${l.mission} ${l.pilot} ${l.role} ${l.status}`),
+              wipe = async () => {
+                await real.put(D.DRAFTS, {
+                  drafts: []
+                });
+                await real.put(INDEX, {
+                  note: 'gardée',
+                  assignments: []
+                });
+                puts = [];
+                syncs = 0;
+              };
+    for (const id of ['X-901A', 'X-905A']) await real.put(fileOf(id), yaml(id, 'EC25'));
+    await wipe();
+
+    // ---- 1. garder
+    const k1 = await keep(' ghi ', ferry(''));
+    ck('gardé en brouillon : la saisie validée, et rien n’est écrit dans les affectations', k1.draft?.value.pilot === 'GHI' && k1.draft
+      .value
+      .ferry.pilot === '' && J(puts) === J([D.DRAFTS]) && (await index()).length === 0 && syncs === 0, [k1, puts]);
+    await new Promise(res => setTimeout(res, 50));
+    const st = J(await data.status());
+    ck('le fichier reste sur cet appareil : jamais dans ce qui attend d’être envoyé', st.includes('mission') && !st.includes(
+      'assign_drafts'), st);
+    const bad = await keep('GH');
+    ck('une saisie refusée n’est pas gardée, et le champ est dit', bad.error === 'input' && bad.why === 'pilot' && (await list())
+      .length ===
+      1, bad);
+    await keep('JKL', {
+      callsign: 'TEST32'
+    });
+    const k2 = await keep('GHI', {
+      callsign: 'TEST40'
+    });
+    ck('le même pilote sur la même mission : le second brouillon remplace le premier', J(await who()) === J(['X-901A JKL TEST32',
+      'X-901A GHI TEST40'
+    ]), await who());
+    ck('« Annuler » remet celui qui avait été remplacé', (await k2.undo()).error === '' && J((await who()).sort()) === J([
+      'X-901A GHI TEST31', 'X-901A JKL TEST32'
+    ]), await who());
+    const re = await D.keepDraft(ctx, {
+      mission: mission(),
+      form: form('MNO'),
+      id: k1.draft.id
+    });
+    ck('rouvert, le pilote changé : le brouillon est remplacé et garde son adresse', re.draft.id === k1.draft.id && J((await who())
+        .sort()) ===
+      J(['X-901A JKL TEST32', 'X-901A MNO TEST31']), await who());
+    const gone = await D.dropDraft(ctx, k1.draft.id),
+      twice = await D.dropDraft(ctx, k1.draft.id);
+    ck('« Retirer », puis « Annuler » ; un brouillon déjà parti : « gone »', J(await who()) === J(['X-901A JKL TEST32']) && twice
+      .error ===
+      'gone' && (await gone.undo()).error === '' && (await who()).length === 2, [await who(), twice]);
+
+    // ---- 2. un autre onglet écrit entre la lecture et l'écriture
+    await wipe();
+    before = () => real.put(D.DRAFTS, {
+      drafts: [(({
+        value: _,
+        ...d
+      }) => d)(k1.draft)]
+    });
+    await keep('JKL');
+    ck('un autre onglet a gardé un brouillon entre-temps : les deux restent', J((await who()).sort()) === J(['X-901A GHI TEST31',
+      'X-901A JKL TEST31'
+    ]), await who());
+
+    // ---- 3. juger un brouillon contre les autres
+    await wipe();
+    await keep('GHI', ferry('DEF'));
+    await keep('JKL', {
+      time: '20:00'
+    });
+    const two = await list(),
+      base = {
+        assignments: []
+      },
+      copy = D.withDrafts(base, two, two[1].id),
+      taken = A.aircraftTakenOn(copy, 'F-XQ12', Date.parse(two[1].value.takeoff), {
+        mission: 'X-901A',
+        pilot: 'JKL'
+      });
+    ck('withDrafts pose les autres brouillons sur une copie, convoyeur compris, jamais celui qu’on juge ; l’index reste tel quel', J(copy
+        .assignments.map(l => `${l.pilot} ${l.role}`)) === J(['GHI mission', 'DEF convoyage']) && base.assignments.length === 0 && taken[0]
+      ?.pilot === 'GHI', [copy, taken]);
+
+    // ---- 4. enregistrer
+    puts = [];
+    const s1 = await D.saveDrafts(ctx, two.map(d => d.id));
+    ck('« Enregistrer » : toutes les lignes en UNE écriture, un envoi demandé, les brouillons partis', s1.error === '' && s1.saved
+      .length ===
+      2 && J(puts) === J([INDEX, D.DRAFTS]) && syncs === 1 && J(await said()) === J(['X-901A GHI mission affectée',
+        'X-901A DEF convoyage affectée', 'X-901A JKL mission affectée'
+      ]) && (await index()).every(l => l.by === 'QRS') && (await data.get(INDEX)).note === 'gardée' && (await list()).length === 0, [s1,
+        puts,
+        await said()
+      ]);
+    const u1 = await s1.undo();
+    ck('« Annuler » défait tout : plus une ligne, les brouillons revenus', u1.error === '' && (await index()).length === 0 && J(
+        await who()) ===
+      J(two.map(d => `X-901A ${d.value.pilot} TEST31`)), [u1, await index(), await who()]);
+
+    const s2 = await D.saveDrafts(ctx, two.map(d => d.id)),
+      doc = structuredClone(await data.get(INDEX));
+    doc.assignments[2].callsign = 'AUTRE1';
+    await real.put(INDEX, doc);
+    const u2 = await s2.undo();
+    ck('« Annuler » après le passage de quelqu’un d’autre : rien n’est défait, et c’est dit', u2.error === 'changed' && J(await data.get(
+      INDEX)) === J(doc) && (await list()).length === 0, u2);
+
+    // ---- 5. la mission a changé
+    await wipe();
+    await keep('GHI');
+    await keep('JKL', {}, mission('X-905A'));
+    await keep('MNO', {
+      team: 'B'
+    }, mission('X-905A', {
+      teams: ['Un', 'Deux']
+    }));
+    await keep('PQR', {}, mission('X-909A')); // pas de fichier : ce que le brouillon en gardait sert
+    await real.put(fileOf('X-901A'), yaml('X-901A', 'H160'));
+    const s3 = await D.saveDrafts(ctx, (await list()).map(d => d.id));
+    ck('un type ou une équipe que la mission n’a plus : ce brouillon reste, avec sa raison ; les autres sont enregistrés', s3.error ===
+      '' && J(
+        s3.refused.map(r => [r.draft.value.pilot, D.refusalText(ctx.t, r)])) === J([
+        ['GHI', 'la mission n’a plus le type EC25.'],
+        ['MNO', 'la mission n’a plus cette équipe.']
+      ]) && J(await said()) === J(['X-905A JKL mission affectée', 'X-909A PQR mission affectée']) && J((await list()).map(d => d.value
+        .pilot)) === J(['GHI', 'MNO']), [s3, await said()]);
+    puts = [];
+    const s4 = await D.saveDrafts(ctx, (await list()).map(d => d.id));
+    ck('tous refusés : rien n’est écrit, et rien à annuler', s4.saved.length === 0 && s4.refused.length === 2 && !s4.undo && puts
+      .length ===
+      0, [s4, puts]);
+    await real.put(fileOf('X-901A'), yaml('X-901A', 'EC25', false));
+    await wipe();
+    await keep('GHI', ferry(''));
+    const s5 = await D.saveDrafts(ctx, (await list()).map(d => d.id));
+    ck('un convoyage vers une mission qui n’a plus de terrain de départ : refusé, et dit', D.refusalText(ctx.t, s5.refused[0]) ===
+      'la mission n’a plus de terrain de départ.', s5);
+    await real.put(fileOf('X-901A'), yaml('X-901A', 'EC25'));
+
+    // ---- 6. ce qui arrête tout : les brouillons restent
+    const ids = (await list()).map(d => d.id),
+      tryIt = async (c = ctx) => {
+        const r = await D.saveDrafts(c, ids);
+        return [r.error, r.saved.length, (await list()).length, D.errorText(ctx.t, r.error, r.detail).length > 20];
+      };
+    deny = INDEX;
+    const refused = await tryIt();
+    deny = '';
+    const anon = await tryIt({
+      ...ctx,
+      identity: {}
+    });
+    await real.put(INDEX, 'coupé {');
+    const torn = await tryIt(),
+      tornText = (await data.read(INDEX))?.text;
+    ck('écriture refusée, pas de trigramme, fichier illisible : rien d’enregistré, les brouillons gardés, et c’est dit', J([refused, anon,
+      torn
+    ]) === J([
+      ['write', 0, 1, true],
+      ['trigram', 0, 1, true],
+      ['shape', 0, 1, true]
+    ]) && String(tornText).includes('coupé {'), [refused, anon, torn, tornText]);
+    await real.put(INDEX, {
+      assignments: []
+    });
+    deny = D.DRAFTS;
+    const left = await D.saveDrafts(ctx, ids);
+    deny = '';
+    const again = await D.saveDrafts(ctx, ids);
+    ck('les brouillons n’ont pas pu être ôtés : c’est dit, et les enregistrer encore ne double rien', left.error === 'left' && left.saved
+      .length === 1 && again.error === '' && (await index()).length === 1 && !('changed_by' in (await index())[0]) && (await list())
+      .length === 0, [left, again]);
+    ck('un brouillon déjà parti : « gone »', (await D.saveDrafts(ctx, ids)).error === 'gone');
+
+    // ---- 7. un fichier hostile, et le plafond
+    const good = (({
+        value: _,
+        ...d
+      }) => d)(k1.draft),
+      hostile = D.draftsOf({
+        drafts: [null, 'x', [], {}, {
+            ...good,
+            id: '<img src=x>'
+          }, {
+            ...good,
+            form: {
+              ...good.form,
+              pilot: '<b>'
+            }
+          }, {
+            ...good,
+            mission: {
+              id: '../x'
+            }
+          },
+          JSON.parse('{"__proto__":{"id":"abcdef12"}}'), good
+        ]
+      });
+    ck('un fichier hostile : seul le brouillon qui se relit est listé ; aucune forme ne lève', J(hostile.map(d => d.id)) === J([good
+      .id
+    ]) && [
+      null, 'x', 4, [], {
+        drafts: 'x'
+      }, {
+        get drafts() {
+          throw new Error('x');
+        }
+      }
+    ].every(d => J(D.draftsOf(d)) === '[]'), hostile);
+    await real.put(D.DRAFTS, {
+      drafts: Array.from({
+        length: D.DRAFTS_MAX
+      }, (_, i) => ({
+        ...good,
+        id: `aaaa${String(i).padStart(4, '0')}`,
+        form: {
+          ...good.form,
+          pilot: String.fromCharCode(65 + i % 26) + String.fromCharCode(65 + Math.floor(i / 26)) + 'A'
+        }
+      }))
+    });
+    const full = await keep('ZZZ');
+    ck('le plafond atteint : refusé et dit, aucun brouillon perdu', full.error === 'full' && (await list()).length === D.DRAFTS_MAX && D
+      .errorText(ctx.t, 'full').startsWith('100 brouillons au plus'), full);
+    const all = await D.saveDrafts(ctx, (await list()).map(d => d.id));
+    ck('cent brouillons enregistrés d’un coup, puis défaits', all.saved.length === D.DRAFTS_MAX && (await all.undo()).error === '' && (
+      await list()).length === D.DRAFTS_MAX, [all.error, all.saved.length, (await list()).length]);
+    await real.put(D.DRAFTS, 'coupé {');
+    const broken = [(await D.readDrafts(data)).why, (await keep('GHI')).error, (await D.saveDrafts(ctx, ids)).error];
+    ck('un fichier de brouillons que personne ne lit n’est pas réécrit', J(broken) === J(['drafts', 'drafts', 'drafts']) && String((
+      await data
+      .read(D.DRAFTS))?.text).includes('coupé {'), broken);
+    ck('les mots : quatre langues, jamais un texte vide', [...Object.values(D.FAIL), ...Object.values(D.REFUSED)].every(r => r.length ===
+      4 &&
+      r.every(x => typeof x === 'string' && x)));
+  }
+  await bench().catch(e => ck('le banc va au bout', false, String(e?.stack || e).slice(0, 400)));
+  done();
+</script>
+</body>
+</html>
