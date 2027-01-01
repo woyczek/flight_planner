@@ -24,8 +24,10 @@
 //     n'a plus refuse son brouillon, qui reste (sans réponse du dépôt, ce que le brouillon en gardait sert). error : rien n'est enregistré, sauf
 //     'left' (tout est enregistré, les brouillons n'ont pas pu être ôtés : les enregistrer encore ne change rien).
 //   undo() → { error } ('' : fait) : tout ou rien ; 'changed' quand une ligne a changé depuis. Absent quand rien n'a été écrit.
-//   saveEntries(ctx, entries) → { saved, refused, error, doc, steps, updated } : le cœur de l'écriture, pour « Affecter » ({ id: '', mission, form }).
+//   saveEntries(ctx, entries) → { saved, refused, error, doc, steps, updated } : le cœur de l'écriture, pour « Affecter » ({ id: '', mission, form }) ;
+//     was : la ligne d'une affectation rouverte (assign.js editOf), error 'changed' quand le fichier ne la tient plus telle quelle.
 //   readIndexSure(ctx) → { doc } ou { error, detail } ; putIndex(ctx, doc) → { error, detail } : l'index relu pour une écriture, puis écrit.
+//   undoWith(ctx, doc, back, away) → { error } : défaire un enregistrement sans jamais perdre ses brouillons.
 //   errorText(tt, error, detail) et refusalText(tt, { why, v }) → le texte à dire. FAIL, REFUSED : leurs mots, en quatre langues.
 import * as A from './assign.js';
 import {
@@ -61,10 +63,10 @@ export const FAIL = {
     'Die Datei der Zuweisungen ist unlesbar: nichts wurde geschrieben.',
     'El archivo de asignaciones es ilegible: no se ha escrito nada.'
   ],
-  size: ['Le fichier des affectations a plus de 2 000 lignes : rien n\'a été écrit.',
+  size: ['Le fichier des affectations a plus de 2 000 lignes : rien n\'a été écrit.',
     'The assignments file has more than 2,000 lines: nothing was written.',
-    'Die Datei der Zuweisungen hat mehr als 2 000 Zeilen: nichts wurde geschrieben.',
-    'El archivo de asignaciones tiene más de 2 000 líneas: no se ha escrito nada.'
+    'Die Datei der Zuweisungen hat mehr als 2 000 Zeilen: nichts wurde geschrieben.',
+    'El archivo de asignaciones tiene más de 2 000 líneas: no se ha escrito nada.'
   ],
   changed: ['Cette affectation a changé depuis : rien n\'a été écrit.', 'This assignment has changed since: nothing was written.',
     'Diese Zuweisung hat sich inzwischen geändert: nichts wurde geschrieben.',
@@ -409,6 +411,9 @@ export async function saveEntries(ctx, entries) {
   });
   const got = await readIndexSure(ctx);
   if (got.error) return stopped(got);
+  if (entries.some(x => x.was && !A.isStill(got.doc, x.was))) return stopped({
+    error: 'changed' // rouverte ici, changée ou retirée ailleurs
+  });
   const opts = {
       by,
       now: Date.now()
@@ -445,6 +450,16 @@ export async function saveEntries(ctx, entries) {
   if (!out.saved.length) return out;
   const put = await putIndex(ctx, out.doc);
   return put.error ? stopped(put) : out;
+}
+
+/** « Annuler » un enregistrement qui avait pris des brouillons : `back` les remet D'ABORD (le plafond atteint entre-temps : rien n'est défait,
+ *  aucune saisie perdue), puis l'index d'avant est écrit ; refusé, `away` les ôte de nouveau. → { error }. */
+export async function undoWith(ctx, doc, back, away) {
+  const r = await back();
+  if (r.error) return r;
+  const put = await putIndex(ctx, doc);
+  if (put.error) await away();
+  return put;
 }
 
 export async function saveDrafts(ctx, ids) {
@@ -487,8 +502,9 @@ export async function saveDrafts(ctx, ids) {
       if (r.error) return {
         error: r.error === 'gone' ? 'changed' : r.error
       };
-      const put = await putIndex(ctx, r.doc);
-      return put.error ? put : change(ctx.data, list => withBack(list, saved));
+      return undoWith(ctx, r.doc, () => change(ctx.data, list => withBack(list, saved)), () => change(ctx.data, list => list.filter(d =>
+        !
+        same(d))));
     }
   };
 }

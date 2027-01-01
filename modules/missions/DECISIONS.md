@@ -541,6 +541,16 @@
   - On the device only: it carries trigrams and is nobody else's business until saved. A hundred at most; beyond, refused and said — never one thrown out, they are entries.
   - Two tabs: each write of the drafts is conditional on the text read, and starts again when it changed.
   - Saved but not removed from the drafts (the device's storage refuses): said; saving them again changes nothing, the key of the line is the same.
+  - What another draft takes is said by Coordination's `judgeOf`, never by a second rule here: the entry is judged even when it is incomplete, a field that is empty or refused being set
+    aside. The sheet keeps three kinds (`pilot`, `aircraft`, and the ferry pilot under his own field); the others are said already, by the free pilots or by the sheet itself.
+  - Only the ferry pilot changed, and a ferry line says so (written, withdrawn, or both): the line of the mission is written without a new `changed_by`, or the Journal would say one gesture
+    twice (Coordination, the ergonomist). Anything else changed with it, or no ferry line to say it (the pilot ferries himself, or stops): `changed_by` is written.
+  - « Annuler » gives the drafts back FIRST, then writes the index (`undoWith`): with a hundred drafts kept meanwhile nothing is undone, and nothing typed is lost (Sécurisation).
+  - Opened again from its line, a saved assignment is replaced by the write that existed already. Its pilot is not a field: changing the pilot is removing one and assigning another. Changed
+    or removed elsewhere meanwhile: nothing is written, and it is said. « Garder en brouillon » is not there: the assignment would stay next to its draft.
+  - What the sheet does not hold stays on the line when it is replaced (the crew's rendezvous, `rendezvous_at`, `meet`): it used to be lost without a word. A rendezvous written as a
+    clock time goes when the take-off moves; one relative to the take-off (`H-30`) stays.
+  - A button touched right after typing: what the field's exit draws waits for the end of the touch, or the button would move away from under the finger (`onPress`, N426).
   - A ferry flight can be left without a ferry pilot (the refusal of 23 Dec is lifted): written as `pilot: ''`, `open: true`, the form SOG-1020 reads.
   - An assignment changed keeps who made it and when (`by`, `assigned_at`) and gains `changed_by`, `changed_at`: the Journal says both. A line that nothing changes is left alone, saved again or not.
   - An aircraft already planned (`aircraftTakenOn`) now counts the same mission, whatever the hour, and the ferry flight on both sides; said, never blocked (the ergonomist).

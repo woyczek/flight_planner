@@ -62,10 +62,12 @@ import {
 import {
   occupationsOf
 } from './assigned.js'; // L4 : ce qui occupe un pilote, une seule fonction (la Semaine de Coordination la lit aussi)
-import {
-  TX as READ_TX
-} from './sure_read.js'; // « le fichier n'a pas pu être lu », le même mot pour tout le module
+import *
+as D from './assign_drafts.js'; // SOG-1016 : les brouillons, et l'écriture de l'index (une seule pour « Affecter » et « Enregistrer »)
 import * as PS from './pilot_state.js'; // L4b : l'état d'un pilote (occupé, déclaré), la règle et ses mots, partagés avec la Semaine
+import {
+  judgeOf
+} from '../cpco/drafts.js'; // SOG-1016 : ce qu'un autre brouillon prend, les mots de « À affecter » (Coordination)
 import * as F from '../cpco/free.js'; // SOG-0826 L3 : « libre » un jour donné, la règle de la Semaine de Coordination (un contrat)
 
 export const TX = {
@@ -149,27 +151,33 @@ export const TX = {
     'Überführung: Die Mission hat keinen Startflugplatz, zu dem das Luftfahrzeug gebracht werden kann.',
     'Traslado: la misión no tiene aeródromo de salida al que llevar la aeronave.'
   ],
-  // le fichier ne se réécrit pas (une notification « err ») : rien n'est écrit
-  badFile: ['Le fichier des affectations est illisible : rien n\'a été écrit.',
-    'The assignments file cannot be read: nothing was written.',
-    'Die Datei der Zuweisungen ist unlesbar: nichts wurde geschrieben.',
-    'El archivo de asignaciones es ilegible: no se ha escrito nada.'
-  ],
-  bigFile: ['Le fichier des affectations a plus de 2 000 lignes : rien n\'a été écrit.',
-    'The assignments file has more than 2,000 lines: nothing was written.',
-    'Die Datei der Zuweisungen hat mehr als 2 000 Zeilen: nichts wurde geschrieben.',
-    'El archivo de asignaciones tiene más de 2 000 líneas: no se ha escrito nada.'
-  ],
+  // le fichier ne se réécrit pas : les mots de assign_drafts.js (FAIL)
   gone: ['Cette affectation n\'est plus dans le fichier.', 'This assignment is no longer in the file.',
     'Diese Zuweisung ist nicht mehr in der Datei.', 'Esta asignación ya no está en el archivo.'
   ],
 
-  // « Annuler » dans la note de « Retirer » et d'« Affecter », et ce qu'il dit si la ligne a changé entre-temps (un autre appareil)
+  // « Annuler » dans la note de « Retirer » et d'« Affecter »
   undo: ['Annuler', 'Undo', 'Rückgängig', 'Deshacer'],
-  changed: ['Cette affectation a changé depuis : rien n\'a été écrit.', 'This assignment has changed since: nothing was written.',
-    'Diese Zuweisung hat sich inzwischen geändert: nichts wurde geschrieben.',
-    'Esta asignación ha cambiado desde entonces: no se ha escrito nada.'
+
+  // SOG-1016 (l'ergonome, 1er janv. 2027) : les brouillons, et une affectation enregistrée rouverte
+  keep: ['Garder en brouillon', 'Keep as draft', 'Als Entwurf behalten', 'Dejar en borrador'],
+  draftsHead: ['En brouillon pour cette mission', 'Drafts for this mission', 'Entwürfe für diese Mission', 'Borradores de esta misión'],
+  draftsAll: ['Voir tous les brouillons ({n})', 'See all drafts ({n})', 'Alle Entwürfe ansehen ({n})', 'Ver todos los borradores ({n})'],
+  kept: ['Brouillon gardé : {p} sur {m}.', 'Draft kept: {p} on {m}.', 'Entwurf gespeichert: {p} für {m}.',
+    'Borrador guardado: {p} en {m}.'
   ],
+  dropped: ['Brouillon retiré : {p} sur {m}.', 'Draft removed: {p} on {m}.', 'Entwurf entfernt: {p} für {m}.',
+    'Borrador retirado: {p} en {m}.'
+  ],
+  ferryWord: ['Convoyage', 'Ferry flight', 'Überführung', 'Traslado'],
+  noFerryPilot: ['Sans trigramme, le convoyage reste sans convoyeur : il se confie plus tard.',
+    'Without a trigram, the ferry flight has no ferry pilot: give it to someone later.',
+    'Ohne Trigramm bleibt die Überführung ohne Überführungspiloten: sie wird später vergeben.',
+    'Sin trigrama, el traslado queda sin piloto: se asigna más tarde.'
+  ],
+  editHead: ['Modifier l’affectation de {p}', 'Change {p}’s assignment', 'Zuweisung von {p} ändern', 'Modificar la asignación de {p}'],
+  editGo: ['Enregistrer la modification', 'Save the change', 'Änderung speichern', 'Guardar el cambio'],
+  anew: ['Nouvelle affectation', 'New assignment', 'Neue Zuweisung', 'Nueva asignación'],
 
   // SOG-0826 L3 : les pilotes libres au-dessus du champ Pilote ({t} : « 20:00Z » ; {d} : « mardi 23 décembre »)
   freeAt: ['Disponibles à {t}', 'Available at {t}', 'Verfügbar um {t}', 'Disponibles a las {t}'],
@@ -185,12 +193,6 @@ export const TX = {
   freeNote: ['Seuls paraissent les pilotes qui ont déclaré une plage ce jour-là.', 'Only pilots who declared a slot that day are shown.',
     'Nur Piloten, die für diesen Tag einen Zeitraum angegeben haben, werden angezeigt.',
     'Solo aparecen los pilotos que declararon una franja ese día.'
-  ],
-  noWrite: ['L\'affectation n\'a pas pu être enregistrée : {e}', 'The assignment could not be saved: {e}',
-    'Die Zuweisung konnte nicht gespeichert werden: {e}', 'No se pudo guardar la asignación: {e}'
-  ],
-  noTrigram: ['Aucun trigramme sur cet appareil : rien n\'a été écrit.', 'No trigram on this device: nothing was written.',
-    'Kein Trigramm auf diesem Gerät: nichts wurde geschrieben.', 'Ningún trigrama en este dispositivo: no se ha escrito nada.'
   ]
 };
 
@@ -208,6 +210,19 @@ const STYLE = `[data-module="missions"] [data-pane="mission"].ms-sheet[data-assi
 [data-module="missions"] .ms-aslist>h3{font-size:var(--sog-size-s,.875rem);margin:0 0 2px}
 [data-module="missions"] .ms-asline{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--sog-size-s,.875rem)}
 [data-module="missions"] .ms-asline>span{min-width:0;overflow-wrap:anywhere}
+[data-module="missions"] .ms-asopen{flex:1;display:grid;gap:2px;min-width:0;min-height:var(--sog-touch,44px);align-content:center;margin:0;padding:4px 0;border:0;border-radius:0;background:none;box-shadow:none;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+[data-module="missions"] .ms-asopen>span{overflow-wrap:anywhere}
+[data-module="missions"] .ms-asopen small{font-size:inherit}
+[data-module="missions"] .ms-asopen [data-as-state]{border-left:4px solid var(--sog-warn);padding-left:6px}
+[data-module="missions"] .ms-asline[data-on]{box-shadow:inset 4px 0 0 var(--sog-accent)}
+[data-module="missions"] .ms-asline[data-on]>:first-child{padding-left:10px}
+[data-module="missions"] .ms-asdrafts{margin:12px 0 0}
+[data-module="missions"] .ms-asdrafts .ms-asline{border-bottom:1px solid var(--sog-border)}
+[data-module="missions"] .ms-asdrafts>a,[data-module="missions"] .ms-ashead>button{padding-left:0;padding-right:0}
+[data-module="missions"] .ms-asdrafts>a{display:inline-flex;align-items:center;min-height:var(--sog-touch,44px)}
+[data-module="missions"] .ms-ashead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;margin:0 0 4px}
+[data-module="missions"] .ms-ashead>h2{font-size:1rem;margin:4px 0}
+[data-module="missions"] .ms-asnone{grid-column:1/-1;margin:-4px 0 8px;font-size:var(--sog-size-s,.875rem)}
 [data-module="missions"] .ms-asfields{display:grid;column-gap:14px}
 [data-module="missions"] .ms-asrow{display:flex;gap:8px}
 [data-module="missions"] .ms-asrow>*{flex:1 1 0;min-width:0}
@@ -307,6 +322,10 @@ export function show(host, {
       fleet: null, // la flotte et l'état de ses aéronefs (assign_fleet.js load), relus à chaque ouverture ; null tant qu'ils se lisent
       at: null, // le champ qui a le curseur : rendu au même champ du formulaire redessiné
       ferryAuto: '', // le départ du convoyage rempli d'après l'aéronef choisi : remplacé avec lui, jamais ce qui a été tapé
+      drafts: [], // les brouillons de toutes les missions (assign_drafts.js)
+      draftId: '', // le brouillon rouvert
+      edit: null, // l'affectation enregistrée rouverte : { was, form, ref }
+      wanted: '', // le brouillon demandé par l'adresse, pas encore lu
       free: null // { week, weeks: { TRI: document } | null tant qu'elle se lit, cfg } : les disponibilités de la semaine du décollage
     };
   }
@@ -335,7 +354,10 @@ export function show(host, {
   b.textContent = W.tt(TX.open);
   b.onclick = onOpen;
   b.setAttribute('aria-expanded', W.open ? 'true' : 'false');
-  if (asked) return openWith(W, asked);
+  // &draft=<id> : un brouillon de « À affecter » rouvert ici ; la demande quitte l'adresse aussitôt prise (ni Retour ni rechargement ne la rejoue)
+  const wanted = asked && typeof ctx.query?.draft === 'string' ? ctx.query.draft.slice(0, 40) : '';
+  if (wanted) ctx.consume?.('draft');
+  if (asked) return openWith(W, asked, wanted);
   if (W.open) paint(true);
 }
 
@@ -407,8 +429,9 @@ function onOpen(e) {
   if (W) openWith(W, null);
 }
 
-/** Ouvre le formulaire : les champs frais, ou ceux que l'adresse demande (askedOf : un champ refusé reste vide, sans avertissement). */
-function openWith(w, asked) {
+/** Ouvre le formulaire : les champs frais, ou ceux que l'adresse demande (askedOf : un champ refusé reste vide, sans avertissement) ;
+ *  `wanted` : le brouillon que l'adresse demande, rouvert une fois les brouillons lus (refresh). */
+function openWith(w, asked, wanted = '') {
   Object.assign(w, {
     open: true,
     vals: asked ? {
@@ -417,7 +440,10 @@ function openWith(w, asked) {
     } : fresh(w),
     free: null, // relue à chaque ouverture : un pilote a pu déclarer une plage depuis
     fleet: null,
-    ferryAuto: ''
+    ferryAuto: '',
+    edit: null,
+    draftId: '',
+    wanted
   });
   w.btn?.setAttribute('aria-expanded', 'true');
   paint(false);
@@ -489,18 +515,110 @@ function close(w) {
   w.btn?.focus?.();
 }
 
-/** Relit le fichier des affectations (les lignes de la mission) et la liste des dossiers de pilote, puis redessine. */
+/** Relit le fichier des affectations (les lignes de la mission), les brouillons et la liste des dossiers de pilote, puis redessine. */
 async function refresh(w) {
   const data = w.ctx.data,
-    [doc, paths] = await Promise.all([Promise.resolve().then(() => data.get(PATH)).catch(() => null),
-      Promise.resolve().then(() => data.list?.('pilot/')).catch(() => null)
+    [doc, paths, held] = await Promise.all([Promise.resolve().then(() => data.get(PATH)).catch(() => null),
+      Promise.resolve().then(() => data.list?.('pilot/')).catch(() => null), D.readDrafts(data)
     ]);
   if (W !== w || !w.open) return;
   w.idx = doc;
   w.lines = A.listOf(doc, w.id);
   w.pilots = A.trigramsOf(paths);
+  w.drafts = held.drafts;
+  if (held.why) w.ctx.notify?.(D.errorText(w.tt, held.why), 'err');
+  const wanted = w.wanted;
+  w.wanted = '';
+  if (wanted && openDraft(w, wanted)) return;
+  if (wanted && !held.why) w.ctx.notify?.(D.errorText(w.tt, 'gone'), 'warn');
   paint(true);
 }
+
+/** L'index où juger la saisie : l'affectation rouverte n'y est plus (elle ne se gêne pas elle-même) ; `all` : les autres brouillons y sont
+ *  posés, comme s'ils étaient enregistrés. */
+function judgeIdx(w, all = false) {
+  const m = w.memo;
+  if (m?.idx !== w.idx || m.edit !== w.edit || m.drafts !== w.drafts || m.draftId !== w.draftId) {
+    const base = w.edit ? A.withdrawnAll(w.idx, w.edit.ref, {
+      by: 'AAA', // jamais écrit : la copie ne sert qu'à juger
+      now: Date.now()
+    }).doc || w.idx : w.idx;
+    w.memo = {
+      idx: w.idx,
+      edit: w.edit,
+      drafts: w.drafts,
+      draftId: w.draftId,
+      base,
+      all: D.withDrafts(base, w.drafts, w.draftId),
+      said: w.drafts.some(d => d.id !== w.draftId) ? judgeOf({
+        index: base,
+        drafts: w.drafts,
+        except: w.draftId,
+        t: w.tt,
+        lang: w.ctx.lang?.() || 'fr'
+      }) : null
+    };
+  }
+  return all ? w.memo.all : w.memo.base;
+}
+
+/** La feuille portée à autre chose : une affectation rouverte, un brouillon, ou rien (« Nouvelle affectation »). */
+function turnTo(w, {
+  vals = fresh(w),
+  edit = null,
+  draftId = ''
+} = {}) {
+  Object.assign(w, {
+    vals,
+    edit,
+    draftId,
+    ferryAuto: ''
+  });
+  paint(false);
+  syncFleet(w);
+}
+
+/** Cette ligne de la liste est-elle l'affectation rouverte ? (la liste est relue, ses lignes sont des objets neufs) */
+const isOpen = (w, l) => !!w.edit && A.keyOf(w.edit.ref) === A.keyOf(l);
+
+/** Une affectation enregistrée touchée dans la liste : rouverte ; retouchée, la feuille redevient vide. */
+function openEdit(w, i) {
+  const ref = w.lines[i],
+    e = ref && A.editOf(w.idx, ref);
+  if (!ref) return;
+  if (isOpen(w, ref)) return turnTo(w);
+  if (!e) return void w.ctx.notify?.(w.tt(TX.gone), 'warn');
+  turnTo(w, {
+    vals: e.form,
+    edit: {
+      ...e,
+      ref
+    }
+  });
+  w.sheet.scrollIntoView?.({
+    block: 'start'
+  });
+}
+
+/** Un brouillon de cette mission rouvert ; retouché, la feuille redevient vide. Faux s'il n'y est plus. */
+function openDraft(w, id) {
+  const d = draftsHere(w).find(x => x.id === id);
+  if (!d) return false;
+  if (w.draftId === id) turnTo(w);
+  else {
+    turnTo(w, {
+      vals: {
+        ...d.form
+      },
+      draftId: id
+    });
+    w.sheet.scrollIntoView?.({
+      block: 'start'
+    });
+  }
+  return true;
+}
+const draftsHere = w => w.drafts.filter(d => d.mission.id.toUpperCase() === w.id.toUpperCase());
 
 /** Le jour (minuit UTC) et l'instant du décollage lus aux champs date et heure ; day NaN : pas de date lisible, at NaN : pas d'heure. */
 function whenOf(v) {
@@ -595,12 +713,12 @@ function freeHtml(w, v) {
     day,
     at
   } = whenOf(v);
-  if (!Number.isFinite(day)) return '';
+  if (w.edit || !Number.isFinite(day)) return ''; // rouverte : son pilote ne se change pas, il n'y a personne à choisir
   if (w.free?.week !== F.weeksToRead(day)[0] || !w.free.weeks) return '<section class="ms-asfree" data-as-free-list data-wait></section>';
 
   const list = F.freeOn(w.free.weeks, day, {
       // `occupied` : les occupations du jour en intervalles (occupationsOf) ; freeOn compte libre ce qu'elles laissent découvert
-      occupied: occupationsOf(w.idx, {
+      occupied: occupationsOf(judgeIdx(w, true), {
         from: day,
         to: day + DAY
       }),
@@ -650,9 +768,13 @@ function updateFree(w) {
  *  déclaré à l'heure `at` ; { registration } : l'aéronef déjà prévu) ; '' sans ligne. `attr` : data-as-taken (Pilote), data-as-ftaken
  *  (Convoyeur) ou data-as-rtaken (Aéronef). Les déclarations ne se disent qu'avec la
  *  semaine du jour lue (w.free, ensureWeek) ; lue, updateTaken redessine. */
-function stateHtml(w, key, day, at, attr, skip = []) {
-  const list = linesOf(w, key, day, at).filter(o => !skip.includes(o
-    .text)); // jamais deux fois la même phrase à l'écran (l'ergonome, 23/12)
+function stateHtml(w, key, day, at, attr, skip = [], held = []) {
+  const saved = linesOf(w, key, day, at),
+    list = [...saved, ...held.filter(text => !saved.some(o => o.text === text)).map(text => ({
+      kind: 'draft',
+      text
+    }))].filter(o => !skip.includes(o
+      .text)); // jamais deux fois la même phrase à l'écran (l'ergonome, 23/12)
   return list.length ? `<div class="ms-astaken" ${attr}>${list.map(o => `<p data-as-state="${esc(o.kind)}">${esc(o.text)}</p>`).join('')}</div>` : '';
 }
 
@@ -660,7 +782,7 @@ function stateHtml(w, key, day, at, attr, skip = []) {
 function linesOf(w, key, day, at) {
   const wk = w.free?.weeks && w.free.week === F.weeksToRead(day)[0] ? w.free : null;
   return PS.stateOn({
-    idx: w.idx,
+    idx: judgeIdx(w),
     weeks: wk?.weeks,
     prev: wk?.prev,
     config: wk?.cfg
@@ -681,20 +803,58 @@ function ferryAtOf(v) {
   return r ? Date.parse(r.at) : NaN;
 }
 
+/** Ce que les AUTRES brouillons prennent à la saisie en cours, même incomplète : un champ vide ou refusé est mis de côté, le reste se juge.
+ *  `k` : 'pilot' ou 'aircraft' ; `ferry` : avec son convoyage, ou sans. → des phrases (celles de « À affecter ») ; les affectations
+ *  enregistrées y sont aussi, dans les mots de linesOf : stateHtml ne les redit pas. */
+function draftSaid(w, v, k, ferry) {
+  judgeIdx(w);
+  if (!w.memo.said || (k === 'pilot' && !A.meOf(v.pilot) && !ferry)) return [];
+  const form = {
+      ...v,
+      pilot: A.meOf(v.pilot) || NOBODY,
+      callsign: 'AAA',
+      ferry: ferry ? v.ferry : ''
+    },
+    rules = {
+      types: w.mission.types,
+      teams: 0,
+      departure: w.mission.departure
+    },
+    aside = {
+      notice: 'standby',
+      end: 'standby',
+      ferryFrom: 'ferry',
+      ferryTime: 'ferry',
+      ferryTo: 'ferry'
+    };
+  let c = A.check(form, rules);
+  for (let i = 0; !c.ok && i < 5; i++) {
+    form[aside[c.why] || c.why] = '';
+    c = A.check(form, rules);
+  }
+  return c.ok ? w.memo.said({
+    id: w.draftId,
+    mission: w.mission,
+    value: c.value
+  }).filter(s => s.k === k && !(form.pilot === NOBODY && s.text.startsWith(NOBODY))).map(s => s.text) : [];
+}
+const NOBODY = 'ZZZ'; // personne encore à Pilote : l'aéronef et le convoyeur se jugent quand même
+
 /** La ligne d'état sous le champ Pilote. */
 const takenHtml = (w, v) => stateHtml(w, {
   pilot: v.pilot
-}, whenOf(v).day, whenOf(v).at, 'data-as-taken');
+}, whenOf(v).day, whenOf(v).at, 'data-as-taken', [], draftSaid(w, v, 'pilot', false));
 
 /** La ligne d'état sous le champ Convoyeur : la même, le jour DU CONVOYAGE (l'ergonome, 23/12). */
 const ferryTakenHtml = (w, v) => {
-  const f = ferryAtOf(v);
+  const f = ferryAtOf(v),
+    alone = draftSaid(w, v, 'pilot', false);
   // le convoyeur qui est aussi le pilote : ce que la ligne du Pilote dit déjà n'est pas redit
   return stateHtml(w, {
     pilot: v.ferryPilot
   }, Math.floor(f / DAY) * DAY, f, 'data-as-ftaken', linesOf(w, {
     pilot: v.pilot
-  }, whenOf(v).day, whenOf(v).at).map(o => o.text));
+  }, whenOf(v).day, whenOf(v).at).map(o => o.text).concat(alone), draftSaid(w, v, 'pilot', true));
 };
 
 /** La ligne d'état sous le champ Aéronef : la même immatriculation dans une autre affectation à moins de deux heures (la décision 37
@@ -703,12 +863,14 @@ const aircraftTakenHtml = (w, v) => stateHtml(w, {
   registration: v.registration,
   pilot: v.pilot,
   ferryAt: v.ferry === 'on' ? ferryAtOf(v) : NaN
-}, whenOf(v).day, whenOf(v).at, 'data-as-rtaken');
+}, whenOf(v).day, whenOf(v).at, 'data-as-rtaken', [], draftSaid(w, v, 'aircraft', true));
 
 /** Les lignes d'état redessinées sur place (un pilote ou la date a changé) : les champs ne sont pas touchés. */
 function updateTaken(w) {
   if (!w.box) return;
-  const v = readForm(w.box);
+  const v = readForm(w.box),
+    nobody = w.box.querySelector('[data-as-nobody]');
+  if (nobody) nobody.hidden = !!v.ferryPilot.trim();
   for (const [attr, html, field] of [
       ['data-as-taken', takenHtml(w, v), 'pilot'],
       ['data-as-ftaken', ferryTakenHtml(w, v), 'ferryPilot'],
@@ -718,7 +880,10 @@ function updateTaken(w) {
     if (old) {
       if (html) old.outerHTML = html;
       else old.remove();
-    } else if (html) w.box.querySelector(`[data-as="${field}"]`)?.closest('.f-field')?.insertAdjacentHTML('afterend', html);
+    } else if (html) {
+      const at = w.box.querySelector(`[data-as="${field}"]`);
+      (at?.closest('.f-field') || at)?.insertAdjacentHTML('afterend', html); // rouverte : le pilote n'a pas de champ, sa ligne d'état si
+    }
   }
 }
 
@@ -757,7 +922,8 @@ function pick(w, tri) {
   updateTaken(w);
 }
 
-/** La frappe dans le formulaire : la date ou l'heure redessinent les pilotes libres, le pilote déplace le choix marqué. */
+/** La frappe dans le formulaire ne change rien d'autre à l'écran (les propositions de terrain à part) : tout se juge à la sortie du champ
+ *  (onLeave). Une case de L4 est un geste : ses champs s'ouvrent ou se ferment tout de suite. */
 function onInput(e) {
   const w = W,
     k = e.target?.dataset?.as;
@@ -771,10 +937,50 @@ function onInput(e) {
     return void w.box?.querySelector(`[data-as="${k}"]`)?.focus();
   }
   if (k === 'ferryFrom') w.ad?.onInput(e);
-  if (k === 'date' || k === 'time') updateFree(w);
-  if (k === 'pilot' || k === 'date' || k === 'time' || k === 'ferryPilot' || k === 'ferryTime' || k === 'registration') updateTaken(w);
-  if (k === 'pilot') syncPicked(w);
-  if (k === 'date' || k === 'time' || k === 'end' || k === 'ferryTime') updateShifts(w);
+}
+
+const LEFT = ['pilot', 'registration', 'ferryPilot', 'date', 'time', 'end', 'ferryTime']; // les champs dont la sortie change l'écran
+/** Ce que ces champs disent : la sortie d'un champ que rien n'a changé ne redessine rien. */
+const leftKey = v => JSON.stringify(LEFT.map(k => v[k]));
+
+/** Un champ quitté : les pilotes libres, les lignes d'état, « la veille » et « le lendemain » suivent. Quitté parce qu'un bouton est touché :
+ *  après son toucher, sinon ce qui paraît au-dessus déplacerait le bouton sous le doigt et le toucher serait perdu. */
+function onLeave(w) {
+  if (W !== w || !w.box?.isConnected || w.press) return;
+  const v = readForm(w.box),
+    key = leftKey(v),
+    [was, now] = [JSON.parse(w.left || '[]'), JSON.parse(key)],
+    moved = k => was[LEFT.indexOf(k)] !== now[LEFT.indexOf(k)];
+  if (key === w.left) return;
+  w.left = key;
+  if (moved('date') || moved('time')) updateFree(w);
+  updateTaken(w);
+  syncPicked(w);
+  updateShifts(w);
+  if (moved('registration')) syncFleet(w);
+}
+
+/** Un toucher commence dans le formulaire : la sortie du champ attend qu'il soit fini (`click`, ou à défaut peu après le lever). */
+function onPress(w, box) {
+  const end = () => {
+    clearTimeout(t);
+    for (const [k, f] of over) removeEventListener(k, f, true);
+    w.press = false;
+    if (w.box === box) onLeave(w);
+  };
+  let t = 0;
+  const later = ms => {
+      clearTimeout(t);
+      t = setTimeout(end, ms);
+    },
+    over = [
+      ['click', () => later(0)],
+      ['pointerup', () => later(400)],
+      ['pointercancel', () => later(0)]
+    ];
+  if (w.press) return;
+  w.press = true;
+  for (const [k, f] of over) addEventListener(k, f, true);
 }
 
 /** Une affectation listée, échappée : « ABC · TEST31 · décollage 20:00Z · EC25 F-TEST », puis « convoyage sans convoyeur » s'il en manque un ;
@@ -802,15 +1008,42 @@ function ferryHtml(w, v) {
   return `<div class="ms-asferry" data-as-ferry>
     <label class="f-field"><span>${esc(tt(TX.ferryFrom))}</span><input data-as="ferryFrom" data-k="asferry" value="${esc(v.ferryFrom)}" maxlength="160" autocomplete="off" spellcheck="false" autocapitalize="characters" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="as-adsug"><small class="ms-adname" data-adline="asferry"></small></label><div class="ms-adsug" id="as-adsug" data-adsug role="listbox" hidden></div>
     <div class="f-field" role="group" aria-label="${esc(tt(TX.ferryTime))}"><span>${esc(tt(TX.ferryTime))}</span><div class="ms-asrow"><input type="time" data-as="ferryTime" aria-label="${esc(tt(TX.ferryTime))}" value="${esc(v.ferryTime)}"><span class="ms-asday" data-as-shift="ferry">${esc(shiftWord(w, v, 'ferry'))}</span></div></div>
-    <label class="f-field"><span>${esc(tt(TX.ferryPilot))}</span><input data-as="ferryPilot" list="asPilots" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.ferryPilot)}"></label>${ferryTakenHtml(w, v)}
+    <label class="f-field"><span>${esc(tt(TX.ferryPilot))}</span><input data-as="ferryPilot" list="asPilots" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.ferryPilot)}"></label>${ferryTakenHtml(w, v)}<p class="ms-asnone f-muted" data-as-nobody${v.ferryPilot ? ' hidden' : ''}>${esc(tt(TX.noFerryPilot))}</p>
   </div>`;
+}
+
+/** Les brouillons de cette mission, sous les boutons : chacun se touche (il se rouvre) et se retire ; puis le lien vers tous, dans « À
+ *  affecter », où ils s'enregistrent ensemble. '' sans aucun brouillon sur l'appareil. */
+function draftsHtml(w) {
+  if (!w.drafts.length) return '';
+  const here = draftsHere(w),
+    day = iso => new Intl.DateTimeFormat(w.ctx.lang?.() || 'fr', {
+      weekday: 'short',
+      day: 'numeric',
+      timeZone: 'UTC'
+    }).format(Date.parse(iso)),
+    nb = x => `<span class="ms-nobr">${esc(x)}</span>`,
+    row = d => {
+      const v = d.value,
+        f = v.ferry,
+        open = w.tt(MINE_TX.ferryOpen),
+        lines = [`<b>${esc(v.pilot)}</b> · ${esc(v.callsign)}`,
+          `<small>${esc(day(v.takeoff))}, ${nb(fmtZ(v.takeoff))} · ${esc(v.type)} ${v.registration ? nb(v.registration) : ''}</small>`,
+          f ? `<small>${esc(w.tt(TX.ferryWord))} ${nb(`${f.from} → ${d.mission.departure}`)}, ${nb(fmtZ(f.takeoff))}${f.pilot ? ` · ${esc(f.pilot)}` : ''}</small>` : '',
+          f && !f.pilot ? `<small data-as-state="ferry">${esc(open[0].toUpperCase() + open.slice(1))}.</small>` : ''
+        ].filter(Boolean),
+        on = d.id === w.draftId;
+      return `<div class="ms-asline" data-as-draftrow="${esc(d.id)}"${on ? ' data-on' : ''}><button type="button" class="ms-asopen" data-as-draft="${esc(d.id)}" aria-pressed="${on}">${lines.map(x => `<span>${x}</span>`).join('')}</button><button type="button" class="f-linkbtn" data-as-drop="${esc(d.id)}">${esc(w.tt(TX.remove))}</button></div>`;
+    };
+  return `<section class="ms-aslist ms-asdrafts" data-as-drafts>${here.length ? `<h3>${esc(w.tt(TX.draftsHead))}</h3>${here.map(row).join('')}` : ''}<a class="f-linkbtn" href="#cpco?view=todo">${esc(w.tt(TX.draftsAll, { n: w.drafts.length }))}</a></section>`;
 }
 
 /** Le formulaire (voir l'en-tête) ; tout texte venu du fichier ou de la mission passe par esc. */
 function formHtml(w) {
   const v = w.vals || fresh(w),
     tt = w.tt,
-    row = (l, i) => `<div class="ms-asline" data-as-line="${i}"><span>${lineHtml(w, l)}</span><button type="button" class="f-linkbtn" data-as-remove="${i}">${esc(tt(TX.remove))}</button></div>`,
+    // la ligne d'une affectation se touche : elle se rouvre dans la feuille (un convoyage se change par l'affectation qu'il sert)
+    row = (l, i) => `<div class="ms-asline" data-as-line="${i}"${isOpen(w, l) ? ' data-on' : ''}>${l.role === 'convoyage' ? `<span>${lineHtml(w, l)}</span>` : `<button type="button" class="ms-asopen" data-as-edit="${i}" aria-pressed="${isOpen(w, l)}"><span>${lineHtml(w, l)}</span></button>`}<button type="button" class="f-linkbtn" data-as-remove="${i}">${esc(tt(TX.remove))}</button></div>`,
     rows = w.lines.map(row),
     list = rows.length ? `<div class="ms-aslist" data-as-list><h3>${esc(tt(TX.listHead))}</h3>${rows.slice(0, SEVEN).join('')}${rows.length > SEVEN ? `<details class="ms-more"><summary class="f-muted">${esc(tt(TX.more, { n: rows.length - SEVEN }))}</summary>${rows.slice(SEVEN).join('')}</details>` : ''}</div>` : '',
     types = w.mission.types.length ? w.mission.types.map(t => `<option value="${esc(t)}"${t === v.type ? ' selected' : ''}>${esc(t)}</option>`).join('') : '<option value="">—</option>',
@@ -818,9 +1051,9 @@ function formHtml(w) {
     fy = v.ferry === 'on',
     when = sb ? TX.ready : TX.takeoff; // l'heure où le pilote d'astreinte est prêt EST le décollage écrit (ready_at_utc)
   return `<div class="ms-asbar"><button type="button" class="f-linkbtn" data-as-back>${esc(tt(TX.back))}</button><b>${esc([w.id, w.mission.title].filter(Boolean).join(' '))}</b></div>
-    <h2>${esc(tt(TX.head))}</h2>${list}${freeHtml(w, v)}
+    ${w.edit ? `<div class="ms-ashead"><h2>${esc(tt(TX.editHead, { p: w.edit.ref.tri }))}</h2><button type="button" class="f-linkbtn" data-as-new>${esc(tt(TX.anew))}</button></div>` : `<h2>${esc(tt(TX.head))}</h2>`}${list}${freeHtml(w, v)}
     <div class="ms-asfields">
-    <label class="f-field"><span>${esc(tt(TX.pilot))}</span><input data-as="pilot" list="asPilots" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.pilot)}"></label>${takenHtml(w, v)}
+    ${w.edit ? `<input type="hidden" data-as="pilot" value="${esc(v.pilot)}">` : `<label class="f-field"><span>${esc(tt(TX.pilot))}</span><input data-as="pilot" list="asPilots" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.pilot)}"></label>`}${takenHtml(w, v)}
     <label class="f-field"><span>${esc(tt(TX.callsign))}</span><input data-as="callsign" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.callsign)}"></label>
     <label class="f-check ms-ascheck"><input type="checkbox" data-as="standby"${sb ? ' checked' : ''}> ${esc(tt(TX.standby))}</label>
     <div class="f-field" role="group" aria-label="${esc(tt(when))}"><span>${esc(tt(when))}</span><div class="ms-asrow"><input type="date" data-as="date" aria-label="${esc(tt(TX.date))}" value="${esc(v.date)}"><input type="time" data-as="time" aria-label="${esc(tt(TX.time))}" value="${esc(v.time)}"></div></div>
@@ -830,7 +1063,7 @@ function formHtml(w) {
     <label class="f-check ms-ascheck"><input type="checkbox" data-as="ferry"${fy ? ' checked' : ''}> ${esc(tt(TX.ferry))}</label>
     ${fy ? ferryHtml(w, v) : ''}
     </div><datalist id="asPilots">${w.pilots.map(p => `<option value="${esc(p)}"></option>`).join('')}</datalist>
-    <div class="f-row ms-asacts"><button type="button" class="primary" data-as-go>${esc(tt(TX.go))}</button></div>`;
+    <div class="f-row ms-asacts"><button type="button" class="primary" data-as-go>${esc(tt(w.edit ? TX.editGo : TX.go))}</button>${w.edit ? '' : `<button type="button" data-as-keep>${esc(tt(TX.keep))}</button>`}</div>${draftsHtml(w)}`;
 }
 
 /** Pose (ou repose) le formulaire dans la fiche ; `keep` : les valeurs tapées sont relues avant (un dessin ne les efface pas) et le
@@ -843,6 +1076,7 @@ function paint(keep) {
   const at = keep && w.box?.contains(w.at) ? w.at : null,
     caret = at ? [at.dataset.as, at.selectionStart, at.selectionEnd] : null;
   w.at = null;
+  w.left = leftKey(w.vals);
   const box = document.createElement('section');
   box.className = 'ms-assign';
   box.setAttribute('data-assign', '');
@@ -852,8 +1086,10 @@ function paint(keep) {
   box.addEventListener('focusin', ev => w.at = ev.target?.dataset?.as ? ev.target : null);
   // quitté par la personne : oublié ; quitté parce qu'un dessin le remplace (w.box a changé d'ici là) : c'est ce dessin qui s'en sert
   box.addEventListener('focusout', () => setTimeout(() => w.box === box && !box.contains(document.activeElement) && (w.at = null)));
-  // une immatriculation tapée : jugée à la sortie du champ, jamais à la touche
-  box.addEventListener('change', ev => ev.target?.dataset?.as === 'registration' && W === w && w.box === box && syncFleet(w));
+  // jugé à la sortie du champ, jamais à la touche ; `change` : Entrée au clavier d'un téléphone (une date et une heure changent à chaque chiffre)
+  box.addEventListener('focusout', () => w.box === box && onLeave(w));
+  box.addEventListener('change', ev => w.box === box && !['date', 'time'].includes(ev.target?.type) && onLeave(w));
+  box.addEventListener('pointerdown', () => onPress(w, box));
   // le champ de terrain commun du convoyage : ses touches (↑ ↓ Entrée Échap), sa sortie, son toucher d'une proposition
   for (const [t, f] of [
       ['keydown', 'onKey'],
@@ -896,210 +1132,214 @@ function mountAd(w) {
  *  un pilote libre. */
 function onClick(e) {
   const w = W,
-    b = e.target.closest?.('[data-as-back],[data-as-go],[data-as-remove],[data-as-free],[data-as-ac]');
+    b = e.target.closest?.(
+      '[data-as-back],[data-as-go],[data-as-remove],[data-as-free],[data-as-ac],[data-as-keep],[data-as-edit],[data-as-new],[data-as-draft],[data-as-drop]'
+    );
   if (w && e.target?.closest?.('[data-as-ferry] [data-adsug]')) return void w.ad?.onClick(e); // une proposition du champ de terrain
   if (!w || !b || !w.box?.contains(b)) return;
   e.stopPropagation();
   if (b.hasAttribute('data-as-free')) return void pick(w, b.dataset.asFree);
   if (b.hasAttribute('data-as-ac')) return void pickAircraft(w, b.dataset.asAc);
   if (b.hasAttribute('data-as-go')) return void submit(w);
+  if (b.hasAttribute('data-as-keep')) return void keep(w);
+  if (b.hasAttribute('data-as-new')) return void turnTo(w);
+  if (b.hasAttribute('data-as-edit')) return void openEdit(w, +b.dataset.asEdit);
+  if (b.hasAttribute('data-as-draft')) return void openDraft(w, b.dataset.asDraft);
+  if (b.hasAttribute('data-as-drop')) return void drop(w, b.dataset.asDrop);
   if (b.hasAttribute('data-as-remove')) return void withdraw(w, +b.dataset.asRemove);
   close(w);
 }
 
-/** Relit le fichier pour une écriture : { doc } ou rien (la raison dite par une notification « err »). Le cadre rend null pour un JSON
- *  cassé comme pour un fichier absent : c'est son TEXTE qui les distingue. Un texte que personne ne lit (coupé, marqueurs de fusion) n'est
- *  jamais remplacé (30 déc. 2026, N407) ; un fichier absent s'écrit. Une copie que cet appareil ne tient pas est attendue un instant
- *  (detail) ; sans réponse, la ligne s'écrit et le cadre réunit les deux fichiers à la synchronisation (meta.js, `keyed`). */
-async function reread(w) {
-  let doc;
-  try {
-    const got = await w.ctx.data.read(PATH, {
-      wait: true,
-      detail: true
-    });
-    // trop gros, ou une lecture qui a échoué : rien n'est écrit ; hors ligne, une limite, la file : la ligne s'écrit (fusion `keyed`)
-    if (got?.unreadable && !['offline', 'limit', 'queued'].includes(got.why)) {
-      w.ctx.notify?.(w.tt(TX.noWrite, {
-        e: w.tt(READ_TX.unread)
-      }), 'err');
-      return null;
-    }
-    doc = got?.value ?? null;
-    if (doc === null && String(got?.text ?? '').trim()) {
-      w.ctx.notify?.(w.tt(TX.badFile), 'err');
-      return null;
-    }
-  } catch (e) {
-    w.ctx.notify?.(w.tt(TX.noWrite, {
-      e: String(e?.message || e).slice(0, 120)
-    }), 'err');
-    return null;
-  }
-  const r = A.readIndex(doc);
-  if (!r.ok) {
-    w.ctx.notify?.(w.tt(r.why === 'size' ? TX.bigFile : TX.badFile), 'err');
-    return null;
-  }
-  return {
-    doc
-  };
+/** Ce qui a arrêté une écriture, dit : « changé depuis », « n'existe plus » et le plafond sont des avertissements, le reste une erreur. */
+const fail = (w, r) => void w.ctx.notify?.(D.errorText(w.tt, r.error, r.detail), ['changed', 'gone', 'full'].includes(r.error) ? 'warn' :
+  'err');
+
+/** Un champ refusé : dit par une note, marqué, et le curseur y va. */
+function refuse(w, why) {
+  const f = w.box.querySelector(`[data-as="${AT[why] || why}"]`);
+  f?.setAttribute('aria-invalid', 'true');
+  f?.focus?.();
+  w.ctx.notify?.(w.tt(BAD[why]), 'warn');
 }
 
-/** Écrit le fichier par le cadre ; faux (et une notification « err ») si l'écriture est refusée. */
-async function put(w, doc) {
-  try {
-    await w.ctx.data.put(PATH, doc);
-    // les autres appareils (le pilote affecté) le liront à leur synchronisation : un passage demandé tout de suite (drawers_view.js)
-    Promise.resolve().then(() => w.ctx.data.sync?.()).catch(() => {});
-    return true;
-  } catch (e) {
-    w.ctx.notify?.(w.tt(TX.noWrite, {
-      e: String(e?.message || e).slice(0, 120)
-    }), 'err');
-    return false;
-  }
-}
-
-/** « Affecter » : la saisie validée (sinon une notification « warn » dit le champ), le fichier relu, le conflit dit une fois, puis la
- *  ligne de SA clé écrite ; la liste se met à jour, les champs se vident (le type gardé), une notification « ok ». */
-async function submit(w) {
+/** Un geste qui écrit : un à la fois ; `job` rend la main quand la fiche s'est fermée entre-temps (W !== w). */
+async function once(w, job) {
   if (w.busy) return;
-  const form = readForm(w.box),
-    c = A.check(form, {
-      types: w.mission.types,
-      teams: w.mission.teams.length >= 2 ? w.mission.teams.length : 0,
-      departure: w.mission.departure
-    });
-  if (!c.ok) {
-    const f = w.box.querySelector(`[data-as="${AT[c.why] || c.why}"]`);
-    f?.setAttribute('aria-invalid', 'true');
-    f?.focus?.();
-    return void w.ctx.notify?.(w.tt(BAD[c.why]), 'warn');
-  }
-  const by = A.meOf(w.ctx.identity?.trigram);
-  if (!by) return void w.ctx.notify?.(w.tt(TX.noTrigram), 'err');
   w.busy = true;
   try {
-    const got = await reread(w);
-    if (!got || W !== w) return;
-    const v = c.value,
-      now = Date.now(),
-      line = A.lineOf(w.mission, v, {
-        by,
-        now
-      }),
-      other = v.ferry?.pilot && v.ferry.pilot !== v.pilot, // un autre convoyeur : sa ligne `convoyage`
-      convoy = other ? A.convoyLineOf(w.mission, v, {
-        by,
-        now
-      }) : null,
-      out = line && (!other || convoy) ? A.affected(got.doc, {
-        line,
-        convoy
-      }, {
-        by,
-        now
-      }) : {
-        error: 'line'
-      };
-    if (out.error) return void w.ctx.notify?.(w.tt(out.error === 'size' ? TX.bigFile : out.error === 'shape' ? TX.badFile : TX.noWrite, {
-      e: out.error
-    }), 'err');
-    if (!await put(w, out.doc) || W !== w) return;
-    Object.assign(w, {
-      idx: out.doc, // le pilote affecté n'est plus libre ce jour-là
-      lines: A.listOf(out.doc, w.id),
-      vals: wingman(form, v) // l'ailier : le même vol, le pilote à choisir
-    });
-    paint(false);
-
-    // écrit au premier geste, défait par la note (B1) : la ligne d'avant remise, ou la ligne ajoutée ôtée
-    w.ctx.notify?.(out.updated ? w.tt(TX.updated, {
-      p: v.pilot
-    }) : w.tt(TX.done, {
-      p: v.pilot,
-      m: w.id,
-      t: fmtZ(v.takeoff)
-    }), 'ok', undoNote(w, out.steps));
+    await job();
   } finally {
     w.busy = false;
   }
+}
+
+/** L'index écrit : la liste et les pilotes libres le lisent. */
+function took(w, doc) {
+  w.idx = doc;
+  w.lines = A.listOf(doc, w.id);
+}
+
+/** « Affecter », ou « Enregistrer la modification » : la saisie validée (sinon le champ est dit), puis l'écriture de assign_drafts.js, celle
+ *  d'« Enregistrer » dans « À affecter ». Un brouillon rouvert quitte les brouillons ; la feuille passe à l'ailier, ou redevient vide après une
+ *  modification ; une note « ok » offre « Annuler ». */
+const submit = w => once(w, async () => {
+  const form = readForm(w.box),
+    {
+      edit,
+      draftId
+    } = w,
+    mission = {
+      ...w.mission,
+      teams: w.mission.teams.length
+    },
+    c = A.check(form, {
+      types: mission.types,
+      teams: mission.teams >= 2 ? mission.teams : 0,
+      departure: mission.departure
+    });
+  if (!c.ok) return refuse(w, c.why);
+  const v = c.value,
+    out = await D.saveEntries(w.ctx, [{
+      id: draftId,
+      mission,
+      form,
+      was: edit?.was
+    }]);
+  if (out.error || !out.saved.length) return fail(w, out.error ? out : {
+    error: 'write',
+    detail: D.refusalText(w.tt, out.refused[0])
+  });
+  const gone = draftId ? await D.dropDraft(w.ctx, draftId) : null;
+  if (gone) w.drafts = (await D.readDrafts(w.ctx.data)).drafts;
+  if (W !== w) return;
+  took(w, out.doc); // le pilote affecté n'est plus libre ce jour-là
+  turnTo(w, {
+    vals: edit ? fresh(w) : wingman(form, v)
+  });
+  if (gone?.error && gone.error !== 'gone') fail(w, {
+    error: 'left'
+  });
+
+  // écrit au premier geste, défait par la note (B1) : la ligne d'avant remise, ou la ligne ajoutée ôtée, et le brouillon revenu
+  w.ctx.notify?.(out.updated ? w.tt(TX.updated, {
+    p: v.pilot
+  }) : w.tt(TX.done, {
+    p: v.pilot,
+    m: w.id,
+    t: fmtZ(v.takeoff)
+  }), 'ok', undoNote(w, () => undo(w, out.steps, gone?.undo && gone)));
+});
+
+/** « Garder en brouillon » : la même saisie, gardée sur cet appareil ; la feuille passe à l'ailier, le curseur à Pilote. */
+const keep = w => once(w, async () => {
+  const form = readForm(w.box),
+    r = await D.keepDraft(w.ctx, {
+      mission: w.mission,
+      form,
+      id: w.draftId
+    });
+  if (W !== w) return;
+  if (r.error === 'input' && BAD[r.why]) return refuse(w, r.why);
+  if (r.error) return fail(w, r);
+  w.drafts = (await D.readDrafts(w.ctx.data)).drafts;
+  if (W !== w || !w.open) return;
+  turnTo(w, {
+    vals: wingman(form, r.draft.value)
+  });
+  w.box?.querySelector('[data-as="pilot"]')?.focus();
+  saidDraft(w, TX.kept, r);
+});
+
+/** « Retirer » un brouillon ; rouvert dans la feuille, elle redevient vide. */
+const drop = (w, id) => once(w, async () => {
+  const r = await D.dropDraft(w.ctx, id);
+  w.drafts = (await D.readDrafts(w.ctx.data)).drafts;
+  if (W !== w || !w.open) return;
+  if (w.draftId === id) turnTo(w);
+  else paint(true);
+  if (r.error) fail(w, r);
+  else saidDraft(w, TX.dropped, r);
+});
+
+/** La note d'un brouillon gardé ou retiré, et son « Annuler ». */
+function saidDraft(w, row, r) {
+  w.ctx.notify?.(w.tt(row, {
+    p: r.draft.value.pilot,
+    m: w.id
+  }), 'ok', undoNote(w, () => once(w, async () => {
+    const back = await r.undo();
+    if (back.error) fail(w, back);
+    w.drafts = (await D.readDrafts(w.ctx.data)).drafts;
+    if (W === w && w.open) paint(true);
+  })));
 }
 
 /** « Retirer » : la ligne de cette clé passée « annulée » (jamais supprimée), le fichier relu avant ; elle quitte la liste. */
-async function withdraw(w, i) {
+const withdraw = (w, i) => once(w, async () => {
   const ref = w.lines[i],
     by = A.meOf(w.ctx.identity?.trigram); // celui qui retire : écrit dans la ligne (Sécurisation, 18/11)
-  if (w.busy || !ref) return;
-  if (!by) return void w.ctx.notify?.(w.tt(TX.noTrigram), 'err');
-  w.busy = true;
-  try {
-    const got = await reread(w);
-    if (!got || W !== w) return;
-    const out = A.withdrawnAll(got.doc, ref, {
-      by,
-      now: Date.now()
-    });
-    if (out.error) {
-      w.ctx.notify?.(w.tt(out.error === 'gone' ? TX.gone : out.error === 'size' ? TX.bigFile : TX.badFile), out.error === 'gone' ?
-        'warn' :
-        'err');
-      if (out.error === 'gone') {
-        w.lines = A.listOf(got.doc, w.id);
-        paint(true);
-      }
-      return;
-    }
-    if (!await put(w, out.doc) || W !== w) return;
-    w.idx = out.doc;
-    w.lines = A.listOf(out.doc, w.id);
-    paint(true);
-
-    // écrit tout de suite, défait par la note (l'ergonome, SOG-0826 L3) : la note d'un second « Retirer » remplace la première
-    const said = [TX.removed, ...(out.ferryOpen ? [TX.ferryLost] : [])].map(x => w.tt(x, {
-      p: ref.tri,
-      m: w.id
-    }));
-    w.ctx.notify?.(said.join(' '), 'ok', undoNote(w, out.steps));
-  } finally {
-    w.busy = false;
+  if (!ref) return;
+  if (!by) return fail(w, {
+    error: 'trigram'
+  });
+  const got = await D.readIndexSure(w.ctx);
+  if (W !== w) return;
+  if (got.error) return fail(w, got);
+  const out = A.withdrawnAll(got.doc, ref, {
+    by,
+    now: Date.now()
+  });
+  if (out.error === 'gone') {
+    w.ctx.notify?.(w.tt(TX.gone), 'warn');
+    took(w, got.doc);
+    return paint(true);
   }
-}
+  if (out.error) return fail(w, out);
+  const put = await D.putIndex(w.ctx, out.doc);
+  if (W !== w) return;
+  if (put.error) return fail(w, put);
+  took(w, out.doc);
+  if (isOpen(w, ref)) turnTo(w); // celle qui était rouverte
+  else paint(true);
+
+  // écrit tout de suite, défait par la note (l'ergonome, SOG-0826 L3) : la note d'un second « Retirer » remplace la première
+  const said = [TX.removed, ...(out.ferryOpen ? [TX.ferryLost] : [])].map(x => w.tt(x, {
+    p: ref.tri,
+    m: w.id
+  }));
+  w.ctx.notify?.(said.join(' '), 'ok', undoNote(w, () => undo(w, out.steps)));
+});
 
 /** Les options de la note d'un geste écrit : « Annuler » (le mécanisme des notes du cadre, at 'gesture') ; la note d'un second geste
  *  remplace la première. */
-function undoNote(w, steps) {
-  return {
-    key: 'missions-assign-undo',
-    at: 'gesture',
-    action: {
-      label: w.tt(TX.undo),
-      run: () => undo(w, steps)
-    }
-  };
-}
+const undoNote = (w, run) => ({
+  key: 'missions-assign-undo',
+  at: 'gesture',
+  action: {
+    label: w.tt(TX.undo),
+    run
+  }
+});
 
 /** « Annuler » de la note de « Retirer » ou d'« Affecter » : le fichier tel qu'avant le geste, si personne n'a changé la ligne depuis
- *  (le fichier relu). */
-async function undo(w, steps) {
-  if (W !== w || w.busy) return;
-  w.busy = true;
-  try {
-    const got = await reread(w);
-    if (!got || W !== w) return;
-
-    const out = A.restoredAll(got.doc, steps, {
-      now: Date.now()
-    });
-    if (out.error) return void w.ctx.notify?.(w.tt(out.error === 'gone' ? TX.changed : out.error === 'size' ? TX.bigFile : TX.badFile),
-      out.error === 'gone' ? 'warn' : 'err');
-
-    if (!await put(w, out.doc) || W !== w) return;
-    w.idx = out.doc;
-    w.lines = A.listOf(out.doc, w.id);
-    if (w.open) paint(true);
-  } finally {
-    w.busy = false;
-  }
-}
+ *  (le fichier relu) ; `then` : le brouillon que le geste avait enregistré (dropDraft), remis. */
+const undo = (w, steps, then) => once(w, async () => {
+  if (W !== w) return;
+  const got = await D.readIndexSure(w.ctx);
+  if (W !== w) return;
+  if (got.error) return fail(w, got);
+  const out = A.restoredAll(got.doc, steps, {
+    now: Date.now()
+  });
+  if (out.error) return fail(w, out.error === 'gone' ? {
+    error: 'changed'
+  } : out);
+  const put = then ? await D.undoWith(w.ctx, out.doc, then.undo, () => D.dropDraft(w.ctx, then.draft.id)) : await D.putIndex(w.ctx,
+    out
+    .doc);
+  if (W !== w) return;
+  if (put.error) return fail(w, put);
+  if (then) w.drafts = (await D.readDrafts(w.ctx.data)).drafts;
+  took(w, out.doc);
+  if (w.open) w.edit ? turnTo(w) : paint(true); // rouverte entre-temps : sa ligne n'est peut-être plus la même
+});

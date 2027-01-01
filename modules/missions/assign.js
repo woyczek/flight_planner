@@ -42,6 +42,8 @@
 //   restoredAll(doc, steps, { now }) → { doc } : « Annuler » d'un geste de plusieurs lignes, à rebours, TOUT ou rien ; ou { error }.
 //     Un même geste peut écrire deux fois la même ligne (deux affectations qui partagent leur convoyeur) : sa première forme revient.
 //   visibleOf(id, mission) → { id, title, departure, types, teams } : ce que celui qui affecte voit de la mission ; null si elle ne se lit pas.
+//   editOf(doc, ref) → { was, form } : une affectation enregistrée, rendue en saisie pour la rouvrir (was : sa ligne) ; null pour un convoyage
+//     seul, une ligne annulée ou partie. isStill(doc, was) → vrai tant que le fichier tient cette ligne telle quelle.
 //   keyOf(line) → « mission|pilot|role » : la clé de la règle de fusion.
 //   withLine(doc, line, now) → { doc, updated, before } (updated : la clé existait déjà, non annulée ; before : la ligne de la clé
 //     telle qu'avant, null si elle est ajoutée — pour « Annuler ») ou { error: 'shape' | 'size' | 'line' } ; rôle 'mission' ou
@@ -601,8 +603,10 @@ function ferryKeysFor(doc, missionId, pilot, keepPilot = '') {
 
 /** La ligne qui prend la place d'une autre, non annulée (SOG-1016) : qui a affecté le pilote, et quand, restent (`by`, `assigned_at`) ;
  *  `changed_by` et `changed_at` disent qui l'a modifiée, et quand. Une clé neuve ou annulée : la ligne telle quelle. → { line, same } (same : la
- *  ligne du fichier dit déjà tout ce qu'on écrirait ; c'est elle qui est rendue, rien n'est « modifié »). */
-function replacing(doc, line) {
+ *  ligne du fichier dit déjà tout ce qu'on écrirait ; c'est elle qui est rendue, rien n'est « modifié »). `told` : une ligne de convoyage dit
+ *  déjà le changement de convoyeur ; si rien d'autre ne change, l'affectation est réécrite sans être « modifiée » (le Journal le dirait deux
+ *  fois) : `changed_by` et `changed_at` restent ceux qu'elle avait. */
+function replacing(doc, line, told = false) {
   const r = readIndex(doc),
     at = r.ok ? rankOf(r.lines, keyOf(line)) : -1,
     old = at >= 0 ? r.lines[at] : null;
@@ -612,15 +616,33 @@ function replacing(doc, line) {
       line,
       same: false
     };
+    // ce que la feuille ne règle pas (le rendez-vous de l'équipage, écrit ailleurs) reste ; un rendez-vous à l'heure dite tombe avec l'heure
+    const rest = Object.fromEntries(Object.entries(old).filter(([k, v]) => !SHEET_KEYS.includes(k) && !STAMPS.includes(k) && !(k ===
+      'rendezvous_at' && !/^H[+-]/.test(String(v)) && old.takeoff !== line.takeoff)));
+    line = {
+      ...rest,
+      ...line
+    };
     const bare = l => JSON.stringify(Object.entries(l).filter(([k]) => !STAMPS.includes(k)).sort(([a], [b]) => a < b ? -1 : 1));
-    const same = bare(old) === bare(line);
+    const same = bare(old) === bare(line),
+      noFerryman = l => bare(!l.ferry || typeof l.ferry !== 'object' ? l : {
+        ...l,
+        ferry: {
+          ...l.ferry,
+          pilot: '',
+          open: ''
+        }
+      }),
+      kept = told && noFerryman(old) === noFerryman(line);
     return {
       line: same ? old : {
         ...line,
         by: first,
         assigned_at: own(old, 'assigned_at') ?? own(old, 'updated_at') ?? '',
-        changed_by: line.by,
-        changed_at: line.updated_at
+        ...(kept ? Object.fromEntries(['changed_by', 'changed_at'].filter(k => own(old, k)).map(k => [k, own(old, k)])) : {
+          changed_by: line.by,
+          changed_at: line.updated_at
+        })
       },
       same
     };
@@ -631,6 +653,10 @@ function replacing(doc, line) {
     };
   }
 }
+// ce que la feuille écrit d'une ligne (lineOf, convoyLineOf) : ce qu'elle n'écrit plus (l'astreinte décochée) part
+const SHEET_KEYS = ['mission', 'title', 'pilot', 'callsign', 'takeoff', 'departure', 'destination', 'aircraft', 'team', 'alert', 'ferry',
+  'for_pilot', 'status', 'role'
+];
 const STAMPS = ['updated_at', 'by', 'assigned_at', 'assigned_by', 'changed_by', 'changed_at'];
 
 /** « Affecter » (voir l'en-tête) : chaque ligne écrite par withLine, chaque convoyage qui ne vaut plus annulé par withdrawn ; les pas
@@ -642,7 +668,8 @@ export function affected(doc, {
   by,
   now = Date.now()
 } = {}) {
-  const main = replacing(doc, line).line,
+  const told = (!!convoy && !replacing(doc, convoy).same) || ferryKeysFor(doc, line.mission, line.pilot, convoy?.pilot || '').length > 0,
+    main = replacing(doc, line, told).line,
     first = withLine(doc, main, now);
   if (first.error) return first;
 
@@ -866,6 +893,53 @@ function collect(lines, id, out) {
     });
     if (out.length >= 60) break;
   }
+}
+
+/** Une affectation enregistrée rouverte dans la feuille (voir l'en-tête) ; `ref` : sa ligne de listOf. */
+export function editOf(doc, ref) {
+  const r = readIndex(doc),
+    at = r.ok && ref ? rankOf(r.lines, keyOf(ref)) : -1,
+    l = at >= 0 ? r.lines[at] : null;
+  try {
+    if (!l || own(l, 'status') === 'annulée' || own(l, 'role') === 'convoyage') return null;
+    const x = listOf({
+        assignments: [l]
+      }, ref.mission)[0],
+      hm = v => msOf(v) === null ? '' : new Date(msOf(v)).toISOString().slice(11, 16),
+      alert = own(l, 'alert'),
+      ferry = own(l, 'ferry'),
+      off = x?.takeoff || (msOf(own(alert, 'ready_at_utc')) === null ? '' : new Date(msOf(own(alert, 'ready_at_utc'))).toISOString()),
+      notice = own(alert, 'notice_min'),
+      convoy = ferry && typeof ferry === 'object';
+    return x ? {
+      was: l,
+      form: {
+        pilot: x.tri,
+        callsign: x.callsign,
+        date: off.slice(0, 10),
+        time: off.slice(11, 16),
+        type: x.type,
+        registration: x.registration,
+        team: x.team,
+        standby: alert && typeof alert === 'object' ? 'on' : '',
+        notice: Number.isInteger(notice) ? String(notice) : '',
+        end: hm(own(alert, 'window_end_utc')),
+        ferry: convoy ? 'on' : '',
+        ferryFrom: convoy ? cut(own(ferry, 'from'), 8).toUpperCase() : '',
+        ferryTime: convoy ? hm(own(ferry, 'takeoff')) : '',
+        ferryPilot: convoy ? triOf(own(ferry, 'pilot')) || '' : ''
+      }
+    } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** La ligne est-elle encore celle qu'on a lue ? (une affectation rouverte, changée ou retirée ailleurs entre-temps) */
+export function isStill(doc, was) {
+  const r = readIndex(doc),
+    at = r.ok ? rankOf(r.lines, keyOf(was)) : -1;
+  return at >= 0 && JSON.stringify(r.lines[at]) === JSON.stringify(was);
 }
 
 /** Les trigrammes qui ont un dossier de pilote (voir l'en-tête) : la règle de frame/help/signaler.js (les chemins de

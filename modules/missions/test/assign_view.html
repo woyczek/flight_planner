@@ -194,15 +194,17 @@
         ...more
       });
     },
-    /** Remplit le formulaire, comme la frappe : un événement « input » par champ. */
+    /** La frappe, puis la sortie du champ. */
+    leave = e => ['input', 'change', 'focusout'].forEach(k => e.dispatchEvent(new Event(k, {
+      bubbles: true
+    }))),
+    /** Remplit le formulaire, champ par champ. */
     fill = (v = {}) => {
       for (const [k, x] of Object.entries(v)) {
         const e = q(`[data-as="${k}"]`);
         if (!e) continue;
         e.value = x;
-        e.dispatchEvent(new Event('input', {
-          bubbles: true
-        }));
+        leave(e);
       }
     },
     /** « Affecter » et l'attente de sa réponse (une notification ou une écriture de plus). */
@@ -668,9 +670,7 @@
         ]) {
         const e = q(`[data-as="${k}"]`);
         e.value = x;
-        e.dispatchEvent(new Event('input', {
-          bubbles: true
-        }));
+        leave(e);
       }
     },
     heads = () => qa('[data-as-free-list] h3').map(e => e.textContent),
@@ -707,9 +707,7 @@
     .getAttribute('aria-pressed') === 'false');
   const pf = q('[data-as="pilot"]');
   pf.value = 'stu';
-  pf.dispatchEvent(new Event('input', {
-    bubbles: true
-  }));
+  leave(pf);
   ck('L3 : un trigramme tapé au champ marque sa ligne', q('[data-as-free="STU"]').getAttribute('aria-pressed') === 'true');
   pf.focus();
   setWhen('2026-12-21', '13:00');

@@ -347,6 +347,32 @@ window.SOG_FRAME_DB = 'sogFrame-test-drafts'; // SOG-0840 : jamais la base de l'
     const all = await D.saveDrafts(ctx, (await list()).map(d => d.id));
     ck('cent brouillons enregistrés d’un coup, puis défaits', all.saved.length === D.DRAFTS_MAX && (await all.undo()).error === '' && (
       await list()).length === D.DRAFTS_MAX, [all.error, all.saved.length, (await list()).length]);
+    await wipe();
+    await keep('ZZZ');
+    const last = await D.saveDrafts(ctx, (await list()).map(d => d.id));
+    await real.put(D.DRAFTS, {
+      drafts: Array.from({
+        length: D.DRAFTS_MAX
+      }, (_, i) => ({
+        ...good,
+        id: `bbbb${String(i).padStart(4, '0')}`,
+        form: {
+          ...good.form,
+          pilot: String.fromCharCode(65 + i % 26) + String.fromCharCode(65 + Math.floor(i / 26)) + 'B'
+        }
+      }))
+    });
+    const late = await last.undo();
+    ck('« Annuler » quand le plafond a été atteint depuis : rien n’est défait, l’affectation reste, aucune saisie perdue', late.error ===
+      'full' && (await index()).length === 1 && (await list()).length === D.DRAFTS_MAX, [late, await said()]);
+    await wipe();
+    await keep('ZZZ');
+    const sure = await D.saveDrafts(ctx, (await list()).map(d => d.id));
+    deny = INDEX;
+    const stuck = await sure.undo();
+    deny = '';
+    ck('« Annuler » dont l’écriture est refusée : l’affectation reste, son brouillon ne reparaît pas à côté d’elle', stuck.error ===
+      'write' && (await index()).length === 1 && (await list()).length === 0, [stuck, await who()]);
     await real.put(D.DRAFTS, 'coupé {');
     const broken = [(await D.readDrafts(data)).why, (await keep('GHI')).error, (await D.saveDrafts(ctx, ids)).error];
     ck('un fichier de brouillons que personne ne lit n’est pas réécrit', J(broken) === J(['drafts', 'drafts', 'drafts']) && String((

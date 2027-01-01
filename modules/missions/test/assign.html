@@ -1461,12 +1461,36 @@ window.SOG_FRAME_DB = 'sogFrame-test'; // SOG-0840 : la base de cette page d'ess
     }, cAt(18)).doc, cLines(20, ''), cAt(20));
   ck('SOG-1016 une affectation modifiée garde qui l’a faite et quand, et dit qui l’a modifiée et quand ; le retrait du convoyeur n’y touche pas ; réaffectée après un retrait, tout repart',
     J([c1, c2, c3, c4, c5].map(x => cStamp(x.doc.assignments[0]))) === J([
-      `ABC,,,,${cIso(10)}`, `ABC,${cIso(10)},QRS,${cIso(14)},${cIso(14)}`, `ABC,${cIso(10)},QRS,${cIso(16)},${cIso(16)}`,
+      `ABC,,,,${cIso(10)}`, `ABC,${cIso(10)},,,${cIso(14)}`, `ABC,${cIso(10)},QRS,${cIso(16)},${cIso(16)}`,
       `ABC,${cIso(10)},QRS,${cIso(16)},${cIso(18)}`, `QRS,,,,${cIso(20)}`
     ]), [c1, c2, c3, c4, c5].map(x => cStamp(x.doc.assignments[0])));
   ck('SOG-1016 le convoyage que la modification ne change pas garde sa ligne ; « Annuler » rend l’affectation d’avant', cStamp(c3.doc
     .assignments[1]) === `QRS,,,,${cIso(14)}` && c3.steps.length === 1 && cStamp(A.restoredAll(c3.doc, c3.steps, fBy).doc.assignments[
-    0]) === `ABC,${cIso(10)},QRS,${cIso(14)},${new Date(fBy.now).toISOString()}`, [cStamp(c3.doc.assignments[1]), c3.steps.length]);
+    0]) === `ABC,${cIso(10)},,,${new Date(fBy.now).toISOString()}`, [cStamp(c3.doc.assignments[1]), c3.steps.length]);
+
+  // le convoyeur seul change : la ligne du convoyage le dit, l'affectation n'est pas « modifiée » ; sauf quand aucune ligne ne le dit
+  const cOwn = (h, more) => ({
+      ...cLines(h, 'GHI', more),
+      convoy: null
+    }),
+    d1 = A.affected(c3.doc, cLines(18, 'JKL', {
+      callsign: 'TEST99'
+    }), cAt(18)), // DEF remplacé
+    d2 = A.affected(c2.doc, cLines(18, ''), cAt(18)), // DEF ôté, sans remplaçant
+    d3 = A.affected(c1.doc, cLines(18, 'DEF', {
+      takeoff: '2026-12-21T21:30:00.000Z'
+    }), cAt(18)), // l'heure aussi
+    d4 = A.affected(c1.doc, cOwn(18), cAt(18)), // GHI se convoie
+    d5 = A.affected(d4.doc, cLines(20, ''), cAt(20)), // puis plus personne
+    d6 = A.affected(d4.doc, cLines(20, 'DEF'), cAt(20)), // puis DEF
+    d7 = A.affected(c2.doc, cOwn(18), cAt(18)); // DEF, puis GHI lui-même
+  ck('SOG-1016 le convoyeur seul change : la ligne du convoyage le dit, l’affectation n’est pas dite modifiée ; une autre chose avec, ou aucune ligne pour le dire : elle l’est',
+    J([d1, d2, d3, d4, d5, d6, d7].map(x => cStamp(x.doc.assignments.find(l => l.role === 'mission')))) === J([
+      `ABC,${cIso(10)},QRS,${cIso(16)},${cIso(18)}`, `ABC,${cIso(10)},,,${cIso(18)}`,
+      `ABC,${cIso(10)},QRS,${cIso(18)},${cIso(18)}`, `ABC,${cIso(10)},QRS,${cIso(18)},${cIso(18)}`,
+      `ABC,${cIso(10)},QRS,${cIso(20)},${cIso(20)}`, `ABC,${cIso(10)},QRS,${cIso(18)},${cIso(20)}`,
+      `ABC,${cIso(10)},,,${cIso(18)}`
+    ]), [d1, d2, d3, d4, d5, d6, d7].map(x => cStamp(x.doc.assignments.find(l => l.role === 'mission'))));
 
   const c6 = A.affected(c3.doc, cLines(21, 'DEF', {
     callsign: 'TEST99'

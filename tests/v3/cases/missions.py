@@ -5627,7 +5627,7 @@ def n181(c):
 def n88(c):
     # the pure bench (assign.js), then the screen bench (assign_view.js on a fake ctx) — I28: each opened by its path
     # L4b: and the state of a pilot or an aircraft (pilot_state.js, shared with the Week of Coordination)
-    for path, least in (('modules/missions/test/assign.html', 111), ('modules/missions/test/assign_view.html', 49),
+    for path, least in (('modules/missions/test/assign.html', 112), ('modules/missions/test/assign_view.html', 49),
                         ('modules/missions/test/pilot_state.html', 10)):
         c.page.goto(f'{c.base}/{path}', wait_until='load')
         try:
@@ -5663,6 +5663,15 @@ phases:
 """
 _AS_OPEN = f'{M} [data-actslot] > [data-as-open]'
 _AS_BOX = f'{M} .ms-sheet > [data-assign]'
+
+
+def _as_fill(c, k, v):
+    """A field of « Affecter cette mission » filled, then left: nothing of the sheet follows the keystrokes (SOG-1016)."""
+    f = c.page.locator(f'{_AS_BOX} [data-as="{k}"]')
+    f.fill(v)
+    f.blur()
+
+
 _AS_SLOT = f"""[...(document.querySelector('{M} .ms-sheet [data-actslot]')?.children || [])].map(x => x.hasAttribute('data-dw-ask') ? 'ask' : x.hasAttribute('data-as-open') ? 'assign' : x.hasAttribute('data-ex') ? 'export' : x.tagName)"""
 
 
@@ -5869,8 +5878,8 @@ def n321(c):
     c.until(f"!!document.querySelector('{_AS_OPEN}')", timeout=10000, what='« Affecter… » in the sheet of X-905A')
     c.tap(_AS_OPEN)
     c.until(f"!!document.querySelector('{_AS_BOX} [data-as=date]')", timeout=6000, what='the form')
-    c.page.fill(f'{_AS_BOX} [data-as="date"]', today)
-    c.page.fill(f'{_AS_BOX} [data-as="time"]', '19:00')
+    _as_fill(c, 'date', today)
+    _as_fill(c, 'time', '19:00')
     c.until(ready, timeout=8000, what='the free pilots of the day')
     c.settle()
     c.eq(heads(), [fmt('freeAt', t='19:00Z'), fmt('freeOther')], 'the two groups: « Disponibles à 19:00Z », then « Libres à d\'autres heures ce jour »',
@@ -5898,7 +5907,7 @@ def n321(c):
     c.ok(c.js(f"document.querySelector('{_AS_BOX} [data-as=pilot]').value") == '' and pressed('ABC') == 'false', pressed('ABC'),
          'touched again: unmarked, the field emptied')
     # SOG-0826 B1: a pilot who already flies that day — the state line under the field Pilote; a pilot without a mission: none
-    c.page.fill(f'{_AS_BOX} [data-as="pilot"]', 'GHI')
+    _as_fill(c, 'pilot', 'GHI')
     c.until(f"!!document.querySelector('{_AS_BOX} [data-as-taken]')", timeout=4000, what='the state line of GHI')
     c.eq(norm(c.text(f'{_AS_BOX} [data-as-taken]')), norm(tx(PSW, 'taken', c.lang).format(p='GHI', m='X-901A', t='09:00Z')),
          'GHI already on X-901A today: « GHI est déjà affecté à X-901A à 09:00Z. » under the field', what='the state line')
@@ -5908,17 +5917,17 @@ def n321(c):
     px = c.pixels([(ab['x'] + ab['w'] - 24, ab['y'] + ab['h'] / 2), (st['x'] + st['w'] - 24, st['y'] + st['h'] / 2)])
     c.ok(pressed('ABC') == 'false' and px[0] == px[1], px, 'the row ABC left by the finger looks like any row not chosen (no hover stuck to it)')
     c.shot(f'N321_{c.design}_{c.width}_{c.lang}_taken.png')
-    c.page.fill(f'{_AS_BOX} [data-as="pilot"]', 'STU')
+    _as_fill(c, 'pilot', 'STU')
     c.until(f"!document.querySelector('{_AS_BOX} [data-as-taken]')", timeout=4000, what='STU, no mission today: no state line')
-    c.page.fill(f'{_AS_BOX} [data-as="pilot"]', '')
-    c.page.fill(f'{_AS_BOX} [data-as="time"]', '13:00')
+    _as_fill(c, 'pilot', '')
+    _as_fill(c, 'time', '13:00')
     c.until(f"!!document.querySelector('{_AS_BOX} .ms-asfnone')", timeout=4000, what='the list drawn again at 13:00Z')
     c.ok(norm(c.text(f'{_AS_BOX} .ms-asfnone')) == fmt('freeNoneAt', t='13:00Z') and heads() == [fmt('freeOther')]
          and group(True) == ['STU', 'ABC'], [c.text(f'{_AS_BOX} [data-as-free-list]')],
          'nobody at 13:00Z: « Aucun pilote disponible à 13:00Z. » above « Libres à d\'autres heures ce jour » (STU 06Z, then ABC 18Z)')
     c.shot(f'N321_{c.design}_{c.width}_{c.lang}_none_at.png')
     later = (now + datetime.timedelta(days=8)).strftime('%Y-%m-%d')
-    c.page.fill(f'{_AS_BOX} [data-as="date"]', later)
+    _as_fill(c, 'date', later)
     c.until(ready + f" && !document.querySelector('{_AS_BOX} [data-as-free]')", timeout=8000, what='another week, read in its turn')
     said = norm(c.text(f'{_AS_BOX} .ms-asfnone'))
     c.ok(said.startswith(fmt('freeNone', d='').rstrip('.').strip()) and said.endswith('.') and c.count(f'{_AS_BOX} .ms-asfnote') == 1, said,
@@ -5926,7 +5935,7 @@ def n321(c):
     c.shot(f'N321_{c.design}_{c.width}_{c.lang}_none_day.png')
     # ABC assigned at 19:00Z, then « Retirer » and « Annuler » from its note
     for k, v in (('pilot', 'ABC'), ('callsign', 'TEST31'), ('date', today), ('time', '19:00')):
-        c.page.fill(f'{_AS_BOX} [data-as="{k}"]', v)
+        _as_fill(c, k, v)
     c.tap(f'{_AS_BOX} [data-as-go]')
     c.until_doc(P, lambda d: any(x.get('pilot') == 'ABC' and x.get('mission') == 'X-905A' for x in d['assignments']), what='ABC on X-905A')
     first = next(x for x in c.doc(P)['assignments'] if x.get('mission') == 'X-905A')
@@ -18039,10 +18048,10 @@ def n293(c):
     form('X-906A')
     c.eq(c.js(f"[...document.querySelector('{_AS_BOX} [data-as=team]').options].map(o => [o.value, o.textContent])"),
          [['', 'aucune'], ['A', 'Blue'], ['B', 'Red']], 'the list « Équipe »: none, then the teams by their name', what='teams')
-    c.page.fill(f'{_AS_BOX} [data-as="pilot"]', 'ABC')
-    c.page.fill(f'{_AS_BOX} [data-as="callsign"]', 'RUBIS1')
-    c.page.fill(f'{_AS_BOX} [data-as="date"]', today)
-    c.page.fill(f'{_AS_BOX} [data-as="time"]', '20:00')
+    _as_fill(c, 'pilot', 'ABC')
+    _as_fill(c, 'callsign', 'RUBIS1')
+    _as_fill(c, 'date', today)
+    _as_fill(c, 'time', '20:00')
     c.page.select_option(f'{_AS_BOX} [data-as="team"]', 'B')
     c.shot('N293_390_equipe.png')
     c.tap(f'{_AS_BOX} [data-as-go]')
@@ -20141,17 +20150,17 @@ def n357(c):
         c.until(f"!!document.querySelector('{_AS_BOX} [data-as=\"registration\"]')", timeout=20000, what='the form of X-905A')
         c.settle()
         c.eq(c.count(line), 0, 'no registration typed: no aircraft line', what='empty')
-        c.page.fill(f'{_AS_BOX} [data-as="registration"]', 'f-test')
+        _as_fill(c, 'registration', 'f-test')
         c.until(f"!!document.querySelector('{line}')", timeout=6000, what='the aircraft line')
         txt = norm(c.text(line))
         c.ok('F-TEST' in txt and 'X-901A' in txt and '19:40' in txt, txt, 'F-TEST already planned on X-901A at 19:40 (40 min before), said under the field',
              what='said')
         c.ok(c.js(f"!document.querySelector('{_AS_BOX} [data-as-go]')?.disabled"), '', '« Affecter » stays possible (a warning, not a refusal)',
              what='not blocking')
-        c.page.fill(f'{_AS_BOX} [data-as="registration"]', 'F-AUTR')
+        _as_fill(c, 'registration', 'F-AUTR')
         c.until(f"!document.querySelector('{line}')", timeout=6000, what='the line gone for another registration')
-        c.page.fill(f'{_AS_BOX} [data-as="registration"]', 'F-TEST')
-        c.page.fill(f'{_AS_BOX} [data-as="time"]', '22:00')
+        _as_fill(c, 'registration', 'F-TEST')
+        _as_fill(c, 'time', '22:00')
         c.until(f"!document.querySelector('{line}')", timeout=6000, what='the line gone at 22:00 (2 h 20 after)')
         c.check_errors()
     finally:
@@ -20192,11 +20201,11 @@ def n380(c):
         c.ok(c.count(f'{_AS_BOX} [data-as-taken] [data-as-state="taken"]') == 0, '', 'no mission of JKL: the declared line alone', what='alone')
         c.ok(c.js(f"!document.querySelector('{_AS_BOX} [data-as-go]')?.disabled"), '', '« Affecter » stays possible', what='not blocking')
         c.eq(len(c.note_log()), 0, 'no floating note (the state line says it)', what='no note')
-        c.page.fill(f'{_AS_BOX} [data-as="pilot"]', 'DEF')
+        _as_fill(c, 'pilot', 'DEF')
         c.until(f"(document.querySelector('{line}')?.textContent || '').includes('DEF')", timeout=6000, what='the declared line of DEF at 20:00Z')
         c.ok('19' in c.text(line) and '23' in c.text(line), norm(c.text(line)), 'DEF « Vol hors cie » 19–23Z covers 20:00Z: said with its hours',
              what='covers')
-        c.page.fill(f'{_AS_BOX} [data-as="time"]', '10:00')
+        _as_fill(c, 'time', '10:00')
         c.until(f"!document.querySelector('{line}')", timeout=6000, what='no declared line at 10:00Z (19–23Z does not cover it)')
         c.check_errors()
     finally:
@@ -20227,12 +20236,12 @@ def n381(c):
         c.ok('X-901A' in said, said, 'ABC already assigned to X-901A, said under Pilote', what='pilot')
         c.page.check(f'{_AS_BOX} [data-as="ferry"]')
         c.until(f"!!document.querySelector('{_AS_BOX} [data-as=\"ferryPilot\"]')", timeout=6000, what='the ferry fields')
-        c.page.fill(f'{_AS_BOX} [data-as="ferryTime"]', '19:00')
-        c.page.fill(f'{_AS_BOX} [data-as="ferryPilot"]', 'ABC')
+        _as_fill(c, 'ferryTime', '19:00')
+        _as_fill(c, 'ferryPilot', 'ABC')
         c.settle()
         texts = [norm(x) for x in c.js(f"[...document.querySelectorAll('{_AS_BOX} .ms-astaken p')].map(p => p.textContent)")]
         c.eq(len(texts), len(set(texts)), 'no sentence twice on the screen (the ferry pilot is the pilot)', what='no repeat')
-        c.page.fill(f'{_AS_BOX} [data-as="registration"]', 'F-TEST')
+        _as_fill(c, 'registration', 'F-TEST')
         c.until(f"!!document.querySelector('{_AS_BOX} [data-as-rtaken] [data-as-state=\"aircraft\"]')", timeout=6000, what='the aircraft line')
         c.ok(c.js(f"getComputedStyle(document.querySelector('{_AS_BOX} [data-as-rtaken] p')).color === getComputedStyle(document.querySelector('{_AS_BOX} [data-as-taken] p')).color"),
              '', 'the aircraft line has the ink of the pilot line (a state, no colour)', what='ink')
@@ -20270,7 +20279,7 @@ def n395(c):
         c.open(f'missions?open=X-905A&assign=QRS&at={tomorrow}T10:00:00Z', wait=False, app='company', trigram='QRS',
                docs=[['device/level.json', {'level': 2}, 'cache']])
         c.until(f"document.querySelector('{_AS_BOX} [data-as=\"pilot\"]')?.value === 'QRS'", timeout=20000, what='the form, for QRS')
-        c.page.fill(f'{_AS_BOX} [data-as="callsign"]', 'BETA01')
+        _as_fill(c, 'callsign', 'BETA01')
         c.page.select_option(f'{_AS_BOX} [data-as="type"]', 'EC25')
         n0 = len(c.note_log())
         c.js('window.__arm = true')
@@ -22618,7 +22627,7 @@ def n407(c):
     good = json.dumps({'updatedAt': f'{day}T01:00:00.000Z', 'assignments': [line('X-905A', 'GHI', '09'), line('X-901A', 'XYZ', '10'), line('X-902A', 'STU', '11')]},
                       ensure_ascii=False, indent=2)
     cut, marked = good[:-40], '<<<<<<< ours\n' + good + '\n=======\n{}\n>>>>>>> theirs\n'
-    said, clear = norm(tx(AV, 'badFile', c.lang)), "document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__notes = []"
+    said, clear = norm(tx(ADT, 'shape', c.lang)), "document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__notes = []"
 
     def refused(gesture, text, what):
         c.js(clear)
@@ -22637,7 +22646,7 @@ def n407(c):
     c.open(f'missions?open=X-905A&assign=ABC&at={day}T18:00:00Z', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache']])
     c.until(f"!!document.querySelector('{_AS_BOX} [data-as-line=\"0\"] [data-as-remove]')", timeout=20000, what='the form of X-905A with the line of GHI')
     c.settle()
-    c.page.fill(f'{_AS_BOX} [data-as="callsign"]', 'TEST31')
+    _as_fill(c, 'callsign', 'TEST31')
     try:
         refused(go, cut, '« Affecter », a file cut short')
         refused(go, marked, '« Affecter », merge markers')
@@ -22839,7 +22848,7 @@ def n411(c):
     day = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)).strftime('%Y-%m-%d')
     good = json.dumps({'updatedAt': f'{day}T01:00:00.000Z', 'assignments': [{'mission': 'X-901A', 'title': 'Inventée', 'pilot': 'XYZ', 'callsign': 'TEST21',
                        'takeoff': f'{day}T10:00:00.000Z', 'status': 'affectée', 'role': 'mission'}]}, ensure_ascii=False)
-    said, go = tx(AV, 'noWrite', c.lang).replace('{e}', tx(SR, 'unread', c.lang)), lambda: c.tap(f'{_AS_BOX} [data-as-go]')
+    said, go = tx(ADT, 'write', c.lang).replace('{e}', tx(SR, 'unread', c.lang)), lambda: c.tap(f'{_AS_BOX} [data-as-go]')
     c.page.add_init_script(_UNREAD)
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     c.js(_DW_CLEAR)
@@ -22847,7 +22856,7 @@ def n411(c):
     c.open(f'missions?open=X-905A&assign=ABC&at={day}T18:00:00Z', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache']])
     c.until(f"!!document.querySelector('{_AS_BOX} [data-as-go]')", timeout=20000, what='the form of X-905A')
     c.settle()
-    c.page.fill(f'{_AS_BOX} [data-as="callsign"]', 'TEST31')
+    _as_fill(c, 'callsign', 'TEST31')
     try:
         _refused(c, P, go, said, 'too big', unread='toobig')
         c.shot(f'N411_{c.design}_{c.width}_{c.lang}_toobig.png')
@@ -23016,10 +23025,10 @@ def n414(c):
     c.js(f"document.querySelector('{_AF}').scrollIntoView({{ block: 'center' }})")
     c.shot(f'N414_{c.design}_{c.width}_{c.lang}_liste.png')
     # typed by hand, an aircraft of the fold: it opens on leaving the field
-    c.page.fill(f'{_AS_BOX} [data-as="registration"]', 'F-XQ34')
+    _as_fill(c, 'registration', 'F-XQ34')
     c.page.press(f'{_AS_BOX} [data-as="registration"]', 'Tab')
     c.eq(is_open(), False, 'the chosen aircraft is at the departure: the fold stays closed', what='fold')
-    c.page.fill(f'{_AS_BOX} [data-as="registration"]', 'F-XQ56')
+    _as_fill(c, 'registration', 'F-XQ56')
     c.page.press(f'{_AS_BOX} [data-as="registration"]', 'Tab')
     c.eq([is_open(), _af_pressed(c), norm(c.text(f'{_AF} [data-as-away]'))], [True, ['F-XQ56'], ''], 'the chosen aircraft is in the fold: open; its place unknown, no « elsewhere » is claimed', what='fold')
     line = lambda r: f'{_AF} [data-as-ac="{r}"]'
@@ -23032,7 +23041,7 @@ def n414(c):
     c.shot(f'N414_{c.design}_{c.width}_{c.lang}_convoyage.png')
     c.tap(line('F-XQ34'))
     c.eq([c.js(_AF_VAL, 'ferryFrom'), norm(c.text(f'{_AF} [data-as-away]'))], ['', ''], 'an aircraft at the departure: the proposed departure of the ferry goes with the other one', what='F-XQ34')
-    c.page.fill(f'{_AS_BOX} [data-as="ferryFrom"]', 'LFXE')
+    _as_fill(c, 'ferryFrom', 'LFXE')
     c.tap(line('F-XQ12'))
     c.eq(c.js(_AF_VAL, 'ferryFrom'), 'LFXE', 'what was typed is never replaced', what='typed')
     c.tap(f'{_AS_BOX} [data-as="ferry"]')
@@ -23046,7 +23055,7 @@ def n414(c):
     c.tap(line('F-XQ34'))
     c.tap(line('F-XQ34'))
     for k, v in (('pilot', 'ABC'), ('callsign', 'TEST31')):
-        c.page.fill(f'{_AS_BOX} [data-as="{k}"]', v)
+        _as_fill(c, k, v)
     c.tap(f'{_AS_BOX} [data-as-go]')
     doc = c.until_doc(P, lambda d: d and len(d['assignments']) == 1, what='the line written')
     ln = doc['assignments'][0]
@@ -23224,7 +23233,7 @@ def n417(c):
     device('QRS', f'missions?open=X-901A&assign=DEF&at={day}T15:30:00Z')
     c.until(f"document.querySelectorAll('{_AS_BOX} [data-as-line]').length === 3", timeout=20000, what='the three lines of the mission')
     c.settle()
-    rows = lambda: [norm(x) for x in c.js(f"[...document.querySelectorAll('{_AS_BOX} [data-as-line] > span')].map(e => e.textContent)")]
+    rows = lambda: [norm(x) for x in c.js(f"[...document.querySelectorAll('{_AS_BOX} [data-as-line] > :first-child')].map(e => e.textContent)")]
     off = lambda h: say(AV, 'lineOff', t=f'{h}Z')
     none = say(ASD, 'ferryOpen')
     ghi, mno = f"GHI · TEST31 · {off('19:00')} · EC25 F-XQ12", f"MNO · TEST32 · {off('19:30')} · EC25 F-XQ34 · {none}"
@@ -23445,7 +23454,7 @@ def n425(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', path) from None
     r = c.js('window.__bench')
-    c.ok(r['fail'] == 0 and r['pass'] >= 23, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:4]}", 'every check of the bench passes (23 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 25, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:4]}", 'every check of the bench passes (25 at least)')
 
 
 # ---- Coordination › « Brouillons » (modules/cpco/drafts.js, drafts_view.js, SOG-1016 lot P2): several assignments prepared, read together, saved together.
@@ -23603,3 +23612,181 @@ def n424(c):
         c.eq(c.count(line), 0, 'no draft: no line', what='none')
     finally:
         c.js(_DW_CLEAR)
+
+
+ASV, ADT = 'modules/missions/assign_view.js', 'modules/missions/assign_drafts.js'
+_AD_FILE = 'device/missions/assign_drafts.json'
+_AD_INDEX = {'updatedAt': '2026-12-20T08:00:00.000Z', 'assignments': [
+    {'mission': 'X-901A', 'title': 'Autre mission', 'pilot': 'GHI', 'callsign': 'TEST21', 'takeoff': '2026-12-23T19:40:00.000Z', 'status': 'affectée', 'role': 'mission',
+     'aircraft': {'type': 'EC25', 'registration': 'F-TEST'}},
+    {'mission': 'X-905A', 'title': 'Recherche cachée', 'pilot': 'JKL', 'callsign': 'TEST31', 'takeoff': '2026-12-23T20:00:00.000Z', 'departure': 'XTST', 'status': 'affectée',
+     'role': 'mission', 'aircraft': {'type': 'EC25', 'registration': 'F-XQ12'}, 'ferry': {'from': 'LFXD', 'to': 'XTST', 'takeoff': '2026-12-23T18:00:00.000Z', 'pilot': '', 'open': True},
+     'rendezvous_at': 'H-30', 'by': 'MNO', 'updated_at': '2026-12-20T07:00:00.000Z'}]}
+
+
+def _ad_open(c, query='assign=&at=2026-12-23T20:00:00Z', drafts=()):
+    """The sheet of X-905A, « Affecter cette mission » open by its address; the index above; drafts: what the device keeps."""
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_DW_CLEAR)
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION], ['missions/affectations.json', json.dumps(_AD_INDEX)]])
+    c.open(f'missions?open=X-905A&{query}', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache'], [_AD_FILE, {'drafts': list(drafts)}, 'cache']])
+    c.until(f"!!document.querySelector('{_AS_BOX} [data-as-line]')", timeout=20000, what='the sheet and the assignments of X-905A')
+    c.settle()
+
+
+_ad_val = lambda c, k: c.js(f"document.querySelector('{_AS_BOX} [data-as=\"{k}\"]')?.value ?? null")
+_ad_drafts = lambda c: [[d['mission']['id'], d['form']['pilot'], d['form']['callsign']] for d in (c.doc(_AD_FILE) or {}).get('drafts', [])]
+_ad_note = lambda c: norm(c.text('#fNotes .f-note > span') or '')
+
+
+def _ad_undo(c):
+    c.tap('#fNotes .f-note [data-act]')
+
+
+@case('N426', 'Missions › « Affecter cette mission »: nothing of the sheet moves while typing, the states come on leaving the field; « Garder en brouillon » touched right after typing is '
+      'never lost; a draft is opened again, replaced, removed, assigned, and « Annuler » gives it back; the address of « À affecter » opens a draft', 'N', tags=('missions', 'touch'),
+      designs=('standard',), screens=True, langs4=True,
+      rule='SOG-1016 (the ergonomist, 1 Jan 2027): the states under Pilote and under the registration appear on LEAVING the field, never while typing; a draft is kept on the device; the whole '
+           'list and « Enregistrer (n) » are in « À affecter »; the sheet moves on to the wingman, the cursor in Pilote')
+def n426(c):
+    words = lambda k, **v: norm(re.sub(r'\{(\w+)\}', lambda m: v.get(m.group(1), ''), tx(ASV, k, c.lang)))
+    f = lambda k: f'{_AS_BOX} [data-as="{k}"]'
+    _ad_open(c)
+    shape = lambda: c.js(f"(() => {{ const b = document.querySelector('{_AS_BOX}').cloneNode(true); b.querySelectorAll('input').forEach(i => i.removeAttribute('value')); return b.innerHTML }})()")
+    for k, v, sel in (('pilot', 'ghi', '[data-as-taken]'), ('registration', 'f-test', '[data-as-rtaken]')):
+        was = shape()
+        c.page.locator(f(k)).press_sequentially(v, delay=40)
+        c.wait(700)
+        c.ok(shape() == was, '', f'{k}: typed and not left, nothing of the sheet has moved', what='typing')
+        c.page.locator(f(k)).blur()
+        c.until(f"!!document.querySelector('{_AS_BOX} {sel}')", timeout=3000, what=f'{k}: the state on leaving the field')
+    c.ok('X-901A' in c.text(f'{_AS_BOX} [data-as-taken]') and 'X-901A' in c.text(f'{_AS_BOX} [data-as-rtaken]'), c.text(f'{_AS_BOX} [data-as-rtaken]'), 'what is said: taken by X-901A')
+    c.ok(c.count(f'{_AS_BOX} [data-as-drafts]') == 0, '', 'no draft on the device: no line, no link', what='no draft')
+    # the line that appears above the buttons must not make the touch of the button miss
+    _as_fill(c, 'registration', '')
+    _as_fill(c, 'callsign', 'TEST41')
+    c.page.locator(f('registration')).press_sequentially('f-test')
+    b = c.box(f'{_AS_BOX} [data-as-keep]')
+    c.js(f"document.querySelector('{_AS_BOX} [data-as-keep]').scrollIntoView({{ block: 'center' }})")
+    b = c.box(f'{_AS_BOX} [data-as-keep]')
+    c.ok(c.count(f'{_AS_BOX} [data-as-rtaken]') == 0, '', 'the registration is not left yet', what='before the touch')
+    (c.page.touchscreen.tap if c.phone else c.page.mouse.click)(b['x'] + b['w'] / 2, b['y'] + b['h'] - 6)
+    c.until_doc(_AD_FILE, lambda d: len(d['drafts']) == 1, what='the draft kept by this one touch')
+    c.until(f"!!document.querySelector('{_AS_BOX} [data-as-draftrow]')", timeout=4000, what='its line')
+    c.eq([_ad_drafts(c), _ad_note(c)], [[['X-905A', 'ghi', 'TEST41']], words('kept', p='GHI', m='X-905A')], 'kept, and said', what='kept')
+    c.eq([_ad_val(c, 'pilot'), _ad_val(c, 'callsign'), _ad_val(c, 'time'), c.js("document.activeElement?.dataset?.as ?? null")], ['', 'TEST42', '20:00', 'pilot'],
+         'the sheet moves on to the wingman, the cursor in Pilote', what='wingman')
+    c.eq(len(c.doc('missions/affectations.json')['assignments']), 2, 'nothing is written in the assignments', what='index')
+    link = f'{_AS_BOX} [data-as-drafts] a'
+    c.eq([norm(c.text(link)), c.js(f"document.querySelector('{link}').getAttribute('href')")], [words('draftsAll', n='1'), '#cpco?view=todo'], 'the way to all the drafts', what='link')
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+    c.js(f"document.querySelector('{_AS_BOX} .ms-asacts').scrollIntoView({{ block: 'center' }})")
+    c.shot(f'N426_{c.design}_{c.width}_{c.lang}_brouillon.png')
+    # opened again, its pilot changed: replaced, never doubled
+    row = f'{_AS_BOX} [data-as-draft]'
+    c.tap(row)
+    c.eq([_ad_val(c, 'pilot'), _ad_val(c, 'registration'), c.js(f"document.querySelector('{row}').getAttribute('aria-pressed')")], ['ghi', 'f-test', 'true'], 'opened again: filled, its line marked', what='opened')
+    c.tap(row)
+    c.eq([_ad_val(c, 'pilot'), c.js(f"document.querySelector('{row}').getAttribute('aria-pressed')")], ['', 'false'], 'touched again: the sheet is empty', what='closed')
+    c.tap(row)
+    _as_fill(c, 'pilot', 'DEF')
+    c.tap(f'{_AS_BOX} [data-as-keep]')
+    c.until_doc(_AD_FILE, lambda d: d['drafts'][0]['form']['pilot'] == 'DEF', what='replaced')
+    c.eq(_ad_drafts(c), [['X-905A', 'DEF', 'TEST41']], 'one draft, the new one', what='replaced')
+    # opened again and assigned: it leaves the drafts; « Annuler » undoes both
+    c.until(f"document.querySelector('{row}')?.textContent.includes('DEF')", timeout=4000, what='the line of DEF')
+    c.tap(row)
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+    c.tap(f'{_AS_BOX} [data-as-go]')
+    c.until_doc('missions/affectations.json', lambda d: len(d['assignments']) == 3, what='assigned')
+    c.until_doc(_AD_FILE, lambda d: not d['drafts'], what='no draft left')
+    c.until("!!document.querySelector('#fNotes .f-note [data-act]')", timeout=4000, what='its note')
+    _ad_undo(c)
+    c.until_doc(_AD_FILE, lambda d: len(d['drafts']) == 1, what='the draft is back')
+    c.eq(len(c.doc('missions/affectations.json')['assignments']), 2, 'and the assignment is gone', what='undone')
+    c.until(f"!!document.querySelector('{_AS_BOX} [data-as-drop]')", timeout=4000, what='its line again')
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+    c.tap(f'{_AS_BOX} [data-as-drop]')
+    c.until_doc(_AD_FILE, lambda d: not d['drafts'], what='« Retirer »')
+    c.until(f"!document.querySelector('{_AS_BOX} [data-as-drafts]')", timeout=4000, what='no line')
+    c.eq(_ad_note(c), words('dropped', p='DEF', m='X-905A'), 'said', what='removed')
+    # the address
+    kept = {'id': 'abcdef12', 'at': '2026-12-20T08:00:00.000Z', 'mission': {'id': 'X-905A', 'title': 'Recherche cachée', 'departure': 'XTST', 'types': ['EC25'], 'teams': 0},
+            'form': {'pilot': 'PQR', 'callsign': 'TEST51', 'date': '2026-12-23', 'time': '20:30', 'type': 'EC25', 'registration': 'F-XQ12', 'ferry': 'on', 'ferryFrom': 'LFXD', 'ferryTime': '18:00'}}
+    other = {**kept, 'id': 'abcdef13', 'mission': {**kept['mission'], 'id': 'X-901A'}}
+    _ad_open(c, 'assign=&draft=abcdef12', [kept, other])
+    c.until(f"document.querySelector('{f('pilot')}')?.value === 'PQR'", timeout=4000, what='the draft of the address')
+    c.eq([c.count(f'{_AS_BOX} [data-as-draftrow]'), norm(c.text(link)), c.js("location.hash.includes('draft=')"), c.js(f"document.querySelector('{_AS_BOX} [data-as-nobody]').hidden")],
+         [1, words('draftsAll', n='2'), False, False], 'its line alone, the count of all, the address free of the request, « sans trigramme… » under Convoyeur', what='address')
+    said = lambda attr: [norm(x) for x in c.js(f"[...document.querySelectorAll('{_AS_BOX} [{attr}] p')].map(e => e.textContent)")]
+    also = lambda k, **v: norm(re.sub(r'\{(\w+)\}', lambda m: v[m.group(1)], tx('modules/cpco/drafts.js', k, c.lang)))
+    c.eq(said('data-as-taken'), [also('pilot', p='PQR', m='X-901A', t='20:30Z')], 'under Pilote: the other draft that takes PQR, not the one opened here', what='pilot in a draft')
+    row = also('aircraft', r='F-XQ12', m='X-901A', t='20:30Z', p='PQR')
+    c.ok(row in said('data-as-rtaken') and len(said('data-as-rtaken')) == 2, said('data-as-rtaken'), 'under the registration: the assignment that is saved, then the other draft, each once', what='aircraft in a draft')
+    _as_fill(c, 'ferryPilot', 'PQR')
+    c.eq(said('data-as-ftaken'), [], 'the pilot is his own ferry pilot: nothing said twice', what='ferry pilot')
+    _as_fill(c, 'pilot', 'STU')
+    c.eq([said('data-as-taken'), said('data-as-ftaken')], [[], []], 'PQR ferries from 18:00Z and takes off at 20:30Z elsewhere: no conflict', what='ferry pilot, hours apart')
+    _as_fill(c, 'time', '21:30')
+    _as_fill(c, 'ferryTime', '20:00')
+    c.ok(said('data-as-taken') == [] and len(said('data-as-ftaken')) == 1 and 'X-901A' in said('data-as-ftaken')[0], [said('data-as-taken'), said('data-as-ftaken')],
+         'PQR only ferries, 20:00Z to 21:30Z: said under Convoyeur, and no more under Pilote', what='ferry pilot in a draft')
+    _as_fill(c, 'time', '20:30')
+    _as_fill(c, 'ferryTime', '18:00')
+    _as_fill(c, 'ferryPilot', '')
+    _as_fill(c, 'pilot', 'PQR')
+    c.js(f"document.querySelector('{_AS_BOX} .ms-asacts').scrollIntoView({{ block: 'center' }})")
+    c.shot(f'N426_{c.design}_{c.width}_{c.lang}_rouvert.png')
+    _ad_open(c, 'assign=&draft=zzzzzz99', [kept])
+    c.until("!!document.querySelector('#fNotes .f-note')", timeout=4000, what='a draft that is gone is said')
+    c.eq([_ad_note(c), _ad_val(c, 'pilot')], [norm(tx(ADT, 'gone', c.lang)), ''], 'the sheet is empty, and it is said', what='unknown')
+    c.check_errors()
+    c.js(_DW_CLEAR)
+
+
+@case('N427', 'Missions › « Affecter cette mission »: an assignment already saved is opened from its line, said as such, and replaced; its pilot is not a field; what the sheet does not hold '
+      'stays in the file; changed elsewhere meanwhile, nothing is written', 'N', tags=('missions',), designs=('standard',), screens=True, langs4=True,
+      rule='SOG-1016 (the ergonomist, 1 Jan 2027): « Modifier l’affectation de {p} », « Enregistrer la modification » alone, no Pilote nor free pilots, « Nouvelle affectation » gives the '
+           'empty sheet back; the Journal reads who assigned (by, assigned_at) and who changed it (changed_by, changed_at)')
+def n427(c):
+    P = 'missions/affectations.json'
+    words = lambda k, **v: norm(re.sub(r'\{(\w+)\}', lambda m: v.get(m.group(1), ''), tx(ASV, k, c.lang)))
+    head = lambda: norm(c.text(f'{_AS_BOX} h2'))
+    line = f'{_AS_BOX} [data-as-edit]'
+    _ad_open(c)
+    c.tap(line)
+    c.eq([head(), norm(c.text(f'{_AS_BOX} [data-as-go]')), c.count(f'{_AS_BOX} [data-as-keep]'), c.count(f'{_AS_BOX} [data-as-free-list]'),
+          c.js(f"document.querySelector('{_AS_BOX} [data-as=pilot]').type")], [words('editHead', p='JKL'), words('editGo'), 0, 0, 'hidden'],
+         'said in the title and on the button, which is alone; no pilot to choose', what='opened')
+    c.eq([_ad_val(c, k) for k in ('callsign', 'date', 'time', 'type', 'registration', 'ferryFrom', 'ferryTime', 'ferryPilot')],
+         ['TEST31', '2026-12-23', '20:00', 'EC25', 'F-XQ12', 'LFXD', '18:00', ''], 'the sheet as it was filled', what='fields')
+    c.eq([c.count(f'{_AS_BOX} [data-as-taken]'), c.count(f'{_AS_BOX} [data-as-rtaken]')], [0, 0], 'an assignment is not in its own way', what='states')
+    c.js(f"document.querySelector('{_AS_BOX}').scrollIntoView({{ block: 'start' }})")
+    c.shot(f'N427_{c.design}_{c.width}_{c.lang}_modifier.png')
+    c.tap(f'{_AS_BOX} [data-as-new]')
+    c.eq([head(), _ad_val(c, 'callsign'), c.count(f'{_AS_BOX} [data-as-keep]')], [words('head'), '', 1], '« Nouvelle affectation »: the empty sheet', what='new')
+    c.tap(line)
+    _as_fill(c, 'registration', 'F-TEST')
+    c.until(f"!!document.querySelector('{_AS_BOX} [data-as-rtaken]')", timeout=3000, what='F-TEST is taken by X-901A')
+    _as_fill(c, 'ferryPilot', 'DEF')
+    c.tap(f'{_AS_BOX} [data-as-go]')
+    d = c.until_doc(P, lambda d: len(d['assignments']) == 3, what='the change and the line of the ferry pilot')
+    ln = next(x for x in d['assignments'] if x['pilot'] == 'JKL')
+    c.eq([ln['aircraft']['registration'], ln['ferry']['pilot'], ln['callsign'], ln['rendezvous_at'], ln['by'], ln['assigned_at'], ln['changed_by']],
+         ['F-TEST', 'DEF', 'TEST31', 'H-30', 'MNO', '2026-12-20T07:00:00.000Z', 'QRS'], 'replaced; the crew\'s rendezvous kept; who assigned and who changed', what='the line')
+    c.until("!!document.querySelector('#fNotes .f-note [data-act]')", timeout=4000, what='the note')
+    c.eq([_ad_note(c), head(), _ad_val(c, 'callsign')], [words('updated', p='JKL'), words('head'), ''], 'said, and the sheet is empty again', what='after')
+    _ad_undo(c)
+    d = c.until_doc(P, lambda d: len(d['assignments']) == 2, what='undone')
+    c.eq([x.get('changed_by') for x in d['assignments']], [None, None], 'as before', what='undone')
+    # changed on another device while open here
+    c.until(f"document.querySelectorAll('{_AS_BOX} [data-as-line]').length === 1", timeout=4000, what='its line alone')
+    c.tap(line)
+    c.js("document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove())")
+    d['assignments'][1]['callsign'] = 'TEST77'
+    _dispos_arrive(c, P, d)
+    c.tap(f'{_AS_BOX} [data-as-go]')
+    c.until("!!document.querySelector('#fNotes .f-note')", timeout=4000, what='said')
+    c.eq([_ad_note(c), [x['callsign'] for x in c.doc(P)['assignments']]], [norm(tx(ADT, 'changed', c.lang)), ['TEST21', 'TEST77']], 'the work of the other one is not overwritten', what='changed')
+    c.check_errors()
+    c.js(_DW_CLEAR)

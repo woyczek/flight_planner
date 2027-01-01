@@ -90,10 +90,11 @@ export const meta = {
     '../data/status_kept.js', '../data/model_status.js', // SOG-0739 : importés par zone_gap.js (l'état gardé par Données)
     // SOG-0617 : le bloc « Suite de la mission » de Missions et ce qu'il importe
     '../../frame/lib/crossing.js', '../../frame/lib/precision.js', '../missions/assign.js', '../missions/assign_view.js',
-    '../missions/assign_fleet.js', // importé par assign_view.js (Création ; I26)
+    '../missions/assign_fleet.js', '../missions/assign_drafts.js', // importés par assign_view.js (Création ; I26)
     '../missions/assigned_view.js', // importé par assign_view.js (Création ; I26)
     '../missions/pilot_state.js',
     '../cpco/free.js', '../cpco/dispos.js', // SOG-0826 L3 : importés par assign_view.js (accord écrit de Features SOG, 23/12 ; I26)
+    '../cpco/drafts.js', // importé par assign_view.js (SOG-1016 ; I26)
     '../missions/assigned.js', '../missions/drawers.js', '../missions/drawers_run.js', '../missions/drawers_view.js',
     '../missions/sure_read.js', // importé par drawers_run.js et assign_view.js (Création ; I26)
     '../missions/add.js', '../missions/mdread.js',

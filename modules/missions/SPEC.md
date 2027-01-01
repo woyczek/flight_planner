@@ -291,7 +291,11 @@ crew. V3 reads it as it is and adds to it; the mission file stays immutable.
   line per pilot, key `mission+pilot+role`, merged line by line; « Retirer » marks a line `annulée`; withdrawing a ferry pilot also empties `ferry.pilot` on the line of the mission, route and time kept, with `open: true`, the form of the V2 — SOG-1020, N417; `assigned_at` then keeps when the line was assigned, `updated_at` being the date of the merge). Under Aéronef, `assign_fleet.js` offers the fleet's aircraft of the
   mission's type with their state (ONE computation: `modules/aircraft/fleet_state_read.js`); the line keeps `aircraft: { type, registration }`, no new field (N414, N415). An aircraft already planned is said for any other assignment within two hours, those of the same mission and
   the ferry flights included; nothing is blocked (`aircraftTakenOn`). Several assignments can be prepared as drafts (SOG-1016, `assign_drafts.js`, N425): kept in
-  `device/missions/assign_drafts.json`, on this device only, as the entry and not the line; saved together in ONE write, with one « Annuler » for the lot. The "lu" of V2 (`assignmentsRead:v1`, local) becomes the device's own record (`policy: 'cache'`),
+  `device/missions/assign_drafts.json`, on this device only, as the entry and not the line; saved together in ONE write, with one « Annuler » for the lot.
+  « Garder en brouillon » is in the sheet, which lists the drafts of the mission; the whole list and « Enregistrer (n) » are in « À affecter » (Coordination), which opens a draft by
+  `#missions?open=<id>&assign=&draft=<id of the draft>` (N426). An assignment already saved is opened from its line in the sheet and replaced; its pilot does not change there (N427).
+  Under Pilote, Convoyeur and the registration, the sheet also says what ANOTHER draft takes: `judgeOf` of `modules/cpco/drafts.js`, the rule and the words of « À affecter » (N426).
+  Nothing of the sheet moves while typing: the free pilots and the states follow when a field is left. The "lu" of V2 (`assignmentsRead:v1`, local) becomes the device's own record (`policy: 'cache'`),
   with the `read_at` the V2 document planned but never wrote: written once on "Ouvrir".
 - **Access model, said**: the assignment is repository data readable by every pilot of the airline (the fleet's
   model, audit line 63). A meeting password in `value` is readable by all of them: a known limit, stated in the
