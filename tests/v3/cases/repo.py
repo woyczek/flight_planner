@@ -11272,18 +11272,18 @@ console.log(JSON.stringify({
     c.ok(out['profiles'] and out['catalogue'], '', 'every profile of the index and every used source of the catalogue is in the table', what='covered')
     c.eq(out['sia'], {'auto': 'page', 'manual': 'page', 'folder': 1, 'choose': 1}, 'SIA: the order is on the publisher page; Downloads and the chooser exist', what='sia')
     c.eq(out['basulm'], {'auto': 'delivered', 'manual': 'delivered', 'folder': 1, 'choose': 1}, 'BASULM: the list is delivered with the suite; Downloads and the chooser update it', what='basulm')
-    c.eq(out['scoop'], {'auto': 'delivered', 'manual': 'licence', 'folder': 'not-built', 'choose': 'not-built'}, 'scooping zones: the compiled list is delivered; the official document never enters (a link); the file ways are to build', what='scoop')
+    c.eq(out['scoop'], {'auto': 'delivered', 'manual': 'licence', 'folder': 1, 'choose': 1}, 'scooping zones: the compiled list is delivered; the official document never enters (a link); Downloads and the chooser read the PDF (scoop/import, SOG-0849)', what='scoop')
     c.eq(out['weather'], {'auto': 1, 'manual': 1, 'folder': 'no-file', 'choose': 'no-file'}, 'the world synoptic: taken by the launcher, no file by hand', what='weather')
     c.eq(out['lgs'], {'auto': 1, 'manual': 1, 'folder': 'open', 'choose': 'open'}, 'a source taken by the launcher alone: no file by hand is ever needed', what='open')
     c.eq(out['anslt'], {'auto': 'access', 'manual': 1, 'folder': 'no-reader', 'choose': 'access'}, 'an EAD-only source: the user\'s own access, never automatic', what='ead')
     c.eq(out['navpt'], {'auto': 1, 'manual': 1, 'folder': 1, 'choose': 1}, 'a source with the four ways', what='navpt')
     c.eq(out['eans'], {'auto': 1, 'manual': 1, 'folder': 'not-built', 'choose': 1}, 'a package source: Downloads is to build', what='eans')
-    c.eq(out['drawn'], [['folder', 'choose'], ['auto', 'manual'], [], [], []], 'only the ways that exist are drawn, in order; a way justified or missing is never drawn', what='drawn')
+    c.eq(out['drawn'], [['folder', 'choose'], ['auto', 'manual'], ['folder', 'choose'], [], []], 'only the ways that exist are drawn, in order; a way justified or missing is never drawn', what='drawn')
     c.eq(out['unknown'], [{'auto': 'page', 'manual': 'page', 'folder': 'not-built', 'choose': 1}, {'auto': 'page', 'manual': 'page', 'folder': 'no-reader', 'choose': 'no-reader'},
                           {'auto': 1, 'manual': 1, 'folder': 'not-built', 'choose': 1}], 'a profile added later has its four ways derived from its intake, without touching ways.js', what='derived')
     PINNED = ['sia_helistations:choose:no-reader', 'aimbe:folder:not-built', 'lvnl:folder:not-built', 'eans:folder:not-built', 'sloveniacontrol:folder:not-built', 'albcontrol:folder:not-built',
-              'kazaeronavigatsia:folder:not-built', 'sia_eaip_html:folder:not-built', 'anslt:folder:no-reader', 'hungarocontrol:folder:no-reader', 'vac:choose:not-built', 'scoop:folder:not-built',
-              'scoop:choose:not-built', 'pelicandromes:folder:not-built', 'pelicandromes:choose:not-built', 'eaip_fr_package:choose:not-built']
+              'kazaeronavigatsia:folder:not-built', 'sia_eaip_html:folder:not-built', 'anslt:folder:no-reader', 'hungarocontrol:folder:no-reader', 'vac:choose:not-built',
+              'pelicandromes:folder:not-built', 'pelicandromes:choose:not-built', 'eaip_fr_package:choose:not-built']
     c.eq(sorted(out['gaps']), sorted(PINNED), 'the gaps of the code are pinned: closing one is an edit of this list, with its case', what='gaps')
 
 @case('K3220', 'Données: the ONE template of the line of ways (waysParts): the sentence of way 1 for the closed line, then ways 2 to 4 in order inside the open source; the link of the publisher page in the place of way 2 for page and licence, the EAD phrases for access; an off button keeps its place and its cause is written ONCE; nothing is drawn for open, no-file, no-reader, not-built',

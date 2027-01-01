@@ -31,6 +31,7 @@ const LEVELS = Object.freeze({
     certify: 3,
     'route-import': 3, // la ligne Route : un compte EUROCONTROL et des classeurs déposés à la main (son état reste à 2)
     'hydro-import': 3, // la ligne Hydravions : le fichier BASULM pris à la main (son état reste à 2)
+    'scoop-import': 3, // la ligne Zones d'écopage : le PDF de l'ordre d'opérations pris à la main (son état reste à 2)
     'charts-cache': 3, // « Cache des cartes » : « Vider… » supprime des fichiers
     'sets-state': 2,
     'sets-update': 3,
@@ -115,7 +116,8 @@ export const meta = {
     'chain.js', 'inventory.js', 'model_route.js', 'model_update.js', 'model_status.js', 'status_kept.js', 'zone_stale.js',
     'model_packs.js', 'route.js',
     'update.js',
-    'status.js', 'packs.js', 'model_world.js', 'world.js', 'hydro.js', 'model_coverage.js', 'covtable.js', 'upload.js', 'model_busy.js',
+    'status.js', 'packs.js', 'model_world.js', 'world.js', 'hydro.js', 'scoop.js', 'model_coverage.js', 'covtable.js', 'upload.js',
+    'model_busy.js',
     'busy.js',
     'model_collect.js', 'collect.js', 'ead.js', 'package.js',
     'model_countries.js', 'countries.js', 'model_todo.js', 'todo.js', 'later.js', 'registry.js',

@@ -54,12 +54,12 @@ export const OWN = Object.freeze({
     folder: 1,
     choose: 1
   },
-  // les zones d'écopage : le document officiel à en-tête n'entre jamais (un lien) ; le lanceur sait lire le PDF déposé (scoop/import) mais l'écran n'a pas encore de ligne
+  // les zones d'écopage : le document officiel à en-tête n'entre jamais (un lien) ; le lanceur lit le PDF déposé (scoop/import) : Téléchargements ou le sélecteur, la ligne de scoop.js
   scoop: {
     auto: 'delivered',
     manual: 'licence',
-    folder: 'not-built',
-    choose: 'not-built'
+    folder: 1,
+    choose: 1
   },
   // les pélicandromes : le fichier YAML de l'auteur (pelican/import lit Téléchargements) ; livrés avec l'application ; l'écran n'a pas encore de ligne
   pelicandromes: {

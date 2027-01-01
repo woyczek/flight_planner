@@ -99,6 +99,12 @@ import {
   startHydroUpload
 } from './hydro.js';
 import {
+  chooseScoop,
+  scoopInit,
+  startScoop,
+  startScoopUpload
+} from './scoop.js';
+import {
   startCharts
 } from './charts.js';
 import {
@@ -453,6 +459,9 @@ function onClick(e) {
   if (v.dataset.verb === 'hydro-read') return startHydro();
   if (v.dataset.verb === 'hydro-choose')
     return chooseHydro(); // « Choisir le fichier… » de la ligne des plans d'eau (SOG-0846, le mécanisme de SOG-0199)
+  if (v.dataset.verb === 'scoop-take') return startScoop();
+  if (v.dataset.verb === 'scoop-choose')
+    return chooseScoop(); // « Choisir le fichier… » de la ligne des zones d'écopage (SOG-0849, le mécanisme de SOG-0199)
   if (v.dataset.verb === 'cache-clear') return askClear(); // SOG-0903 : « Vider… » de la ligne « Cartes gardées par le lanceur »
   if (v.dataset.verb === 'charts-read')
     return startCharts(); // SOG-0843 : « Lire les cartes » / « Reprendre la lecture » de la ligne « Cartes du poste »
@@ -612,6 +621,8 @@ function onChange(e) {
       undefined; // le fichier du registre français (registry.js)
     if (S.uploadSource === 'basulm' && !S.uploadZone) return f ? startHydroUpload(f) :
       undefined; // l'export BASULM de la ligne des plans d'eau (hydro.js)
+    if (S.uploadSource === 'scoop' && !S.uploadZone) return f ? startScoopUpload(f) :
+      undefined; // le PDF de l'ordre d'opérations de la ligne des zones d'écopage (scoop.js)
     if (S.uploadSource === 'route_core' && !S.uploadZone) return f ? startEngineUpload(f) :
       undefined; // le zip du module compilé du pli « Moteur de route » (engine.js)
     // une collection : un ou plusieurs PDF, un par un (collect.js)
@@ -764,6 +775,7 @@ export async function mount(el, ctx) {
     zoneFilter: null, // le nombre de la phrase d'état déplié (upToDate, rebuild, failed, waiting, unknown) : ses zones sont listées sous la phrase ; null : rien de déplié
     world: worldInit(), // la ligne « Synoptique monde (GFS) » : phase, état lu, dernière fin (world.js)
     hydro: hydroInit(), // la ligne « Plans d'eau hydravions (BASULM) » : phase, état lu d'aerodb (hydro.js, SOG-0846)
+    scoop: scoopInit(), // la ligne « Zones d'écopage » : phase, état lu d'aerodb (scoop.js, SOG-0849)
     zoneAsked: false, // le lien #data?zone=<id> a été lu (update.js)
     zoneLink: null,
     myCovOpen: false, // le pli « Ma couverture » (les paquets de pays et la case « Je certifie… »)

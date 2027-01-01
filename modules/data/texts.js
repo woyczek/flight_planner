@@ -2030,6 +2030,105 @@ export const TX = {
       ]
     }
   },
+  // SOG-0849 lot 2 : la ligne « Zones d'écopage » (scoop.js) ; la liste lue vient d'aerodb.scoopZones(), le PDF pris à la main du travail scoop/import
+  scoop: {
+    name: ['Zones d’écopage', 'Scooping areas', 'Wasserentnahmestellen', 'Zonas de toma de agua'],
+    sub: [
+      'Plans d’eau où les avions de lutte contre les incendies s’approvisionnent, tels que l’ordre d’opérations national feux de forêt les liste. Source officielle.',
+      'Water areas where firefighting aircraft scoop, as the national forest-fire operations order lists them. Official source.',
+      'Gewässer, an denen Löschflugzeuge Wasser aufnehmen, wie die nationale Einsatzanordnung für Waldbrände sie aufführt. Amtliche Quelle.',
+      'Superficies de agua donde los aviones de lucha contra incendios toman agua, según las lista la orden nacional de operaciones contra incendios forestales. Fuente oficial.'
+    ],
+    how: [
+      'Le document officiel n’est pas livré avec la suite. Pour mettre la liste à jour, déposez le PDF de l’ordre d’opérations dans Téléchargements, puis prenez-le ici, ou choisissez-le.',
+      'The official document is not delivered with the suite. To update the list, put the operations order PDF in Downloads, then take it here, or choose it.',
+      'Das amtliche Dokument wird nicht mit der Suite geliefert. Um die Liste zu aktualisieren, legen Sie die PDF-Datei der Einsatzanordnung in den Download-Ordner und übernehmen Sie sie hier, oder wählen Sie sie aus.',
+      'El documento oficial no se entrega con la suite. Para actualizar la lista, deje el PDF de la orden de operaciones en Descargas y tómelo aquí, o elíjalo.'
+    ],
+    remind: ['Liste à vérifier avant le vol : l’ordre d’opérations fait foi.',
+      'List to check before the flight: the operations order prevails.',
+      'Liste vor dem Flug prüfen: maßgeblich ist die Einsatzanordnung.',
+      'Lista por verificar antes del vuelo: prevalece la orden de operaciones.'
+    ],
+    reading: ['Lecture du fichier…', 'Reading the file…', 'Datei wird gelesen…', 'Leyendo el archivo…'],
+    none: ['Aucune liste lue', 'No list read', 'Keine Liste gelesen', 'Ninguna lista leída'],
+    // la pastille ne dit que l'état (l'origine est dans la ligne d'état, une seule à la fois)
+    pill: {
+      ok: ['Disponible', 'Available', 'Verfügbar', 'Disponible'],
+      none: ['Aucune', 'None', 'Keine', 'Ninguna']
+    },
+    origin: {
+      delivered: ['Livrée avec la suite', 'Delivered with the suite', 'Mit der Suite geliefert', 'Entregada con la suite'],
+      published: ['Publiée dans le dépôt des données', 'Published in the data repository', 'Im Datenspeicher veröffentlicht',
+        'Publicada en el repositorio de datos'
+      ],
+      workstation: ['Lue sur ce poste', 'Read on this workstation', 'Auf diesem Rechner gelesen', 'Leída en este puesto']
+    },
+    state: ['{origin} : {n} plan(s) d’eau{ed}', '{origin}: {n} water area(s){ed}', '{origin}: {n} Gewässer{ed}',
+      '{origin}: {n} superficie(s) de agua{ed}'
+    ],
+    edition: [', édition {e}', ', edition {e}', ', Ausgabe {e}', ', edición {e}'],
+    // la fin d'une prise (l'ergonome, 1er janv. 2027) : ce qui est lu, ce qui n'a pas pu l'être (illisibles et invalides, le nombre seul : le fichier ne dit pas lequel), où reste la liste
+    taken: ['Liste lue : {n} plan(s) d’eau{ed}.', 'List read: {n} water area(s){ed}.', 'Liste gelesen: {n} Gewässer{ed}.',
+      'Lista leída: {n} superficie(s) de agua{ed}.'
+    ],
+    unreadOne: ['{k} n’a pas pu être lu : vérifiez-le dans l’ordre d’opérations.',
+      '{k} could not be read: check it in the operations order.',
+      '{k} konnte nicht gelesen werden: Prüfen Sie es in der Einsatzanordnung.',
+      '{k} no se pudo leer: verifíquelo en la orden de operaciones.'
+    ],
+    unreadMany: ['{k} n’ont pas pu être lus : vérifiez-les dans l’ordre d’opérations.',
+      '{k} could not be read: check them in the operations order.',
+      '{k} konnten nicht gelesen werden: Prüfen Sie sie in der Einsatzanordnung.',
+      '{k} no se pudieron leer: verifíquelos en la orden de operaciones.'
+    ],
+    stays: ['Elle reste sur ce poste jusqu’à la synchronisation.', 'It stays on this workstation until the synchronisation.',
+      'Sie bleibt bis zur Synchronisierung auf diesem Rechner.',
+      'Se queda en este puesto hasta la sincronización.'
+    ],
+    published: ['Elle est publiée dans le dépôt des données.', 'It is published in the data repository.',
+      'Sie ist im Datenspeicher veröffentlicht.', 'Se ha publicado en el repositorio de datos.'
+    ],
+    why: {
+      'no-file': ['Aucun fichier de l’ordre d’opérations dans Téléchargements (ONO….pdf).',
+        'No operations order file in Downloads (ONO….pdf).',
+        'Keine Datei der Einsatzanordnung im Download-Ordner (ONO….pdf).',
+        'Ningún archivo de la orden de operaciones en Descargas (ONO….pdf).'
+      ],
+      'too-large': ['Fichier trop gros ({s} Mo pour {c} Mo au plus) : il n’a pas été lu.',
+        'File too large ({s} MB for {c} MB at most): it was not read.',
+        'Datei zu groß ({s} MB bei höchstens {c} MB): sie wurde nicht gelesen.',
+        'Archivo demasiado grande ({s} MB para {c} MB como máximo): no se ha leído.'
+      ],
+      'no-annex': ['Ce fichier n’est pas l’ordre d’opérations : l’annexe des zones d’écopage n’y est pas.',
+        'This file is not the operations order: the scooping areas annex is not in it.',
+        'Diese Datei ist nicht die Einsatzanordnung: der Anhang mit den Wasserentnahmestellen fehlt.',
+        'Este archivo no es la orden de operaciones: falta el anexo de las zonas de toma de agua.'
+      ],
+      'too-many': ['Trop de plans d’eau dans ce fichier ({n} pour {c} au plus) : il n’a pas été lu.',
+        'Too many water areas in this file ({n} for {c} at most): it was not read.',
+        'Zu viele Gewässer in dieser Datei ({n} bei höchstens {c}): sie wurde nicht gelesen.',
+        'Demasiadas superficies de agua en este archivo ({n} para {c} como máximo): no se ha leído.'
+      ],
+      pdf: ['Le lecteur de PDF de ce poste est absent ou s’est arrêté : le fichier n’a pas été lu.',
+        'The PDF reader of this workstation is missing or stopped: the file was not read.',
+        'Der PDF-Leser dieses Rechners fehlt oder wurde beendet: die Datei wurde nicht gelesen.',
+        'El lector de PDF de este puesto falta o se ha detenido: no se ha leído el archivo.'
+      ],
+      'not-shown': ['Aucun fichier choisi : la prise n’a pas eu lieu.', 'No file chosen: nothing was taken.',
+        'Keine Datei gewählt: es wurde nichts übernommen.',
+        'Ningún archivo elegido: no se ha tomado nada.'
+      ],
+      changed: ['Le fichier a changé entre-temps : reprenez-le.', 'The file changed in the meantime: take it again.',
+        'Die Datei hat sich inzwischen geändert: übernehmen Sie sie erneut.',
+        'El archivo ha cambiado entretanto: tómelo de nuevo.'
+      ],
+      failed: ['La liste n’a pas pu être lue : rien n’a changé.', 'The list could not be read: nothing changed.',
+        'Die Liste konnte nicht gelesen werden: nichts wurde geändert.',
+        'No se ha podido leer la lista: nada ha cambiado.'
+      ]
+    }
+  },
   world: {
     name: ['Synoptique monde (GFS)', 'World synoptic (GFS)', 'Welt-Synoptik (GFS)', 'Sinóptico mundial (GFS)'],
     none: ['Aucun synoptique sur ce poste', 'No synoptic on this workstation', 'Keine Synoptik auf diesem Rechner',

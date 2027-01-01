@@ -306,6 +306,7 @@ def _stub(cfg):
     A.refresh = () => { const k = window.__stub.calls = window.__stub.calls || {}; k.refresh = (k.refresh || 0) + 1; window.__stub.memoPub = null };
     if (cfg.nat) { const cnt = n => { const k = window.__stub.calls = window.__stub.calls || {}; k[n] = (k[n] || 0) + 1 }; A.natState = async () => { cnt('natState'); return window.__stub.nat.state }; A.natEnsure = async () => { cnt('natEnsure'); const n = window.__stub.nat; if (n.busy) return { ...n.state, refreshed: false, busy: true, running: n.running }; if (n.ensure && n.ok !== false) n.state = n.ensure; return { ...n.state, refreshed: true, ok: n.ok !== false } } }   // the NAT tracks of aerodb (SOG-0263): natState() says the validity, natEnsure() takes them again
     if (cfg.stale) A.staleOf = async id => { const k = window.__stub.calls = window.__stub.calls || {}; k.staleOf = (k.staleOf || 0) + 1; return cfg.stale[id] ?? null };   // SOG-0735 (2): the kinds of a zone read at an older cycle
+    if ('scoop' in cfg) A.scoopZones = async o => { const k = window.__stub.calls = window.__stub.calls || {}; k.scoopZones = (k.scoopZones || 0) + 1; (k.scoopFresh = k.scoopFresh || []).push(!!(o && o.fresh)); return window.__stub.scoop };   // SOG-0849: what aerodb reads of the list of scooping areas
     if ('hydro' in cfg) A.hydrosurfaces = async o => { const k = window.__stub.calls = window.__stub.calls || {}; k.hydrosurfaces = (k.hydrosurfaces || 0) + 1; (k.hydroFresh = k.hydroFresh || []).push(!!(o && o.fresh)); return window.__stub.hydro };   // SOG-0846: what aerodb reads of data/hydro/basulm.json
     // SOG-0882: the manual corrections of the types base, on the REAL module of aerodb (overrides.js) over a fake file: window.__stub.ov = { file (the document or null), rev, db (the types of the base), ro, puts }
     if (cfg.ov) { const ov = window.__stub.ov = Object.assign({ file: null, rev: 1, puts: [], db: {}, ro: false }, cfg.ov);
@@ -17076,6 +17077,162 @@ def l246(c):
 
 
 _HY = lambda key, lang: _trow(key, lang, after='  hydro: {')
+
+
+@case('K3730', 'Données: the « Zones d\'écopage » row (SOG-0849 lot 2) carries the four ways of a source: the list DELIVERED with the suite says where it comes from (aerodb.scoopZones: delivered, published or read on this workstation), « Prendre le fichier téléchargé » and « Choisir le fichier… » send the plan then the take of the file the plan showed '
+      '(name, size, hash: never a path), the line is read fresh after the take, a refusal is said in words (no-annex: « ce fichier n\'est pas l\'ordre »), and a launcher without scoop/import leaves the buttons off with their cause', 'K', tags=('data',), langs4=True,
+      designs=('standard',), screens=False, night=False,
+      rule='SOG-0849 lot 2 and the four ways (the user, 24 Dec 2026: every source uniform: automatic, manual, Downloads, choose the file); the relay, 1 Jan 2027: the line names the source `scoop`, reads aerodb.scoopZones() alone for its state, never says « 0 zones » for a plan that counted nothing (counted: false), never the commit of the launcher. '
+           'Fabricated values only: no station count, no real document.')
+def k3730(c):
+    lang = c.lang
+    cfg, _ = _fixture()
+    sites = [{'zone': 'Z%d' % i, 'dept': '00', 'listedDept': '00', 'deptName': 'Fictif', 'name': 'Lac fictif %d' % i, 'lat': 45.0 + i / 10, 'lon': 3.0 + i / 10, 'toTest': False} for i in range(3)]
+    cfg['scoop'] = {'ok': True, 'origin': 'delivered', 'edition': '2024', 'readAt': '2026-12-20', 'counts': {'read': 3}, 'sites': sites}
+    FILE = {'name': 'ONO-fictif.pdf', 'size': 4321, 'sha256': 'a' * 64}
+    plan = _view('done', step='Terminé', result={'ok': True, 'dry': True, 'counted': False, 'file': FILE, 'read': 0, 'sites': 0})
+    take = _view('done', step='Terminé', jid='j2', result={'ok': True, 'dry': False, 'file': FILE, 'read': 4, 'sites': 4, 'unavailable': 0, 'other': 0, 'unreadable': 1, 'invalid': 0, 'unsplit': 0, 'duplicate': 0,
+                                                       'conflict': 0, 'edition': '2025', 'written': True, 'published': False, 'commit': 'abc1234'})
+    st = _launcher(c, [plan, take], verbs=_VERBS + ['scoop/import'])
+    sent = []
+    answer = {'status': 200, 'body': {'ok': True, 'source': 'scoop', 'zone': '', 'name': 'ONO.pdf', 'size': 20}}
+
+    def upload(route):
+        req = route.request
+        sent.append({'method': req.method, 'headers': {k.lower(): v for k, v in req.headers.items()}, 'size': len(req.post_data_buffer or b'')})
+        route.fulfill(status=answer['status'], content_type='application/json', body=json.dumps(answer['body']))
+    c.context.route(re.compile(r'/__setup/base/upload'), upload)
+    _open(c, cfg)
+    _all_open(c)
+    c.until("!!document.querySelector('[data-set=scoop]')", timeout=10000, what='the row')
+    NAME = {'fr': 'Zones d’écopage', 'en': 'Scooping areas', 'de': 'Wasserentnahmestellen', 'es': 'Zonas de toma de agua'}[lang]
+    DELIVERED = {'fr': 'Livrée avec la suite : 3 plans d’eau, édition 2024', 'en': 'Delivered with the suite: 3 water areas, edition 2024', 'de': 'Mit der Suite geliefert: 3 Gewässer, Ausgabe 2024',
+                 'es': 'Entregada con la suite: 3 superficies de agua, edición 2024'}[lang]
+    c.eq(c.js("(() => { const r = document.querySelector('[data-set=scoop]'); return [r.dataset.state, r.dataset.origin, r.closest('details.f-group').dataset.group] })()"), ['ok', 'delivered', 'proc'],
+         'one more row in the procedures group, read from aerodb: the list delivered with the suite', what='row')
+    c.eq([norm(c.text('[data-set=scoop] summary b')), norm(c.text('[data-scoop-meta]'))], [norm(NAME), norm(DELIVERED)], 'its name and where the list comes from, with its size and its edition', what='name')
+    c.js("document.querySelector('[data-set=scoop]').open = true")
+    PILL = {'fr': 'Disponible', 'en': 'Available', 'de': 'Verfügbar', 'es': 'Disponible'}[lang]
+    c.eq([norm(c.text('[data-set=scoop] [data-pill]')), c.count('[data-scoop-auto]')], [PILL, 0], 'the badge says the STATE only (the origin is in the line of state, one at a time); the bare sentence « delivered with the suite » is never drawn above « the official document is not delivered » (it would read as its contrary)', what='badge')
+    posts = lambda: [p for p in st['posts'] if p.get('set') == 'scoop']
+    PICK, CHOOSE = norm(_trow('pickup', lang)), norm(_trow('choose', lang, after='  up: {'))
+    c.eq([[w, norm(t), d] for w, t, d in c.js("[...document.querySelectorAll('[data-set=scoop] [data-ways] button')].map(b => [b.dataset.way, b.textContent, b.disabled])")],
+         [['folder', PICK, False], ['choose', CHOOSE, False]], 'the two file ways exist, with the words of the other lines, and they are free; the official document is never a link (no address in the catalogue)', what='ways')
+    c.eq(c.count('[data-set=scoop] a[href]'), 0, 'no link on the line: the official document does not enter', what='no link')
+    # ---- « Prendre le fichier téléchargé »: the plan, then the take of THAT file; the state is read again FRESH from aerodb
+    c.js("() => { window.__stub.scoop = { ok: true, origin: 'workstation', edition: '2025', readAt: '2027-01-01', counts: { read: 4 }, sites: [...window.__stub.scoop.sites, { zone: 'Z9', dept: '00', listedDept: '00', deptName: 'Fictif', name: 'Lac fictif 9', lat: 46, lon: 4, toTest: false }] } }")
+    c.tap('[data-verb=scoop-take]')
+    c.until("document.querySelector('[data-set=scoop]').dataset.origin === 'workstation'", timeout=12000, what='the row read')
+    c.eq([{k: p[k] for k in ('set', 'verb', 'args')} for p in posts()], [{'set': 'scoop', 'verb': 'import', 'args': {'dry': True}}, {'set': 'scoop', 'verb': 'import', 'args': {'dry': False, 'file': FILE}}],
+         'the plan (dry), then the take of the file the plan showed (name, size and hash, never a path)', what='posts')
+    WS = {'fr': 'Lue sur ce poste : 4 plans d’eau, édition 2025', 'en': 'Read on this workstation: 4 water areas, edition 2025', 'de': 'Auf diesem Rechner gelesen: 4 Gewässer, Ausgabe 2025',
+          'es': 'Leída en este puesto: 4 superficies de agua, edición 2025'}[lang]
+    c.eq(norm(c.text('[data-scoop-meta]')), norm(WS), 'the state is the one aerodb reads now: this workstation, its count and its edition', what='state')
+    TAKEN = {'fr': 'Liste lue : 4 plans d’eau, édition 2025. 1 n’a pas pu être lu : vérifiez-le dans l’ordre d’opérations. Elle reste sur ce poste jusqu’à la synchronisation.',
+             'en': 'List read: 4 water areas, edition 2025. 1 could not be read: check it in the operations order. It stays on this workstation until the synchronisation.',
+             'de': 'Liste gelesen: 4 Gewässer, Ausgabe 2025. 1 konnte nicht gelesen werden: Prüfen Sie es in der Einsatzanordnung. Sie bleibt bis zur Synchronisierung auf diesem Rechner.',
+             'es': 'Lista leída: 4 superficies de agua, edición 2025. 1 no se pudo leer: verifíquelo en la orden de operaciones. Se queda en este puesto hasta la sincronización.'}[lang]
+    c.eq([len(_notes_with(c, TAKEN)), len(_notes_with(c, 'abc1234'))], [1, 0], 'ONE notification says what was read, what could not be, and where the list stays; the commit of the launcher is never said', what='notified')
+    c.ok(not re.search(r'\b0 (plans? d’eau|water areas?|Gewässer|superficies? de agua)', ' '.join(c.note_log())), ' | '.join(c.note_log()), 'a plan that counted nothing (counted: false) never says « 0 zones »')
+    c.eq(c.js("window.__stub.calls.scoopFresh.slice(-1)[0]"), True, 'after the take the list is read FRESH: the launcher wrote the file outside the data layer', what='fresh')
+    # ---- a refusal of the plan: no-annex, said in words, nothing taken
+    NOANNEX = {'fr': 'Ce fichier n’est pas l’ordre d’opérations : l’annexe des zones d’écopage n’y est pas.', 'en': 'This file is not the operations order: the scooping areas annex is not in it.',
+               'de': 'Diese Datei ist nicht die Einsatzanordnung: der Anhang mit den Wasserentnahmestellen fehlt.', 'es': 'Este archivo no es la orden de operaciones: falta el anexo de las zonas de toma de agua.'}[lang]
+    n0 = len(posts())
+    st['views'] = [_view('done', step='Terminé', jid='j3', result={'ok': False, 'dry': True, 'reason': 'no-annex', 'file': FILE, 'read': 0, 'sites': 0})]
+    st['i'] = 0
+    st['start'] = (200, {'job': 'j3'})
+    c.tap('[data-verb=scoop-take]')
+    c.until("!document.querySelector('[data-scoop-running]') && document.querySelector('[data-set=scoop]').dataset.phase === ''", timeout=12000, what='the end of the plan')
+    c.wait(300)
+    c.eq([len(posts()) - n0, len(_notes_with(c, NOANNEX))], [1, 1], 'the file is not the order: the plan alone, refused, said by ONE notification', what='refused')
+    # ---- « Choisir le fichier… »: a PDF is sent as ONO.pdf, then read like the folder
+    st['views'], st['i'] = [plan, take], 0
+    st['start'] = (200, {'job': 'j1'})
+
+    def choose(name, data, mime='application/pdf'):
+        sent.clear()
+        with c.page.expect_file_chooser() as fc:
+            c.js("document.querySelector('[data-set=scoop] [data-verb=scoop-choose]').click()")
+        fc.value.set_files({'name': name, 'mimeType': mime, 'buffer': data})
+        c.wait(900)
+    n0 = len(posts())
+    choose('mon ordre (1).pdf', b'%PDF-1.4\n% fabricated bytes only\n')
+    c.eq([sent[0]['method'], sent[0]['headers'].get('content-type'), sent[0]['headers'].get('x-sog-name')], ['POST', 'application/octet-stream', 'ONO.pdf'],
+         'the bytes sent as they are, under the hint « ONO.pdf » (the launcher recognises the annex by its content, never by the name)', what='request')
+    c.eq([p['args'] for p in posts()][n0:], [{'dry': True}, {'dry': False, 'file': FILE}], 'then the plan and the take of the file the plan showed, as the folder does', what='jobs')
+    # ---- the launcher refuses the deposited file: said by a notification, no job posted
+    n0 = len(posts())
+    answer.update(status=422, body={'ok': False, 'reason': 'unrecognised', 'message': 'pas l’ordre'})
+    choose('autre.pdf', b'%PDF-1.4\n')
+    c.eq([len(posts()) - n0, len(sent), c.js("document.querySelector('[data-set=scoop]').dataset.phase")], [0, 1, ''], 'a refusal of the launcher: nothing read, the row free again', what='upload refused')
+    # ---- a PDF the launcher recognises as ANOTHER source (chosen here by mistake): it is taken for that source, the line says what was taken, never « pas d'annexe », and nothing is read as the order
+    n1 = len(posts())
+    answer.update(status=200, body={'ok': True, 'source': 'basulm', 'zone': '', 'name': 'basulm.gpx', 'size': 20})
+    choose('autre-jeu.pdf', b'%PDF-1.4\n')
+    c.eq([len(sent), len(posts()) - n1, len(_notes_with(c, NOANNEX)), c.js("document.querySelector('[data-set=scoop]').dataset.phase")], [1, 0, 1, ''],
+         'a file taken for another source: no job of the order, the sentence of the outcome, not « this file is not the order »', what='other source')
+    # ---- not a PDF: nothing sent, said
+    answer.update(status=200, body={'ok': True, 'source': 'scoop'})
+    choose('ordre.csv', b'a;b\n', 'text/csv')
+    c.eq([len(sent), len(posts()) - n0, len(_notes_with(c, NOANNEX))], [0, 0, 2], 'a file that is not a PDF: nothing sent, the same sentence (this file is not the order)', what='not a pdf')
+    # ---- a launcher that does not know scoop/import: the row stays (the list is read from aerodb), the buttons are off and the cause is written
+    st['verbs'] = list(_VERBS)
+    c.page.reload()
+    c.until("!!document.querySelector('[data-set=scoop]')", timeout=20000, what='the screen, older launcher')
+    c.js("document.querySelector('[data-set=scoop]').open = true")
+    c.wait(500)
+    c.eq(c.js("[...document.querySelectorAll('[data-set=scoop] [data-ways] button')].map(b => b.disabled)"), [True, True], 'a launcher without scoop/import: the two file ways are off', what='off')
+    c.eq(c.count('[data-set=scoop] [data-scoop-why=unknown-verb]'), 1, 'and the cause is written once, never a grey button without a word', what='cause')
+    c.check_errors()
+
+
+@case('K3731', 'Données: the source `scoop` is wired in ONE place each: its closed lists (refusals of scoop/import, origins of aerodb.scoopZones) are the keys of its four-language texts, the ways table draws Downloads and the chooser, the module lists the file, the level and the gestures, a running take counts as busy, and the line never says the commit of the launcher', 'K', tags=('data',),
+      static=True,
+      rule='SOG-0849 lot 2, the four ways (24 Dec 2026): scoop.js holds the row; the reasons it says are the closed list of tools/regen/scoop.py; every text in the four languages; nothing of the launcher said as it came. Read as text: no browser.')
+def k3731(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    root = c.root
+    rd = lambda f: (root / 'modules' / 'data' / f).read_text(encoding='utf-8')
+    code = rd('scoop.js')
+    m = re.search(r"const REASONS = \[([^\]]*)\]", code)
+    reasons = re.findall(r"'([^']+)'", m.group(1)) if m else []
+    m = re.search(r"const ORIGINS = \[([^\]]*)\]", code)
+    origins = re.findall(r"'([^']+)'", m.group(1)) if m else []
+    job = (root / 'tools' / 'regen' / 'scoop.py').read_text(encoding='utf-8')
+    c.eq(sorted(reasons), sorted(['no-file', 'too-large', 'no-annex', 'too-many', 'pdf', 'not-shown', 'changed', 'failed']), 'the refusals the row says are the closed list of scoop/import', what='reasons')
+    c.ok(all(f"'{r}'" in job for r in reasons), [r for r in reasons if f"'{r}'" not in job], 'and every one of them is a reason the job really gives (tools/regen/scoop.py)')
+    c.eq(origins, ['delivered', 'published', 'workstation'], 'the origins are the three of aerodb.scoopZones', what='origins')
+    c.ok('* 1048576' in code.split('MAX_BYTES =')[1].split('\n')[0] and f"MAX_BYTES = 30 * 1048576" in code and 'MAX_BYTES = 30 * 1024 * 1024' in (root / 'tools' / 'base_upload.py').read_text(encoding='utf-8').replace('SCOOP_MAX', 'MAX_BYTES'), '',
+         'the cap the page checks before sending is the one of the launcher (30 MiB)')
+    c.ok(not re.search(r"\br\??\.commit\b|\.commit\b", re.sub(r'/\*.*?\*/|//[^\n]*', '', code, flags=re.S)), '', 'the row never reads, so never says, the commit of the launcher')
+    c.ok("'scoop.js'" in rd('meta.js') and "'scoop-import': 3" in rd('meta.js'), '', 'scoop.js is a file of the module (offline from the first visit) and its chapter has its level', what='meta')
+    mod = rd('module.js')
+    c.ok("'scoop-take'" in mod and "'scoop-choose'" in mod and "S.uploadSource === 'scoop'" in mod and 'scoopInit()' in mod, '', 'the module carries the two gestures, the upload routing and the state of the row', what='module')
+    c.ok('S.scoop?.phase' in rd('state.js') and '[data-scoop-running]' in rd('busy.js'), '', 'a take in progress counts as an operation (busyNow) and « Voir son avancement » finds its bar', what='busy')
+    c.ok('scoopRowHtml()' in rd('screen.js') and 'readScoop()' in rd('screen.js'), '', 'the screen draws the row in the procedures group and reads it once at the opening', what='screen')
+    if not node:
+        c.ok(True, 'skipped', 'SKIPPED: Node is not here: the texts were not run')
+        return
+    script = r"""
+const fs = require('fs');
+const t = fs.readFileSync('modules/data/texts.js', 'utf8').replace(/\r\n/g, '\n');
+const a = t.indexOf('  scoop: {\n'), b = t.indexOf('\n  world: {');
+const S = new Function('return {' + t.slice(a, b).trim().replace(/,$/, '') + '}')().scoop;
+const bad = [], toks = s => (s.match(/\{[a-z]+\}/g) || []).sort().join();
+const walk = (o, p) => { if (Array.isArray(o)) { if (o.length !== 4 || o.some(x => typeof x !== 'string' || !x.trim())) bad.push(p); else { const k = toks(o[0]); if (o.some(x => toks(x) !== k)) bad.push(p + ' (tokens)'); } } else for (const [k, v] of Object.entries(o)) walk(v, p + '.' + k); };
+walk(S, 'scoop');
+console.log(JSON.stringify({ bad, why: Object.keys(S.why), origin: Object.keys(S.origin) }));
+"""
+    r = subprocess.run([node, '-e', script], cwd=str(root), capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, (r.stderr or r.stdout)[:300], 'the texts run under Node', what='node')
+    if r.returncode != 0:
+        return
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    c.eq(out['bad'], [], 'every text of the row has its four languages, none empty, the same {tokens} in each', what='four languages')
+    c.eq([sorted(out['why']), sorted(out['origin'])], [sorted(reasons), sorted(origins)], 'the texts are keyed by the closed lists of scoop.js, no more, no less', what='keys')
 
 
 @case('L252', 'Données: the « Plans d\'eau hydravions (BASULM) » row (SOG-0846 lot 1) — drawn only with a launcher that knows basulm/import; « Lire l\'export » sends the plan then the take of the file the plan showed; '
