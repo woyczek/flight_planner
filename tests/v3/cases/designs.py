@@ -289,6 +289,7 @@ def h10(c):
         for target in ('missions', 'cpco'):
             c.open(target, app='company', wait=False, docs=[['device/design.json', {'design': design, 'tone': 'day'}, 'cache']])
             c.until(f"() => document.documentElement.dataset.landmark === '{target}'", timeout=15000, what=f'{target} shown')
+            c.until("() => !!document.documentElement.dataset.design", timeout=10000, what='a design applied')
             c.eq(c.js("() => document.documentElement.dataset.design"), 'standard', what=f'{design} chosen, {target} on a phone: standard applied')
     c.wait(4000)
     c.eq(seen, [], what='requests for frame/design/aqua/ or flightlog/ on a phone')
@@ -329,6 +330,7 @@ def h11(c):
       rule='frame/design/SPEC.md § 3 (black: computers only; the choice is kept, standard applied)')
 def h12(c):
     c.open('settings', docs=[['device/design.json', {'design': 'black', 'tone': 'day'}, 'cache']])
+    c.until("() => !!document.documentElement.dataset.design", timeout=10000, what='a design applied')  # never read before it is set (H11's race)
     h = c.js("() => ({ design: document.documentElement.dataset.design, desk: document.documentElement.classList.contains('f-desk'),"
              " mirror: localStorage.getItem('sogFrame:design') })")
     c.ok(not h['desk'], 'html.f-desk on a phone', 'no f-desk at 390 with touch')
@@ -368,6 +370,7 @@ def h13(c):
                              ['missions/affectations.json', json.dumps(idx)]])
             c.open('missions', wait=False, app='company', docs=[['device/design.json', {'design': design, 'tone': tone}, 'cache']])
             c.until(f"!!document.querySelector('{M} [data-list] [data-id=\"X-905A\"]')", timeout=20000, what='the list')
+            c.until(f"() => document.documentElement.dataset.design === '{design}'", timeout=10000, what=f'{design} applied')
             c.tap(f'{M} [data-list] [data-id="X-905A"]')
             c.until(f"!!document.querySelector('{M} .ms-actions [data-rd-read]')", timeout=10000, what='« Lire la mission »')
             c.tap(f'{M} [data-rd-read]')
