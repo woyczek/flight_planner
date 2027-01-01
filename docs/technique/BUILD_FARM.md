@@ -1683,3 +1683,41 @@ show**: under « beta » the installers are built and read again, not installed 
 start, the upgrade and the removal are played by the three other runs, under the version the archive script
 gives alone, alpha.8); the upgrade of an installed alpha.8 to beta.1 is not played; and what only a tag gives
 stays as written above.
+
+## 17. A trial for the Pages workflow: the token of its checkouts (`pages_token_trial.yml`)
+
+`pages.yml` is not the farm's: it deploys the site, and the farm never edits it. On 1 January 2027 its owner changed
+how it handles the token of the run: the two checkouts no longer keep it (`persist-credentials: false`, checkout
+v7.0.1), it is given to `git lfs pull` alone, through the environment of that one command (`GIT_CONFIG_COUNT`,
+`GIT_CONFIG_KEY_0`, `GIT_CONFIG_VALUE_0`), its encoded form masked in the log first, and a control stops the run
+before the build if the git configuration still holds a way to authenticate. Three things cannot be proved on a
+workstation, and a wrong guess would stop every deployment: (a) `git lfs pull` authenticates that way; (b) on the
+runner, after those checkouts, the control sees nothing; (c) the right to read the contents is enough for Git LFS. «
+Essai du jeton de pages.yml (sans déploiement) » tries them on `ubuntu-latest`, the runner `pages.yml` names, in one
+job that **builds nothing, caches nothing, uploads nothing and deploys nothing**; its only permission is `contents:
+read`.
+
+- **The text of `pages.yml`, not a copy.** The first two steps are its two checkouts, line for line; the two lines
+  that make and mask the encoded form of the token and the two lines that give it to the command are its own;
+  `.github/farm/pages_trial/same.py` compares them with the `pages.yml` of the commit, then cuts the control step
+  out of that file, byte for byte, and the job runs it as it stands. A `pages.yml` that moved under one of them is
+  refused.
+- **(b)** the names of the keys git reads in both folders are printed, every scope, names only (a rewritten address
+  or a credential helper set on the image itself would stop every deployment: the list says so); then the control
+  runs, after the checkouts and again after the image, where `pages.yml` runs it.
+- **(a) and (c), with ONE image.** Git LFS is asked for one file, the smallest object of v3 (the job checks that it
+  still is and prints its size; 552 bytes when this was written), never the images of a branch. It is asked three
+  times at most, and stops at the first answer that gives it: with no token at all, then with a value that is no
+  token in the three variables, both told and not judged; then with the token of the run in the form of `pages.yml`,
+  and the file must be the object its pointer names. A repository anyone can read may give its images to anyone: if
+  the first attempt gives the image, the run says so, (a) and (c) stay open for that image, and the question becomes
+  whether `pages.yml` needs a token at all. An answer that speaks of a quota stops the job there: nothing is tried
+  again, nothing is worked around.
+- **Counter-proof.** A third checkout keeps its token on purpose. The job prints where the action put it (the names
+  of the keys, the paths of the files `.git/config` includes, the names of the keys each file holds: never a value)
+  and runs the same control on that folder, which must refuse it; a control that lets it pass fails the job.
+
+The token of the run is read once, by one step; no trace of git is turned on; nothing prints a value of a
+configuration. The kept token of the counter-proof is the last thing the job touches, and the action removes it
+when the job ends. The workflow starts on demand and on a push to a branch of the farm that changes its own file or
+its helper; a change of `pages.yml` does not start it. No run is claimed here before one is read.
