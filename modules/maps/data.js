@@ -709,6 +709,7 @@ export async function applyFlight(live = false) {
   schedule();
   buildProfile();
   syncView();
+  S.onFlight?.(); // le suivi rejuge « une autre route » sur la copie posée (follow.js followStart)
 }
 /** Vrai si la date a (updated_at d'un vol écrit) est après b (celle du vol montré), comparées comme des instants : en chaînes,
  *  « …T10:00:05.500Z » passait avant « …T10:00:05Z » (le point avant le Z), et un vol daté à la seconde cachait toute écriture

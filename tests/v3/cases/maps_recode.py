@@ -9850,6 +9850,8 @@ def _d38x_open(c):
 
 def _d38x_redraw(c, fold=True):
     """Folded and opened again (the column at 1280 is open: drawn again with the base of the case), or just drawn again."""
+    if fold:   # the line of the follow-up is a button only once the follow-up speaks (a « why » line has none): back on the Map it may come after the follow-up shows (K1881)
+        c.until("() => !!document.querySelector('[data-follow-toggle]')", timeout=10000, what='the button of the follow-up line', diag="document.querySelector('.mp-follow [data-why]')?.dataset.why || null")
     if c.width >= 1000 and fold:
         c.js("() => { document.querySelector('[data-follow-toggle]').click(); return true }")
         c.until("() => !document.querySelector('.mp-follow .mp-fl-full')", timeout=3000, what='folded')
@@ -20338,6 +20340,28 @@ def k1881(c):
         c.js("() => { document.querySelector('.mp-follow [data-chart-kept]').scrollIntoView({ block: 'center' }); return true }")
         c.wait(300)
     c.shot(f'K1881_standard_{c.width}_fr_back.png')
+    c.check_errors()
+
+
+@case('K3709', 'The follow-up judges « La Carte affiche une autre route » again as soon as the Map lays a flight: a copy that was behind the flight of the frame (the profile Fuel '
+      'had just written, read back on the way back to the Map) does not keep the sentence, nor the line without its button, until the next 15 s round', 'K', tags=('maps',),
+      designs=('standard',), night=False, screens=False, langs4=False,
+      rule='K1881 red under load (Essais, 1 Jan 2027): back from Fuel the Map mounted on a copy without the new profile.path, followCheck said « une autre route », the Map read the flight '
+           'again 1.5 s later and the sentence stayed (no [data-follow-toggle]) up to 15 s. Invented flight of the bench')
+def k3709(c):
+    if c.lang != 'fr':
+        return
+    _d38x_open(c)
+    c.until("() => !!document.querySelector('[data-follow-toggle]')", timeout=10000, what='the follow-up speaks')
+    # the Map's copy behind the flight of the frame (its profile as before Fuel wrote it): the real followCheck judges it another route
+    c.js("""async () => { const S = window.__mp.S, F = await import('/modules/maps/follow.js'), old = f => f && { ...f, profile: { ...(f.profile || {}), path: null, tocNm: 1 } };
+      S.route.raw = old(S.route.raw); S.route.flight = old(S.route.flight); await F.followCheck(); return true }""")
+    c.until("() => !!document.querySelector('.mp-follow [data-why=other]') && !document.querySelector('[data-follow-toggle]')", timeout=3000, what='the copy behind: « une autre route »')
+    # the Map lays the flight read again (the watch of the flight, data.js applyFlight): the sentence goes at once, the button is back
+    c.js("async () => { await (await import('/modules/maps/data.js')).applyFlight(true); return true }")
+    c.until("() => !window.__mp.S.followOther && !document.querySelector('.mp-follow [data-why=other]') && !!document.querySelector('[data-follow-toggle]')", timeout=3000,
+            what='the flight laid again: no « autre route », the button of the line back (red before: the sentence until the next 15 s round)',
+            diag="[window.__mp.S.followOther, document.querySelector('.mp-follow [data-why]')?.dataset.why || null]")
     c.check_errors()
 
 

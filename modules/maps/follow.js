@@ -450,6 +450,9 @@ export function followStart() {
   S.followEl?.addEventListener('pointerout', out);
   S.followOn = true;
   S.onAtc = () => S === me && followRender(); // SOG-0381 : une lecture des contrôleurs ou d'un périmètre récrit les lignes
+  // « La Carte affiche une autre route » est rejugé dès que la Carte pose un vol (data.js applyFlight) : la copie relue au retour d'une autre page (le profil que Carburant vient
+  // d'écrire) ne garde pas la phrase, ni la ligne sans son bouton, jusqu'au tour suivant de 15 s (K1881 sous charge, K3709)
+  S.onFlight = () => S === me && S.followOther && followCheck();
   followRender();
   followCheck();
   return () => {
@@ -457,7 +460,7 @@ export function followStart() {
     clearInterval(instTick);
     if (typeof offFix === 'function') offFix();
     removeEventListener('resize', turned);
-    if (S) S.followOn = false, S.onAtc = null;
+    if (S) S.followOn = false, S.onAtc = null, S.onFlight = null;
     S?.followEl?.removeEventListener('click', click);
     S?.followEl?.removeEventListener('pointerover', over);
     S?.followEl?.removeEventListener('pointerout', out);

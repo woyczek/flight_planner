@@ -11,6 +11,8 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
+- Map, flight follow-up: back from Fuel, the line no longer says « La Carte affiche une autre route » for up to 15 seconds, without its button, when the Map shows the same flight.
+
 ## [6.0.0-beta.1] — 2027-01-01
 
 First beta of the **Pilot** and **Company** applications (V3), after the alpha.8 of 25 December: installers for Windows and
