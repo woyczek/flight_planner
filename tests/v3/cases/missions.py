@@ -21655,11 +21655,11 @@ def n379(c):
            'leads to it')
 def n363(c):
     from lib import ROOT
-    anchors = ['cpco-dispos', 'cpco-week', 'cpco-together', 'cpco-assign', 'cpco-todo', 'cpco-journal']
+    anchors = ['cpco-dispos', 'cpco-week', 'cpco-day', 'cpco-together', 'cpco-assign', 'cpco-todo', 'cpco-journal']
     for lang in ('fr', 'en', 'de', 'es'):
         p = ROOT / 'modules' / 'cpco' / 'help' / f'{lang}.md'
         c.ok(p.is_file(), f'modules/cpco/help/{lang}.md is missing', f'the chapter in {lang}', what=f'{lang} chapter')
-        c.eq(re.findall(r'<a id="([\w-]+)">', p.read_text(encoding='utf-8')), anchors, 'one paragraph per tab, « Libres ensemble » and « Affecter depuis la semaine »',
+        c.eq(re.findall(r'<a id="([\w-]+)">', p.read_text(encoding='utf-8')), anchors, 'one paragraph per tab, « Un jour, heure par heure », « Libres ensemble » and « Affecter depuis la semaine »',
              what=f'{lang} paragraphs')
     c.page.clock.set_fixed_time('2026-12-23T16:00:00Z')
     _cpco_entry(c)
@@ -23977,6 +23977,10 @@ def n437(c):
         c.ok(norm(c.text(f'{D} [data-rest]')).startswith(_dj_say(c, 'rest', n=3)), norm(c.text(f'{D} [data-rest]')), 'three missions of the register have neither a pilot nor an hour', what='rest')
         c.eq(c.count(f'{D} .cd [data-assign], {D} .cd [href*=assign]'), 0, 'read only: nothing is assigned from here', what='read only')
         c.shot(f'N437_{c.design}_{c.width}_{c.lang}_jour.png')
+        if c.lang == 'fr':
+            c.page.set_viewport_size({'width': 1440, 'height': 900})  # the capture the ergonomist reads is at 1440
+            c.settle()
+            c.shot(f'N437_{c.design}_1440_fr_jour.png')
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
