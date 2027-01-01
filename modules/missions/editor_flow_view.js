@@ -41,7 +41,7 @@ const STYLE = `<style>
 [data-module="missions"] .fl-list{display:flex;flex-direction:column;gap:6px}
 [data-module="missions"] .fl-ul{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
 [data-module="missions"] .fl-ul>li{margin:0;padding:0}
-[data-module="missions"] .fl-row{display:grid;grid-template-columns:74px minmax(0,1fr);gap:8px;align-items:start;width:100%;min-height:var(--sog-touch, 44px);margin:0;padding:8px;text-align:left;border:1px solid var(--sog-line,#d0d5dd);border-left:4px solid var(--ev);background:var(--sog-surface,#fff);color:inherit;border-radius:0}
+[data-module="missions"] .fl-row{display:grid;grid-template-columns:74px minmax(0,1fr);gap:8px;align-items:start;width:100%;min-height:var(--sog-touch, 44px);margin:0;padding:8px;text-align:left;border:1px solid var(--sog-border);border-left:4px solid var(--ev);background:var(--sog-surface,#fff);color:inherit;border-radius:0}
 [data-module="missions"] .fl-row[data-kind="drawer"]{border-left-color:var(--dw)}
 [data-module="missions"] .fl-row[data-under]{margin-left:40px;width:calc(100% - 40px);border-left-color:var(--dw)}
 [data-module="missions"] .fl-row[aria-current="true"]{outline:2px solid var(--sog-accent,#1a6fd8);outline-offset:-2px}
@@ -53,9 +53,9 @@ const STYLE = `<style>
 [data-module="missions"] .fl-kind{align-self:flex-start;font-size:12px;padding:0 6px;background:var(--ev-bg);color:var(--ev)}
 [data-module="missions"] .fl-kind[data-kind="drawer"]{background:var(--dw-bg);color:var(--dw)}
 [data-module="missions"] .fl-chips{display:flex;flex-wrap:wrap;gap:4px}
-[data-module="missions"] .fl-chip{font-size:12px;padding:0 6px;border:1px solid var(--sog-line,#d0d5dd)}
+[data-module="missions"] .fl-chip{font-size:12px;padding:0 6px;border:1px solid var(--sog-border)}
 [data-module="missions"] .fl-adds{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-[data-module="missions"] .fl-sheet{margin-top:10px;padding:10px;border:1px solid var(--sog-line,#d0d5dd);border-left:4px solid var(--ev);display:flex;flex-direction:column;gap:8px}
+[data-module="missions"] .fl-sheet{margin-top:10px;padding:10px;border:1px solid var(--sog-border);border-left:4px solid var(--ev);display:flex;flex-direction:column;gap:8px}
 [data-module="missions"] .fl-sheet .f-field{margin:0}
 [data-module="missions"] .fl-inline{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
 [data-module="missions"] .fl-inline input[type="number"]{width:5.5em}

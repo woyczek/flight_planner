@@ -34,11 +34,11 @@ import {
 
 /** Le style du bloc posé hors de l'atelier : son cadre (le filet, la hauteur ; isolé : ses boutons sur la carte passent SOUS la rangée collée
  *  des actions de la fiche, SOG-0457), puis les règles communes du bloc. */
-const READ_CSS = `[data-module="missions"] .ms-mm .ms-atmapframe{position:relative;isolation:isolate;height:var(--ms-mm-h,300px);overflow:hidden;box-sizing:border-box;border:1px solid var(--sog-line,#ddd)}
+const READ_CSS = `[data-module="missions"] .ms-mm .ms-atmapframe{position:relative;isolation:isolate;height:var(--ms-mm-h,300px);overflow:hidden;box-sizing:border-box;border:1px solid var(--sog-border)}
 [data-module="missions"] .ms-mm .ms-atmapslot{position:absolute;inset:0}
 [data-module="missions"] .ms-mm .ms-mmnone{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:12px;text-align:center;background:var(--sog-bg,#fff)}
 [data-module="missions"] .ms-mm .ms-mmnone[hidden]{display:none}
-[data-module="missions"] .ms-mm .ms-mmfit{position:absolute;left:8px;bottom:8px;z-index:2;width:var(--sog-touch, 44px);height:var(--sog-touch, 44px);min-height:var(--sog-touch, 44px);padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--sog-bg,#fff);border:1px solid var(--sog-line,#ddd);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+[data-module="missions"] .ms-mm .ms-mmfit{position:absolute;left:8px;bottom:8px;z-index:2;width:var(--sog-touch, 44px);height:var(--sog-touch, 44px);min-height:var(--sog-touch, 44px);padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--sog-bg,#fff);border:1px solid var(--sog-border);box-shadow:0 1px 3px rgba(0,0,0,.25)}
 ${EM.MAP_CSS}`;
 
 let READ = null; // le bloc en lecture posé : { owner, root, o, doc, opened, feats, want, said, tok, ad }

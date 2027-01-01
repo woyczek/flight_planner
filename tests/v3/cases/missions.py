@@ -24901,3 +24901,28 @@ def n460(c):
         c.eq(alone, 'annulée', 'nobody left to bring', what=f'{k}: alone')
     c.eq([x[0] for x in r], ['withdrawn', 'another', 'none'], 'the three gestures', what='all')
     c.check_errors()
+
+
+@case('N461', 'Missions › the thin lines of the workshop follow the tone: by night they have the colour of the borders of the frame (--sog-border), not a grey made for the day; no file of the module reads '
+      '--sog-line, a token no design defines', 'N', tags=('missions',), designs=('standard',), screens=True, langs4=False, night=False, tone='night',
+      rule='the user (1 Jan 2027), « oui » to the 29 lines nearly white in the dark tones: `var(--sog-line,#ddd)` drew its fallback in every design; frame/design/tokens.css has --sog-border; the same '
+           'defect as --sog-text (N248)')
+def n461(c):
+    from lib import ROOT
+    _l3_open(c, c.width)
+    c.eq(c.js("document.documentElement.dataset.tone || ''"), 'night', 'the page is in the night tone', what='tone')
+    _tab(c, 'itin')
+    c.js(f"document.querySelector('{E} [data-atflow]').scrollIntoView({{ block: 'start' }})")
+    c.wait(200)
+    c.shot(f'N461_{c.width}.png')
+    r = c.js(f"""(() => {{
+      const p = document.createElement('i'); p.style.cssText = 'border-top:1px solid var(--sog-border)'; document.querySelector('{E}').append(p);
+      const want = getComputedStyle(p).borderTopColor; p.remove();
+      const of = (sel, side) => [...document.querySelectorAll('{E} ' + sel)].filter(x => x.getBoundingClientRect().width && parseFloat(getComputedStyle(x)['border' + side + 'Width'])).map(x => getComputedStyle(x)['border' + side + 'Color']);
+      return {{ want, list: [...new Set(of('.ms-itin-list', 'Left'))], rows: [...new Set(of('.ms-itin-list > .ms-plrow', 'Bottom'))] }} }})()""")
+    c.eq([r['list'], r['rows']], [[r['want']], [r['want']]], 'the frame of the itinerary and the line under each row: the border of the night', what='lines')
+    left = sorted(f.name for f in (ROOT / 'modules/missions').glob('*.js') if '--sog-line' in f.read_text(encoding='utf-8'))
+    c.eq(left, [], 'no file of the module reads --sog-line', what='--sog-line readers')
+    ed_leave(c)
+    c.js(_REG_CLEAR)
+    c.check_errors()

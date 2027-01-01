@@ -191,10 +191,10 @@ const STYLE = `[data-module="missions"] .ms-detail{display:none}
 [data-module="missions"] .ms-tlabel{display:block;font-size:.85em}
 [data-module="missions"] .ms-stepmark[data-kind=ok]{color:var(--ok,#1e7e34)}
 [data-module="missions"] .ms-stepmark[data-kind=warn]{color:var(--warn,#b06f00)}
-[data-module="missions"] .ms-edteam{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--sog-line,#ddd)}
+[data-module="missions"] .ms-edteam{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--sog-border)}
 [data-module="missions"] .ms-edteam>.f-field{margin:0;min-width:0}
 [data-module="missions"] .ms-edthead{display:none}
-[data-module="missions"] .ms-plrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--sog-line,#ddd)}
+[data-module="missions"] .ms-plrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--sog-border)}
 [data-module="missions"] .ms-plbadge{font-size:.8em;font-weight:700;padding:.35em .5em;border-radius:4px;background:color-mix(in srgb,currentColor 8%,transparent);min-width:3.4em;text-align:center}
 [data-module="missions"] .ms-plbody{display:flex;flex-direction:column;min-width:0}
 [data-module="missions"] .ms-plbody>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
