@@ -23441,11 +23441,12 @@ def n419(c):
         c.js(_DW_CLEAR)
 
 
-@case('N425', 'Missions bench: assignments kept as drafts — kept on the device, replaced, removed, saved together in one write, taken back at once',
+@case('N425', 'Missions bench: assignments kept as drafts — kept on the device, replaced, removed, saved together in one write, taken back at once; saved assignments moved together (saveMoves), all or none',
       'N', tags=('missions', 'security'), designs=('standard',), screens=False,
       rule='SOG-1016 (the ergonomist, 1 Jan 2027: several assignments prepared, read together, saved together): a draft keeps the entry, not the line — who and when '
            'are read on saving; device/missions/assign_drafts.json never leaves the device; one read and ONE write of missions/affectations.json for the lot, one '
-           '« Annuler » for all of it or nothing; a type, a team or a departure the mission no longer has keeps its draft, with the reason; a failed write keeps every draft')
+           '« Annuler » for all of it or nothing; a type, a team or a departure the mission no longer has keeps its draft, with the reason; a failed write keeps every draft. '
+           'Coordination (1 Jan 2027, « déplacer un vol »): saveMoves changes the hours only, one refused and nothing is written')
 def n425(c):
     path = 'modules/missions/test/assign_drafts.html'
     c.page.goto(f'{c.base}/{path}', wait_until='load')
@@ -23454,7 +23455,7 @@ def n425(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', path) from None
     r = c.js('window.__bench')
-    c.ok(r['fail'] == 0 and r['pass'] >= 25, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:4]}", 'every check of the bench passes (25 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 33, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:4]}", 'every check of the bench passes (33 at least)')
 
 
 # ---- Coordination › « Brouillons » (modules/cpco/drafts.js, drafts_view.js, SOG-1016 lot P2): several assignments prepared, read together, saved together.

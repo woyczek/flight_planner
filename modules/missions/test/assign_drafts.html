@@ -378,6 +378,201 @@ window.SOG_FRAME_DB = 'sogFrame-test-drafts'; // SOG-0840 : jamais la base de l'
     ck('un fichier de brouillons que personne ne lit n’est pas réécrit', J(broken) === J(['drafts', 'drafts', 'drafts']) && String((
       await data
       .read(D.DRAFTS))?.text).includes('coupé {'), broken);
+
+    // ---- 8. déplacer des affectations enregistrées (saveMoves) : ensemble, ou pas du tout
+    const T = h => `2027-03-02T${h}:00.000Z`,
+      put = async (id, pilot, more = {}) => D.saveEntries({
+          ...ctx,
+          identity: {
+            trigram: 'ABC'
+          }
+        }, [{
+          id: '',
+          mission: mission(id, id === 'X-909A' ? {
+            teams: 2
+          } : {}),
+          form: form(pilot, more)
+        }]),
+        move = async (ref, hours) => {
+            const e = A.editOf(await data.get(INDEX), {
+              role: 'mission',
+              ...ref
+            });
+            return {
+              was: e.was,
+              form: {
+                ...e.form,
+                ...hours
+              }
+            };
+          },
+          edit = async fn => {
+              const d = structuredClone(await data.get(INDEX));
+              fn(d.assignments);
+              await real.put(INDEX, d);
+            },
+            lineOf = async (pilot, role = 'mission') => (await index()).find(l => l.pilot === pilot && l.role === role),
+              later = {
+                time: '20:30',
+                end: '23:30',
+                ferryTime: '18:30'
+              },
+              crew = async () => [await move({
+                mission: 'X-901A',
+                pilot: 'GHI'
+              }, later), await move({
+                mission: 'X-901A',
+                pilot: 'JKL'
+              }, later)];
+    await real.put(D.DRAFTS, {
+      drafts: []
+    });
+    await wipe();
+    await put('X-901A', 'JKL', ferry('DEF'));
+    await put('X-901A', 'GHI', {
+      ...ferry('DEF'),
+      standby: 'on',
+      notice: '15',
+      end: '22:00'
+    }); // la ligne du convoyeur DEF nomme GHI, le dernier écrit
+    await put('X-905A', 'MNO');
+    await edit(l => {
+      const g = l.find(x => x.pilot === 'GHI');
+      g.rendezvous_at = 'H-30';
+      g.meet = {
+        srs: '251.0'
+      };
+      g.alert.place = 'Parking 4';
+      g.ferry.note = 'plein fait';
+      l.find(x => x.pilot === 'JKL').rendezvous_at = T('18:15');
+    });
+    puts = [];
+    syncs = 0;
+    const was8 = structuredClone(await index()),
+      pair = await crew();
+    pair[0].form.callsign = 'AUTRE1'; // ce n'est pas une heure : pas écrit
+    const m1 = await D.saveMoves(ctx, pair),
+      g1 = await lineOf('GHI'),
+      j1 = await lineOf('JKL'),
+      d1 = await lineOf('DEF', 'convoyage'),
+      g0 = was8.find(x => x.pilot === 'GHI');
+    ck('deux pilotes et leur convoyeur déplacés en UNE écriture, rendus tels que reçus', m1.error === '' && m1.refused.length === 0 && m1
+      .saved.length === 2 && m1.saved.every(x => pair.includes(x)) && J(puts) === J([INDEX]) && syncs === 1 && [g1, j1].every(l => l
+        .takeoff === T('20:30') && l.ferry.takeoff === T('18:30')) && d1.takeoff === T('18:30') && g1.alert.ready_at_utc === T(
+        '20:30') &&
+      g1.alert.window_end_utc === T('23:30'), [m1.error, m1.refused, puts, await index()]);
+    const still = (l, hours) => J(Object.entries({
+      ...l,
+      ...hours,
+      alert: {
+        ...l.alert,
+        ready_at_utc: 0,
+        window_end_utc: 0
+      },
+      ferry: {
+        ...l.ferry,
+        takeoff: 0
+      }
+    }).filter(([k]) => !['takeoff', 'updated_at', 'changed_by', 'changed_at', 'assigned_at'].includes(k)).sort(([a], [b]) => a < b ? -
+      1 :
+      1).map(([k, v]) => [k, v && typeof v === 'object' ? Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1) : v]));
+    ck('tout le reste est gardé : indicatif, rendez-vous relatif, canaux, ce que la feuille ne connaît pas ; qui a affecté, et qui a déplacé',
+      still(g1) === still(g0) && g1.alert.place === 'Parking 4' && g1.ferry.note === 'plein fait' && g1.by === 'ABC' && g1
+      .assigned_at ===
+      g0.updated_at && g1.changed_by === 'QRS' && !!g1.changed_at && d1.for_pilot === 'GHI' && d1.by === 'ABC', [g0, g1, d1]);
+    ck('un rendez-vous à heure fixe tombe avec l’heure, comme dans « Affecter » ; l’affectation d’un autre ne bouge pas', !(
+      'rendezvous_at' in j1) && J(await lineOf('MNO')) === J(was8.find(x => x.pilot === 'MNO')), [j1, await lineOf('MNO')]);
+    const u8 = await m1.undo();
+    ck('« Annuler » : toutes les lignes d’avant', u8.error === '' && J((await index()).map(({
+      updated_at: _,
+      assigned_at: __,
+      ...l
+    }) => l)) === J(was8.map(({
+      updated_at: _,
+      assigned_at: __,
+      ...l
+    }) => l)), [u8, await index()]);
+
+    const nothing = async (moves, c = ctx) => {
+      const text = J(await data.get(INDEX)),
+        r = await D.saveMoves(c, moves);
+      return [r.error, r.saved.length, r.refused.map(x => `${x.draft.was.pilot} ${x.why}`).join(), !!r.undo, J(await data.get(INDEX)) ===
+        text
+      ];
+    };
+    await real.put(fileOf('X-905A'), yaml('X-905A', 'H160'));
+    const one = await D.saveMoves(ctx, [...await crew(), await move({
+      mission: 'X-905A',
+      pilot: 'MNO'
+    }, later)]);
+    ck('une seule refusée : RIEN n’est écrit, seule celle qui bloque est rendue, avec sa raison', one.error === '' && one.saved.length ===
+      0 && one.steps === undefined && !one.undo && J(one.refused.map(r => [r.draft.was.pilot, D.refusalText(ctx.t, r)])) === J([
+        ['MNO', 'la mission n’a plus le type EC25.']
+      ]) && (await index()).every(l => !l.changed_by || l.takeoff !== T('20:30')) && (await lineOf('GHI')).takeoff === T('19:00'), [one,
+        await index()
+      ]);
+    await real.put(fileOf('X-905A'), yaml('X-905A', 'EC25'));
+    const stale8 = await crew();
+    await edit(l => {
+      l.find(x => x.pilot === 'JKL').callsign = 'AUTRE2';
+    });
+    const moved = await nothing(stale8);
+    deny = INDEX;
+    const full8 = await nothing(await crew());
+    deny = '';
+    const anon8 = await nothing(await crew(), {
+      ...ctx,
+      identity: {}
+    });
+    ck('une ligne changée depuis, une écriture refusée, pas de trigramme : rien d’écrit, et l’erreur', J([moved, full8, anon8]) === J([
+      ['changed', 0, '', false, true],
+      ['write', 0, '', false, true],
+      ['trigram', 0, '', false, true]
+    ]), [moved, full8, anon8]);
+    const noHour = await crew();
+    noHour[1].form.time = '';
+    const empty = await nothing(noHour);
+    await edit(l => {
+      l.find(x => x.pilot === 'GHI').ferry.takeoff = '2027-02-28T17:00:00.000Z';
+    });
+    const far = await nothing(await crew());
+    ck('une heure illisible, ou un convoyage deux jours avant, que la saisie ne sait pas dire : refusé, jamais changé de jour sans un mot',
+      J([empty, far]) === J([
+        ['', 0, 'JKL entry', false, true],
+        ['', 0, 'GHI entry', false, true]
+      ]), [empty, far]);
+    for (const [pilot, type, team] of [
+        ['PQR', 'EC25', 'A'],
+        ['STU', 'H160', 'B']
+      ]) await D.saveEntries(ctx, [{
+      id: '',
+      mission: mission('X-909A', {
+        types: ['EC25', 'H160'],
+        teams: 2
+      }),
+      form: form(pilot, {
+        type,
+        team
+      })
+    }]);
+    const next = {
+        date: '2027-03-03'
+      },
+      kept8 = await D.saveMoves(ctx, [await move({
+        mission: 'X-909A',
+        pilot: 'PQR'
+      }, next), await move({
+        mission: 'X-909A',
+        pilot: 'STU'
+      }, next)]),
+      two8 = [await lineOf('PQR'), await lineOf('STU')];
+    ck('une mission que le dépôt ne rend pas : ce que disent ses lignes sert, type et équipe de chacun gardés', kept8.saved.length ===
+      2 && J(
+        two8.map(l => [l.aircraft.type, l.team, l.takeoff, l.title])) === J([
+        ['EC25', 'A', '2027-03-03T19:00:00.000Z', 'Recherche en mer'],
+        ['H160', 'B', '2027-03-03T19:00:00.000Z', 'Recherche en mer']
+      ]), [kept8, two8]);
+
     ck('les mots : quatre langues, jamais un texte vide', [...Object.values(D.FAIL), ...Object.values(D.REFUSED)].every(r => r.length ===
       4 &&
       r.every(x => typeof x === 'string' && x)));

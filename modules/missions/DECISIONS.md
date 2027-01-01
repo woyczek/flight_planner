@@ -565,3 +565,6 @@
   object no text can be made of (`{"toString": 1}`) made `String()` throw in the middle of a loop: no « déjà prévu » for anyone, nobody occupied, « Mes missions affectées » in
   error, and « Affecter » refused (« illisible »). A field is now read by `word` (`assigned.js`: a text, a number, or nothing), and `assign.js` reads each line apart (`eachLine`).
   The broken line is skipped, and written back as it is: nobody's line is repaired or removed.
+- **1 Jan 2027 — saved assignments moved together** (asked by Coordination for « déplacer un vol », N425): `saveMoves` in `assign_drafts.js`, the writing of « Affecter » and not a
+  second one. All or none: one refused and nothing is written. Only the hours come from the caller; the rest is read again from the line, and what the sheet does not know of its
+  standby, ferry flight and aircraft is kept. An hour has no day: a ferry flight two days before, or a standby longer than a day, is refused rather than moved to another day unsaid.
