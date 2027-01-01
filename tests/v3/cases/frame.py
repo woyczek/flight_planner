@@ -1722,8 +1722,12 @@ def a560(c):
       return [...h.querySelectorAll('[data-relayed]')].map(m => [m.textContent.trim(), Math.round((inner - m.getBoundingClientRect().right) * 10) / 10]).filter(x => x[1] < 4) })()""")
     c.eq(cut, [], 'the mention « passe par le lanceur » ends at least 4 px inside the card (never cut by its edge)', what='mark margin')
     c.ok(c.count('[data-card="hosts"] [data-relayed]') > 0, '', 'the check above saw relay marks')
-    tall = c.js("Math.max(...[...document.querySelectorAll('[data-host]')].map(li => li.getBoundingClientRect().height))")
+    # the ergonomist, 1 Jan 2027: the ONE line that carries the mention of the SIGMET (`[data-sigmet]`: the host, the mark of the launcher and two lines of sentence, 85 px measured at 390) has a ceiling of its own, 90 px;
+    # every other host keeps « one tight line (two at most when its name is long) »
+    tall = c.js("Math.max(0, ...[...document.querySelectorAll('[data-host]')].filter(li => !li.querySelector('[data-sigmet]')).map(li => li.getBoundingClientRect().height))")
     c.ok(tall < 70, tall, 'a host is one tight line (two at most when its name is long), not a 44 px touch row')
+    sig = c.js("[...document.querySelectorAll('[data-host]')].filter(li => li.querySelector('[data-sigmet]')).map(li => Math.round(li.getBoundingClientRect().height))")
+    c.ok(all(h <= 90 for h in sig), sig, 'the line of the SIGMET mention (the host, the mark, the sentence on two lines) stays within 90 px: the only line with a ceiling of its own')
     c.eq(c.count('[data-card="hosts"] input, [data-card="hosts"] button, [data-card="hosts"] textarea'), 0, 'nothing to type or press: read only', what='controls')
     c.eq(asked, ['GET'], 'one read of the launcher\'s list, no write', what='requests')
     # an older launcher (no modules / pages / relay keys): the lists it has are drawn, nothing broken
