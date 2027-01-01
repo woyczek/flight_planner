@@ -1566,6 +1566,103 @@
       ck('share() : la part des 24 h glissantes, la quantité que la limite teste', JSON.stringify(await S.w.share()) ===
         '{"pct":50,"kind":"part"}', JSON.stringify(await S.w.share()));
     }
+    // ---------------------------------------------------------------- K3780 : 150 et 100 hPa, demandés seulement quand le vol monte au-dessus du dernier niveau d'aujourd'hui (200 hPa)
+    {
+      const K = 'K3780 · ',
+        six = ['temperature', 'wind_speed', 'wind_direction'].flatMap(v => [150, 100].map(l => `${v}_${l}hPa`)),
+        hasHigh = u => six.some(v => u.includes(v)),
+        top200 = W.paFt(200),
+        rt = [{
+          lat: 47.07,
+          lon: -1.6
+        }, {
+          lat: 46,
+          lon: 0.5
+        }, {
+          lat: 45,
+          lon: 2.5
+        }, {
+          lat: 44,
+          lon: 4
+        }, {
+          lat: 43.44,
+          lon: 5.22
+        }],
+        levelsOf = a => a.profiles[0].levels.map(l => l.hPa);
+      ck(K + 'LEVELS : les quatorze d\'hier puis 150 et 100 hPa, la liste unique du cadre',
+        JSON.stringify(W.LEVELS) === JSON.stringify([1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200, 150, 100]),
+        JSON.stringify(W.LEVELS));
+      ck(K + 'aloftVars : sans sommet de vol, ou au plus au dernier niveau d\'hier (paFt(200)) : les 42 variables d\'hier, à l\'identique',
+        [undefined, null, NaN, 'x', 0, 30000, top200].every(t => W.aloftVars(t).length === 42 && !hasHigh(W.aloftVars(t).join())), [
+          undefined, null, NaN, 'x', 0, 30000, top200
+        ].map(t => W.aloftVars(t).length).join());
+      ck(K +
+        'aloftVars : un sommet au-dessus de paFt(200) ajoute les six variables de 150 et 100 hPa (48), le seuil sort de paFt et de LEVELS',
+        W.aloftVars(top200 + 1).length === 48 && six.every(v => W.aloftVars(top200 + 1).includes(v)) && W.aloftVars(top200 + 1).slice(0,
+          42).join() === W.aloftVars().join(), W.aloftVars(top200 + 1).length);
+      let S = mk();
+      const low = await S.w.aloft(rt, when, {
+        topFt: 30000
+      });
+      ck(K +
+        'un vol plus bas : la demande d\'aujourd\'hui (42 variables, poids 21, ni 150 ni 100 hPa dans l\'adresse), les profils à 14 niveaux',
+        S.net.forecasts().length === 1 && !hasHigh(S.net.forecasts()[0]) && near(low.weight, 21) && levelsOf(low).length === 14, JSON
+        .stringify([S.net.forecasts().length, low.weight, levelsOf(low).length]));
+      const SC = mk(),
+        kLow = await SC.w.cost({
+          kind: 'aloft',
+          samples: rt,
+          when,
+          topFt: 30000
+        });
+      S = mk();
+      const kHigh = await S.w.cost({
+        kind: 'aloft',
+        samples: rt,
+        when,
+        topFt: 41000
+      });
+      ck(K + 'cost : 5 × 42 / 10 = 21 pour un vol bas, 5 × 48 / 10 = 24 pour un vol haut, aucun appel', near(kLow.weight, 21) && near(kHigh
+        .weight, 24) && S.net.calls.length === 0, JSON.stringify([kLow.weight, kHigh.weight, S.net.calls.length]));
+      const high = await S.w.aloft(rt, when, {
+        topFt: 41000
+      });
+      ck(K + 'un vol haut : UNE demande de 48 variables, poids 24, et 150 et 100 hPa dans les profils', S.net.forecasts().length === 1 &&
+        hasHigh(S.net.forecasts()[0]) && near(high.weight, 24) && levelsOf(high).includes(150) && levelsOf(high).includes(100), JSON
+        .stringify([S.net.forecasts().length, high.weight, levelsOf(high)]));
+      // les cases gardées plus bas : un vol haut ne demande que les six variables manquantes (1 par lieu), un vol bas n'appelle plus rien
+      S = mk();
+      await S.w.aloft(rt, when, {
+        topFt: 30000
+      });
+      const n1 = S.net.forecasts().length,
+        up = await S.w.aloft(rt, when, {
+          topFt: 41000
+        }),
+        u2 = S.net.forecasts().at(-1),
+        ask2 = new URL(u2).searchParams.get('hourly').split(',');
+      await S.w.aloft(rt, when, {
+        topFt: 30000
+      });
+      ck(K + 'cases gardées plus bas : le vol haut ne demande QUE les six variables neuves (poids 5), le vol bas suivant ne demande rien',
+        S.net.forecasts().length === n1 + 1 && ask2.length === 6 && six.every(v => ask2.includes(v)) && near(up.weight, 5), JSON
+        .stringify([n1, S.net.forecasts().length, ask2.length, up.weight]));
+      // un modèle qui refuse : le vent d'aujourd'hui ne se perd jamais, les variables sont notées refusées et jamais redemandées
+      S = mk({
+        refuse: ['temperature_150hPa']
+      });
+      const ref = await S.w.aloft(rt, when, {
+        topFt: 41000
+      });
+      const nRef = S.net.forecasts().length;
+      await S.w.aloft(rt, when, {
+        topFt: 41000
+      });
+      ck(K +
+        'un 400 sur 150 hPa : redemandé sans les six variables (le vent à 14 niveaux est là), compté une fois (24), jamais redemandé ensuite',
+        nRef === 2 && hasHigh(S.net.forecasts()[0]) && !hasHigh(S.net.forecasts()[1]) && levelsOf(ref).length === 14 && near(ref.weight,
+          24) && S.net.forecasts().length === 2, JSON.stringify([nRef, levelsOf(ref).length, ref.weight, S.net.forecasts().length]));
+    }
   } catch (e) {
     ck('exception', false, e.stack || e.message);
   }

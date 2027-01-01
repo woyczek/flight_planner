@@ -31479,3 +31479,21 @@ def k3779(c):
     c.ok(o['joint'] < 0.01 and o['decreasing'], [o['joint'], o['decreasing']], 'no step at the tropopause, and the pressure only ever decreases with the altitude (0 to 60 000 ft)')
     c.ok(o['isa'] < 1e-4, o['isa'], 'the same pressure as isaAt of vertical_path.js (the one atmosphere of the frame), 0 to 60 000 ft, to 0.01 %')
     c.eq(o['edge'], [True, True, True], 'below sea level the pressure rises above 1013.25 (no clamp: the caller clamps); a value that is not a number gives NaN, never a number', what='edges')
+
+
+@case('K3780', '150 and 100 hPa are asked only when the flight, or a level the decision compares, goes above the last level of today (200 hPa by paFt): a lower flight keeps exactly today\'s request and re-reads no kept cell, a higher one asks the six new variables (48 in all), a model that refuses them costs the wind nothing, and the threshold is read from paFt and LEVELS, never written in feet', 'K',
+      tags=('weather',), designs=('standard',), screens=False, night=False,
+      rule='the ergonomist, 1 Jan 2027 (variant B; « on limite au maximum les impacts sur les serveurs upstream. Bloquant. »): the two levels cost +14 % on every route read and one re-read of every kept cell if always asked; asked only above 200 hPa the lower flights change nothing; the six variables go through the mechanism of the refused variables (`optional`): a 400 asks again without them, they are noted refused for the cell and the day, and never asked again')
+def k3780(c):
+    c.page.goto(f'{c.base}/frame/lib/test/weather_store.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__weatherBench && window.__weatherBench.done', timeout=60000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__weatherBench.done)', 'a finished bench', 'frame/lib/test/weather_store.html') from None
+    rows = [str(x) for x in (c.js('window.__weatherBench.rows') or []) if 'K3780' in str(x)]
+    bad = [x for x in rows if x.startswith('FAIL')]
+    c.ok(len(rows) == 8 and not bad, f'{len(rows)} rows of 8; first failures: {bad[:3]}', 'the eight rows of K3780 in the bench of the weather layer pass')
+    src = (ROOT / 'frame' / 'lib' / 'weather_store.js').read_text(encoding='utf-8')
+    body = re.sub(r"/\*.*?\*/|//[^\n]*", '', src, flags=re.S)
+    block = body[body.index('export const levelsFor'):body.index('export function profilesAt')] if 'export const levelsFor' in body else ''
+    c.ok('paFt(' in block and not re.search(r'\b[3-6]\d[ _,]?\d{3}\b', block), block[:300], 'the threshold comes from paFt and LEVELS: no number of feet is written in the request')
