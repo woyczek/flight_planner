@@ -52,6 +52,13 @@ export const TX = {
   ferryWithdrawn: ['{b} a retiré {p} du convoyage de {m}', '{b} withdrew {p} from the ferry of {m}',
     '{b} hat {p} von der Überführung für {m} entfernt', '{b} retiró a {p} del traslado de {m}'
   ],
+  // SOG-1016 : une affectation rouverte et modifiée
+  changed: ['{b} a modifié l’affectation de {p} à {m}', '{b} changed the assignment of {p} to {m}',
+    '{b} hat die Zuweisung von {p} zu {m} geändert', '{b} modificó la asignación de {p} a {m}'
+  ],
+  ferryChanged: ['{b} a modifié le convoyage de {m} confié à {p}', '{b} changed the ferry of {m} given to {p}',
+    '{b} hat die an {p} übertragene Überführung für {m} geändert', '{b} modificó el traslado de {m} confiado a {p}'
+  ],
   assignedBy: ['(affecté par {a})', '(assigned by {a})', '(zugewiesen von {a})', '(asignado por {a})'],
   forPilot: ['pour {p}', 'for {p}', 'für {p}', 'para {p}'], // le mot de la V2 (logText, « pour {x} »)
   noDate: ['Sans date', 'No date', 'Ohne Datum', 'Sin fecha'],
@@ -65,7 +72,7 @@ export const TX = {
 };
 
 /** Le style de l'écran, porté par le module : les jetons du design, des cibles de 44 px. La liste d'un jour et sa légende sont celles de
- *  la Semaine (cw-list, cw-h3 : mêmes règles) ; le lien de la mission est celui du cadre (aucune règle ici). L'action se lit dans la phrase ; le filet de
+ *  la Semaine (cw-list, cw-h3 : mêmes règles) ; le lien de la mission est celui du cadre (ici, il ne se coupe pas au trait d'union). L'action se lit dans la phrase ; le filet de
  *  gauche la redit (une couleur jamais seule). « À affecter » dessine sa liste avec les mêmes règles (todo_view.js). */
 export const STYLE = `
 .cj{display:flex;flex-direction:column;gap:var(--sog-gap,12px);max-width:760px;margin-bottom:var(--sog-gap,12px)}
@@ -79,7 +86,7 @@ export const STYLE = `
 .cj-b{min-width:0;display:flex;flex-direction:column;gap:2px}
 .cj-s{margin:0;line-height:1.5;overflow-wrap:anywhere}
 .cj-s .cj-by{color:var(--sog-muted)}
-.cj-ab{white-space:nowrap}
+.cj-ab,.cj-s a{white-space:nowrap}
 .cj-d{margin:0;font-size:.85em;color:var(--sog-muted);overflow-wrap:anywhere}
 .cj-msg{margin:0;color:var(--sog-muted)}
 .cj-cut{font-size:.85em}
@@ -173,11 +180,12 @@ export function createJournalView(el, ctx, {
   }
 
   /** La phrase d'une ligne : le modèle de la langue, chaque {x} remplacé par son morceau DÉJÀ échappé (le poste, le pilote, la
-   *  mission, son lien), le reste du modèle échappé ; « (affecté par ABC) » après une ligne retirée qui le dit. Un poste illisible :
+   *  mission, son lien), le reste du modèle échappé ; « (affecté par ABC) » après une ligne retirée ou modifiée qui le dit. Un poste illisible :
    *  « ? », comme la V2. */
   function sentence(e) {
     const ferry = e.role === 'convoyage',
-      row = e.action === 'withdrawn' ? ferry ? TX.ferryWithdrawn : TX.withdrawn : ferry ? TX.ferryAssigned : TX.assigned,
+      row = e.action === 'withdrawn' ? ferry ? TX.ferryWithdrawn : TX.withdrawn : e.changed ? ferry ? TX.ferryChanged : TX.changed : ferry ?
+      TX.ferryAssigned : TX.assigned,
       parts = {
         b: `<span class="cj-by">${esc(e.by || '?')}</span>`,
         p: `<b>${esc(e.pilot)}</b>`,

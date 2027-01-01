@@ -136,7 +136,8 @@
     '2026-12-22T18:00:00Z'), L[4]);
   ck('la clé d\'une ligne : mission|pilote|rôle', L[3]?.key === 'X-901A|DEF|convoyage', L[3]);
   ck('la forme exacte d\'une entrée', JSON.stringify(Object.keys(L[0] || {})) === JSON.stringify(['key', 'pilot', 'mission', 'title',
-    'role', 'action', 'at', 'by', 'assignedBy', 'forPilot', 'callsign', 'type', 'registration', 'departure', 'destination', 'takeoff',
+    'role', 'action', 'changed', 'at', 'by', 'assignedBy', 'forPilot', 'callsign', 'type', 'registration', 'departure', 'destination',
+    'takeoff',
     'readyAt'
   ]), Object.keys(L[0] || {}));
 
@@ -175,6 +176,43 @@
       '{"__proto__": {"assigned_at": "2026-12-23T14:05:00Z"}, "mission": "X-901A", "pilot": "GHI", "updated_at": "2026-12-23T16:00:00Z"}'
     )]
   })[0]?.at === T('2026-12-23T16:00:00Z'));
+
+  // ---- SOG-1016 : une affectation rouverte et modifiée garde qui l'a faite (by, assigned_at) et dit qui l'a modifiée (changed_by, changed_at)
+  const edited = (more = {}) => J.journalOf({
+      assignments: [as('X-901A', 'GHI', '2026-12-23T16:00:00Z', {
+        assigned_at: '2026-12-23T14:05:00Z',
+        changed_by: 'QRS',
+        changed_at: '2026-12-23T16:00:00Z',
+        ...more
+      })]
+    })[0],
+    tell = e => e && [e.by, e.action, e.changed, e.assignedBy, e.at && new Date(e.at).toISOString().slice(11, 16)].join(' ');
+  for (const [name, more, want] of [
+      ['QRS modifie à 16:00Z l\'affectation faite par ABC', {}, 'QRS assigned true ABC 16:00'],
+      ['le convoyage, même règle', {
+        role: 'convoyage',
+        for_pilot: 'JKL'
+      }, 'QRS assigned true ABC 16:00'],
+      ['le convoyeur retiré ensuite réécrit la ligne : l\'heure reste celle de la modification', {
+        updated_at: '2026-12-23T18:00:00Z'
+      }, 'QRS assigned true ABC 16:00'],
+      ['retirée ensuite : le retrait seul', {
+        status: 'annulée',
+        by: 'DEF',
+        assigned_by: 'ABC',
+        updated_at: '2026-12-23T18:00:00Z'
+      }, 'DEF withdrawn false ABC 18:00'],
+      ['changed_by illisible : « ? », jamais le nom du fichier', {
+        changed_by: '<b>'
+      }, ' assigned true ABC 16:00'],
+      ['changed_at illisible : sans date, jamais l\'heure de l\'affectation', {
+        changed_at: 'hier'
+      }, 'QRS assigned true ABC '],
+      ['sans changed_by : une affectation', {
+        changed_by: undefined,
+        changed_at: undefined
+      }, 'ABC assigned false  14:05']
+    ]) ck(`modifiée — ${name}`, tell(edited(more)) === want, tell(edited(more)));
 
   // ---- les entrées hostiles
   for (const [name, v] of [

@@ -7,18 +7,20 @@
 // dit donc la DERNIÈRE action de chaque ligne — affectée par `by` à `updated_at`, ou retirée par `by` à `updated_at` (et `assigned_by`,
 // celui qui l'avait affectée, quand il est lisible) ; l'écran le dit en une ligne d'état. Une ligne affectée que Missions réécrit sans
 // affecter de nouveau (son convoyeur retiré, un retrait annulé) porte `assigned_at`, l'heure de l'affectation : c'est elle qui est dite,
-// et une valeur illisible donne une ligne sans date, jamais l'heure de la réécriture (SOG-1020, modules/missions/assign.js).
+// et une valeur illisible donne une ligne sans date, jamais l'heure de la réécriture (SOG-1020, modules/missions/assign.js). Une affectation rouverte et MODIFIÉE garde `by`, qui l'a faite, et porte
+// `changed_by` et `changed_at` : la dernière action est cette modification, jamais « QRS a affecté GHI » (SOG-1016).
 //
 // Le fichier est écrit par n'importe quel pilote : une entrée NON FIABLE. Chaque ligne passe par lineOf de Missions (le SEUL lecteur d'une
 // ligne, ses bornes) ; les champs que lineOf ne lit pas (status, by, assigned_by) sont lus ici par own() et la règle du trigramme ;
 // LINES_MAX lignes lues au plus ; rien ne lève.
 //
-//   journalOf(doc) → [{ key, pilot, mission, title, role, action, at, by, assignedBy, forPilot, callsign, type, registration,
+//   journalOf(doc) → [{ key, pilot, mission, title, role, action, changed, at, by, assignedBy, forPilot, callsign, type, registration,
 //                       departure, destination, takeoff, readyAt }] :
-//     action 'assigned' | 'withdrawn' ; at : l'instant de cette action en millisecondes (updated_at, ou assigned_at : voir plus haut), null s'il est
+//     action 'assigned' | 'withdrawn' : l'état de la ligne ; changed : vrai pour une affectation modifiée depuis ;
+//     at : l'instant de la dernière action en millisecondes (updated_at, assigned_at ou changed_at : voir plus haut), null s'il est
 //     illisible ;
 //     by : le trigramme du poste qui l'a faite, '' s'il n'est pas un trigramme ; assignedBy : celui qui avait affecté, sur une ligne
-//     retirée seulement ('' sinon) ; takeoff, readyAt : des millisecondes ou null ; les textes tels que lineOf les borne. La plus récente
+//     retirée ou modifiée seulement ('' sinon) ; takeoff, readyAt : des millisecondes ou null ; les textes tels que lineOf les borne. La plus récente
 //     d'abord ; au même instant, par mission, la ligne de mission avant celle du convoyage, puis par trigramme ; une date illisible en
 //     dernier (dans le même ordre). [] pour un index illisible.
 //   PAGE : les lignes montrées d'un coup à l'écran (« Voir les {n} suivants » montre les suivantes).
@@ -55,7 +57,10 @@ function entryOf(a) {
   const pilot = triOf(own(a, 'pilot'));
   if (!pilot) return null;
   const withdrawn = own(a, 'status') === 'annulée',
-    kept = withdrawn ? undefined : own(a, 'assigned_at'); // l'heure de l'affectation, quand la ligne a été réécrite depuis
+    editor = withdrawn ? undefined : own(a, 'changed_by'), // celui qui a modifié l'affectation
+    changed = editor !== undefined,
+    // l'heure de la modification ; sinon celle de l'affectation, quand la ligne a été réécrite depuis
+    kept = withdrawn ? undefined : changed ? own(a, 'changed_at') ?? '' : own(a, 'assigned_at');
   let l = null;
   try {
     l = lineOf({
@@ -74,9 +79,10 @@ function entryOf(a) {
     title: l.title,
     role: l.role,
     action: withdrawn ? 'withdrawn' : 'assigned',
+    changed,
     at: msOf(l.updatedAt),
-    by: triOf(own(a, 'by')),
-    assignedBy: withdrawn ? triOf(own(a, 'assigned_by')) : '',
+    by: triOf(changed ? editor : own(a, 'by')),
+    assignedBy: withdrawn ? triOf(own(a, 'assigned_by')) : changed ? triOf(own(a, 'by')) : '',
     forPilot: l.forPilot,
     callsign: l.callsign,
     type: l.type,

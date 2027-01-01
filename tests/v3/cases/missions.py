@@ -21239,8 +21239,8 @@ def n360(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/journal.html') from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 25, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
-         'every check of the bench passes (25 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 55, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (55 at least)')
 
 
 @case('N361', 'Coordination › Journal: the third tab; the last action of each assignment, the most recent first, under the title of its day '
@@ -21294,6 +21294,11 @@ def n361(c):
         c.eq(c.js(f"[...document.querySelectorAll('{CP} [data-view=journal] *')].filter(e => {{ const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1) }}).map(e => e.tagName + '.' + e.className).slice(0, 5)"),
              [], 'nothing of the Journal sticks out of the screen at 390', what='390 bounds')
     c.shot(f'N361_{c.design}_{c.width}_fr_journal.png')
+    # SOG-1016: the longest sentence; the identifier of a mission never breaks at its hyphen
+    _cj_open(c, _cj_docs([{'mission': 'X-904A', 'pilot': 'JKL', 'role': 'mission', 'status': 'affectée', 'title': 'Essai', 'takeoff': '2026-12-25T10:00:00Z', 'by': 'ABC',
+                           'assigned_at': '2026-12-22T10:00:00Z', 'changed_by': 'QRS', 'changed_at': '2026-12-23T15:58:00Z', 'updated_at': '2026-12-23T15:58:00Z'}]))
+    c.eq(c.js(_CJ_ROWS)[0]['s'], 'QRS a modifié l’affectation de JKL à X-904A (affecté par ABC)', 'an assignment changed since, at its hour', what='changed')
+    c.eq(c.js(f"[...document.querySelectorAll('{CP} [data-view=journal] .cj-s a')].filter(a => a.getClientRects().length > 1).map(a => a.textContent)"), [], 'no identifier cut in two lines', what='identifier')
     c.check_errors()
 
 
@@ -21313,6 +21318,14 @@ def n362(c):
              'es': 'ABC asignó a GHI a X-901A'}
     ferry = {'fr': 'ABC a confié le convoyage de X-901A à DEF', 'en': 'ABC gave the ferry of X-901A to DEF',
              'de': 'ABC hat die Überführung für X-901A an DEF übertragen', 'es': 'ABC confió el traslado de X-901A a DEF'}
+    # SOG-1016: an assignment opened again and changed by QRS, and its ferry; who made it stays said
+    edited = [{'mission': 'X-904A', 'pilot': p, 'role': r, 'status': 'affectée', 'title': 'Essai', 'takeoff': '2026-12-25T10:00:00Z', 'by': 'ABC', 'assigned_at': '2026-12-22T10:00:00Z',
+               'changed_by': 'QRS', 'changed_at': '2026-12-23T13:00:00Z', 'updated_at': '2026-12-23T15:58:00Z', **more} for p, r, more in
+              (('JKL', 'mission', {}), ('DEF', 'convoyage', {'for_pilot': 'JKL', 'departure': 'LFXD', 'destination': 'LFXC'}))]
+    changed = {'fr': ['QRS a modifié l’affectation de JKL à X-904A (affecté par ABC)', 'QRS a modifié le convoyage de X-904A confié à DEF (affecté par ABC)'],
+               'en': ['QRS changed the assignment of JKL to X-904A (assigned by ABC)', 'QRS changed the ferry of X-904A given to DEF (assigned by ABC)'],
+               'de': ['QRS hat die Zuweisung von JKL zu X-904A geändert (zugewiesen von ABC)', 'QRS hat die an DEF übertragene Überführung für X-904A geändert (zugewiesen von ABC)'],
+               'es': ['QRS modificó la asignación de JKL a X-904A (asignado por ABC)', 'QRS modificó el traslado de X-904A confiado a DEF (asignado por ABC)']}
     detail = {'fr': 'Recherche en mer · SAR31 · décollage jeu. 24 déc. 19:00Z · EC25 F-ZXCA',
               'en': 'Recherche en mer · SAR31 · take-off Thu 24 Dec 19:00Z · EC25 F-ZXCA',
               'de': 'Recherche en mer · SAR31 · Start Do. 24. Dez. 19:00Z · EC25 F-ZXCA',
@@ -21323,7 +21336,7 @@ def n362(c):
            'es': 'Solo aparece la última acción de cada asignación.'}
     for lang in ('fr', 'en', 'de', 'es'):
         if lang == 'fr':
-            _cj_open(c, _cj_docs(), what='Journal read (fr)')
+            _cj_open(c, _cj_docs(edited), what='Journal read (fr)')
         else:
             c.page.add_init_script(f"try {{ localStorage.setItem('sogFrame:lang', '{lang}') }} catch (e) {{}}")
             c.page.reload(wait_until='load')
@@ -21333,6 +21346,8 @@ def n362(c):
         rows = c.js(_CJ_ROWS)
         c.eq([r['s'] for r in rows[:4]], [first[lang], withdrawn[lang], third[lang], ferry[lang]], f'the sentences ({lang})',
              what=f'{lang} sentences')
+        c.eq([[r['t'], r['s']] for r in rows[4:6]], [['13:00Z', x] for x in changed[lang]], f'an assignment changed since: by whom, when, and who had made it ({lang})',
+             what=f'{lang} changed')
         c.eq(rows[2]['d'], detail[lang], f'the detail, the day of the take-off in the language ({lang})', what=f'{lang} detail')
         c.eq(norm(c.text(f'{CP} [data-view=journal] [data-cut]')), cut[lang], f'the line of the cut ({lang})', what=f'{lang} cut')
         c.shot(f'N362_{c.design}_{c.width}_{lang}_journal.png')
