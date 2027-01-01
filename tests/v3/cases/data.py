@@ -4451,11 +4451,20 @@ def l33(c):
     c.eq({k: posts()[-1][k] for k in ('set', 'verb', 'args')}, {'set': 'route', 'verb': 'import-rad', 'args': {'dry': False, 'books': [{'name': rad, 'size': 1500000}, {'name': fra, 'size': 90000}]}},
          'the real import: the books the plan showed, name and size, nothing else', what='import body')
     c.ok(c.count('[data-route-cycles]') == 1 and 'abc1234' in c.text('[data-route-cycles]'), c.text('[data-route-result]'), 'the cycles present and the commit are said')
-    # ---- SOG-0532 (the ergonomist, 21 Dec): the FRA rows whose hours are not read, one quiet line under « Present », the title unchanged
+    # ---- SOG-0532 (the ergonomist, 21 Dec): the FRA rows whose hours are not read, one quiet line under « Present », the title unchanged; it ends with the
+    # common end that leads to the report button (unknownEnd of state.js, the name read from the button; hidden: the sentence alone; the ergonomist, 1 Jan 2027)
+    def unread_want(n):
+        label = c.js("(() => { const b = document.getElementById('fSignal'); return b && b.getClientRects().length ? b.getAttribute('aria-label') : '' })()")
+        one = n == 1 or (lang == 'fr' and n < 2)
+        head = _trow('fraUnread', lang, after='  route: {', row=0 if one else 1).replace('{n}', str(n))
+        return norm(' '.join([head] + ([_trow('report', lang, after='  unknownEnd: {').replace('{b}', label)] if label else [])))
     c.eq((c.js("document.querySelector('[data-route-fra-unread]')?.dataset.routeFraUnread"), norm(c.text('[data-route-fra-unread]')),
           c.js("(() => { const a = document.querySelector('[data-route-cycles]'), b = document.querySelector('[data-route-fra-unread]'); return !!(a && b && a.nextElementSibling === b) })()")),
-         ('3', norm(_trow('fraUnread', lang, after='  route: {', row=1).replace('{n}', '3')), True),
+         ('3', unread_want(3), True),
          'the rows of the cycle taken whose hours are not read: counted once, said under the cycles present (a cycle not taken, a second entry of the same cycle: not counted)', what='fra unread')
+    if c.width == 390:      # the ergonomist's « bon » on the words (1 Jan 2027): the line as the pilot sees it, after the import
+        c.js("document.querySelector('[data-route-fra-unread]')?.scrollIntoView({ block: 'center' })")
+        c.shot(f'L33_fra_unread_{c.width}_{lang}.png')
     c.until(f"document.querySelector('[data-set=route]')?.dataset.state === 'ok'", timeout=12000, what='the row reads the view again after the import')
     c.eq(c.doc('cache/data/route.json'), None, 'the page keeps no memory of the cycles of its own', what='no memory after')
     c.eq(row()[:2], ['ok', cur.isoformat()], 'the row turned green: the RAD of the cycle in force is there, said by the launcher', what='row after')
@@ -4485,6 +4494,28 @@ def l33(c):
     c.until('!!document.querySelector("[data-route-result][data-result=none]")', timeout=10000, what='the empty answer')
     c.eq(c.count('[data-route-ask]'), 0, 'nothing found: no question', what='no question')
     c.eq(c.count('[data-route-fra-unread]'), 0, 'no count said: no line', what='no fra unread')
+
+    def take(jid, result, ended):      # one more real import: the plan, the question, « Importer », then its end (`ended`: what only THIS end draws)
+        st['views'], st['i'], st['start'] = [plan], 0, (200, {'job': 'j1'})
+        c.tap('[data-verb=route-import]')
+        c.until('!!document.querySelector("[data-route-ask]")', timeout=10000, what='the question ' + jid)
+        st['views'], st['i'], st['start'] = [_view('done', step='Terminé', jid=jid, result=result)], 0, (200, {'job': jid})
+        c.tap('[data-verb=route-yes]')
+        c.until(f'document.querySelector("[data-route-result]")?.dataset.result === "done" && !document.querySelector("[data-route-ask]") && ({ended})', timeout=12000, what='the end ' + jid)
+    base = {'ok': True, 'dry': False, 'files': files, 'taken': [fra], 'failed': [], 'rad': [], 'fra': [cur.isoformat()], 'commit': None}
+    take('j5', dict(base, fraUnread=[{'cycle': cur.isoformat(), 'rows': 1}]), 'document.querySelector("[data-route-fra-unread]")?.dataset.routeFraUnread === "1"')
+    c.eq(norm(c.text('[data-route-fra-unread]')), unread_want(1), 'one row: the singular, and the end that leads to the report button', what='fra unread one')
+    if c.width == 390:
+        c.js("document.querySelector('[data-route-fra-unread]')?.scrollIntoView({ block: 'center' })")
+        c.shot(f'L33_fra_unread_one_{c.width}_{lang}.png')
+    c.js("document.getElementById('fSignal')?.style.setProperty('display', 'none')")
+    take('j6', dict(base, fraUnread=[{'cycle': cur.isoformat(), 'rows': 12}]), 'document.querySelector("[data-route-fra-unread]")?.dataset.routeFraUnread === "12"')
+    c.eq((norm(c.text('[data-route-fra-unread]')), unread_want(12), c.js("!!document.getElementById('fSignal')?.getClientRects().length")),
+         (norm(_trow('fraUnread', lang, after='  route: {', row=1).replace('{n}', '12')), norm(_trow('fraUnread', lang, after='  route: {', row=1).replace('{n}', '12')), False),
+         'the report button hidden: the sentence alone, nothing after', what='fra unread hidden')
+    c.js("document.getElementById('fSignal')?.style.removeProperty('display')")
+    take('j7', base, '!document.querySelector("[data-route-fra-unread]")')
+    c.eq(c.count('[data-route-fra-unread]'), 0, 'an import whose hours are all read: no line', what='fra unread none')
     c.check_errors()
 
 

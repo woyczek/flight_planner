@@ -538,6 +538,9 @@ def k3614(c):
         c.eq((res['ok'], 'fraUnread' in res), (True, False), 'every hour read: no field', what='none')
         book_rows = [{'row': i, 'v': r} for i, r in enumerate(forms)]
         c.eq(fra.unread_rows({'rows': book_rows}), 3, 'the count is the one of the reader of the free-route rows (fra.kept_row, rad_flight.simple_ok)', what='reader')
+        narrow = book_rows + [{'row': 90, 'v': forms[2][:12]}, {'row': 91, 'v': [None] * 15}, {'row': 92, 'v': None}]
+        c.eq(fra.unread_rows({'rows': narrow}), 3, 'a row too narrow, or without text where the reader reads, is no free-route row: not counted, never an error '
+             '(Sécurisation, 1 Jan 2027: the count comes after the books are written)', what='narrow')
 
 
 @case('K1996', 'RAD conditions read once: each text is analysed ONE time into a form that never changes, then judged for every route; '

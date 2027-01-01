@@ -129,6 +129,11 @@ function takenText(o) {
 }
 /** « Rien n'a été importé » : avec son motif connu (`why`, ou les classeurs refusés listés dessous), la phrase d'aujourd'hui ; un échec SANS motif connu dit qu'il n'est pas connu et mène au signalement (l'ergonome, 1er janv. 2027). */
 const failedText = r => r.kind === 'failed' && !r.why && !(r.failed || []).length ? unknownEnd(TX.unknownEnd.import) : tt(TX.route.failed);
+/** Les lignes FRA dont l'horaire n'est pas lu (SOG-0532) : la phrase de leur nombre (une, plusieurs), puis la fin commune qui mène au signalement (unknownEnd : le nom
+ *  lu du bouton de l'en-tête ; caché, la phrase seule ; l'ergonome, 1er janv. 2027). */
+const unreadText = n => unknownEnd([tt(TX.route.fraUnread[plural(lang(), n, [0, 1])], {
+  n
+})]);
 /** La fin de la dernière demande : les phrases du résultat (une première en gras, les classeurs refusés dessous). */
 function resultHtml() {
   const r = S.route.result;
@@ -143,7 +148,7 @@ function resultHtml() {
       .notShown) : r.kind === 'refused' ? refusedText(r) : failedText(r);
   return `<div data-route-result data-result="${esc(r.kind)}"><p${warn ? ' class="f-warn"' : ''}><b>${esc(head)}</b></p>
     ${r.kind === 'done' || r.kind === 'partial' ? `<p class="f-muted" data-route-cycles>${esc(tt(TX.route.present, { w: presentText(r) }))}${r.commit ? ` · ${esc(tt(TX.route.commit, { c: r.commit }))}` : ''}</p>` : ''}
-    ${(r.kind === 'done' || r.kind === 'partial') && r.fraUnread > 0 ? `<p class="f-muted" data-route-fra-unread="${esc(r.fraUnread)}">${esc(tt(TX.route.fraUnread[plural(lang(), r.fraUnread, [0, 1])], { n: r.fraUnread }))}</p>` : ''}
+    ${(r.kind === 'done' || r.kind === 'partial') && r.fraUnread > 0 ? `<p class="f-muted" data-route-fra-unread="${esc(r.fraUnread)}">${esc(unreadText(r.fraUnread))}</p>` : ''}
     ${r.why && M.own(TX.route.failWhy, r.why) ? `<p class="f-muted" data-route-why="${esc(r.why)}">${esc(tt(M.own(TX.route.failWhy, r.why)))}</p>` : ''}${failedHtml(r.failed || [])}</div>`;
 }
 /** Les cycles présents après un import : « RAD : …, … · points FRA : … » ; ceux que la vue du lanceur a dits, plus ceux que cet import vient de poser (la vue se relit à la suite de l'import). */

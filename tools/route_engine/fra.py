@@ -72,9 +72,12 @@ def kept_row(v):
 
 def unread_rows(book):
     """SOG-0532, lot du 20/12 (le choix (a) de l'ergonome : compté à l'import, une fois par cycle) : le nombre de lignes de route libre du classeur `book`
-    dont l'horaire n'est pas lu (ni H24, ni une fenêtre, ni « hiver (été) » : rad_flight.simple_ok, le lecteur de time_ok) ; elles ne servent à aucune route."""
+    dont l'horaire n'est pas lu (ni H24, ni une fenêtre, ni « hiver (été) » : rad_flight.simple_ok, le lecteur de time_ok) ; elles ne servent à aucune route.
+    Une ligne trop courte ou sans texte aux colonnes lues n'est pas une ligne de route libre : non comptée, jamais une erreur (revue de Sécurisation, 1er janv. 2027 :
+    le compte vient après l'écriture des livres, il ne doit pas faire dire la prise échouée)."""
     from . import rad_flight
-    return sum(1 for record in book['rows'] if kept_row(record['v']) and not (isinstance(record['v'][12],str) and rad_flight.simple_ok(record['v'][12])))
+    whole=lambda v:isinstance(v,(list,tuple)) and len(v)>12 and all(isinstance(v[i],str) for i in (3,4,11,12))
+    return sum(1 for record in book['rows'] if whole(record['v']) and kept_row(record['v']) and not rad_flight.simple_ok(record['v'][12]))
 
 def orientation(value,role):
     """SOG-0610 : l'orientation de niveau (« EVEN » / « ODD ») qu'une LIGNE de la liste impose à son entrée (`E`) ou à sa sortie (`X`) ; None : aucune. La même lecture que `parity`."""

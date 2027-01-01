@@ -2291,17 +2291,18 @@ export const TX = {
     ],
     presentRad: ['RAD : {d}', 'RAD: {d}', 'RAD: {d}', 'RAD: {d}'],
     presentFra: ['points FRA : {d}', 'FRA points: {d}', 'FRA-Punkte: {d}', 'puntos FRA: {d}'],
-    // les lignes FRA dont l'horaire n'est pas lu, sous « Présents sur ce poste » (SOG-0532, mots de l'ergonome du 21/12) : singulier, pluriel (plural.js)
+    // les lignes FRA dont l'horaire n'est pas lu, sous « Présents sur ce poste » (SOG-0532, mots de l'ergonome du 21/12) : singulier, pluriel (plural.js) ;
+    // la fin « Signalez-le par « {bouton} », en haut de l'écran. » est la fin commune (state.js unknownEnd, l'ergonome, 1er janv. 2027), jamais écrite ici
     fraUnread: [
-      ['FRA : {n} ligne dont l’horaire n’est pas lu ; elle ne sert pas aux routes proposées. Signalez-le.',
-        'FRA: {n} line whose hours are not read; it is not used for the proposed routes. Please report it.',
-        'FRA: {n} Zeile, deren Zeiten nicht gelesen sind; sie wird für die vorgeschlagenen Routen nicht verwendet. Bitte melden Sie es.',
-        'FRA: {n} línea cuyo horario no se ha leído; no se usa en las rutas propuestas. Comuníquelo.'
+      ['FRA : {n} ligne dont l’horaire n’est pas lu ; elle ne sert pas aux routes proposées.',
+        'FRA: {n} line whose hours are not read; it is not used for the proposed routes.',
+        'FRA: {n} Zeile, deren Zeiten nicht gelesen sind; sie wird für die vorgeschlagenen Routen nicht verwendet.',
+        'FRA: {n} línea cuyo horario no se ha leído; no se usa en las rutas propuestas.'
       ],
-      ['FRA : {n} lignes dont l’horaire n’est pas lu ; elles ne servent pas aux routes proposées. Signalez-le.',
-        'FRA: {n} lines whose hours are not read; they are not used for the proposed routes. Please report it.',
-        'FRA: {n} Zeilen, deren Zeiten nicht gelesen sind; sie werden für die vorgeschlagenen Routen nicht verwendet. Bitte melden Sie es.',
-        'FRA: {n} líneas cuyo horario no se ha leído; no se usan en las rutas propuestas. Comuníquelo.'
+      ['FRA : {n} lignes dont l’horaire n’est pas lu ; elles ne servent pas aux routes proposées.',
+        'FRA: {n} lines whose hours are not read; they are not used for the proposed routes.',
+        'FRA: {n} Zeilen, deren Zeiten nicht gelesen sind; sie werden für die vorgeschlagenen Routen nicht verwendet.',
+        'FRA: {n} líneas cuyo horario no se ha leído; no se usan en las rutas propuestas.'
       ]
     ],
     commit: ['commit {c}', 'commit {c}', 'Commit {c}', 'commit {c}'],
