@@ -31369,3 +31369,70 @@ def k2535(c):
     body = re.sub(r"/\*.*?\*/|//[^\n]*", '', src, flags=re.S)
     c.ok('FramePresentation' in body and not re.search(r'\.\./site/|site/\?presentation|github\.io', body), 'diagnostic.js', 'the card reads window.FramePresentation and copies no address')
     c.check_errors()
+
+
+@case('K3747', 'Merging two devices\' versions of a shared file never stops on a damaged line: a key field that is an object no text can be made of ({"toString": 1}) in missions/affectations.json, an updated_at of that kind, a journal « at » of that kind — nothing throws, the sound lines are united as before, the damaged line is KEPT as it is (never removed, never mistaken for another)', 'K',
+      tags=('launcher', 'data'), designs=('standard',), screens=False, night=False,
+      rule='the relay and Creation, 1 Jan 2027 (N441 for Missions): any pilot writes missions/affectations.json; the rule « keyed » built the key of a line with join(), which throws on {"toString": 1}, and nothing in the pull loop catches it: one damaged line stopped the union of the files of two devices; the key is now read by kind (a text, a number, nothing, or « unreadable »: that line is its own and stays as it is), the date of a line by the same reading, and a journal sorts by the same reading')
+def k3747(c):
+    full = {'server': True, 'root': '', 'git': True, 'data': True, 'dataGit': True, 'dataRepo': '', 'lfs': False, 'csp': True, 'relaxNav': False, 'host': 'TEST', 'lan': False, 'suite': 'abcd1234abcd1234'}
+    c.context.route(re.compile(r'/__setup/status'), lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(full)))
+    c.page.add_init_script("localStorage.setItem('sogFrame:dev', '1')")
+    c.open('fuel', wait=False)    # the rule of missions/affectations.json is known from the start, the module need not be mounted
+    c.until("!!document.querySelector('[data-module=fuel]') && !!window.FrameData", timeout=20000, what='Fuel mounted')
+    c.wait(1500)
+    r = c.js("""() => {
+      const FD = window.FrameData, P = 'missions/affectations.json', J = v => JSON.stringify(v), BAD = () => ({ toString: 1 });
+      const line = (m, p, at, extra) => ({ mission: m, pilot: p, role: 'mission', status: 'ok', updated_at: at, ...extra });
+      const A = line('M1', 'AAA', '2026-12-01T09:00:00Z'), B = line('M2', 'BBB', '2026-12-01T09:00:00Z');
+      const run = (fn) => { try { return fn() } catch (e) { return { threw: String(e && e.message || e) } } };
+      const merged = (b, l, r, path = P) => run(() => {
+        const m = FD.mergeText(path, b === null ? null : J(b), J(l), J(r));
+        return { doc: JSON.parse(m.text), conflict: m.conflict };
+      });
+      const lines = o => o.threw ? o : o.doc.assignments;
+      const out = {};
+      // 1. a damaged key on one device, a sound line added on each: the four sound lines and the damaged one, once
+      const D1 = { mission: 'M9', pilot: BAD(), role: 'mission', note: 'd1' }, D2 = { mission: BAD(), pilot: BAD(), role: 'mission', note: 'd2' };
+      const L1 = line('M3', 'CCC', '2026-12-02T09:00:00Z'), R1 = line('M4', 'DDD', '2026-12-02T09:05:00Z');
+      const base = { assignments: [A, B] };
+      out.one = lines(merged(base, { assignments: [A, B, L1, D1] }, { assignments: [A, B, R1] }));
+      // 2. two damaged lines on two devices, different: both kept, neither mistaken for the other
+      out.two = lines(merged(base, { assignments: [A, B, D1] }, { assignments: [A, B, D2] }));
+      // 3. a damaged line already in the base, unchanged: kept once ; deleted on one device, unchanged on the other: gone
+      const with1 = { assignments: [A, B, D1] };
+      out.kept = lines(merged(with1, { assignments: [A, B, D1, L1] }, { assignments: [A, B, D1, R1] }));
+      out.gone = lines(merged(with1, { assignments: [A, B] }, { assignments: [A, B, D1, R1] }));
+      // 4. a line changed on both devices, its updated_at an object: no throw, one of the two kept, the other said lost
+      const S1 = { ...A, updated_at: BAD(), status: 'x' }, S2 = { ...A, updated_at: BAD(), status: 'y' };
+      const both = merged(base, { assignments: [S1, B] }, { assignments: [S2, B] });
+      out.stamp = both.threw ? both : { n: both.doc.assignments.length, lost: !!both.conflict };
+      // 5. the whole list is not a list: no throw, the newest file wins, the other is said lost
+      const shape = merged(base, { assignments: { a: 1 }, updated_at: '2026-12-03T09:00:00Z' }, { assignments: [A, B, R1], updated_at: '2026-12-02T09:00:00Z' });
+      out.shape = shape.threw ? shape : { a: shape.doc.assignments, lost: !!shape.conflict };
+      // 6. a record (any other file): an updated_at that is an object does not stop the fusion of the two
+      const rec = merged({ a: 1, b: 1 }, { a: 2, b: 1, updated_at: BAD() }, { a: 1, b: 3, updated_at: '2026-12-02T09:00:00Z' }, 'pilot/ABC/other.json');
+      out.record = rec.threw ? rec : rec.doc;
+      // 7. a journal: an « at » that is an object does not stop the union, every entry kept
+      const e1 = { at: BAD(), n: 1 }, e2 = { at: '2026-12-01T09:00:00Z', n: 2 }, e3 = { at: '2026-12-01T10:00:00Z', n: 3 };
+      const jr = run(() => FD.merge.journal(null, { entries: [e1, e2] }, { entries: [e2, e3] }).value.entries.map(e => e.n).sort());
+      out.journal = jr;
+      // 8. an entries that is not a list: no throw, the newest wins
+      out.journalShape = run(() => { const m = FD.merge.journal({ entries: [] }, { entries: { a: 1 }, updated_at: '2026-12-03T09:00:00Z' }, { entries: [e2], updated_at: '2026-12-02T09:00:00Z' }); return { entries: m.value.entries, lost: !!m.lost } });
+      return out;
+    }""")
+    for k in ('one', 'two', 'kept', 'gone', 'stamp', 'shape', 'record', 'journal', 'journalShape'):
+        c.ok(not (isinstance(r[k], dict) and 'threw' in r[k]), r[k], f'{k}: nothing throws')
+    def notes(rows):
+        return sorted((x.get('note') or (x.get('pilot') if isinstance(x.get('pilot'), str) else '')) for x in rows)
+    c.eq(notes(r['one']), ['AAA', 'BBB', 'CCC', 'DDD', 'd1'], 'the sound lines of both devices are united and the damaged line is kept, once, as it is', what='one')
+    c.ok(any(x.get('note') == 'd1' and x['pilot'] == {'toString': 1} and x['mission'] == 'M9' for x in r['one']), r['one'], 'the damaged line is kept unchanged (its damaged field included)')
+    c.eq(notes(r['two']), ['AAA', 'BBB', 'd1', 'd2'], 'two different damaged lines on two devices: both kept, neither mistaken for the other', what='two')
+    c.eq(notes(r['kept']), ['AAA', 'BBB', 'CCC', 'DDD', 'd1'], 'a damaged line already in the base and unchanged stays once', what='kept')
+    c.eq(notes(r['gone']), ['AAA', 'BBB', 'DDD'], 'a damaged line removed on one device and unchanged on the other is removed, as any other line', what='gone')
+    c.eq(r['stamp'], {'n': 2, 'lost': True}, 'a line changed on both devices with an updated_at that is an object: one kept, the other said lost, nothing stops', what='stamp')
+    c.eq(r['shape'], {'a': {'a': 1}, 'lost': True}, 'a list that is not a list: the newest file wins, the other is said lost', what='shape')
+    c.eq((r['record']['a'], r['record']['b']), (2, 3), 'a record: each key taken from the device that changed it, an updated_at that is an object stops nothing', what='record')
+    c.eq(r['journal'], [1, 2, 3], 'a journal: every entry kept, an « at » that is an object stops nothing', what='journal')
+    c.eq(r['journalShape'], {'entries': {'a': 1}, 'lost': True}, 'entries that is not a list: the newest wins, the other is said lost', what='journal shape')
+    c.check_errors()
