@@ -2660,7 +2660,7 @@ def k280(c):
          {'sia': ('primary', 'airac'), 'dircam': ('primary', 'none'), 'openaip': ('secondary', 'none'), 'navpt': ('primary', 'editions'), 'nat': ('primary', 'daily'), 'xplane': ('secondary', 'none')},
          'the facts of the catalogue: the official publishers are primary, openAIP and X-Plane secondary; DIRCAM and openAIP have no rhythm, the Portuguese eAIP is published by editions, the NAT tracks daily', what='facts')
     cat = (ROOT / 'frame' / 'aerodb' / 'catalogue.js').read_text(encoding='utf-8')
-    said = dict(re.findall(r"\n    id: '(\w+)',\r?\n    rhythm: '(\w+)',", cat))
+    said = dict(re.findall(r"\n    id: '(\w+)',\r?\n(?:    account: '\w+',\r?\n)?    rhythm: '(\w+)',", cat))
     only = {'vatsim', 'sia_helistations', 'basulm'}      # named by the catalogue for its card, mirrored by no fetch of the launcher: basulm is read by the job `basulm/import` from the export the pilot downloaded (its page asks for a sign-in, nothing is taken by the cycle; the mention and the address of the exports come from this entry); vatsim is built by tools/regen/vatspy.py from the VATSpy data and read by « Construire » (SOG-0914); sia_helistations is read by the job `helistations/import` (SOG-0844), not by the cycle of the base
     c.eq(sorted(k for k, v in said.items() if k not in only and BS.SOURCES.get(k, {}).get('rhythm') != v), [], 'the rhythm of every source the two catalogues share is the same (frame/aerodb/catalogue.js and the mirror of shared/aero_zones.js)', what='two catalogues')
     c.ok({'sia', 'dircam', 'openaip', 'navpt', 'nat'} <= set(said), str(sorted(said)), 'the catalogue of the sources carries a rhythm for the sources the cycle list judges')
