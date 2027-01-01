@@ -2190,10 +2190,10 @@
     lic: ['Domaine public (FAA)', 'Public domain (FAA)', 'Gemeinfrei (FAA)', 'Dominio público (FAA)']
   }, {
     id: 'awc_sigwx',
-    account: 'none', // the pilot opens a public page himself, in his browser: no login, and the suite takes nothing (as `albcontrol`)
+    account: 'none',
     rhythm: 'none',
     group: 'base',
-    zones: [], // a LINK only (SOG-1028): no zone is fed, nothing is fetched, built or published; group `base` with no zone is never counted by the screen of the data (`matters`), as the card of albcontrol
+    zones: [], // a LINK only (SOG-1028; account `none`: the pilot opens a public page himself, no login, the suite takes nothing, as `albcontrol`): no zone is fed, nothing is fetched, built or published; group `base` with no zone is never counted by the screen of the data (`matters`), as the card of albcontrol
     fetch: {
       how: 'none'
     },
