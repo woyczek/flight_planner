@@ -9,6 +9,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ## [Unreleased]
 
+- Fuel: for a flight above the highest level of the wind forecast, the lines that name the level of the forecast name the level really read: « ISA 0 at FL386 from the ARPEGE forecast. » and « wind: ARPEGE forecast FL386 », no longer the flight's level, which the forecast does not reach.
 - Fuel: a flight planned above the highest level of the wind forecast (about FL386) now says so. Under the wind fields and in the brief: « Wind and temperature read at FL386, the highest level of the forecast. » Before, the value of that level was used without a word. The fuel quote itself does not change.
 ### V3
 - Data, the import of the FRA points: when rows of a cycle taken have hours that are not read, one quiet line under the cycles present says how many, and that they are not used for the proposed routes (`fraUnread`, K3614, L33).

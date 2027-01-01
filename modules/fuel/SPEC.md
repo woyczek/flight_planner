@@ -1341,7 +1341,10 @@ when the wind comes from the forecast aloft and the HIGHEST level at which the q
 and the steps of the route's points (`highestFt`, the points of `levelAt`) — is above that level, both compared as the screen writes its
 levels (to the hundred of feet); nothing otherwise. It follows the source line under the wind fields (`windSourceLine` of
 module.js) and is a line of its own in « En route » of the brief (`enroute.windTop`), so « Copier » carries it. The level is written from
-the levels asked, never a constant in a sentence. A planned level of FL350 with one step at FL410 gets the sentence (the ergonomist: the silence
+the levels asked, never a constant in a sentence. The two sentences that NAME the level of a value read from the forecast name the
+level really read (`readFt`: the flight's level, bounded by the highest level of the forecast): « ISA 0 au FL386 d'après la prévision ARPEGE. » under
+the wind fields (`isaAloft` of module.js) and « vent : prévision ARPEGE FL386 » in the brief and the result bar (`windSourceText`) — never a level the
+forecast does not reach; a flight under that level keeps its own. A planned level of FL350 with one step at FL410 gets the sentence (the ergonomist: the silence
 on that leg is the very defect). Case K3513.
 
 ## 11 bis. SIGMET on the route (`modules/fuel/sigmet_route.js` pure, `modules/fuel/sigmet_ctl.js` the controller; 23–26 Dec 2026, cases F463–F469, F486–F494)

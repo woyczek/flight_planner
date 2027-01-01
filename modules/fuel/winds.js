@@ -183,6 +183,9 @@ export function inversions(profile) {
 
 /** Le plus haut niveau de la prévision (ft, atmosphère type) : celui du dernier des niveaux demandés. Au-dessus, atLevel rend SA valeur. */
 export const topFt = () => paFt(LEVELS.at(-1));
+/** Le niveau où la prévision est VRAIMENT lue pour un niveau de vol (ft) : ce niveau, borné au plus haut niveau de la prévision. Une phrase
+ *  qui nomme le niveau d'une valeur lue (« ISA 0 au FL386 d'après la prévision… », « vent : prévision ARPEGE FL386 ») nomme celui-ci. */
+export const readFt = ft => Math.min(+ft || 0, topFt());
 /** « Vent et température lus au FL386, le plus haut niveau de la prévision. » (l'ergonome, 31 déc. 2026 : une valeur d'un autre niveau ne se
  *  donne pas sans le dire). */
 export const TOP_TX = ['Vent et température lus au {l}, le plus haut niveau de la prévision.',
@@ -218,7 +221,7 @@ export function windSourceText(f, by, tt, flTxt, [down, pending]) {
   }) + (src.aloftFailed ? ` · ${tt(down)}` : '');
   if (src?.kind === 'aloft') return tt(by.aloft, {
     m: src.short || src.model || '',
-    l: flTxt(src.levelFt)
+    l: flTxt(readFt(src.levelFt)) // le niveau réellement lu, jamais un niveau que la prévision n'atteint pas
   }) + (src.pending ? ` · ${tt(pending)}` : '');
   return Number.isFinite(+f.wind?.speedKt) ? tt(by.typed) : '';
 }

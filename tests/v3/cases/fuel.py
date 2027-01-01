@@ -21233,6 +21233,7 @@ def k3513(c):
         fly = (ft, pts = [], kind = 'aloft') => ({ windSource: kind ? { kind } : null, level: { ft }, route: { points: pts } }), at = a => ({ alt_ft: a });
       return { said: [43000, 38700, 38649, 38600, 35000, 0].map(ft => say(fly(ft))), other: [say(fly(43000, [], 'weather')), say(fly(43000, [], '')), say(null)],
                steps: [say(fly(35000, [at(0), at(41000), at(0)])), say(fly(35000, [at(0), at(37000), at(38600), at(0)])), say(fly(35000, [at(41000), at(0), at(41000)])), say(fly(35000, [at(0), at(41000), at(0)], 'weather'))],
+               named: [43000, 38600, 35000].map(ft => W.windSourceText({ windSource: { kind: 'aloft', short: 'M', levelFt: ft } }, { aloft: ['{m} {l}', '{m} {l}', '{m} {l}', '{m} {l}'] }, tt, fl, [[''], ['']])),
                lead: typeof W.topSaid === 'function' ? W.topSaid(fly(43000), tt, fl).startsWith(' ') : null,
                brief: typeof B.enrouteOf === 'function' ? [lines('S'), lines('')] : null } }""", ['fr', 'en', 'de', 'es'].index(c.lang))
     c.eq([norm(x) if x else x for x in got['said']], [want, want, '', '', '', ''],
@@ -21241,6 +21242,7 @@ def k3513(c):
     c.eq([norm(x) if x else x for x in got['steps']], [want, '', '', ''],
          'a flight planned at FL350: one step at FL410, the sentence (the quote reads the wind of that leg at its level); steps at FL370 and FL386, nothing; '
          'a level on the departure or the arrival point is no step, nothing; the step with a wind from the METARs, nothing', what='the steps')
+    c.eq(got['named'], ['M FL386', 'M FL386', 'M FL350'], 'the short source of the wind names the level really read: FL386 for a flight at FL430 (red before: FL430), its own level under it', what='the level named')
     c.eq(got['lead'], True, 'after the source line, the sentence comes after a space', what='the space')
     c.eq(got['brief'], [['x', 'S'], ['x']], 'the brief, « En route »: the sentence is a line after the source, absent when there is none', what='the brief')
     # the screen: a flight planned at FL430 with the forecast aloft, then at FL350
@@ -21251,6 +21253,9 @@ def k3513(c):
     c.until(f"() => {{ const t = {src}; return t.includes({json.dumps(head)}) && !!document.querySelector('{FUEL} [data-aloft] [data-passhour]') }}", timeout=25000,
             what='the source line of the forecast aloft, the flight at FL430')
     c.ok(want in norm(c.js(f"() => {src}")), c.js(f"() => {src}"), 'FL430: the source line says the wind and the temperature were read at FL386 (red before: it did not say it)')
+    isa = f"(document.querySelector('{FUEL} [data-isahint]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()"
+    c.eq(c.js(f"() => {{ const t = {isa}; return [t.includes('FL386'), t.includes('FL430')] }}"), [True, False],
+         'FL430: the ISA line from the forecast names FL386, the level read (red before: « ISA … au FL430 »)', what='ISA level at FL430')
     if c.lang == 'fr':
         c.js(f"() => document.querySelector('{FUEL} [data-lines-box=meteo] [data-windsrc]').scrollIntoView({{ block: 'center' }})")
         c.shot(f'K3513_vent_{c.width}_fr.png')   # for the ergonomist: the line under the wind fields
@@ -21261,6 +21266,8 @@ def k3513(c):
     c.until(f"!!document.querySelector('{_BR_PANEL} [data-brwx=\"enroute\"]')", timeout=15000, what='« En route » of the brief')
     said = c.js(f"() => [...document.querySelectorAll('{_BR_PANEL} [data-brwx=\"enroute\"] .fu-brsay')].map(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())")
     c.ok(want in [norm(x) for x in said], said, 'the brief, « En route »: the sentence is one of its lines (red before: absent)')
+    c.eq([any('FL386' in x for x in said if norm(x) != want), any('FL430' in x for x in said)], [True, False],
+         'the brief, « En route »: the source of the wind names FL386, the level read, and no line names FL430, a level the forecast does not reach (red before: « … FL430 »)', what='brief level')
     if c.lang == 'fr':
         c.js(f"() => document.querySelector('{_BR_PANEL} [data-brwx=\"enroute\"]').scrollIntoView({{ block: 'center' }})")
         c.shot(f'K3513_brief_enroute_{c.width}_fr.png')   # for the ergonomist: « En route » of the brief
@@ -21270,6 +21277,8 @@ def k3513(c):
     c.until(f"() => {{ const t = {src}; return t.includes({json.dumps(head)}) }}", timeout=25000, what='the source line of the forecast aloft, the flight at FL350')
     c.wait(800)
     c.ok(want not in norm(c.js(f"() => {src}")), c.js(f"() => {src}"), 'FL350, under the highest level read: the sentence is gone')
+    c.eq(c.js(f"() => {{ const t = {isa}; return [t.includes('FL350'), t.includes('FL386')] }}"), [True, False],
+         'FL350: the ISA line names the level of the flight, its own', what='ISA level at FL350')
 
 
 # ---------------------------------------------------------------- the SIGMET of the flight (modules/fuel/sigmet_route.js, SPEC 11 bis, F463-F466)
