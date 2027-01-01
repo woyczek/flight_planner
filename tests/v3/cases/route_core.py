@@ -455,6 +455,7 @@ def k2098(c):
     from route_engine import fra
     D = datetime.datetime
     Y, W, Z, U = '08:00-12:00 (07:00-11:00)', '01:30-06:00 (00:30-05:00)', '08:00-12:00 (09:00-13:00)', '08:00-12:00 (07:00-11:00) X'
+    V = '25:00-26:00 (24:00-25:00)'      # impossible hours, read as the RAD reads them (Sécurisation, 1 Jan 2027: the two engines must agree there too)
     fra._season_memo.cache_clear()
     rules = [('winter, inside the winter window only: open until 12:00', Y, D(2026, 12, 18, 11, 30), (1800.0, True)),
              ('summer, the same minute: closed until 12:00', Y, D(2026, 7, 15, 11, 30), (1800.0, False)),
@@ -462,20 +463,22 @@ def k2098(c):
              ('within 24 h after the change of time: not decided, closed until the season is', W, D(2026, 3, 30, 0, 40), (1200.0, False)),
              ('24 h after the change: summer, open', W, D(2026, 3, 30, 1, 0), (1800.0, True)),
              ('a summer window that is not the winter one an hour earlier: closed where they differ', Z, D(2026, 12, 18, 12, 30), (1800.0, False)),
-             ('any other form: closed at every hour, the verdict holds for ever', U, D(2026, 12, 18, 11, 30), (None, False))]
+             ('any other form: closed at every hour, the verdict holds for ever', U, D(2026, 12, 18, 11, 30), (None, False)),
+             ('impossible hours: judged as the RAD judges them, open from 01:00 to 02:00 in winter', V, D(2026, 12, 18, 1, 30), (1800.0, True))]
     got = [(label, *_horizon_of(lambda v=v, t=t: fra.time_ok(v, t))[0:4:3]) for label, v, t, _ in rules]
     c.eq(got, [(label, *want) for label, _, _, want in rules], 'each row: its verdict, and in seconds how far the departure may move before it changes', what='verdicts')
     kept = [_horizon_of(lambda v=v, t=t: fra.time_ok(v, t))[0:4:3] for _, v, t, _ in rules]
     c.eq(kept, [want for *_, want in rules], 'a verdict served again from the kept ones still says when it changes', what='kept')
 
-    def seasons(f):      # a third of the open rows take the four forms in turn
+    def seasons(f):      # a third of the open rows take the five forms in turn
         n = 0
         for i, r in enumerate(f.records):
             if r['time'] == 'H24' and i % 3 == 0:
-                r['time'] = (Y, W, Z, U)[n % 4]
+                r['time'] = (Y, W, Z, U, V)[n % 5]
                 n += 1
     instants = [('winter 11:30', D(2026, 12, 18, 11, 30)), ('summer 11:30', D(2026, 7, 15, 11, 30)), ('the day before the change 11:30', D(2026, 3, 28, 11, 30)),
-                ('winter 12:30', D(2026, 12, 18, 12, 30)), ('after the change 00:40', D(2026, 3, 30, 0, 40)), ('after the change 01:00', D(2026, 3, 30, 1, 0))]
+                ('winter 12:30', D(2026, 12, 18, 12, 30)), ('after the change 00:40', D(2026, 3, 30, 0, 40)), ('after the change 01:00', D(2026, 3, 30, 1, 0)),
+                ('winter 01:30', D(2026, 12, 18, 1, 30)), ('winter 00:30', D(2026, 12, 18, 0, 30))]
     python = {label: _fra_run(fra, rust_core, None, seasons, t)[0] for label, t in instants}
     plain = _fra_run(fra, rust_core, None, None, D(2026, 12, 18, 11, 30))[0]
     c.eq((python['winter 11:30'] == plain, python['summer 11:30'] == python['winter 11:30'], python['summer 11:30'] == python['the day before the change 11:30'],

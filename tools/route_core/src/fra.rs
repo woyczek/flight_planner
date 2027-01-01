@@ -38,6 +38,14 @@ fn pair(b: &[u8]) -> Option<(i64, i64)> {
 /// La fenêtre (début, fin) est-elle ouverte à la minute `t` du jour (UTC), minuit franchi compris.
 fn open((a, z): (i64, i64), t: i64) -> bool { if a < z { a <= t && t < z } else { t >= a || t < z } }
 
+/// rad_flight.active_during pour un passage d'un instant (minute `t` du jour) : la fenêtre de la veille et celle du jour, comptées en minutes depuis
+/// minuit, la fin le lendemain quand elle n'est pas après le début ; la même réponse que `open` pour des heures possibles, et celle de Python pour des
+/// heures impossibles (« 25:00 ») de la forme « hiver (été) » (revue de Sécurisation, 1er janv. 2027).
+fn during((a, z): (i64, i64), t: i64) -> bool {
+    let z = if z <= a { z + 1440 } else { z };
+    [-1440, 0].iter().any(|d| d + a <= t && t < d + z)
+}
+
 /// fra.time_ok : « H24 », une fenêtre « HH:MM-HH:MM » (UTC), ou « hiver (été) » lue comme rad_flight.window_active (SOG-0532, lot du 20/12) : les deux
 /// fenêtres disent la même chose, ou, quand l'été est exactement l'hiver une heure plus tôt, celle de la saison de l'instant (`summer`, rad_flight.summer_time
 /// calculé par rust_core.fra_graph ; None : à moins de 24 h d'un changement d'heure, non décidé). Non lu ou non décidé : fermé, comme Python.
@@ -51,7 +59,7 @@ fn time_ok(value: &str, hour: i64, minute: i64, summer: Option<bool>) -> bool {
     while e > 0 && blank(b[e - 1]) { e -= 1; }
     if b.last() != Some(&b')') { return false; }
     let (Some(w), Some(s)) = (pair(&b[..e]), pair(&b[p + 1..b.len() - 1])) else { return false };
-    let (a, z) = (open(w, t), open(s, t));
+    let (a, z) = (during(w, t), during(s, t));
     if a == z { return a; }
     if !((s.0 - w.0).rem_euclid(1440) == 1380 && (s.1 - w.1).rem_euclid(1440) == 1380) { return false; }      // rad_flight.one_hour_earlier
     match summer { Some(true) => z, Some(false) => a, None => false }
