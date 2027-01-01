@@ -1344,15 +1344,15 @@ the airline's settings are read as the device holds them, without that question.
   165.4° W goes 177.7° → 194.6°) and returns them wrapped in [-180, 180[ (a longitude already inside is returned as written) (F80).
 
 **Above the highest level of the forecast** (the ergonomist, 31 Dec 2026, a defect of function). `atLevel` gives, above the highest pressure
-level asked (`LEVELS`, 200 hPa = 38 631 ft in the standard atmosphere), the value of that level: the computation is unchanged, but the screen
-says it. `topSaid(flight, tt, flTxt)` gives « Vent et température lus au FL386, le plus haut niveau de la prévision. » (`TOP_TX`, four languages)
+level asked (`LEVELS`, 200 hPa = 38 662 ft in the standard atmosphere: `paFt` of the frame, in two layers since 1 Jan 2027 — the copy of winds.js, the formula of the troposphere alone, said 38 631 ft and is removed), the value of that level: the computation is unchanged, but the screen
+says it. `topSaid(flight, tt, flTxt)` gives « Vent et température lus au FL387, le plus haut niveau de la prévision. » (`TOP_TX`, four languages)
 when the wind comes from the forecast aloft and the HIGHEST level at which the quote reads that wind during the flight — the planned level
 and the steps of the route's points (`highestFt`, the points of `levelAt`) — is above that level, both compared as the screen writes its
 levels (to the hundred of feet); nothing otherwise. It follows the source line under the wind fields (`windSourceLine` of
 module.js) and is a line of its own in « En route » of the brief (`enroute.windTop`), so « Copier » carries it. The level is written from
 the levels asked, never a constant in a sentence. The two sentences that NAME the level of a value read from the forecast name the
-level really read (`readFt`: the flight's level, bounded by the highest level of the forecast): « ISA 0 au FL386 d'après la prévision ARPEGE. » under
-the wind fields (`isaAloft` of module.js) and « vent : prévision ARPEGE FL386 » in the brief and the result bar (`windSourceText`) — never a level the
+level really read (`readFt`: the flight's level, bounded by the highest level of the forecast): « ISA 0 au FL387 d'après la prévision ARPEGE. » under
+the wind fields (`isaAloft` of module.js) and « vent : prévision ARPEGE FL387 » in the brief and the result bar (`windSourceText`) — never a level the
 forecast does not reach; a flight under that level keeps its own. A planned level of FL350 with one step at FL410 gets the sentence (the ergonomist: the silence
 on that leg is the very defect). Case K3513.
 

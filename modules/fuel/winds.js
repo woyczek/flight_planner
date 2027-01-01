@@ -14,14 +14,21 @@ import {
   isaAt,
   isaDeviation
 } from '../../frame/lib/vertical_path.js'; // SOG-0928 : l'atmosphère type du cadre, la seule (tropopause comprise)
+import {
+  paFt,
+  hPaOf
+} from '../../frame/lib/weather_store.js';
 
 /** Niveaux de pression demandés (hPa), du sol vers le haut. */
 export const LEVELS = [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200];
 
-/** Altitude pression (ft) d'une pression (hPa), atmosphère type (troposphère). */
-export const paFt = hPa => (1 - (hPa / 1013.25) ** 0.190263) / 6.87559e-6;
-/** Pression (hPa) d'une altitude pression (ft). */
-export const hPaOf = ft => 1013.25 * (1 - 6.87559e-6 * ft) ** 5.25588;
+// Altitude pression (ft) d'une pression (hPa) et pression d'une altitude pression, atmosphère type : la paire du cadre, la seule, en deux couches
+// (1 janv. 2027 : la copie d'ici était la formule de la troposphère seule — au-dessus de la tropopause, 36 089 ft / 226,3 hPa, elle plaçait 200 hPa à
+// 38 631 ft au lieu de 38 662). Réexportée : atmo.js et les bancs la prennent ici.
+export {
+  paFt,
+  hPaOf
+};
 /** La courbe de l'atmosphère type à dessiner, du sol à top (ft) : [[°C, ft], …], la température de isaAt du cadre (SOG-0928 : la copie isaC,
  *  une droite sans tropopause, est retirée), un nœud tous les 500 ft et à top, pour que le coude de la tropopause (36 089 ft) se dessine. */
 export function isaCurve(top) {
@@ -184,9 +191,9 @@ export function inversions(profile) {
 /** Le plus haut niveau de la prévision (ft, atmosphère type) : celui du dernier des niveaux demandés. Au-dessus, atLevel rend SA valeur. */
 export const topFt = () => paFt(LEVELS.at(-1));
 /** Le niveau où la prévision est VRAIMENT lue pour un niveau de vol (ft) : ce niveau, borné au plus haut niveau de la prévision. Une phrase
- *  qui nomme le niveau d'une valeur lue (« ISA 0 au FL386 d'après la prévision… », « vent : prévision ARPEGE FL386 ») nomme celui-ci. */
+ *  qui nomme le niveau d'une valeur lue (« ISA 0 au FL387 d'après la prévision… », « vent : prévision ARPEGE FL387 ») nomme celui-ci. */
 export const readFt = ft => Math.min(+ft || 0, topFt());
-/** « Vent et température lus au FL386, le plus haut niveau de la prévision. » (l'ergonome, 31 déc. 2026 : une valeur d'un autre niveau ne se
+/** « Vent et température lus au FL387, le plus haut niveau de la prévision. » (l'ergonome, 31 déc. 2026 : une valeur d'un autre niveau ne se
  *  donne pas sans le dire). */
 export const TOP_TX = ['Vent et température lus au {l}, le plus haut niveau de la prévision.',
   'Wind and temperature read at {l}, the highest level of the forecast.',

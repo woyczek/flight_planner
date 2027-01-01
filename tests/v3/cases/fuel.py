@@ -21246,11 +21246,13 @@ _K3513_SAID = {'fr': 'Vent et température lus au {l}, le plus haut niveau de la
       'K', tags=('fuel', 'weather'), designs=('standard',), screens=False, langs4=True,
       rule='The ergonomist, 31 Dec 2026 (a defect of function: « une valeur d\'un autre niveau donnée sans le dire »): `atLevel` of modules/fuel/winds.js gives, above the highest pressure level '
       'read (200 hPa), the value of that level. When the flight goes above it, the source line of the wind under the wind fields and the « En route » part of the brief add '
-      '« Vent et température lus au FL386, le plus haut niveau de la prévision. » — the level written from the levels asked (`LEVELS`), as the screen writes its levels; decided on the HIGHEST level '
+      '« Vent et température lus au FL387, le plus haut niveau de la prévision. » — the level written from the levels asked (`LEVELS`), as the screen writes its levels; decided on the HIGHEST level '
       'at which the quote reads the wind (the planned level and the steps of the route\'s points); nothing at or under that level, nothing for a wind typed or read from the METARs. The computation does not change. Hand value: 200 hPa in the standard atmosphere = '
-      '(1 − (200 / 1013.25)^0.190263) / 6.87559e-6 = 38 631 ft, written FL386. Invented LFXC, LFXD. Red before: no sentence (no `topSaid`)')
+      '200 hPa is above the tropopause (226.32 hPa, 36 089.24 ft), in the isothermal layer: 36 089.24 + 20 805.8 × ln(226.32 / 200) = 38 662 ft, written FL387 (computed by hand). '
+      'Rewritten on 1 Jan 2027, the CODE was wrong and the case had copied it: the copy of `paFt` in winds.js was the formula of the troposphere alone, which put 200 hPa at 38 631 ft (FL387); '
+      'winds.js now reads the pair of the frame (frame/lib/weather_store.js, case K3779). Invented LFXC, LFXD. Red before: the level named FL387')
 def k3513(c):
-    want = norm(_K3513_SAID[c.lang].replace('{l}', 'FL386'))
+    want = norm(_K3513_SAID[c.lang].replace('{l}', 'FL387'))
     # the pure rule: above the level, at it, under it, another source, no source
     planned = _wx_hours_open(c)
     got = c.js("""async (li) => { const W = await import('/modules/fuel/winds.js?v=0'), B = await import('/modules/fuel/brief.js?v=0'),
@@ -21258,18 +21260,18 @@ def k3513(c):
         say = src => typeof W.topSaid === 'function' ? W.topSaid(src, tt, fl, '') : null,
         lines = top => B.enrouteOf({ enroute: { windSrc: 'x', windTop: top, wind: null } }, { tt, hhmmZ: () => '' }).lines;
         fly = (ft, pts = [], kind = 'aloft') => ({ windSource: kind ? { kind } : null, level: { ft }, route: { points: pts } }), at = a => ({ alt_ft: a });
-      return { said: [43000, 38700, 38649, 38600, 35000, 0].map(ft => say(fly(ft))), other: [say(fly(43000, [], 'weather')), say(fly(43000, [], '')), say(null)],
-               steps: [say(fly(35000, [at(0), at(41000), at(0)])), say(fly(35000, [at(0), at(37000), at(38600), at(0)])), say(fly(35000, [at(41000), at(0), at(41000)])), say(fly(35000, [at(0), at(41000), at(0)], 'weather'))],
-               named: [43000, 38600, 35000].map(ft => W.windSourceText({ windSource: { kind: 'aloft', short: 'M', levelFt: ft } }, { aloft: ['{m} {l}', '{m} {l}', '{m} {l}', '{m} {l}'] }, tt, fl, [[''], ['']])),
+      return { said: [43000, 38800, 38749, 38700, 35000, 0].map(ft => say(fly(ft))), other: [say(fly(43000, [], 'weather')), say(fly(43000, [], '')), say(null)],
+               steps: [say(fly(35000, [at(0), at(41000), at(0)])), say(fly(35000, [at(0), at(37000), at(38700), at(0)])), say(fly(35000, [at(41000), at(0), at(41000)])), say(fly(35000, [at(0), at(41000), at(0)], 'weather'))],
+               named: [43000, 37000, 35000].map(ft => W.windSourceText({ windSource: { kind: 'aloft', short: 'M', levelFt: ft } }, { aloft: ['{m} {l}', '{m} {l}', '{m} {l}', '{m} {l}'] }, tt, fl, [[''], ['']])),
                lead: typeof W.topSaid === 'function' ? W.topSaid(fly(43000), tt, fl).startsWith(' ') : null,
                brief: typeof B.enrouteOf === 'function' ? [lines('S'), lines('')] : null } }""", ['fr', 'en', 'de', 'es'].index(c.lang))
     c.eq([norm(x) if x else x for x in got['said']], [want, want, '', '', '', ''],
-         'FL430 and FL387: the sentence; 38 649 ft (written FL386, the level read), FL386, FL350, no level: nothing', what='the rule')
+         'FL430 and FL388: the sentence; 38 749 ft (written FL387, the level read), FL387, FL350, no level: nothing', what='the rule')
     c.eq(got['other'], ['', '', ''], 'a wind read from the METARs, a wind typed (no source), no flight: nothing', what='other sources')
     c.eq([norm(x) if x else x for x in got['steps']], [want, '', '', ''],
-         'a flight planned at FL350: one step at FL410, the sentence (the quote reads the wind of that leg at its level); steps at FL370 and FL386, nothing; '
+         'a flight planned at FL350: one step at FL410, the sentence (the quote reads the wind of that leg at its level); steps at FL370 and FL387, nothing; '
          'a level on the departure or the arrival point is no step, nothing; the step with a wind from the METARs, nothing', what='the steps')
-    c.eq(got['named'], ['M FL386', 'M FL386', 'M FL350'], 'the short source of the wind names the level really read: FL386 for a flight at FL430 (red before: FL430), its own level under it', what='the level named')
+    c.eq(got['named'], ['M FL387', 'M FL370', 'M FL350'], 'the short source of the wind names the level really read: FL387 for a flight at FL430 (red before: FL430), its own level under it', what='the level named')
     c.eq(got['lead'], True, 'after the source line, the sentence comes after a space', what='the space')
     c.eq(got['brief'], [['x', 'S'], ['x']], 'the brief, « En route »: the sentence is a line after the source, absent when there is none', what='the brief')
     # the screen: a flight planned at FL430 with the forecast aloft, then at FL350
@@ -21279,10 +21281,10 @@ def k3513(c):
     c.tap(f'{FUEL} [data-k="wxreal"]')
     c.until(f"() => {{ const t = {src}; return t.includes({json.dumps(head)}) && !!document.querySelector('{FUEL} [data-aloft] [data-passhour]') }}", timeout=25000,
             what='the source line of the forecast aloft, the flight at FL430')
-    c.ok(want in norm(c.js(f"() => {src}")), c.js(f"() => {src}"), 'FL430: the source line says the wind and the temperature were read at FL386 (red before: it did not say it)')
+    c.ok(want in norm(c.js(f"() => {src}")), c.js(f"() => {src}"), 'FL430: the source line says the wind and the temperature were read at FL387 (red before: it did not say it)')
     isa = f"(document.querySelector('{FUEL} [data-isahint]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()"
-    c.eq(c.js(f"() => {{ const t = {isa}; return [t.includes('FL386'), t.includes('FL430')] }}"), [True, False],
-         'FL430: the ISA line from the forecast names FL386, the level read (red before: « ISA … au FL430 »)', what='ISA level at FL430')
+    c.eq(c.js(f"() => {{ const t = {isa}; return [t.includes('FL387'), t.includes('FL430')] }}"), [True, False],
+         'FL430: the ISA line from the forecast names FL387, the level read (red before: « ISA … au FL430 »)', what='ISA level at FL430')
     if c.lang == 'fr':
         c.js(f"() => document.querySelector('{FUEL} [data-lines-box=meteo] [data-windsrc]').scrollIntoView({{ block: 'center' }})")
         c.shot(f'K3513_vent_{c.width}_fr.png')   # for the ergonomist: the line under the wind fields
@@ -21293,8 +21295,8 @@ def k3513(c):
     c.until(f"!!document.querySelector('{_BR_PANEL} [data-brwx=\"enroute\"]')", timeout=15000, what='« En route » of the brief')
     said = c.js(f"() => [...document.querySelectorAll('{_BR_PANEL} [data-brwx=\"enroute\"] .fu-brsay')].map(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())")
     c.ok(want in [norm(x) for x in said], said, 'the brief, « En route »: the sentence is one of its lines (red before: absent)')
-    c.eq([any('FL386' in x for x in said if norm(x) != want), any('FL430' in x for x in said)], [True, False],
-         'the brief, « En route »: the source of the wind names FL386, the level read, and no line names FL430, a level the forecast does not reach (red before: « … FL430 »)', what='brief level')
+    c.eq([any('FL387' in x for x in said if norm(x) != want), any('FL430' in x for x in said)], [True, False],
+         'the brief, « En route »: the source of the wind names FL387, the level read, and no line names FL430, a level the forecast does not reach (red before: « … FL430 »)', what='brief level')
     if c.lang == 'fr':
         c.js(f"() => document.querySelector('{_BR_PANEL} [data-brwx=\"enroute\"]').scrollIntoView({{ block: 'center' }})")
         c.shot(f'K3513_brief_enroute_{c.width}_fr.png')   # for the ergonomist: « En route » of the brief
@@ -21304,7 +21306,7 @@ def k3513(c):
     c.until(f"() => {{ const t = {src}; return t.includes({json.dumps(head)}) }}", timeout=25000, what='the source line of the forecast aloft, the flight at FL350')
     c.wait(800)
     c.ok(want not in norm(c.js(f"() => {src}")), c.js(f"() => {src}"), 'FL350, under the highest level read: the sentence is gone')
-    c.eq(c.js(f"() => {{ const t = {isa}; return [t.includes('FL350'), t.includes('FL386')] }}"), [True, False],
+    c.eq(c.js(f"() => {{ const t = {isa}; return [t.includes('FL350'), t.includes('FL387')] }}"), [True, False],
          'FL350: the ISA line names the level of the flight, its own', what='ISA level at FL350')
 
 

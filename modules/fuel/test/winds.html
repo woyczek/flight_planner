@@ -58,6 +58,13 @@
   check('500 hPa → ft (ISA ≈ 18 289)', r(W.paFt(500) / 10) * 10, 18290);
   check('FL100 → hPa (≈ 696.8)', r(W.hPaOf(10000) * 10) / 10, 696.8);
   check('round trip FL250', r(W.paFt(W.hPaOf(25000))), 25000);
+  // 1 Jan 2027: above the tropopause (36 089 ft, 226.32 hPa) the layer is isothermal (216.65 K): ft = 36 089.24 + 20 805.8 × ln(226.32 / hPa), computed by hand
+  check('200 hPa → ft (38 662, not 38 631)', r(W.paFt(200)), 38662);
+  check('150 hPa → ft (44 647)', r(W.paFt(150)), 44647);
+  check('100 hPa → ft (53 083)', r(W.paFt(100)), 53083);
+  check('round trip FL360, FL361, FL450 (0.1 ft)', [36000, 36100, 45000].map(ft => Math.abs(W.paFt(W.hPaOf(ft)) - ft) < 0.1), [true, true,
+    true
+  ]);
   // SOG-0928 : l'atmosphère type est celle du cadre (isaAt), la courbe dessinée est isaCurve ; isaC, sa copie sans tropopause, est retirée
   check('ISA at FL100 (°C)', r(W.isaCurve(10000).at(-1)[0] * 100) / 100, -4.81);
   check('ISA at FL400, above the tropopause (°C)', r(W.isaCurve(40000).at(-1)[0] * 100) / 100, -56.5);
