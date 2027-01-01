@@ -17295,10 +17295,11 @@ def k3733(c):
     c.js("document.querySelector('[data-route-result]').scrollIntoView({ block: 'center' })")
     if c.width == 390 and lang == 'fr':
         c.shot('K3733_390_fr_raison_inconnue.png')
-    # ---- a known reason: the sentence of today, and its reason under it
+    # ---- a known reason: the sentence of today, and its reason under it (the notes are counted from THIS gesture: the first note, the unknown reason, begins with the same words)
+    n0 = len(_notes_with(c, _RT('failed', lang)))
     fail_with(known, 'j3')
     c.eq(norm(c.text('[data-route-result] b')), norm(_RT('failed', lang)), 'a known reason keeps the sentence of today', what='known')
-    c.eq([c.count('[data-route-why=no-fra]'), len(_notes_with(c, _RT('failed', lang)))], [1, 1], 'and its reason is said under it', what='why')
+    c.eq([c.count('[data-route-why=no-fra]'), len(_notes_with(c, _RT('failed', lang))) - n0, len(_notes_with(c, want))], [1, 1, 1], 'and its reason is said under it; one more note, the unknown one is not said again', what='why')
     c.check_errors()
 
 
