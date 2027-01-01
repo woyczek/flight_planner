@@ -48,6 +48,7 @@ STALL_MIN = 600      # seconds: the shortest silence that is called « no progre
 STALL_FACTOR = 3     # times the longest run of the last report ...
 STALL_MARGIN = 120   # ... plus this margin, in seconds
 STALL_AGAIN = 1800   # a pass that stays stalled says it again every half hour
+_OPEN = open          # the file opener as it is when this file is loaded: a static case that swaps builtins.open to record the writes of ITS code (K1448) never sees the writes of the journal, which come from this thread at any instant
 STATE_EVERY = 30     # seconds between two writes of the state
 NORESP_MIN = 900     # seconds: the shortest wait for an answer of a worker (the longest run read: 114 s, under four workers, 25 Dec 2026)
 NORESP_FACTOR = 5    # times the longest run of the last report ...
@@ -168,7 +169,7 @@ class Journal:
         if self._broken or self.path is None:
             return
         try:
-            with open(self.path, 'a', encoding='utf-8') as f:
+            with _OPEN(self.path, 'a', encoding='utf-8') as f:
                 f.write(json.dumps(row, ensure_ascii=False, default=str, separators=(',', ':')) + '\n')
         except OSError:
             self._broken = True
@@ -180,7 +181,7 @@ class Journal:
         if resume_path is not None:
             self.path = Path(resume_path)
             try:      # a pass cut in the middle of a line leaves it half written: the continuation begins on a line of its own, never glued to it
-                with open(self.path, 'rb+') as f:
+                with _OPEN(self.path, 'rb+') as f:
                     f.seek(0, 2)
                     if f.tell() and (f.seek(-1, 2) or f.read(1)) != b'\n':
                         f.write(b'\n')
