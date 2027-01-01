@@ -31436,3 +31436,46 @@ def k3747(c):
     c.eq(r['journal'], [1, 2, 3], 'a journal: every entry kept, an « at » that is an object stops nothing', what='journal')
     c.eq(r['journalShape'], {'entries': {'a': 1}, 'lost': True}, 'entries that is not a list: the newest wins, the other is said lost', what='journal shape')
     c.check_errors()
+
+
+@case('K3779', 'Pressure and pressure altitude are ONE pair of functions (paFt, hPaOf in frame/lib/weather_store.js) and both sides of the tropopause are right: the troposphere as it was, the isothermal layer above 36 089 ft / 226.3 hPa (200 hPa is 38 662 ft, not 38 631; 150 hPa 44 647, not 44 321; 100 hPa 53 083), one into the other exactly, and the same pressure as isaAt (the one atmosphere of the frame)', 'K',
+      langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('frame', 'data'),
+      rule='the ergonomist through the relay, 1 Jan 2027: paFt applied the formula of the troposphere at every altitude (hPaOf too, in modules/fuel/winds.js: a second copy); above the tropopause the layer is isothermal, so 200 hPa read 31 ft too low and 150 hPa 326 ft; the frame keeps the one pair, in two layers, and the fuel module imports it')
+def k3779(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    c.ok(bool(node), 'no node', 'node is here (this case needs it)')
+    script = """
+      Promise.all([import(process.argv[2]), import(process.argv[3])]).then(([W, V]) => {
+        const out = {}, r1 = x => Math.round(x);
+        out.levels = [200, 150, 100].map(p => W.paFt(p));
+        out.tropo = [W.paFt(850), (1 - (850 / 1013.25) ** 0.190263) / 6.87559e-6, W.paFt(500), Math.round(W.hPaOf(10000) * 10) / 10, W.hPaOf(0)];
+        out.backPa = [38662, 44647, 53083].map(f => W.hPaOf(f));
+        const fts = [0, 5000, 20000, 36000, 36089, 36089.24, 36090, 38000, 45000, 53000];
+        out.trip = Math.max(...fts.map(f => Math.abs(W.paFt(W.hPaOf(f)) - f)));
+        const ps = [1000, 500, 300, 230, 226.4, 226.2, 200, 150, 100];
+        out.tripP = Math.max(...ps.map(p => Math.abs(W.hPaOf(W.paFt(p)) / p - 1)));
+        out.joint = Math.abs(W.hPaOf(36089.24) - W.hPaOf(36089.25));
+        let dec = true, prev = Infinity;
+        for (let f = 0; f <= 60000; f += 250) { const p = W.hPaOf(f); if (!(p < prev)) dec = false; prev = p; }
+        out.decreasing = dec;
+        out.isa = Math.max(...Array.from({ length: 61 }, (_, i) => Math.abs(W.hPaOf(i * 1000) / V.isaAt(i * 1000).pHpa - 1)));
+        out.edge = [W.hPaOf(-100) > 1013.25 && Number.isFinite(W.hPaOf(-100)), Number.isNaN(W.paFt(NaN)), Number.isNaN(W.hPaOf(NaN))];
+        console.log(JSON.stringify(out));
+      }).catch(e => { console.log(JSON.stringify({ error: String(e) })) });
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / 'k3779.mjs').write_text(script, encoding='utf-8')
+        r = subprocess.run([node, str(Path(tmp) / 'k3779.mjs'), (ROOT / 'frame/lib/weather_store.js').as_uri(), (ROOT / 'frame/lib/vertical_path.js').as_uri()], capture_output=True, text=True, timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-300:], 'the modules are readable')
+    o = json.loads(r.stdout.strip().splitlines()[-1])
+    c.ok('error' not in o, o, 'the frame exports paFt and hPaOf (one pair)')
+    c.eq([round(x) for x in o['levels']], [38662, 44647, 53083], 'above the tropopause: 200, 150 and 100 hPa are 38 662, 44 647 and 53 083 ft (isothermal layer)', what='levels')
+    c.ok(abs(o['tropo'][0] - o['tropo'][1]) < 1e-9 and abs(o['tropo'][2] - 18289) < 5 and o['tropo'][3] == 696.8 and o['tropo'][4] == 1013.25, o['tropo'], 'the troposphere is as it was (850 hPa to the digit, 500 hPa 18 289 ft, FL100 696.8 hPa, sea level 1013.25)')
+    c.ok(all(abs(p - t) < 0.05 for p, t in zip(o['backPa'], [200, 150, 100])), o['backPa'], 'hPaOf gives the pressure back above the tropopause')
+    c.ok(o['trip'] < 0.1, o['trip'], 'ft → hPa → ft comes back to 0.1 ft on both sides of 36 089 ft')
+    c.ok(o['tripP'] < 1e-6, o['tripP'], 'hPa → ft → hPa comes back to 1 ppm on both sides of 226.3 hPa')
+    c.ok(o['joint'] < 0.01 and o['decreasing'], [o['joint'], o['decreasing']], 'no step at the tropopause, and the pressure only ever decreases with the altitude (0 to 60 000 ft)')
+    c.ok(o['isa'] < 1e-4, o['isa'], 'the same pressure as isaAt of vertical_path.js (the one atmosphere of the frame), 0 to 60 000 ft, to 0.01 %')
+    c.eq(o['edge'], [True, True, True], 'below sea level the pressure rises above 1013.25 (no clamp: the caller clamps); a value that is not a number gives NaN, never a number', what='edges')
