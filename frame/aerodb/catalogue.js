@@ -9,7 +9,9 @@
   //     arrive sur le poste : téléchargée par le lanceur, prise dans Téléchargements ou un sélecteur, ou rien), build { runtime:
   //     'worker' | 'python' | 'none', id } (le constructeur, SPEC § 5 septies), publish (vers le dépôt des données ; jamais pour
   //     X-Plane / Navigraph), cycled (adresse du cycle AIRAC), n [fr, en, de, es], url (chaîne, ou fonction du cycle), gives [4],
-  //     lic [4] (d'après LICENSE.md), how [4]? (le geste pour l'obtenir) }.
+  //     lic [4] (d'après LICENSE.md), how [4]? (le geste pour l'obtenir) 
+  //     account (le compte À OUVRIR pour la prendre, et rien d'autre : la licence d'usage est un autre sujet ; 'none' seulement là où le dépôt documente une source sans connexion, 'sia' | 'eurocontrol' | 'nats' | 'other',
+  //     'unknown' ce que ni le catalogue ni les documents ne disent : jamais 'none' par défaut ; SOG data.10) }.
   // Les cycles sont ceux d'airac.js (AeroAirac) : une adresse se construit pour une date d'effet « AAAA-MM-JJ » ou un « AANN ».
   // API : AeroCatalogue.{ SOURCES, ORDER, GROUPS, EAD_STATES (outcome, layout, names), COVERAGE, PARSER_VERSION, READ_REASONS (codes de lecture → [fr, en, de, es]), byId, urlOf, eaipBase, cifpName, cifpUrl, siaPage, siaFileInfo,
   //   cifpFileInfo } ; AeroSources : le même objet avec cycleOf / cycleDate (écran « Sources », jusqu'à son retrait).
@@ -115,6 +117,7 @@
   // rhythm (SOG-0369) : le rythme de publication de la source — « airac » (un fichier par cycle), « editions », « daily », « none » (aucun : jamais « périmé », elle dit son âge) ; le même que celui de shared/aero_zones.js (K280).
   const SOURCES = [{
     id: 'sia',
+    account: 'sia',
     rhythm: 'airac',
     group: 'base',
     steps: {
@@ -187,6 +190,7 @@
     ]
   }, {
     id: 'geonames',
+    account: 'none',
     group: 'base',
     zones: '*',
     fetch: {
@@ -215,6 +219,7 @@
     lic: ['CC BY 4.0', 'CC BY 4.0', 'CC BY 4.0', 'CC BY 4.0']
   }, {
     id: 'mora',
+    account: 'unknown',
     rhythm: 'none',
     group: 'base',
     zones: '*',
@@ -249,6 +254,7 @@
     ]
   }, {
     id: 'dircam',
+    account: 'none',
     rhythm: 'none',
     group: 'base',
     steps: {
@@ -313,6 +319,7 @@
     ]
   }, {
     id: 'sia_helistations',
+    account: 'unknown',
     rhythm: 'editions',
     group: 'base',
     steps: {
@@ -380,6 +387,7 @@
     ]
   }, {
     id: 'ukmil',
+    account: 'unknown',
     rhythm: 'editions',
     group: 'base',
     // SOG-0262 : l'inventaire exact : le fichier que le lanceur lit seul, et que l'utilisateur prend à la main quand le serveur coupe sa connexion (SOG-0234)
@@ -456,6 +464,7 @@
     ]
   }, {
     id: 'navcan',
+    account: 'unknown',
     rhythm: 'editions',
     group: 'base',
     // SOG-0262 : le DAH que le lanceur lit seul, et les fichiers de l'AIP Canada que l'utilisateur dépose et que la suite ne lit pas encore (Q-0023)
@@ -553,6 +562,7 @@
     ]
   }, {
     id: 'openaip',
+    account: 'none',
     rhythm: 'none',
     group: 'base',
     zones: '*',
@@ -586,6 +596,7 @@
     ]
   }, {
     id: 'enaire',
+    account: 'none',
     rhythm: 'airac',
     group: 'base',
     zones: ['es'],
@@ -615,6 +626,7 @@
     ]
   }, {
     id: 'dfs',
+    account: 'none',
     rhythm: 'airac',
     group: 'base',
     zones: ['de'],
@@ -648,6 +660,7 @@
     lic: ['CC BY 4.0, crédit DFS', 'CC BY 4.0, credit DFS', 'CC BY 4.0, Quellenangabe DFS', 'CC BY 4.0, crédito DFS']
   }, {
     id: 'enr51',
+    account: 'none',
     rhythm: 'airac',
     group: 'base',
     zones: ['fr'],
@@ -681,6 +694,7 @@
     lic: ['Source citée : SIA', 'Source cited: SIA', 'Quellenangabe: SIA', 'Fuente citada: SIA']
   }, {
     id: 'airnav',
+    account: 'none',
     rhythm: 'airac',
     group: 'base',
     zones: ['ie'],
@@ -716,6 +730,7 @@
     ]
   }, {
     id: 'avians',
+    account: 'none',
     rhythm: 'airac',
     group: 'base',
     zones: ['is'],
@@ -788,6 +803,7 @@
     ]
   }, {
     id: 'naviair',
+    account: 'none',
     steps: {
       page: {
         url: 'https://aim.naviair.dk/en/',
@@ -1047,6 +1063,7 @@
     ]
   }, {
     id: 'aimbe',
+    account: 'eurocontrol',
     rhythm: 'airac',
     group: 'base',
     zones: [], // the country sheet of Belgium takes this source from the LIST of the cycle (regime `hand`, the sentences of the deposit): named by a zone here, the sheet would draw it BEFORE the list is read, as « Prise seule par le lanceur » (L179)
@@ -1077,6 +1094,7 @@
     ]
   }, {
     id: 'lvnl',
+    account: 'none',
     rhythm: 'airac',
     group: 'base',
     zones: [], // like the card of aimbe: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
@@ -1105,6 +1123,7 @@
     ]
   }, {
     id: 'eans',
+    account: 'none',
     rhythm: 'airac',
     group: 'base',
     zones: [
@@ -1137,6 +1156,7 @@
     ]
   }, {
     id: 'sloveniacontrol',
+    account: 'none',
     rhythm: 'editions',
     group: 'base',
     zones: [], // like the card of aimbe: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
@@ -1170,6 +1190,7 @@
     ]
   }, {
     id: 'albcontrol',
+    account: 'none',
     rhythm: 'airac',
     group: 'base',
     zones: [], // like the card of aimbe: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
@@ -1203,6 +1224,7 @@
     ]
   }, {
     id: 'kazaeronavigatsia',
+    account: 'unknown',
     rhythm: 'airac',
     group: 'base',
     zones: [], // like the card of aimbe: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
@@ -1236,6 +1258,7 @@
     ]
   }, {
     id: 'sia_eaip_html',
+    account: 'none',
     rhythm: 'airac',
     group: 'base',
     zones: [], // like the card of aimbe: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
@@ -1268,6 +1291,7 @@
     lic: ['Source citée : SIA', 'Source cited: SIA', 'Quellenangabe: SIA', 'Fuente citada: SIA']
   }, {
     id: 'lgs',
+    account: 'none',
     rhythm: 'airac',
     group: 'base',
     zones: ['lv'],
@@ -1326,6 +1350,7 @@
     }
   }, {
     id: 'avinor',
+    account: 'none',
     rhythm: 'airac',
     group: 'base',
     zones: ['no'],
@@ -1381,6 +1406,7 @@
     }
   }, {
     id: 'anslt',
+    account: 'eurocontrol',
     rhythm: 'airac',
     group: 'base',
     zones: [], // like the cards of lvnl and eans: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
@@ -1416,6 +1442,7 @@
     ]
   }, {
     id: 'hungarocontrol',
+    account: 'eurocontrol',
     rhythm: 'airac',
     group: 'base',
     zones: [], // like the card of anslt: the country sheet takes this source from the LIST of the cycle (regime `hand`), never from the catalogue (L179)
@@ -1451,6 +1478,7 @@
     ]
   }, {
     id: 'anscr',
+    account: 'eurocontrol',
     rhythm: 'editions',
     group: 'base',
     zones: ['cz'],
@@ -1520,6 +1548,7 @@
     }
   }, {
     id: 'lps',
+    account: 'eurocontrol',
     rhythm: 'editions',
     group: 'base',
     zones: ['sk'],
@@ -1589,6 +1618,7 @@
     }
   }, {
     id: 'austrocontrol',
+    account: 'unknown',
     rhythm: 'editions',
     group: 'base',
     zones: ['at'],
@@ -1644,6 +1674,7 @@
     }
   }, {
     id: 'fintraffic',
+    account: 'none',
     rhythm: 'editions',
     group: 'base',
     zones: ['fi'],
@@ -1702,6 +1733,7 @@
     }
   }, {
     id: 'skyguide',
+    account: 'eurocontrol',
     rhythm: 'airac',
     group: 'base',
     zones: ['ch'],
@@ -1759,6 +1791,7 @@
     }
   }, {
     id: 'enav',
+    account: 'unknown',
     rhythm: 'airac',
     group: 'base',
     zones: ['it'],
@@ -1815,6 +1848,7 @@
     }
   }, {
     id: 'navpt',
+    account: 'none',
     rhythm: 'editions',
     group: 'base',
     zones: ['pt'],
@@ -1893,6 +1927,7 @@
     ]
   }, {
     id: 'adds',
+    account: 'none',
     group: 'base',
     // SOG-0262 : l'inventaire exact du NASR pris à la main (SOG-0219 : la FAA refuse parfois le lanceur) : trois jeux CSV du cycle, le nom est celui de la FAA
     steps: {
@@ -1959,6 +1994,7 @@
     lic: ['Domaine public (FAA)', 'Public domain (FAA)', 'Gemeinfrei (FAA)', 'Dominio público (FAA)']
   }, {
     id: 'nats',
+    account: 'nats',
     rhythm: 'airac',
     group: 'base',
     steps: {
@@ -2054,6 +2090,7 @@
     ]
   }, {
     id: 'lfv',
+    account: 'none',
     rhythm: 'airac',
     group: 'base',
     steps: {
@@ -2126,6 +2163,7 @@
     ]
   }, {
     id: 'nat',
+    account: 'none',
     rhythm: 'daily',
     group: 'weather',
     zones: ['nat'],
@@ -2152,6 +2190,7 @@
     lic: ['Domaine public (FAA)', 'Public domain (FAA)', 'Gemeinfrei (FAA)', 'Dominio público (FAA)']
   }, {
     id: 'vatsim',
+    account: 'none',
     rhythm: 'none',
     group: 'base',
     zones: [], // 'vatsim' is not a zone of the suite: these boundaries feed the FIR of a centre, not a country sheet (K21: the zones a source feeds are zones the suite knows)
@@ -2188,6 +2227,7 @@
     ]
   }, {
     id: 'vac',
+    account: 'none',
     group: 'base',
     steps: {
       page: {
@@ -2242,6 +2282,7 @@
     ]
   }, {
     id: 'eaip',
+    account: 'none',
     group: 'proc',
     zones: ['fr'],
     fetch: {
@@ -2271,6 +2312,7 @@
     ]
   }, {
     id: 'cifp',
+    account: 'none',
     group: 'proc',
     zones: ['us'],
     fetch: {
@@ -2304,6 +2346,7 @@
     ]
   }, {
     id: 'weather',
+    account: 'none',
     group: 'weather',
     zones: [],
     fetch: {
@@ -2333,6 +2376,7 @@
     lic: ['Domaine public (NOAA)', 'Public domain (NOAA)', 'Gemeinfrei (NOAA)', 'Dominio público (NOAA)']
   }, {
     id: 'aircraft',
+    account: 'unknown',
     group: 'aircraft',
     zones: [],
     fetch: {
@@ -2370,6 +2414,7 @@
     ]
   }, {
     id: 'ead',
+    account: 'eurocontrol',
     localOnly: true, // lu sur CE poste seulement : propriétaire (X-Plane, EUROCONTROL), jamais dans la base publiée ni dans un export, coche « usage personnel » ou non (SOG-0162)
     group: 'proc',
     zones: '*',
@@ -2396,6 +2441,7 @@
     ]
   }, {
     id: 'xpcifp',
+    account: 'unknown',
     localOnly: true, // lu sur CE poste seulement : propriétaire (X-Plane, EUROCONTROL), jamais dans la base publiée ni dans un export, coche « usage personnel » ou non (SOG-0162)
     group: 'proc',
     zones: '*',
@@ -2421,6 +2467,7 @@
     ]
   }, {
     id: 'dfs',
+    account: 'none',
     group: 'proc',
     zones: ['de'],
     fetch: {
@@ -2454,6 +2501,7 @@
     ]
   }, {
     id: 'eurocontrol_rad',
+    account: 'unknown',
     localOnly: true, // lu sur CE poste seulement : propriétaire (X-Plane, EUROCONTROL), jamais dans la base publiée ni dans un export, coche « usage personnel » ou non (SOG-0162)
     group: 'proc',
     zones: [],
@@ -2533,6 +2581,7 @@
     ]
   }, {
     id: 'eurocontrol',
+    account: 'unknown',
     localOnly: true, // lu sur CE poste seulement : propriétaire (X-Plane, EUROCONTROL), jamais dans la base publiée ni dans un export, coche « usage personnel » ou non (SOG-0162)
     group: 'proc',
     zones: [],
@@ -2559,6 +2608,7 @@
     lic: ['Conditions inconnues', 'Unknown terms', 'Bedingungen unbekannt', 'Condiciones desconocidas']
   }, {
     id: 'basulm',
+    account: 'unknown',
     rhythm: 'none',
     group: 'base',
     zones: [],
@@ -2984,9 +3034,14 @@
       }))
     };
   }
+  /** Les comptes à ouvrir, dérivés du champ `account` de chaque ligne (aucune liste tenue à la main) : { none, sia, eurocontrol, nats, other, unknown } → les id des lignes. */
+  const ACCOUNTS = Object.freeze(['none', 'sia', 'eurocontrol', 'nats', 'other', 'unknown']);
+  const accounts = () => Object.fromEntries(ACCOUNTS.map(a => [a, SOURCES.filter(s => s.account === a).map(s => s.id)]));
   const G = typeof window !== 'undefined' ? window : self;
   G.AeroCatalogue = {
     SOURCES,
+    ACCOUNTS,
+    accounts,
     ORDER,
     GROUPS,
     EAD_STATES,

@@ -44499,3 +44499,27 @@ def k2978(c):
         write(root / 'inputs-manifest.json', {'files': {}})
         built = CC.build(root)
         c.eq((list(built['refused_pages']), built['charts']), (['EIDW'], []), 'the catalogue of charts: the refused page is said in the report (`refused_pages`), no chart is taken from it', what='charts build')
+
+
+@case('K3745', "The catalogue of the sources says, for EVERY row, the account to open to fetch it (`account`): a closed word among none, sia, eurocontrol, nats, other, unknown; never the licence (another subject); what is not known is `unknown`, never `none`; `AeroCatalogue.accounts()` groups the ids by that word, and the short list of the accounts really needed is three: SIA (France), NATS (United Kingdom), one EUROCONTROL account (the EAD).",
+      'K', tags=('aerodb', 'catalogue'), static=True,
+      rule="the relay, 1 Jan 2027 (the user, 18 Dec 2026: « 10 comptes à ouvrir, c'est trop » ; the ergonomist: the field says ONLY the account to open, the licence of use is another subject, what is not known is « inconnu », never « aucun »). `none` is written only where the repository documents a source without login (AERODB_POINTS_COVERAGE, the note of 19 Dec); every row the catalogue or the documents do not settle is `unknown`.")
+def k3745(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={};require(process.argv[1]);require(process.argv[2]);const C=window.AeroCatalogue;"
+              "process.stdout.write(JSON.stringify({rows:C.SOURCES.map(s=>[s.id,s.account]),acc:typeof C.accounts==='function'?C.accounts():null}));")
+    run = subprocess.run([node, '-e', script, str((c.root / 'frame' / 'aerodb' / 'airac.js').resolve()), str((c.root / 'frame' / 'aerodb' / 'catalogue.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    got = json.loads(run.stdout)
+    closed = ['none', 'sia', 'eurocontrol', 'nats', 'other', 'unknown']
+    c.eq([r for r in got['rows'] if r[1] not in closed], [], 'every row says its account, one of the closed words (red before: none says it)', what='closed')
+    want = {'eurocontrol': ['ead', 'aimbe', 'anslt', 'hungarocontrol', 'anscr', 'lps', 'skyguide'], 'sia': ['sia'], 'nats': ['nats'], 'other': [],
+            'unknown': ['mora', 'sia_helistations', 'ukmil', 'navcan', 'kazaeronavigatsia', 'austrocontrol', 'enav', 'basulm', 'aircraft', 'xpcifp', 'eurocontrol_rad', 'eurocontrol']}
+    by = {k: [i for i, a in got['rows'] if a == k] for k in closed}
+    c.eq({k: sorted(by[k]) for k in want}, {k: sorted(v) for k, v in want.items()}, 'the accounts really needed: SIA (France), NATS (United Kingdom) and ONE EUROCONTROL account (the EAD, which serves the national rows listed with it); what the catalogue and the documents do not settle is `unknown`', what='accounts')
+    c.eq(got['acc'], by, '`AeroCatalogue.accounts()` groups the ids of the rows by that word (no hand-kept list: derived)', what='derived')
+    c.ok(len(by['none']) + sum(len(v) for v in want.values()) == len(got['rows']), '', 'no row is left out: the words partition the rows', what='partition')
