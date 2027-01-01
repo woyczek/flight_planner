@@ -23670,14 +23670,25 @@ def n428(c):
 _ST_HOUR = 20  # px, modules/cpco/strip_view.js HOUR
 
 
+def _st_seen(c, *hours):
+    """Scrolls the page, as a pilot does on a low screen, until these hours lie between the days and the bottom of the window; nothing moves when they already do."""
+    c.js(f"""(() => {{
+      const top = document.querySelector('{CP} .cs-top').getBoundingClientRect().bottom, y0 = document.querySelector('{CP} .cs-body').getBoundingClientRect().top,
+        ys = {json.dumps(list(hours))}.map(h => y0 + h * {_ST_HOUR}), low = Math.max(...ys) + 12 - innerHeight, high = Math.min(...ys) - 2 - top;
+      if (low > 0) scrollBy({{ top: low, behavior: 'instant' }}); else if (high < 0) scrollBy({{ top: high, behavior: 'instant' }});
+    }})()""")
+
+
 def _st_point(c, day, hour):
-    """The point of the strip at a day of December (21 to 27) and an hour."""
+    """The point of the strip at a day of December (21 to 27) and an hour, scrolled into sight."""
+    _st_seen(c, hour)
     b = c.page.locator(f'{CP} .cs-col[data-day="{day - 21}"]').bounding_box()
     return b['x'] + b['width'] / 2, b['y'] + hour * _ST_HOUR
 
 
 def _st_drag(c, a, b, drop=True):
-    """The mouse pulled from a to b ((day, hour)), released or not."""
+    """The mouse pulled from a to b ((day, hour)), released or not; both are in sight before the button goes down."""
+    _st_seen(c, a[1], b[1])
     c.page.mouse.move(*_st_point(c, *a))
     c.page.mouse.down()
     c.page.mouse.move(*_st_point(c, *b), steps=8)
@@ -23711,7 +23722,7 @@ def _st_said(c, text):
       tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=False,
       rule='SOG-1017 (the ergonomist, 1 Jan 2027): one gesture, one write, one « Annuler »; two slots of the same category that overlap or touch are one; a slot replaced is said, with its day when '
            'the gesture touches several, and counted past two')
-def n430(c):
+def n433(c):
     c.page.set_viewport_size({'width': 1440, 'height': 900})  # the captures the ergonomist reads are at 1440 and 1024
     _st_open(c)
     week = lambda want, what: c.until_doc(_ST_W52, lambda v: _st_week(v) == want, what=what, timeout=10000)
@@ -23798,7 +23809,7 @@ def n430(c):
       'a click in the empty strip the sheet of that day and hour; the days and the palette stay in sight when the page scrolls; the sheet says « Réunie avec … »; '
       'on a phone the list of today, « + plage » included', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False, screens4=True,
       rule='SOG-1017 (the ergonomist, 1 Jan 2027): a few pixels between a click and a pull; a gesture given up opens nothing; the sheet and the strip follow one rule; nothing changes on a phone')
-def n431(c):
+def n434(c):
     joined = {'fr': 'Réunie avec 18:00–22:00Z : une seule plage, 18:00–23:00Z.', 'en': 'Merged with 18:00–22:00Z: a single slot, 18:00–23:00Z.',
               'de': 'Mit 18:00–22:00Z zusammengefasst: ein einziges Zeitfenster, 18:00–23:00Z.', 'es': 'Unida a 18:00–22:00Z: una sola franja, 18:00–23:00Z.'}
     sheet = f'{CP} [data-sheet]'
@@ -23813,6 +23824,8 @@ def n431(c):
         n0 = len(c.note_log())
         _st_drag(c, (26, 18.1), (26, 21), drop=False)
         c.until(f"!!document.querySelector('{CP} .cs-b[data-live]')", what='a slot under the mouse')
+        c.ok(c.js('scrollY') > 0, c.js('[scrollY, innerHeight]'), 'on a screen of 800 px the evening is reached by scrolling: the gesture follows', what='scrolled')
+        c.until(f"document.querySelector('{CP} .cs-b[data-live]')?.textContent.includes('18:00–21:00Z')", what='the hours under the mouse, the page scrolled')
         c.page.keyboard.press('Escape')
         c.until(f"!document.querySelector('{CP} .cs-b[data-live]')", what='Escape: the week as it was')
         c.page.mouse.up()
@@ -23852,7 +23865,7 @@ def n431(c):
 @case('N435', 'Coordination › Mes disponibilités, the strip: the bench of modules/cpco/strip.js (from the mouse to the slots: pulled, across days, moved, stretched past midnight, held in the week, a day '
       'at the most) passes', 'N', tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=False,
       rule='SOG-1017: the geometry of a gesture is pure and has one place; what the slots become in the week is the rule of the sheet (dispos.js layRanges)')
-def n432(c):
+def n435(c):
     c.page.goto(f'{c.base}/modules/cpco/test/strip.html', wait_until='load')
     try:
         c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
