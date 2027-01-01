@@ -7,7 +7,7 @@
 //     missions sans pilote ni heure, 0 tant qu'on ne sait pas. count(n) : « 5 à régler », sous l'en-tête d'un jour.
 //     order(days) : l'ordre de vol de ces jours en texte brut (SOG-1035), '' sans mission — un titre par jour, puis une ligne par vol, les lignes de
 //     « Heure par heure » (flightsOf, partsOf) ; un jour sans mission n'y est pas, ce qui reste à régler non plus. Les titres viennent d'un fichier
-//     que tout pilote écrit : chacun tient sur sa ligne, sans caractère invisible. copyHtml(what, where) : le bouton qui le copie, 'day' ou 'week',
+//     que tout pilote écrit : chacun tient sur sa ligne, sans signe qui en change le sens, et n'appelle personne dans Discord (« @ » devient « ＠ »). copyHtml(what, where) : le bouton qui le copie, 'day' ou 'week',
 //     suivi du champ qui le montre quand la copie est refusée.
 //   Gestes laissés à la vue (data-do) : « week » (revenir au tableau), « hours » (ouvrir ou refermer), « copyday », « copyweek ».
 import {
@@ -270,7 +270,8 @@ export function createDayView({
         f: [w.kind, w.route].filter(Boolean).join(' '),
         p: b.p || w.open
       }) : [b.p, w.kind, w.open, w.craft].filter(Boolean).join(', '),
-      name = clean(String(m.title ?? '').replace(/[\u0080-\u009f]/g, ' '));
+      // « ＠ » : collé dans Discord, un titre écrit par un autre ne prévient ni tout le monde, ni quelqu'un
+      name = clean(String(m.title ?? '').replace(/[\u0080-\u009f]/g, ' ')).replace(/@/g, '＠');
     return `${time}  ${[m.id, name].filter(Boolean).join(' ')} — ${text}`;
   }
 

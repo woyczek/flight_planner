@@ -466,6 +466,11 @@
     title: 'A\n09:00Z\u2028X-999Z\u2029b\u0085c\u202Ed\u200B',
     bars: [flight('mission', 19)]
   }])]).split('\n'), ['Ordres de vol — jour 23 (heures UTC)', '19:00Z  X-901A A 09:00Z X-999Z b cd — ABC']);
+  is('un titre n’appelle personne dans Discord : « @ » devient « ＠ »', view().order([dayOf(a23, [{
+    id: 'X-901A',
+    title: '@everyone @here <@&123>',
+    bars: [flight('mission', 19)]
+  }])]).split('\n')[1], '19:00Z  X-901A ＠everyone ＠here <＠&123> — ABC');
   is('l’allemand et l’anglais gardent la majuscule du jour', [1, 2].map(k => view(k).order([kinds]).split('\n')[0]), [
     'Flight orders — Jour 23 (UTC)', 'Flugaufträge — Jour 23 (UTC)'
   ]);

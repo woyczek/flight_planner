@@ -124,7 +124,8 @@ The mock-up validated by the ergonomist on 1 Jan 2027 with six changes. READ ONL
 
 - The week: its days one after the other, an empty line between them; a day without a mission is not in it. What is left to settle is never in it. Every
   line is there, also beyond the 100 the screen draws.
-- A title comes from a file any pilot writes: it stays on its line, without hidden signs. A refused copy shows the text under the button.
+- A title comes from a file any pilot writes: it stays on its line, without the signs that
+  turn the writing round, and its « @ » becomes « ＠ », so that the text pasted into Discord calls nobody. A refused copy shows the text under the button.
 
 ### « Libres ensemble » (SOG-1015, lot P1)
 

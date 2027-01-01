@@ -24174,7 +24174,7 @@ def n443(c):
         c.js(_DW_CLEAR)
 
 
-@case('N444', 'Coordination › Semaine on a phone: « Copier l’ordre du jour » is under the flights of « Heure par heure », unfolded; a title that holds line breaks and hidden signs stays on its line; a refused copy '
+@case('N444', 'Coordination › Semaine on a phone: « Copier l’ordre du jour » is under the flights of « Heure par heure », unfolded; a title that holds line breaks, hidden signs or « @everyone » stays on its line and calls nobody; a refused copy '
       'shows the text, its lines kept, and says to copy it by hand', 'N',
       tags=('missions',), designs=('standard',), screens=False, phone=True, langs4=True,
       rule='SOG-1035 (the ergonomist, 1 Jan 2027); the file of the assignments is written by any pilot: a title never makes a line of its own')
@@ -24202,11 +24202,11 @@ def n444(c):
         c.ok(any(said in norm(str(x)) for x in c.note_log()), c.note_log(), 'said, never « copied »', what='note')
         c.shot(f'N444_{c.design}_390_{c.lang}_refuse.png')
 
-        bad = {**_DJ_INDEX['assignments'][0], 'title': 'Essai\n10:00Z\u2028X-999Z\u202efin'}
+        bad = {**_DJ_INDEX['assignments'][0], 'title': 'Essai\n10:00Z\u2028X-999Z\u202efin @everyone'}
         _dj_open(c, f'cpco?view=week&day={_DJ_DAY}', index={**_DJ_INDEX, 'assignments': [bad]})
         c.tap(f'{P} [data-do=copyday]')
         c.until('window.__copied.length === 1', what='the text copied')
-        c.eq(_oc_lines(c.js('window.__copied[0]')), [_OC_DAY[c.lang][0], '09:00Z  X-906A Essai 10:00Z X-999Zfin — MNO, F406'], 'one flight, one line', what='hostile')
+        c.eq(_oc_lines(c.js('window.__copied[0]')), [_OC_DAY[c.lang][0], '09:00Z  X-906A Essai 10:00Z X-999Zfin ＠everyone — MNO, F406'], 'one flight, one line, and nobody is called in Discord', what='hostile')
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
