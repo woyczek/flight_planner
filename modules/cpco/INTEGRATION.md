@@ -149,7 +149,9 @@ assignFormHref). `assign` present and empty, without
 
 `journal.js` `journalOf(doc)` → `[{ key, pilot, mission, title, role, action ('assigned' | 'withdrawn'), at, by, assignedBy, forPilot,
 callsign, type, registration, departure, destination, takeoff, readyAt }]`: one entry per readable line of `missions/affectations.json`
-(`LINES_MAX` read), its LAST action — the file keeps the current state of a line, not its history. `at`, `takeoff`, `readyAt` in ms or
+(`LINES_MAX` read), its LAST action — the file keeps the current state of a line, not its history. An assigned line that
+carries `assigned_at` (Missions wrote it again without a new assignment, SOG-1020) gives that instant, and no date when it cannot be read, never `updated_at`; a
+withdrawn line always gives `updated_at`. `at`, `takeoff`, `readyAt` in ms or
 null; `by` the trigram of the device that made the action ('' when it is not a trigram); `assignedBy` on a withdrawn line only. Every line
 goes through `lineOf` of `modules/missions/assigned.js` (a copy with a neutral status and « now » at -Infinity, so that a cancelled or
 old line is read with the same bounds); `status`, `by`, `assigned_by` are read by `own()` and `triOf`. The most recent first; the same

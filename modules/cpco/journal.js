@@ -5,7 +5,9 @@
 // docs/technique/AFFECTATION_MISSIONS.md § 12). Ce fichier ne garde que l'ÉTAT COURANT de chaque ligne (la clé mission + pilote + rôle ;
 // « Retirer » passe la ligne à « annulée », une nouvelle affectation la repasse à « affectée ») : il n'a pas d'historique. Le journal
 // dit donc la DERNIÈRE action de chaque ligne — affectée par `by` à `updated_at`, ou retirée par `by` à `updated_at` (et `assigned_by`,
-// celui qui l'avait affectée, quand il est lisible) ; l'écran le dit en une ligne d'état.
+// celui qui l'avait affectée, quand il est lisible) ; l'écran le dit en une ligne d'état. Une ligne affectée que Missions réécrit sans
+// affecter de nouveau (son convoyeur retiré, un retrait annulé) porte `assigned_at`, l'heure de l'affectation : c'est elle qui est dite,
+// et une valeur illisible donne une ligne sans date, jamais l'heure de la réécriture (SOG-1020, modules/missions/assign.js).
 //
 // Le fichier est écrit par n'importe quel pilote : une entrée NON FIABLE. Chaque ligne passe par lineOf de Missions (le SEUL lecteur d'une
 // ligne, ses bornes) ; les champs que lineOf ne lit pas (status, by, assigned_by) sont lus ici par own() et la règle du trigramme ;
@@ -13,7 +15,8 @@
 //
 //   journalOf(doc) → [{ key, pilot, mission, title, role, action, at, by, assignedBy, forPilot, callsign, type, registration,
 //                       departure, destination, takeoff, readyAt }] :
-//     action 'assigned' | 'withdrawn' ; at : l'instant de la dernière action en millisecondes (updated_at), null s'il est illisible ;
+//     action 'assigned' | 'withdrawn' ; at : l'instant de cette action en millisecondes (updated_at, ou assigned_at : voir plus haut), null s'il est
+//     illisible ;
 //     by : le trigramme du poste qui l'a faite, '' s'il n'est pas un trigramme ; assignedBy : celui qui avait affecté, sur une ligne
 //     retirée seulement ('' sinon) ; takeoff, readyAt : des millisecondes ou null ; les textes tels que lineOf les borne. La plus récente
 //     d'abord ; au même instant, par mission, la ligne de mission avant celle du convoyage, puis par trigramme ; une date illisible en
@@ -51,17 +54,19 @@ function entryOf(a) {
   if (!a || typeof a !== 'object' || Array.isArray(a)) return null;
   const pilot = triOf(own(a, 'pilot'));
   if (!pilot) return null;
+  const withdrawn = own(a, 'status') === 'annulée',
+    kept = withdrawn ? undefined : own(a, 'assigned_at'); // l'heure de l'affectation, quand la ligne a été réécrite depuis
   let l = null;
   try {
     l = lineOf({
       ...a,
-      status: 'affectée'
+      status: 'affectée',
+      updated_at: kept === undefined ? own(a, 'updated_at') : kept // lineOf ne rend qu'une date, ou null
     }, pilot, -Infinity);
   } catch {
     l = null;
   }
   if (!l) return null;
-  const withdrawn = own(a, 'status') === 'annulée';
   return {
     key: `${l.mission}|${pilot}|${l.role}`,
     pilot,

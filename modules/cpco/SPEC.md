@@ -79,6 +79,14 @@ The mock-up E4 validated by the ergonomist on 23 Dec 2026, with its eight answer
 - An index or a register that cannot be read (or an index longer than the lines read): a floating notification, a neutral line that stays
   (« Affectations illisibles : la liste ne peut pas être établie. ») and no list, never « nobody is assigned ».
 
+## 2d. « Journal » (`#cpco?view=journal`, the last tab)
+
+- The hour of an assignment is when the pilot was ASSIGNED: withdrawing the ferry pilot, or taking back a withdrawal, writes the line of the
+  mission again, and Missions keeps the first hour in `assigned_at` (SOG-1020, 1 Jan 2027). « QRS a retiré DEF du convoyage de X-901A » at
+  16:00Z leaves « ABC a affecté GHI à X-901A » at 14:05Z (N360).
+- `assigned_at` is untrusted: read by `own()` and the bounded reader of Missions (`lineOf`), a date or nothing. Unreadable: « Sans date »,
+  never the hour of the withdrawal, and its text is never on the screen. A withdrawn line keeps `updated_at`.
+
 ## 3. The file
 
 One file per pilot and per ISO week, `disponibilites/<TRI>/<YYYY>-W<nn>.json`, the schema 3 of the V2 (`shared/dispos.js` saveWeek):

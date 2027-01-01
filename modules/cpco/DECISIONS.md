@@ -126,3 +126,5 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   The unreadable text is kept on the device first (the ergonomist and the security session: we delete nothing on a pilot's machine, and
   a device without a repository has no history). Mine: the reasons are kept with it, they are nowhere else.
   Postponed by the ergonomist: taking back the last readable version, a function of the frame for every file of the airline.
+- **1 Jan 2027 — the Journal reads `assigned_at`** (Création and the relay, SOG-1020): in `entryOf` only, through `lineOf`, so that no second
+  reader of a date exists. No falling back on `updated_at` when it cannot be read: that would be the false hour the field is there to avoid.
