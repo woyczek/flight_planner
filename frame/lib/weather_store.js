@@ -22,7 +22,7 @@
 // qui ne lève jamais : 503 marqué x-sog-offline / x-sog-unreachable) sont donnés.
 // API : weatherStore({ data, net, root, now, onSpend }) → { aloft, grid, cost, metar, taf, sigmet, world, run, spent, spentToday,
 //   prune, modelFor, cellOf, QUOTA } ; fonctions pures exportées : modelFor, cellOf, cellSize, callWeight, aloftVars,
-//   profilesAt, LEVELS, paFt, hPaOf.
+//   profilesAt, LEVELS (BASE_LEVELS, HIGH_LEVELS, levelsFor), paFt, hPaOf.
 
 import {
   wrapLon
@@ -33,8 +33,12 @@ import {
 } from './metar.js';
 
 export const PREFIX = 'cache/weather/';
-/** Niveaux de pression des vents et températures en altitude (hPa), du sol vers le haut. */
-export const LEVELS = [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200];
+/** Niveaux de pression des vents et températures en altitude (hPa), du sol vers le haut : ceux qu'un vol demande toujours, puis ceux qu'il ne demande que s'il monte
+ *  au-dessus (150 et 100 hPa : le fournisseur les donne, ICON ne liste ni 175 ni 125). LEVELS est la liste complète, celle que lisent tous les écrans : un niveau
+ *  qui n'a pas de valeur dans la réserve n'est jamais rendu. */
+export const BASE_LEVELS = [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200];
+export const HIGH_LEVELS = [150, 100];
+export const LEVELS = [...BASE_LEVELS, ...HIGH_LEVELS];
 // La pression et l'altitude pression : UNE seule paire de fonctions pour tout le dépôt (modules/fuel/winds.js la reprend d'ici), en deux couches de
 // l'atmosphère type : la troposphère jusqu'à 36 089,24 ft, puis la couche isotherme (216,65 K, échelle 20 805,7 ft : celles de isaAt, frame/lib/vertical_path.js,
 // que le cas K3779 compare). La couche du haut est ancrée sur la pression de la tropopause telle que la troposphère la donne : aucune marche, et l'aller-retour est exact.
@@ -135,8 +139,13 @@ export function dayShare(spent) {
 }
 /** Poids d'une demande dans le décompte d'Open-Meteo : un appel par lieu et par tranche de 10 variables, au prorata. */
 export const callWeight = (nPlaces, nVars) => nPlaces * Math.max(1, nVars / 10);
-/** Variables des vents et températures en altitude : température, vent (force, direction) à chaque niveau. */
-export const aloftVars = () => LEVELS.flatMap(l => [`temperature_${l}hPa`, `wind_speed_${l}hPa`, `wind_direction_${l}hPa`]);
+/** Les niveaux à demander pour un vol dont le calcul lit jusqu'à topFt (ft, altitude pression : le plus HAUT niveau que le calcul lira, niveau du vol, niveaux comparés et
+ *  niveau de repli compris) : tous seulement si topFt dépasse le dernier niveau d'aujourd'hui (paFt du dernier de BASE_LEVELS), sinon ceux d'hier, à l'identique.
+ *  Sans sommet, ou un sommet qui n'est pas un nombre : ceux d'hier (un vol plus bas ne change rien, et ne relit aucune case gardée). */
+export const levelsFor = topFt => Number.isFinite(topFt) && topFt > paFt(BASE_LEVELS.at(-1)) ? LEVELS : BASE_LEVELS;
+/** Variables des vents et températures en altitude : température, vent (force, direction) à chaque niveau de levelsFor(topFt). */
+const varsOf = levels => levels.flatMap(l => [`temperature_${l}hPa`, `wind_speed_${l}hPa`, `wind_direction_${l}hPa`]);
+export const aloftVars = topFt => varsOf(levelsFor(topFt));
 /** Lieux à la forme d'Open-Meteo → profils à l'heure la plus proche de t (secondes) : [{ lat, lon, time, levels: [{ hPa, ft,
  *  tC, dir, kt }] }] (niveaux sans valeur écartés) — la forme que fuel lisait (modules/fuel/winds.js, profiles). t peut être un
  *  tableau : un instant par lieu, dans l'ordre (SOG-0928 : le vent à l'heure de passage de chaque lieu de la route). */
@@ -182,7 +191,8 @@ const daysFor = (tSec, now, min = 2) => {
 const CORE_SURFACE = new Set(['temperature_2m', 'dew_point_2m', 'pressure_msl', 'surface_pressure', 'cloud_cover_low',
   'cloud_cover_mid', 'cloud_cover_high'
 ]);
-const optional = v => /^cloud_cover_\d+hPa$/.test(v) || !/hPa$/.test(v) && !CORE_SURFACE.has(v);
+const HIGH_VARS = new Set(varsOf(HIGH_LEVELS)); // 150 et 100 hPa : un modèle qui ne les liste pas ne fait pas perdre le vent d'hier
+const optional = v => /^cloud_cover_\d+hPa$/.test(v) || HIGH_VARS.has(v) || !/hPa$/.test(v) && !CORE_SURFACE.has(v);
 /** Erreur marquée (offline, status, quota, stale, tooMany) : le lecteur dit pourquoi dans ses propres mots. */
 const fail = (message, mark) => Object.assign(new Error(message), mark);
 
@@ -687,7 +697,7 @@ ${JSON.stringify(init?.headers || {})}`,
   const placeOk = p => Number.isFinite(+p?.lat) && Number.isFinite(+p?.lon);
   // ---------------------------------------------------------------- lecteurs
   /** Demande d'aloft (lieux, modèle, instant, variables, jours) ; null sans lieu. */
-  function aloftRequest(samples, when, model) {
+  function aloftRequest(samples, when, model, topFt) {
     // when : un instant pour tout le vol, ou un tableau (un instant par lieu : l'heure de passage, SOG-0928) ; un instant absent ou invalide
     // prend maintenant, jamais un trou ; les jours demandés vont jusqu'au dernier passage, la demande reste UNE (même grille, mêmes variables)
     const at = (samples || []).map((p, i) => [p, secOf(Array.isArray(when) ? when[i] : when, now())]).filter(([p]) => placeOk(p)).slice(0,
@@ -702,7 +712,7 @@ ${JSON.stringify(init?.headers || {})}`,
       m: model ? infoOf(model) : modelFor(+mid.lat, +mid.lon),
       t,
       ts,
-      vars: aloftVars(),
+      vars: aloftVars(topFt),
       days: daysFor(Math.max(...ts), now()),
       from: null
     };
@@ -732,15 +742,17 @@ ${JSON.stringify(init?.headers || {})}`,
   }
   /** Vents et températures en altitude aux lieux d'une route (samples, 24 au plus) à l'instant when (un tableau : un instant par
    *  lieu, l'heure de passage) : le modèle selon le
-   *  lieu du milieu (ou opts.model) ; { model { id, name, short }, run, time (celui du premier lieu), times (un par lieu), profiles (un par lieu, dans l'ordre), weight,
+   *  lieu du milieu (ou opts.model) ; opts.topFt : le plus HAUT niveau (ft, altitude pression) que le calcul lira, niveaux comparés compris : au-dessus du dernier niveau
+   *  d'hier (200 hPa) la demande ajoute 150 et 100 hPa, sinon elle est celle d'hier à l'identique (levelsFor) ; { model { id, name, short }, run, time (celui du premier lieu), times (un par lieu), profiles (un par lieu, dans l'ordre), weight,
    *  requests, cells } ; null (cacheOnly) s'il manque quelque chose. */
   async function aloft(samples, when, {
     model,
     cacheOnly = false,
     stale,
-    onWait
+    onWait,
+    topFt
   } = {}) {
-    const q = aloftRequest(samples, when, model);
+    const q = aloftRequest(samples, when, model, topFt);
     if (!q) return null;
     const {
       pts,
@@ -798,12 +810,13 @@ ${JSON.stringify(init?.headers || {})}`,
     };
   }
   /** Ce que coûterait une demande, sans rien demander (Atmosphère : « ≈ n appels » avant « Charger ») : la réserve seule et
-   *  le run déjà connu (jamais les métadonnées d'Open-Meteo). request : { kind: 'aloft', samples, when, model? } ou
+   *  le run déjà connu (jamais les métadonnées d'Open-Meteo). request : { kind: 'aloft', samples, when, model?, topFt? } (topFt : voir levelsFor) ou
    *  { kind: 'grid', places, when, vars, model?, days?, from? }. Rend { model, weight (appels pondérés de ce qui manque),
    *  requests, cells, cached (true : rien ne manque) } ; null sans lieu. Une estimation : un run plus récent, ou une
    *  variable refusée par le modèle, change le compte au chargement. */
   async function cost(request = {}) {
-    const q = request.kind === 'aloft' ? aloftRequest(request.samples, request.when, request.model) : gridRequest(request.places,
+    const q = request.kind === 'aloft' ? aloftRequest(request.samples, request.when, request.model, request.topFt) : gridRequest(request
+      .places,
       request.when, request.vars, request);
     if (!q) return null;
     const cells = cellsOf(q.pts, cellSize(q.m.id)),
