@@ -187,6 +187,32 @@
   html.f-desk[data-design="aqua"][data-tone="night"] body {
     background-image: repeating-linear-gradient(0deg, #ffffff08 0 2px, #ffffff00 2px 4px)
   }
+
+  /* ---- missions (l'utilisateur, 01/01/2027 : « habillage des missions elles mêmes », « habillage du registre des missions ») : le pli
+     scellé du lecteur en image (le sceau et le rabat sont dans l'image : le cercle et les traits dessinés par le module s'effacent ;
+     l'étiquette garde un bandeau de papier uni sous l'image, son texte n'est jamais posé dessus) ; de jour, les pages de la mission, la
+     feuille du registre et celle de l'atelier en papier ; la nuit, pas de papier clair (le texte clair du design resterait
+     illisible) : la surface du design. Mêmes éléments, mêmes gestes : rien que des fonds (CREDITS.md) */
+  html.f-desk[data-design="aqua"] [data-reader] .rd-env {
+    border-color: transparent;
+    background: url("aqua/pli-sealed.webp") center 4px / auto 58% no-repeat
+  }
+  html.f-desk[data-design="aqua"] [data-reader] .rd-env::before,
+  html.f-desk[data-design="aqua"] [data-reader] .rd-seal {
+    visibility: hidden
+  }
+  html.f-desk[data-design="aqua"] [data-reader] .rd-lab {
+    padding: 4px 8px;
+    background: #ffffff;
+    color: #1c2733
+  }
+  html.f-desk[data-design="aqua"]:not([data-tone="night"]) [data-reader] .rd-page,
+  html.f-desk[data-design="aqua"]:not([data-tone="night"]) [data-module="missions"] :is(.f-card[data-pane="registry"], .ms-atsheet) {
+    background: linear-gradient(#ffffff80, #ffffff80), url("aqua/sheet-paper.webp") center/512px
+  }
+  html.f-desk[data-design="aqua"]:not([data-tone="night"]) [data-reader] .rd-page {
+    background: linear-gradient(#ffffff80, #ffffff80), url("aqua/mission-page.webp") center/100% 100% no-repeat
+  }
 }
 
 /* ---- nuit demandée par le système (sauf html[data-tone="day"]) : mêmes valeurs que la nuit forcée */
@@ -259,5 +285,12 @@
   }
   html.f-desk[data-design="aqua"]:not([data-tone="day"]) body::before {
     opacity: .6
+  }
+  /* missions : la nuit du système, pas de papier clair (comme la nuit forcée) */
+  html.f-desk[data-design="aqua"]:not([data-tone="day"]) [data-reader] .rd-page {
+    background: var(--sog-bg)
+  }
+  html.f-desk[data-design="aqua"]:not([data-tone="day"]) [data-module="missions"] :is(.f-card[data-pane="registry"], .ms-atsheet) {
+    background: var(--sog-card-bg, var(--sog-surface))
   }
 }

@@ -187,6 +187,19 @@ what depends on the device stays in `@media`: the bottom tab bar (the rail on a 
       page by day.
   - Cases H11 (computer) and H12 (phone).
 
+- **The missions dressing** in `aqua` and `flightlog` (the user, 1 Jan 2027: « habillage des missions elles mêmes »,
+  « habillage du registre des missions »). It is backgrounds only, on the classes the missions module already has: same
+  elements, same gestures.
+  - The reader's envelope (`[data-reader] .rd-env`) is the V2 sealed fold, `pli-sealed.webp`. The module's drawn seal and
+    flap are hidden, because the image has its own. The label sits on a plain paper band under the image, never on the
+    image.
+  - By day, the pages (`.rd-page`) are `mission-page.webp` under a veil. The registry card
+    (`.f-card[data-pane="registry"]`) and the workshop sheet (`.ms-atsheet`) are `sheet-paper.webp`.
+  - At night, forced or from the system, there is no light paper: the design's surface.
+  - No animation in this lot.
+  - Case H13: the envelope image, its label at 4.5:1 over its real pixels, the paper by day only, and the page text at
+    4.5:1 over its real pixels.
+
 - **Choice**:
   - The user chooses in Settings (a Design card, owned by the settings session).
   - The choice is written to `device/design.json` (`{ design, tone }`, cache policy, never synchronised) through

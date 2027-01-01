@@ -492,3 +492,21 @@ The user, Metro: « les icônes actives non centrées. peut-être même les inac
   - The map and procedure colours are the night ones by day, because the page is dark.
 - **Outside this folder (Frame's).** Four lines: `DESIGNS` in `frame/app.js`, the two lists in `frame/index.html`, the list in `frame/help/signaler.js`, and `themeOf().dark` for `black` in `frame/lib/theme.js`. Without the last one, the Map draws dark ink on the dark page (seen on a probe). The diff is in the notes, `noir_frame_lines.diff`.
 
+## 1 January 2027 — The missions dressing (reader, registry, workshop; case H13) and what is left to the module (path c)
+
+- **What.**
+  - The envelope of the reader is V2's sealed fold, in its top 58 %. The label sits under it on a paper band.
+  - By day the pages are V2's mission page, and the registry and the workshop are V2's sheet of paper, under a veil that keeps the text at 4.5:1.
+  - At night there is no light paper.
+  - The images are the ones the ergonomist named: `pli-sealed`, `mission-page`, `sheet-paper`, the same LFS objects as on develop.
+- **Judgement calls (contestable).**
+  - No light paper at night. The design's night ink is light, and a page of paper would have needed its own ink: another rule, not a background.
+  - The drawn seal and flap of the module are hidden (`visibility`) where the image carries its own.
+  - No opening animation. The reader replaces the envelope by the pages in one render, with no state left on an element to animate. An animation would need a hook.
+- **Path c, not done: hooks to ask the missions module owners for (Création de missions, Affectation).**
+  - **The book on a double page**: a container around the two `.rd-page` (`modules/missions/reader_view.js`, the `.rd-pages` box) carrying `data-spread` and the page parity. Without it, the spine and the curve of two pages cannot be drawn as one object.
+  - **Dog-eared corners and the turning leaf**: an element per corner (`.rd-corner[data-dir]`) in each `.rd-page`, and a `data-turning="next|prev"` attribute set during the turn (same file, the functions that turn the page, `SWIPE`). A CSS animation of at most 300 ms would then read it, with `prefers-reduced-motion` respected.
+  - **The bookmark toward the annexes**: an element (`.rd-mark`) in the reader's top bar (`.rd-top`), tied to the annexes page.
+  - **The opening of the fold**: a state attribute on `.rd-envwrap` (`data-opening`) kept for 300 ms before the pages replace it (`reader_view.js`, the `[data-rd-open]` handler). This must never delay the gesture: the pages are rendered at once, and the attribute only dresses the way out.
+  - **The clip and string of the registry, the pieces laid on it**: a container around the registry table (`modules/missions/module.js`, `.ms-regwrap`) with a child per piece (`.ms-regdeco`), or a `data-sheet-kind` to hang pseudo-elements on. The module's `::before` / `::after` on `.ms-regwrap` are free today, but unowned pseudo-elements could be taken later by the module.
+

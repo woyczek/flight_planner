@@ -9,7 +9,7 @@ Rules covered
     readable day and night (H5); on a phone it is neither offered nor applied, the device's choice is kept, and not one of its
     images is fetched (H6).
 
-Cases: H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 (H7 / H8: the flight log, « Carnet de vol », the second design kept for computers; H9 / H10: the V2 dressing of buttons, frames and missions; H11 / H12: « Noir », 01/01/2027).  Aqua is not in the five designs every case runs in (it never shows on a phone): H5 and H6 seed it.  Note on H1: the plan names `--sog-ink`; the token set of frame/design/tokens.css has no such name, the
+Cases: H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 (H7 / H8: the flight log, « Carnet de vol », the second design kept for computers; H9 / H10: the V2 dressing of buttons, frames and missions; H11 / H12: « Noir »; H13: the mission reader, 01/01/2027).  Aqua is not in the five designs every case runs in (it never shows on a phone): H5 and H6 seed it.  Note on H1: the plan names `--sog-ink`; the token set of frame/design/tokens.css has no such name, the
 text colour is `--sog-fg`, which is what is checked (and `--sog-ink` is not required).
 """
 import re
@@ -101,11 +101,12 @@ def _lum(c):
     return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
 
 
-def panel_contrast(c):
+def panel_contrast(c, js=None, arg=None):
     """Worst contrast between the page text (not in a card) and the pixels behind it: the text is made transparent, its
-    boxes are shot and every 4th pixel compared with the text colour.  Returns (ratio, description)."""
+    boxes are shot and every 4th pixel compared with the text colour.  Returns (ratio, description).  `js` / `arg`: another
+    picker of texts (BOX_TEXT_JS: the texts inside an element)."""
     import re as _re
-    texts = c.js(PAGE_TEXT_JS)
+    texts = c.js(js or PAGE_TEXT_JS, arg) if arg is not None else c.js(js or PAGE_TEXT_JS)
     if not texts:
         raise Skip('no text on the page outside the cards')
     c.js("() => document.querySelectorAll('[data-h5]').forEach(e => e.style.color = 'transparent')")
@@ -333,3 +334,53 @@ def h12(c):
     c.eq(h['design'], 'standard', what='design applied on a phone with black chosen')
     c.ok('"black"' in (h['mirror'] or ''), f'mirror {h["mirror"]}', "the device's choice (black) is kept")
     c.ok(not c.js("() => !!document.querySelector('[data-design-pick=\"black\"]')"), '« Noir » offered in the Design card', 'black not offered on a phone')
+
+
+# ---- the missions dressing (the user, 1 Jan 2027: « habillage des missions elles mêmes », « habillage du registre ») : the
+# envelope of the reader in its image, the pages in paper by day; texts measured over their real pixels
+BOX_TEXT_JS = """(sel) => {
+  const els = [...document.querySelectorAll(sel)].flatMap(b => [...b.querySelectorAll('h3, p, dt, dd, b, .rd-kick, .rd-lab')])
+    .filter(e => window.__t.shown(e) && e.textContent.trim() && !e.querySelector('p, dt, dd, b')).slice(0, 8);
+  return els.map(e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+    e.dataset.h5 = '1'; return { x: r.left, y: r.top, w: Math.min(r.width, 400), h: r.height, fg: cs.color, tag: e.tagName } }) }"""
+
+
+@case('H13', 'Aqua and the flight log dress the mission reader: the envelope in its image, the pages in paper by day', 'H',
+      tags=('design', 'aqua', 'flightlog', 'missions'), phone=False,
+      rule='frame/design/SPEC.md § 3 (the missions dressing: backgrounds only, same DOM and gestures; text ≥ 4.5:1 over its real pixels)')
+def h13(c):
+    import datetime
+    import json
+    from cases.missions import M, _DW_CLEAR, _TEXTS_JS, _DW_SECRET_REGISTRY, _DW_READ
+    at = lambda m: (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    RD = f'{M} [data-reader]'
+    seen = []
+    c.page.on('request', lambda r: seen.append(urlparse(r.url).path) if re.search(r'/frame/design/(aqua|flightlog)/', r.url) else None)
+    for design in ('flightlog', 'aqua'):
+        for tone in ('day', 'night'):
+            idx = {'updatedAt': at(0), 'assignments': [
+                {'mission': 'X-905A', 'title': 'Recherche cachée', 'pilot': 'ABC', 'callsign': 'TEST31', 'takeoff': at(20), 'status': 'affectée', 'role': 'mission'}]}
+            c.page.goto(c.base + '/frame/manifest.webmanifest')
+            c.js(_DW_CLEAR)
+            c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _DW_SECRET_REGISTRY],
+                             ['missions/X_TIR/X-905A/missionX-905A.yaml', _DW_READ % ('X-905A', 'Recherche cachée')],
+                             ['missions/affectations.json', json.dumps(idx)]])
+            c.open('missions', wait=False, app='company', docs=[['device/design.json', {'design': design, 'tone': tone}, 'cache']])
+            c.until(f"!!document.querySelector('{M} [data-list] [data-id=\"X-905A\"]')", timeout=20000, what='the list')
+            c.tap(f'{M} [data-list] [data-id="X-905A"]')
+            c.until(f"!!document.querySelector('{M} .ms-actions [data-rd-read]')", timeout=10000, what='« Lire la mission »')
+            c.tap(f'{M} [data-rd-read]')
+            c.until(f"!!document.querySelector('{RD} [data-rd-env]')", timeout=6000, what='the envelope')
+            c.wait(800)
+            e = c.js(f"""() => {{ const env = document.querySelector('{RD} .rd-env'), seal = document.querySelector('{RD} .rd-seal');
+              return {{ img: getComputedStyle(env).backgroundImage, seal: seal ? getComputedStyle(seal).visibility : null }} }}""")
+            c.ok('pli-sealed.webp' in e['img'] and e['seal'] in (None, 'hidden'), str(e), f'{design} {tone}: the sealed envelope is the image, the drawn seal hidden')
+            ratio, what = panel_contrast(c, BOX_TEXT_JS, f'{RD} .rd-envwrap')
+            c.ge(ratio, 4.5, f'{design} {tone} envelope: {what}', what='contrast of the envelope label over its real pixels')
+            c.tap(f'{RD} [data-rd-open]')
+            c.until(f"!!document.querySelector('{RD} [data-rd-pages]')", timeout=6000, what='the reader')
+            c.wait(800)
+            img = c.js(f"() => getComputedStyle(document.querySelector('{RD} .rd-page')).backgroundImage")
+            c.eq('mission-page.webp' in img, tone == 'day', f'{design} {tone}: the page in paper by day only, the surface of the design at night ({img[:80]})')
+            ratio, what = panel_contrast(c, BOX_TEXT_JS, f'{RD} .rd-page')
+            c.ge(ratio, 4.5, f'{design} {tone} page: {what}', what='contrast of the page text over its real pixels')
