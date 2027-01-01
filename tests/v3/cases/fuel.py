@@ -21464,16 +21464,19 @@ def k3710(c):
         h = { tt, esc: x => String(x), distTxt: n => Math.round(n) + ' NM', ageHtml: () => '',
           fold: o => `<details data-fold${o.attrs?.['data-sigoff'] ? ' data-sigoff' : ''}><summary>${o.title}</summary>${o.body}</details>` },
         T = e => e ? e.textContent.replace(/[\\n\\t ]+/g, ' ').trim() : null,
-        card = (list, hh = h) => { const d = document.createElement('div');
-          d.innerHTML = R.cardHtml(hh, { state: 'ok', res: R.classify(list, pts), n: list.length, at: t * 1000, nowMs: t * 1000 + 60000, missing: [] });
+        card = (list, hh = h, P = pts) => { const d = document.createElement('div');
+          d.innerHTML = R.cardHtml(hh, { state: 'ok', res: R.classify(list, P), n: list.length, at: t * 1000, nowMs: t * 1000 + 60000, missing: [] });
           const f = d.querySelector('details[data-sigoff]');
           return { head: T(d.querySelector('[data-sighead]')), ok: !!d.querySelector('[data-sighead] .f-badge'), fold: T(f?.querySelector('summary')),
             last: !!f && f === d.lastElementChild,
             inFold: f ? [...f.querySelectorAll('[data-sigitem]')].map(i => [i.dataset.cls, T(i.querySelector('b')),
               i.querySelector('[data-sigoffwhy]')?.dataset.sigoffwhy ?? null, T(i.querySelector('[data-sigoffwhy]')), T(i.querySelector('[data-sigoffnever]'))]) : [],
             outFold: [...d.querySelectorAll('[data-sigitem]')].filter(i => !f?.contains(i)).map(i => i.dataset.cls) }; };
-      const lv = [{ baseFt: null, topFt: 35000 }, { baseFt: 30000, topFt: null }, { baseFt: 0, topFt: 12000 }, { baseFt: 30000, topFt: 40000 }, {}];
-      return { far: card(far), mixed: card([...far, late, on, high, near, both]), none: card([on]),
+      const lv = [{ baseFt: null, topFt: 35000 }, { baseFt: 30000, topFt: null }, { baseFt: 0, topFt: 12000 }, { baseFt: 30000, topFt: 40000 }, {}, { baseFt: 0, topFt: null }],
+        // a zone crossed TWICE: under it in the climb (1° east of the departure), over it in cruise (3.5° east): two passages, two reasons
+        climb = [{ lat: 45, lon: 0, altFt: 2000, when: t }, { lat: 45, lon: 2, altFt: 30000, when: t + 1800 }, { lat: 45, lon: 4, altFt: 30000, when: t + 3600 }],
+        twice = sg('tw', { areas: [box(45, 0.5)[0], box(45, 3.5)[0]], baseFt: 20000, topFt: 24000 });
+      return { far: card(far), mixed: card([...far, late, on, high, near, both]), none: card([on]), twice: card([twice], h, climb),
         en: card(far, { ...h, tt: ttOf(1) }).fold,
         levels: [0, 1, 2, 3].map(L => lv.map(s => R.levelsOf(s, ttOf(L)))) };
     }""")
@@ -21497,10 +21500,13 @@ def k3710(c):
     c.eq([x[1].split(' · ')[-1].split(' ')[1] for x in got['mixed']['inFold'][:3]], ['30', '115', '140'],
          'crossed ones by their entry distance: the late one at 1° east, the high one at 3° east, the high and late one at 3.6° east (140 NM)', what='by entry')
     c.eq([got['none']['fold'], got['none']['outFold']], [None, ['on']], 'nothing off the route: no fold', what='none')
-    c.eq(got['levels'], [['jusqu\u2019à 35 000 ft', 'à partir de 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', ''],
-                         ['up to 35 000 ft', 'from 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', ''],
-                         ['bis 35 000 ft', 'ab 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', ''],
-                         ['hasta 35 000 ft', 'desde 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', '']],
+    c.eq([[x[1].split(' · ')[-1].split(' ')[1], x[2], x[3]] for x in got['twice']['inFold']], [['136', 'below', 'Au-dessous de votre niveau.']],
+         'a zone crossed twice (under it in the climb, over it in cruise): the line shows the passage its reason speaks of, the second one at 136 NM, over it '
+         '(red before: the FIRST passage, at 8 NM in the climb, with « Au-dessous de votre niveau. »)', what='twice')
+    c.eq(got['levels'], [['jusqu\u2019à 35 000 ft', 'à partir de 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', '', 'à partir de SFC'],
+                         ['up to 35 000 ft', 'from 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', '', 'from SFC'],
+                         ['bis 35 000 ft', 'ab 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', '', 'ab SFC'],
+                         ['hasta 35 000 ft', 'desde 30 000 ft', 'SFC–12 000 ft', '30 000 ft–40 000 ft', '', 'desde SFC']],
          'one bound: « jusqu\'à … », « à partir de … » in the four languages (red before: « –35 000 ft », « 30 000 ft– »); two bounds and none unchanged', what='levels')
 
 

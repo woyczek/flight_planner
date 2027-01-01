@@ -3463,7 +3463,9 @@ The ergonomist, 31 Dec 2026: « SIGMET hors route : compté (« 2 … : 1 sur la
 - A SIGMET the route CROSSES far from its level or its hour comes first, by entry distance, with its passage and what misses (her words of 1 Jan 2027, in
   place of my « Traversé loin de votre niveau ou de votre heure de passage. »): `judge` returns `{ cls: null, why, far }` beyond the near bounds, `why` the
   level then the hour; the line says the existing sentences of a near SIGMET, both when both miss. The point kept is the one with the fewest misses, then the
-  smallest (`far`, in near bounds). Those never crossed follow, by FIR name, « Hors de votre route. ».
+  smallest (`far`, in near bounds), and the line shows THAT passage (its distances, its hour): a zone crossed twice, under it in the climb and over it
+  in cruise, never says the reason of one passage with the distances of the other (the ergonomist's correction, 1 Jan 2027). Those never crossed
+  follow, by FIR name, « Hors de votre route. ». A base at the ground without a top reads « à partir de SFC » (her « accepté »).
 - One writing of the levels: `levelsOf(s, tt)`, read by the card and the brief (`headOf`), `onSayOf` and the Map's section bubble (`sigmet_coupe.js`). With
   one bound, « jusqu’à … » or « à partir de … » in the four languages (her words), never « –35 000 ft » or « 30 000 ft– ».
 - `altitudeAt` follows the vertical path in segments: `verticalAt` (`frame/lib/vertical_path.js`) is piecewise linear between the breaks, so between two

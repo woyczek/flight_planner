@@ -1416,7 +1416,8 @@ the airline's settings are read as the device holds them, without that question.
   represent: never shown, never lost in silence): with one of them the shown ones no longer make the total and the source line drops it (1 Jan 2027, K3713).
   The SIGMET with an area that the flight does not meet (counted in n, neither `on` nor `near`: `classify` `off`) have their line too (SOG-1003 lot 3, the ergonomist,
   31 Dec 2026; her words of 1 Jan 2027): folded at the end of the card under « {o} que votre vol ne rencontre pas »; those the route crosses far from its level
-  or its hour first, by entry distance, with their passage and, muted, what misses in the sentences of a near SIGMET (`judge` gives `why` beyond the near bounds: the
+  or its hour first, by entry distance, with their passage (the one the reason speaks of, when the route crosses the zone more than once) and, muted, what misses
+  in the sentences of a near SIGMET (`judge` gives `why` beyond the near bounds: the
   level, then the hour, both when both miss: « Au-dessus de votre niveau. Valable après votre passage. »), then those never crossed, by FIR name, « Hors de votre
   route. »; the brief does not list them; the OK badge is unchanged. K3710. Closed, the fold is drawn EMPTY (hundreds of SIGMET
   of the world are not redrawn at each change of the route, the level or the hour: Sécurisation, 1 Jan 2027); its lines are written when it opens, and a card drawn

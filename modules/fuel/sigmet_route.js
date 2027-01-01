@@ -351,13 +351,17 @@ export function classify(sigmets, points, {
     const merged = spansOf(s, pieces);
     // chaque passage est jugé à son entrée, à son milieu et à sa sortie (le vol monte ou descend pendant qu'il le traverse) : le meilleur
     let best = null,
-      far = null; // loin : l'endroit traversé le plus près du SIGMET, et ce qui y manque (SOG-1003 lot 3)
+      far = null; // loin : le passage le plus près du SIGMET, ce qui y manque, et où (SOG-1003 lot 3 : la ligne montre CE passage-là)
     for (const [from, to] of merged) {
       for (const d of [from, (from + to) / 2, to]) {
         const x = R.at(d),
           j = judge(s, x.altFt, x.when, marginS);
         if (!j.cls) {
-          if (!far || j.why.length < far.why.length || j.why.length === far.why.length && j.far < far.far) far = j;
+          if (!far || j.why.length < far.why.length || j.why.length === far.why.length && j.far < far.far) far = {
+            ...j,
+            fromNm: from,
+            toNm: to
+          };
           continue;
         }
         if ((!best || (j.cls === 'on' && best.cls !== 'on') || (j.cls === best.cls && j.miss < best.miss))) best = {
@@ -378,11 +382,11 @@ export function classify(sigmets, points, {
         whenS: e.when,
         altFt: e.altFt
       });
-    } else out.off.push(merged.length ? {
+    } else out.off.push(far ? {
       s,
-      fromNm: merged[0][0],
-      toNm: merged[0][1],
-      whenS: R.at(merged[0][0]).when,
+      fromNm: far.fromNm,
+      toNm: far.toNm,
+      whenS: R.at(far.fromNm).when,
       why: far.why
     } : {
       s,
