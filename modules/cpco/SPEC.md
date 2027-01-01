@@ -14,6 +14,7 @@ fonctionnalités d'affectation de mission »), the fact and the mock-up v3 of SO
 | E4 | « À affecter » (`#cpco?view=todo`, the third tab): the missions of the register no pilot is assigned to, read only (`todo.js`, `todo_view.js`) | done (30 Dec) |
 | P1 | « Libres ensemble » in the « Semaine » (SOG-1015): the slots where several pilots are free at the same time, then « À affecter » at that hour (`together.js`, `together_view.js`) | done (1 Jan 2027) |
 | P4 | one day hour by hour in the « Semaine » (SOG-1018): the flights of the day and what is left to settle, read only (`day.js`, `day_view.js`) | done (1 Jan 2027) |
+| SOG-1035 | the flight orders of a day or of the week, copied as text (`day_view.js` order) | done (1 Jan 2027) |
 | L5 | « Journal » (`#cpco?view=journal`, the last tab): the LAST action of each assignment line — assigned or withdrawn, by which device, when — the most recent first, read only (`journal.js`, `journal_view.js`) | done (24 Dec) |
 
 ## 2. « Mes disponibilités » (`#cpco?view=dispos`, the default view)
@@ -107,6 +108,23 @@ The mock-up validated by the ergonomist on 1 Jan 2027 with six changes. READ ONL
 - To assign, at an hour: a ferry without a ferry pilot, a mission withdrawn from its pilot (its take-off then; `todo.js`, once the register is read).
   The others have no date in the register: one line, « 3 missions n’ont ni pilote ni heure. », leads to « À affecter ».
 - The assignments unreadable: the heads are text, no count, no day. A list stops at 100 lines and says how many more there are.
+
+### The flight orders copied (SOG-1035)
+
+- « Copier l’ordre du jour », beside the title of an open day; on a phone under the flights of « Heure par heure », unfolded. « Copier l’ordre de la
+  semaine », beside the week. Nothing to copy, or the assignments unreadable: no button.
+- A plain text in the language of the screen, UTC hours. A title per day, then one line per flight, by hour, the lines of « Heure par heure »
+  (`day_view.js` flightsOf, partsOf):
+
+      Ordres de vol — mercredi 23 déc. (heures UTC)
+      09:00Z  X-906A Patrouille côtière — MNO, F406
+      13:00–19:00Z  X-904A Évacuation sanitaire — JKL, astreinte, EC45 F-ZXCD
+      15:00Z  X-901A Recherche en mer — convoyage LFXD → LFXC : STU
+      16:00Z  X-907A Transport de fret — à affecter
+
+- The week: its days one after the other, an empty line between them; a day without a mission is not in it. What is left to settle is never in it. Every
+  line is there, also beyond the 100 the screen draws.
+- A title comes from a file any pilot writes: it stays on its line, without hidden signs. A refused copy shows the text under the button.
 
 ### « Libres ensemble » (SOG-1015, lot P1)
 

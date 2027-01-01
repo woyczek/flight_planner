@@ -47,6 +47,9 @@ import {
 import {
   keepScroll
 } from '../../frame/lib/dom.js'; // un rendu ne change ni le défilement ni le champ en cours (frame/INTEGRATION.md § 6)
+import {
+  copyAndTell
+} from '../../frame/lib/clipboard.js';
 import '../../frame/lib/esc.js'; // l'échappement HTML du cadre (FrameEsc), une seule définition
 import {
   CONFIG,
@@ -83,6 +86,7 @@ import {
 import * as Y from './day.js'; // la journée du Centre : ses vols, ce qui reste à régler (SOG-1018)
 import {
   STYLE as YSTYLE,
+  TX as YTX,
   createDayView
 } from './day_view.js'; // ses morceaux de page
 import {
@@ -754,6 +758,7 @@ export function createWeekView(el, ctx, {
     return `<style>${STYLE}</style><h1${ctx.titled ? ' class="f-sr"' : ''}>${esc(t(title))}</h1>
       <section class="cw" data-view="week"${empty ? ' data-empty' : ''}${s.hours ? ' data-hours' : ''}${s.loaded ? ' data-loaded' : ''}><div class="cw-in"><h2 class="f-sr">${esc(t(TX.tab))}</h2>
       <div class="cw-top">${weekHtml()}${s.week !== s.today ? `<button type="button" data-do="today">${esc(t(DTX.thisWeek))}</button>` : ''}
+      ${s.loaded && days7().some(d => d.missions.length) ? dayView.copyHtml('week', 'top') : ''}
       ${empty || !s.loaded || s.bad ? '' : `<label class="cw-chk"><input type="checkbox" data-do="free"${s.freeOnly ? ' checked' : ''}> ${esc(t(TX.freeOnly))}</label>`}</div>
       ${s.loaded && s.bad ? `<p class="cw-msg" data-unread>${esc(t(TX.noFree))}</p>` : ''}${s.loaded ? unreadHtml(t, s.unread) : ''}
       ${!s.loaded ? '' : empty ? emptyHtml() : phoneHtml() + deskHtml()}</div></section>`; // rien avant la première lecture : jamais « personne » à tort
@@ -826,6 +831,17 @@ export function createWeekView(el, ctx, {
     wantRegistry();
   }
 
+  /** Copie l'ordre de vol du jour montré ou de la semaine (SOG-1035) ; refusée, le texte paraît sous le bouton, à copier soi-même. */
+  function copyOrder(b, what) {
+    const days = days7(),
+      text = dayView.order(what === 'copyday' ? days.slice(s.day, s.day + 1) : days);
+    return text && copyAndTell(ctx, text, {
+      ok: t(YTX[`${what}Done`]),
+      manual: t(YTX.copyManual),
+      box: b.nextElementSibling
+    });
+  }
+
   /** Les clics de l'écran (un seul écouteur) ; un lien de mission suit son adresse (le cadre ouvre la fiche). */
   function onClick(e) {
     const b = e.target.closest('[data-do]');
@@ -845,6 +861,7 @@ export function createWeekView(el, ctx, {
       return showHours(!!b.dataset.d || !s.hours);
     }
     if (what === 'week') return showHours(false);
+    if (what === 'copyday' || what === 'copyweek') return void copyOrder(b, what);
     if (what === 'close') {
       s.open = null;
       setSlot(null);

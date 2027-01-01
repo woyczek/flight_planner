@@ -173,3 +173,6 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
 - **1 Jan 2027 — a field of the assignments that is not a text is nobody's** (the security session on SOG-1018): a registration or the hour of a ferry written as an
   object made the whole rule raise, for every pilot. `drafts.js` and `day.js` take a text only. Every field of a line was tried with eleven bad values: nothing
   raises here any more. Left to Missions (`assigned.js`): `pilot`, `ferry.pilot` and `for_pilot`, where one such line empties the occupations of everyone.
+- **1 Jan 2027 — the flight orders are copied as text** (SOG-1035, the ergonomist: the form of the text is hers). Mine: a ferry without a ferry pilot reads « convoyage LFXD → LFXC : à
+  affecter »; a standby that passes midnight carries the date of its other end; the flights already gone stay in it, as on the screen; the screen stops at 100 lines, the text
+  does not.

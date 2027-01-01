@@ -1,11 +1,15 @@
 // V3 cpco — la journée du Centre à l'écran (SOG-1018 ; maquette validée par l'ergonome le 01/01/2027) : ses morceaux de page, posés par la
 // Semaine (week_view.js), qui garde le jour ouvert et reçoit les gestes. En LECTURE : rien ne s'affecte d'ici, chaque ligne mène à une mission.
 //
-//   createDayView({ t, dayLong }) → { desk(d, dow, rest), phone(d, open, rest), count(n) }
+//   createDayView({ t, dayLong }) → { desk(d, dow, rest), phone(d, open, rest), count(n), order(days), copyHtml(what, where) }
 //     desk : le jour à la place du tableau, à partir de 760 px — « À régler », puis la frise de 24 heures et sa légende ; dow : la rangée des sept
 //     jours. phone : sous le titre du jour, la ligne « Heure par heure » et, ouverte, les vols par heure. d : un jour de day.js daysOf ; rest : les
 //     missions sans pilote ni heure, 0 tant qu'on ne sait pas. count(n) : « 5 à régler », sous l'en-tête d'un jour.
-//   Gestes laissés à la vue (data-do) : « week » (revenir au tableau), « hours » (ouvrir ou refermer).
+//     order(days) : l'ordre de vol de ces jours en texte brut (SOG-1035), '' sans mission — un titre par jour, puis une ligne par vol, les lignes de
+//     « Heure par heure » (flightsOf, partsOf) ; un jour sans mission n'y est pas, ce qui reste à régler non plus. Les titres viennent d'un fichier
+//     que tout pilote écrit : chacun tient sur sa ligne, sans caractère invisible. copyHtml(what, where) : le bouton qui le copie, 'day' ou 'week',
+//     suivi du champ qui le montre quand la copie est refusée.
+//   Gestes laissés à la vue (data-do) : « week » (revenir au tableau), « hours » (ouvrir ou refermer), « copyday », « copyweek ».
 import {
   hoursOf
 } from './free.js';
@@ -21,6 +25,9 @@ import {
 import {
   fmtZ
 } from '../../frame/lib/time.js';
+import {
+  clean
+} from '../../frame/lib/untrusted.js'; // un texte d'un fichier, sans caractères invisibles
 import '../../frame/lib/esc.js'; // l'échappement HTML du cadre (FrameEsc), une seule définition
 
 const esc = globalThis.FrameEsc,
@@ -74,7 +81,28 @@ export const TX = {
   assign: ['À affecter', 'To assign', 'Zuzuweisen', 'Por asignar'],
   openMission: ['Ouvrir la fiche de la mission {m}', 'Open the sheet of mission {m}', 'Das Blatt der Mission {m} öffnen',
     'Abrir la ficha de la misión {m}'
-  ]
+  ],
+  // l'ordre de vol copié (SOG-1035)
+  copyday: ['Copier l’ordre du jour', 'Copy the day’s flight orders', 'Flugaufträge des Tages kopieren', 'Copiar las órdenes del día'],
+  copyweek: ['Copier l’ordre de la semaine', 'Copy the week’s flight orders', 'Flugaufträge der Woche kopieren',
+    'Copiar las órdenes de la semana'
+  ],
+  copydayDone: ['Ordre du jour copié.', 'Flight orders of the day copied.', 'Flugaufträge des Tages kopiert.',
+    'Órdenes del día copiadas.'
+  ],
+  copyweekDone: ['Ordre de la semaine copié.', 'Flight orders of the week copied.', 'Flugaufträge der Woche kopiert.',
+    'Órdenes de la semana copiadas.'
+  ],
+  copyManual: ['La copie est refusée ici : copiez le texte affiché sous le bouton.',
+    'Copying is refused here: copy the text shown under the button.',
+    'Das Kopieren wird hier verweigert: Kopieren Sie den Text unter der Schaltfläche.',
+    'Aquí se rechaza la copia: copie el texto que aparece bajo el botón.'
+  ],
+  copyBox: ['L’ordre de vol à copier', 'The flight orders to copy', 'Die zu kopierenden Flugaufträge', 'Las órdenes de vuelo que copiar'],
+  orderOf: ['Ordres de vol — {d} (heures UTC)', 'Flight orders — {d} (UTC)', 'Flugaufträge — {d} (UTC)',
+    'Órdenes de vuelo — {d} (horas UTC)'
+  ],
+  flownBy: ['{f} : {p}', '{f}: {p}', '{f}: {p}', '{f}: {p}']
 };
 
 /** Les jetons du design ; l'ambre (--sog-warn) ne veut dire qu'« à régler ». Une fin qu'on ne connaît pas s'efface (.cd-b sans data-end). */
@@ -125,6 +153,13 @@ export const STYLE = `
 .cd-sw[data-k=ferry]{border-color:var(--sog-muted);background:color-mix(in srgb,var(--sog-muted) 20%,transparent)}
 .cd-sw[data-k=open]{border-style:dashed}
 .cd-sw[data-k=warn]{border:0;border-left:4px solid var(--sog-warn);width:4px}
+.cd-copy{min-height:44px}
+.cd-copybox{width:100%;box-sizing:border-box;font:inherit;font-size:.9em}
+.cd-copybox[hidden]{display:none}
+.cd-in>.cd-copy{align-self:flex-start;margin:4px 12px 0}
+.cd-in>.cd-copybox{width:auto;margin:0 12px}
+.cw-top>.cd-copy{align-self:flex-start}
+.cd-top>.cd-copybox{order:2}
 .cd-s{margin:0;color:var(--sog-muted);font-size:.9em}
 .cd-fold{order:3;background:var(--sog-surface);border:1px solid var(--sog-border)}
 .cd-fold>button{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:4px 12px;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-align:left}
@@ -144,7 +179,7 @@ export const STYLE = `
 .cw-grid thead:has(.cw-dh) tr:first-child th:not(:first-child){vertical-align:top}
 .cw-dh .cd-n{display:block;width:max-content;margin:2px 0 0;padding-left:5px;border-left:3px solid var(--sog-warn);font-weight:400;font-size:.85em}
 @media (pointer:coarse){.cd-todo li>a,.cd-l a{min-height:44px}}
-@container (min-width:760px){.cw[data-hours] .cw-chk{display:none}}
+@container (min-width:760px){.cw[data-hours] .cw-chk{display:none}.cw-top{flex-wrap:wrap}.cw-top>.cd-copy{align-self:center}.cw-top>.cd-copybox{order:9}}
 `;
 
 const sheet = id => `#missions?open=${encodeURIComponent(id)}`;
@@ -195,18 +230,63 @@ export function createDayView({
   const moreHtml = list => list.length > SHOWN ? `<p class="cd-s" data-more>${esc(t(TX.more, { n: list.length - SHOWN }))}</p>` : '',
     todoHtml = d => d.todo.length ? `<h4>${esc(t(TX.todo, { n: d.todo.length }))}</h4><ul class="cd-todo">${d.todo.slice(0, SHOWN).map(r => todoRow(r, d.day)).join('')}</ul>${moreHtml(d.todo)}` : `<p class="cd-s" data-clear>${esc(t(TX.clear))}</p>`,
     restHtml = n => n ? `<p class="cd-s" data-rest>${esc(n === 1 ? t(TX.rest1) : t(TX.rest, { n }))} <a href="#cpco?view=todo">${esc(t(TX.assign))}</a></p>` : '',
+    /** Les vols d'un jour par heure, chacun avec sa mission : la liste du téléphone, et celle de l'ordre copié. */
+    flightsOf = d => d.missions.flatMap(m => m.bars.map(b => ({
+      m,
+      b
+    }))).sort((x, y) => x.b.from - y.b.from),
+    /** Ce que l'on dit d'un vol : ce que c'est, sa route, son aéronef. */
+    partsOf = b => ({
+      kind: {
+        standby: t(TX.standby),
+        ferry: t(TX.ferry),
+        noferry: t(TX.ferry)
+      } [b.kind] || '',
+      open: b.kind === 'noferry' || b.kind === 'open' ? t(TX.open) : '',
+      route: b.route,
+      craft: [b.type, b.registration].filter(Boolean).join(' ')
+    }),
     /** Qui, quoi, avec quoi : « STU · convoyage · LFXD → LFXC ». */
-    words = b => [b.p, {
-      standby: t(TX.standby),
-      ferry: t(TX.ferry),
-      noferry: `${t(TX.ferry)}, ${t(TX.open)}`,
-      open: t(TX.open)
-    } [b.kind], b.route.replace(/ → /g, '\u00a0→\u00a0'), [b.type, b.registration].filter(Boolean).join(' ')].filter(Boolean).join(
-      ' · '),
+    words = b => {
+      const w = partsOf(b);
+      return [b.p, [w.kind, w.open].filter(Boolean).join(', '), w.route.replace(/ → /g, '\u00a0→\u00a0'), w.craft].filter(Boolean).join(
+        ' · ');
+    },
     when = (b, day) => b.known ? hoursOf({
       a: b.from,
       b: b.to
     }, day) : fmtZ(b.from);
+
+  /** Un vol dans l'ordre copié : « 13:00–19:00Z  X-904A Évacuation sanitaire — JKL, astreinte, EC45 F-ZXCD » ; un convoyage dit sa route, puis qui. */
+  function orderLine({
+    m,
+    b
+  }, day) {
+    const w = partsOf(b),
+      a = z(b.from, day),
+      e = z(b.to, day),
+      time = !b.known ? a : /^\d\d:\d\dZ$/.test(a) && /^\d\d:\d\dZ$/.test(e) ? `${a.slice(0, 5)}–${e}` : `${a} – ${e}`,
+      text = b.kind === 'ferry' || b.kind === 'noferry' ? t(TX.flownBy, {
+        f: [w.kind, w.route].filter(Boolean).join(' '),
+        p: b.p || w.open
+      }) : [b.p, w.kind, w.open, w.craft].filter(Boolean).join(', '),
+      name = clean(String(m.title ?? '').replace(/[\u0080-\u009f]/g, ' '));
+    return `${time}  ${[m.id, name].filter(Boolean).join(' ')} — ${text}`;
+  }
+
+  /** Voir l'en-tête. */
+  function order(days) {
+    return days.filter(d => d.missions.length).map(d => {
+      const name = dayLong(d.day),
+        inline = `${name[0].toLowerCase()}${name.slice(1)}`; // « mercredi » et « miércoles » dans une phrase ; « Wednesday », « Mittwoch »
+      return [t(TX.orderOf, {
+        d: t([inline, name, name, inline])
+      }), ...flightsOf(d).map(x => orderLine(x, d.day))].join('\n');
+    }).join('\n\n');
+  }
+
+  /** Voir l'en-tête. */
+  const copyHtml = (what, where) => `<button type="button" class="cd-copy" data-do="copy${what}" data-k="cd-copy${what}" data-i="${where}">${esc(t(TX[`copy${what}`]))}</button><textarea class="cd-copybox" data-copybox rows="6" readonly hidden aria-label="${esc(t(TX.copyBox))}"></textarea>`;
 
   /** Une ligne de la frise : ses mots à gauche, son vol à sa place ; ce qui dépasse minuit est coupé au bord du jour. */
   function barRow(id, b, day) {
@@ -217,12 +297,14 @@ export function createDayView({
 
   return {
     count,
+    order,
+    copyHtml,
     desk(d, dow, rest) {
       const ticks = Array.from({
           length: 11
         }, (_, i) => `<span style="left:${pct((i + 1) / 12)}">${String(2 * i + 2).padStart(2, '0')}</span>`).join(''),
         sw = (k, row) => `<span><i class="cd-sw" data-k="${k}"></i>${esc(t(row))}</span>`;
-      return `<div class="cd" data-hours-of="${d.day}"><div class="cd-top"><button type="button" data-do="week" data-k="cd-week" data-i="desk">${esc(t(TX.week))}</button><h3>${esc(dayLong(d.day))}</h3>${dow}</div>${todoHtml(d)}${d.missions.length ? `<div class="cd-g"><div class="cd-r cd-hd" aria-hidden="true"><div class="cd-l">${esc(t(TX.hours))}</div><div class="cd-t">${ticks}</div></div>${d.missions.slice(0, SHOWN).map(m => `<div class="cd-m" data-m="${esc(m.id)}"><div class="cd-r"><div class="cd-l"><a href="${esc(sheet(m.id))}" title="${esc(t(TX.openMission, { m: m.id }))}"><b>${esc(m.id)}</b><span>${esc(m.title)}</span></a></div><div class="cd-t"></div></div>${m.bars.slice(0, SHOWN).map(b => barRow(m.id, b, d.day)).join('')}${moreHtml(m.bars)}</div>`).join('')}</div>${moreHtml(d.missions)}
+      return `<div class="cd" data-hours-of="${d.day}"><div class="cd-top"><button type="button" data-do="week" data-k="cd-week" data-i="desk">${esc(t(TX.week))}</button><h3>${esc(dayLong(d.day))}</h3>${d.missions.length ? copyHtml('day', 'desk') : ''}${dow}</div>${todoHtml(d)}${d.missions.length ? `<div class="cd-g"><div class="cd-r cd-hd" aria-hidden="true"><div class="cd-l">${esc(t(TX.hours))}</div><div class="cd-t">${ticks}</div></div>${d.missions.slice(0, SHOWN).map(m => `<div class="cd-m" data-m="${esc(m.id)}"><div class="cd-r"><div class="cd-l"><a href="${esc(sheet(m.id))}" title="${esc(t(TX.openMission, { m: m.id }))}"><b>${esc(m.id)}</b><span>${esc(m.title)}</span></a></div><div class="cd-t"></div></div>${m.bars.slice(0, SHOWN).map(b => barRow(m.id, b, d.day)).join('')}${moreHtml(m.bars)}</div>`).join('')}</div>${moreHtml(d.missions)}
         <p class="cd-key">${sw('warn', TX.key)}${sw('standby', TX.standby)}${sw('ferry', TX.ferry)}${sw('open', TX.open)}<span>${esc(t(TX.length))}</span></p>` : `<p class="cd-s" data-none>${esc(t(TX.noneDay))}</p>`}${restHtml(rest)}</div>`;
     },
     phone(d, open, rest) {
@@ -230,11 +312,8 @@ export function createDayView({
         sums = [!n ? t(TX.noMission) : n === 1 ? t(TX.mission1) : t(TX.missions, {
           n
         }), d.todo.length ? count(d.todo.length) : ''].filter(Boolean).join(', '),
-        list = d.missions.flatMap(m => m.bars.map(b => ({
-          m,
-          b
-        }))).sort((x, y) => x.b.from - y.b.from);
-      return `<div class="cd-fold"><button type="button" data-do="hours" data-k="cd-fold" data-i="phone" aria-expanded="${open}"><b>${esc(t(TX.hourly))}</b><small>${esc(sums)}</small><span aria-hidden="true">${open ? '▾' : '▸'}</span></button>${open ? `<div class="cd-in">${todoHtml(d)}${list.length ? `<ul class="cd-ho">${list.slice(0, SHOWN).map(({ m, b }) => `<li data-kind="${b.kind}"><a href="${esc(sheet(m.id))}"><time>${esc(when(b, d.day))}</time><span><b>${esc(m.id)}</b> ${esc(m.title)}<small>${esc(words(b))}</small></span></a></li>`).join('')}</ul>${moreHtml(list)}` : ''}${restHtml(rest)}</div>` : ''}</div>`;
+        list = flightsOf(d);
+      return `<div class="cd-fold"><button type="button" data-do="hours" data-k="cd-fold" data-i="phone" aria-expanded="${open}"><b>${esc(t(TX.hourly))}</b><small>${esc(sums)}</small><span aria-hidden="true">${open ? '▾' : '▸'}</span></button>${open ? `<div class="cd-in">${todoHtml(d)}${list.length ? `<ul class="cd-ho">${list.slice(0, SHOWN).map(({ m, b }) => `<li data-kind="${b.kind}"><a href="${esc(sheet(m.id))}"><time>${esc(when(b, d.day))}</time><span><b>${esc(m.id)}</b> ${esc(m.title)}<small>${esc(words(b))}</small></span></a></li>`).join('')}</ul>${moreHtml(list)}${copyHtml('day', 'phone')}` : ''}${restHtml(rest)}</div>` : ''}</div>`;
     }
   };
 }

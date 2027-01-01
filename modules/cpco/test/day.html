@@ -379,6 +379,97 @@
     is(`un champ qui n’est pas un texte, ${name} : les autres lignes sont jugées`, [got, told(sane).some(r => r[0] === 'twice')], [told(sane), true]);
   }
 
+  // ---- l'ordre de vol copié (SOG-1035)
+  const view = (k = 0) => createDayView({
+      t: (r, v) => tr([r[k] ?? r[0]], v),
+      dayLong: ms => `Jour ${new Date(ms).getUTCDate()}`
+    }),
+    flight = (kind, h, more = {}) => ({
+      kind,
+      p: 'ABC',
+      from: Date.UTC(2026, 11, 23, h),
+      to: Date.UTC(2026, 11, 23, h + 2),
+      known: false,
+      route: '',
+      type: '',
+      registration: '',
+      ...more
+    }),
+    a23 = Date.UTC(2026, 11, 23),
+    dayOf = (day, missions, todo = []) => ({
+      day,
+      missions,
+      todo
+    }),
+    kinds = dayOf(a23, [{
+      id: 'X-901A',
+      title: 'Recherche en mer',
+      bars: [flight('ferry', 15, {
+        p: 'STU',
+        route: 'LFXD → LFXC'
+      }), flight('mission', 19, {
+        type: 'EC25',
+        registration: 'F-ZXCA'
+      })]
+    }, {
+      id: 'X-904A',
+      title: 'Évacuation sanitaire',
+      bars: [flight('standby', 13, {
+        p: 'JKL',
+        known: true,
+        to: Date.UTC(2026, 11, 23, 19),
+        type: 'EC45'
+      })]
+    }, {
+      id: 'X-905A',
+      title: '',
+      bars: [flight('noferry', 17, {
+        p: '',
+        route: 'LFXD → LFXC'
+      })]
+    }, {
+      id: 'X-907A',
+      title: 'Transport de fret',
+      bars: [flight('open', 16, {
+        p: ''
+      })]
+    }], [{
+      k: 'never',
+      m: 'X-901A',
+      p: 'ABC'
+    }]);
+  is('l’ordre du jour : une ligne par vol, par heure, rien de ce qui reste à régler', view().order([kinds]).split('\n'), [
+    'Ordres de vol — jour 23 (heures UTC)',
+    '13:00–19:00Z  X-904A Évacuation sanitaire — JKL, astreinte, EC45',
+    '15:00Z  X-901A Recherche en mer — convoyage LFXD → LFXC : STU',
+    '16:00Z  X-907A Transport de fret — à affecter',
+    '17:00Z  X-905A — convoyage LFXD → LFXC : à affecter',
+    '19:00Z  X-901A Recherche en mer — ABC, EC25 F-ZXCA'
+  ]);
+  is('l’ordre de la semaine : les jours à la suite, pas celui qui n’a rien', view().order([dayOf(a23 - 864e5, []), kinds, dayOf(a23 + 864e5,
+    [{
+      id: 'X-908A',
+      title: 'Essai',
+      bars: [flight('mission', 32)]
+    }])]).split('\n\n').map(x => x.split('\n')[0]), ['Ordres de vol — jour 23 (heures UTC)', 'Ordres de vol — jour 24 (heures UTC)']);
+  is('rien à copier : pas de texte', view().order([dayOf(a23, [])]), '');
+  is('une astreinte qui passe minuit porte la date de sa fin', view().order([dayOf(a23, [{
+    id: 'X-904A',
+    title: 'Essai',
+    bars: [flight('standby', 22, {
+      known: true,
+      to: Date.UTC(2026, 11, 24, 2)
+    })]
+  }])]).split('\n')[1], '22:00Z – 02:00Z le 24/12  X-904A Essai — ABC, astreinte');
+  is('un titre hostile tient sur sa ligne, sans caractère invisible', view().order([dayOf(a23, [{
+    id: 'X-901A',
+    title: 'A\n09:00Z\u2028X-999Z\u2029b\u0085c\u202Ed\u200B',
+    bars: [flight('mission', 19)]
+  }])]).split('\n'), ['Ordres de vol — jour 23 (heures UTC)', '19:00Z  X-901A A 09:00Z X-999Z b cd — ABC']);
+  is('l’allemand et l’anglais gardent la majuscule du jour', [1, 2].map(k => view(k).order([kinds]).split('\n')[0]), [
+    'Flight orders — Jour 23 (UTC)', 'Flugaufträge — Jour 23 (UTC)'
+  ]);
+
   const n = rows.filter(r => !r.ok).length;
   window.__bench = {
     done: true,

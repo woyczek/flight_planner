@@ -21655,11 +21655,11 @@ def n379(c):
            'leads to it')
 def n363(c):
     from lib import ROOT
-    anchors = ['cpco-dispos', 'cpco-week', 'cpco-day', 'cpco-together', 'cpco-assign', 'cpco-todo', 'cpco-journal']
+    anchors = ['cpco-dispos', 'cpco-week', 'cpco-day', 'cpco-order', 'cpco-together', 'cpco-assign', 'cpco-todo', 'cpco-journal']
     for lang in ('fr', 'en', 'de', 'es'):
         p = ROOT / 'modules' / 'cpco' / 'help' / f'{lang}.md'
         c.ok(p.is_file(), f'modules/cpco/help/{lang}.md is missing', f'the chapter in {lang}', what=f'{lang} chapter')
-        c.eq(re.findall(r'<a id="([\w-]+)">', p.read_text(encoding='utf-8')), anchors, 'one paragraph per tab, « Un jour, heure par heure », « Libres ensemble » and « Affecter depuis la semaine »',
+        c.eq(re.findall(r'<a id="([\w-]+)">', p.read_text(encoding='utf-8')), anchors, 'one paragraph per tab, « Un jour, heure par heure », « L’ordre de vol à copier », « Libres ensemble » and « Affecter depuis la semaine »',
              what=f'{lang} paragraphs')
     c.page.clock.set_fixed_time('2026-12-23T16:00:00Z')
     _cpco_entry(c)
@@ -24081,6 +24081,132 @@ def n440(c):
         _dj_open(c, index=None)
         c.eq([c.count(f'{D} .cw-dh'), c.count(f'{D} .cw-grid thead th[scope=col]'), c.count(f'{CP} .cd-fold'), c.count(f'{CP} [data-unread]')], [0, 8, 0, 1],
              'assignments unreadable: the heads are text, the line above says it', what='index')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+# ---- Coordination › Semaine, the flight orders copied as text (SOG-1035): the lines of « Heure par heure », written by the same function.
+# the text of Wednesday 23 December 2026 (_DJ_INDEX), in clear in the four languages, never read from the code
+_OC_DAY = {
+    'fr': ['Ordres de vol — mercredi 23 déc. (heures UTC)', 'astreinte', 'convoyage LFXD → LFXC : ', 'à affecter'],
+    'en': ['Flight orders — Wednesday 23 Dec (UTC)', 'standby', 'ferry LFXD → LFXC: ', 'to assign'],
+    'de': ['Flugaufträge — Mittwoch, 23. Dez. (UTC)', 'Bereitschaft', 'Überführung LFXD → LFXC: ', 'zuzuweisen'],
+    'es': ['Órdenes de vuelo — miércoles 23 dic. (horas UTC)', 'guardia', 'traslado LFXD → LFXC: ', 'por asignar']}
+
+
+def _oc_want(lang):
+    """The day, one line per flight, by hour: a mission, a standby, a ferry, a mission to assign, a ferry without a ferry pilot."""
+    head, standby, ferry, todo = _OC_DAY[lang]
+    return [head, '09:00Z  X-906A Patrouille inventée — MNO, F406', f'13:00–19:00Z  X-904A Évacuation inventée — JKL, {standby}, EC45 F-ZXCD',
+            f'15:00Z  X-901A Recherche inventée — {ferry}STU', f'16:00Z  X-907A Fret inventé — {todo}', f'17:30Z  X-905A Surveillance inventée — {ferry}{todo}',
+            '19:00Z  X-901A Recherche inventée — ABC, EC25 F-ZXCA', '20:00Z  X-902A Feu inventé — ABC, AS50 F-ZXCB', '20:00Z  X-902A Feu inventé — GHI, EC25 F-ZXCA',
+            '21:00Z  X-905A Surveillance inventée — DEF, F406 F-ZXCE']
+
+
+def _oc_lines(text):
+    """The lines of a copied text; the thin space of the French « : » read as a space, the two spaces after the hour kept."""
+    return re.sub('[\u202f\u00a0]', ' ', text or '').split('\n')
+
+
+@case('N442', 'Coordination › Semaine, a day open on a wide screen: « Copier l’ordre du jour » puts the flights of the day in the clipboard, a title then one line per mission, standby, ferry and flight to '
+      'assign, by hour, in the language of the screen, and never what is left to settle; a day without a mission has no button', 'N',
+      tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=True,
+      rule='SOG-1035 (the ergonomist, 1 Jan 2027): the form of the text is hers; the lines come from « Heure par heure », not from a second function')
+def n442(c):
+    D = f'{CP} .cw-desk'
+    c.page.add_init_script(_ASK_CLIP)
+    try:
+        _dj_open(c, f'cpco?view=week&day={_DJ_DAY}')
+        c.until(f"!!document.querySelector('{D} [data-rest]')", timeout=15000, what='the day, and the register read')
+        c.tap(f'{D} [data-do=copyday]')
+        c.until('window.__copied.length === 1', what='the text copied')
+        c.eq(_oc_lines(c.js('window.__copied[0]')), _oc_want(c.lang), 'the day, one line per flight', what='text')
+        done = {'fr': 'Ordre du jour copié.', 'en': 'Flight orders of the day copied.', 'de': 'Flugaufträge des Tages kopiert.', 'es': 'Órdenes del día copiadas.'}[c.lang]
+        c.ok(any(done in norm(str(x)) for x in c.note_log()), c.note_log(), f'the note says « {done} »', what='note')
+        c.eq(c.js(f"document.querySelector('{D} .cd-top [data-copybox]').hidden"), True, 'copied: the text is not shown', what='box')
+        c.shot(f'N442_{c.design}_{c.width}_{c.lang}_jour.png')
+        if c.lang == 'fr':
+            c.page.set_viewport_size({'width': 1440, 'height': 900})  # the capture the ergonomist reads is at 1440
+            c.settle()
+            c.shot(f'N442_{c.design}_1440_fr_jour.png')
+        c.tap(f'{D} .cw-dow [data-d="4"]')
+        c.until(f"!!document.querySelector('{D} [data-none]')", what='Friday: no mission')
+        c.eq(c.count(f'{D} [data-do=copyday]'), 0, 'nothing to copy, no button', what='nothing')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N443', 'Coordination › Semaine: « Copier l’ordre de la semaine », beside the week, puts the days in the clipboard one after the other, an empty line between them; a day without a mission is not in it; a '
+      'week without a mission has no button, nor one whose assignments cannot be read', 'N',
+      tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=True,
+      rule='SOG-1035 (the ergonomist, 1 Jan 2027): « les jours à la suite, un jour sans mission n’y est pas » ; « rien à copier : pas de bouton »')
+def n443(c):
+    top = f'{CP} .cw-top [data-do=copyweek]'
+    c.page.add_init_script(_ASK_CLIP)
+    more = {**_dj_line('X-910A', 'PQR', '18:00', 'Liaison inventée', 'AS50'), 'takeoff': '2026-12-21T18:00:00Z'}
+    try:
+        _dj_open(c, index={**_DJ_INDEX, 'assignments': [*_DJ_INDEX['assignments'], more]})
+        c.until(f"!!document.querySelector('{CP} .cd-fold small') && !document.querySelector('{CP} .cd-fold small').textContent.startsWith('5')", timeout=15000,
+                what='the register read: the withdrawn mission is there')
+        c.shot(f'N443_{c.design}_{c.width}_{c.lang}_semaine.png')
+        if c.lang == 'fr':
+            size = c.page.viewport_size
+            c.page.set_viewport_size({'width': 1440, 'height': 900})
+            c.settle()
+            c.shot(f'N443_{c.design}_1440_fr_semaine.png')
+            c.page.set_viewport_size(size)
+        c.tap(top)
+        c.until('window.__copied.length === 1', what='the text copied')
+        monday = {'fr': 'Ordres de vol — lundi 21 déc. (heures UTC)', 'en': 'Flight orders — Monday 21 Dec (UTC)', 'de': 'Flugaufträge — Montag, 21. Dez. (UTC)',
+                  'es': 'Órdenes de vuelo — lunes 21 dic. (horas UTC)'}[c.lang]
+        c.eq(_oc_lines(c.js('window.__copied[0]')), [monday, '18:00Z  X-910A Liaison inventée — PQR, AS50', '', *_oc_want(c.lang)], 'Monday, then Wednesday, nothing else', what='text')
+        done = {'fr': 'Ordre de la semaine copié.', 'en': 'Flight orders of the week copied.', 'de': 'Flugaufträge der Woche kopiert.', 'es': 'Órdenes de la semana copiadas.'}[c.lang]
+        c.ok(any(done in norm(str(x)) for x in c.note_log()), c.note_log(), f'the note says « {done} »', what='note')
+        c.tap(f'{CP} [data-do=next]')
+        c.until(f"!!document.querySelector('{CP} [data-view=week][data-loaded]')", timeout=15000, what='week 53 read')
+        c.eq(c.count(top), 0, 'a week without a mission: no button', what='nothing')
+        _dj_open(c, index=None)
+        c.eq(c.count(top), 0, 'assignments unreadable: no button', what='unread')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N444', 'Coordination › Semaine on a phone: « Copier l’ordre du jour » is under the flights of « Heure par heure », unfolded; a title that holds line breaks and hidden signs stays on its line; a refused copy '
+      'shows the text, its lines kept, and says to copy it by hand', 'N',
+      tags=('missions',), designs=('standard',), screens=False, phone=True, langs4=True,
+      rule='SOG-1035 (the ergonomist, 1 Jan 2027); the file of the assignments is written by any pilot: a title never makes a line of its own')
+def n444(c):
+    P = f'{CP} .cw-phone'
+    c.page.add_init_script(_ASK_CLIP)
+    try:
+        _dj_open(c)
+        c.until(f"document.querySelector('{P} .cd-fold small')?.textContent.startsWith('6')", timeout=15000, what='the register read')
+        c.eq(c.count(f'{P} [data-do=copyday]'), 0, 'folded: no button', what='folded')
+        c.tap(f'{P} [data-do=hours]')
+        c.ok(c.js(f"document.querySelector('{P} [data-do=copyday]').getBoundingClientRect().height") >= 44, '', 'a target of 44 px', what='target')
+        c.tap(f'{P} [data-do=copyday]')
+        c.until('window.__copied.length === 1', what='the text copied')
+        c.eq(_oc_lines(c.js('window.__copied[0]')), _oc_want(c.lang), 'the same text as on a wide screen', what='text')
+        c.ok(c.js('document.scrollingElement.scrollWidth <= innerWidth'), c.js('document.scrollingElement.scrollWidth'), 'nothing wider than the phone', what='width')
+        c.shot(f'N444_{c.design}_390_{c.lang}_ouvert.png')
+        c.js('window.__refuse = true')
+        c.tap(f'{P} [data-do=copyday]')
+        box = f'{P} .cd-in [data-copybox]'
+        c.until(f"document.querySelector('{box}').hidden === false", what='the text shown')
+        c.eq(_oc_lines(c.js(f"document.querySelector('{box}').value")), _oc_want(c.lang), 'the whole text, its lines kept', what='shown')
+        c.eq(c.js('window.__copied.length'), 1, 'nothing more was copied', what='refused')
+        said = {'fr': 'La copie est refusée ici', 'en': 'Copying is refused here', 'de': 'Das Kopieren wird hier verweigert', 'es': 'Aquí se rechaza la copia'}[c.lang]
+        c.ok(any(said in norm(str(x)) for x in c.note_log()), c.note_log(), 'said, never « copied »', what='note')
+        c.shot(f'N444_{c.design}_390_{c.lang}_refuse.png')
+
+        bad = {**_DJ_INDEX['assignments'][0], 'title': 'Essai\n10:00Z\u2028X-999Z\u202efin'}
+        _dj_open(c, f'cpco?view=week&day={_DJ_DAY}', index={**_DJ_INDEX, 'assignments': [bad]})
+        c.tap(f'{P} [data-do=copyday]')
+        c.until('window.__copied.length === 1', what='the text copied')
+        c.eq(_oc_lines(c.js('window.__copied[0]')), [_OC_DAY[c.lang][0], '09:00Z  X-906A Essai 10:00Z X-999Zfin — MNO, F406'], 'one flight, one line', what='hostile')
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)

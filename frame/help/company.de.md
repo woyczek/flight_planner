@@ -115,6 +115,8 @@ Die Verfügbarkeit der Piloten und die Zuweisungen der Gesellschaft, in der Anwe
 
 <a id="cpco-day"></a>**Ein Tag, Stunde für Stunde.** Tippen Sie auf einem breiten Bildschirm auf den Kopf eines Tages der Woche: Der Tag ersetzt die Tabelle, „‹ Woche“ führt zurück. Auf dem Telefon tippen Sie auf „Stunde für Stunde“ unter dem Titel des Tages. Sie sehen die Missionen, Bereitschaften und Überführungen zu ihrer Uhrzeit und gestrichelt, was noch zuzuweisen ist. „Zu klären“ sagt, was noch nicht stimmt: ein Pilot oder ein Luftfahrzeug zweimal eingeteilt, ein Pilot, der nichts angegeben hat oder nicht lange genug frei ist, eine Überführung ohne Überführungspilot; die Zahl steht auch im Kopf jedes Tages. Nichts verhindert den Flug: Jede Zeile öffnet die Mission, dort entscheiden Sie. Für einen Flug, dessen Startzeit vorbei ist, gibt es nichts mehr zu klären. Eine Mission zählt zwei Stunden, ihre wirkliche Dauer ist nicht bekannt.
 
+<a id="cpco-order"></a>**Die Flugaufträge zum Kopieren.** „Flugaufträge des Tages kopieren“ steht neben dem Titel eines Stunde für Stunde geöffneten Tages, auf dem Telefon unter den Flügen von „Stunde für Stunde“. „Flugaufträge der Woche kopieren“ steht neben der Woche. Der Text geht in die Zwischenablage, bereit zum Einfügen in eine Nachricht: eine Zeile je Mission, Bereitschaft, Überführung oder zuzuweisendem Flug, UTC-Zeiten, in der Sprache des Bildschirms. Ein Tag ohne Mission steht nicht darin, und was noch zu klären ist, auch nicht. Verweigert das Gerät das Kopieren, erscheint der Text unter der Schaltfläche: Kopieren Sie ihn selbst.
+
 <a id="cpco-together"></a>**Gemeinsam frei.** In der Woche die Zeitfenster von mindestens zwei Stunden, in denen mehrere Piloten gleichzeitig frei sind: auf dem Telefon unter dem Titel des Tages, auf einem breiten Bildschirm am Kopf der Tabelle. „Mindestens 2 Piloten“ legt fest, wie viele es sein müssen, bis zu 8; die Auswahl bleibt auf diesem Gerät. Ein Lotse in der Übung wird getrennt gezählt. Wechselt die Besetzung im Laufe des Abends, wird das Zeitfenster geteilt; blieben weniger als zwei Stunden übrig, wird es ganz gezeigt, und zwei Zeitfenster können sich überschneiden. Tippen Sie auf ein Zeitfenster, um die Zeiten jedes Einzelnen zu lesen; „In diesem Zeitfenster zuweisen…“ führt zu „Zuzuweisen“, wo „Zuweisen…“ dem Formular dann die Uhrzeit des Zeitfensters gibt. „‹ Woche“ führt dorthin zurück.
 
 <a id="cpco-assign"></a>**Aus der Woche zuweisen.** In den Einzelheiten eines Piloten bietet „Einer Mission zuweisen…“ die Missionen des Registers mit einer Suche an: zuerst die ohne Piloten, dann die anderen mit dem Piloten, dem sie bereits zugewiesen sind. Die gewählte Mission öffnet sich in Missionen, das Formular „Diese Mission zuweisen“ schon mit dem Piloten, dem Tag und, wenn ein Zeitfenster sie angibt, der Uhrzeit ausgefüllt. Geschrieben wird erst, wenn Sie auf „Zuweisen“ tippen.
@@ -130,7 +132,7 @@ Die Verfügbarkeit der Piloten und die Zuweisungen der Gesellschaft, in der Anwe
 - Ein als nicht verfügbar angegebener Pilot kann trotzdem zugewiesen werden: Das Formular sagt es, es verhindert nichts.
 - Eine Aktion wird mit dem Trigramm unterzeichnet, das das Gerät angibt (Einstellungen, Mein Profil): Nichts prüft es. Dasselbe gilt für „Meine Verfügbarkeit“.
 
-<!-- fr: 3279af0c2b60 -->
+<!-- fr: 2764f41c500b -->
 
 <!-- chapter: settings -->
 # Einstellungen

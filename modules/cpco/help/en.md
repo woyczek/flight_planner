@@ -10,6 +10,8 @@ The pilots’ availability and the airline’s assignments, in the Company appli
 
 <a id="cpco-day"></a>**One day, hour by hour.** On a wide screen, touch the head of a day in the Week: the day takes the place of the table, “‹ Week” brings it back. On a phone, touch “Hour by hour” under the title of the day. You see the missions, the standbys and the ferry flights at their hour, and in dashes what is left to assign. “To resolve” says what is not right yet: a pilot or an aircraft taken twice, a pilot who has declared nothing or is not free long enough, a ferry flight without a ferry pilot; the number is also under the head of each day. Nothing prevents the flight: each line opens the mission, where you decide. A flight whose take-off has passed has nothing left to resolve. A mission counts for two hours, its real length is not known.
 
+<a id="cpco-order"></a>**The flight orders to copy.** “Copy the day’s flight orders” is beside the title of a day open hour by hour; on a phone, under the flights of “Hour by hour”. “Copy the week’s flight orders” is beside the week. The text goes to the clipboard, ready to paste into a message: one line per mission, standby, ferry flight or flight to assign, UTC hours, in the language of the screen. A day without a mission is not in it, nor is what is left to resolve. If the device refuses to copy, the text appears under the button: copy it yourself.
+
 <a id="cpco-together"></a>**Free together.** In the Week, the slots of at least two hours when several pilots are free at the same time: under the title of the day on a phone, at the head of the table on a wide screen. “At least 2 pilots” sets how many are needed, up to 8; the choice stays on this device. A controller in an exercise is counted apart. When the crew changes during the evening, the slot is cut; if less than two hours would be left, it is shown whole and two slots may overlap. Touch a slot to read everyone’s hours; “Assign on this slot…” leads to “To assign”, where “Assign…” then gives the form the time of the slot. “‹ Week” leads back to it.
 
 <a id="cpco-assign"></a>**Assigning from the week.** In the detail of a pilot, “Assign to a mission…” offers the missions of the register, with a search: first those without a pilot, then the others, with the pilot who already has them. The chosen mission opens in Missions, the form “Assign this mission” already filled with the pilot, the day and, if a slot gives it, the time. Nothing is written until you touch “Assign”.
@@ -25,4 +27,4 @@ The pilots’ availability and the airline’s assignments, in the Company appli
 - A pilot declared unavailable can still be assigned: the form says so, it prevents nothing.
 - The device that signs an action is the trigram it declares (Settings, My profile): nothing checks it. The same goes for “My availability”.
 
-<!-- fr: 3279af0c2b60 -->
+<!-- fr: 2764f41c500b -->

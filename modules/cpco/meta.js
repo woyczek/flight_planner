@@ -18,6 +18,7 @@ export const meta = {
     '../../frame/lib/precision.js',
     '../../frame/lib/untrusted.js', '../../frame/lib/mission.js', '../../frame/lib/adnames.js', '../../frame/lib/mission_events.js',
     '../../frame/lib/geo.js', '../../frame/lib/time.js', '../../frame/lib/esc.js', '../../frame/lib/dom.js',
+    '../../frame/lib/clipboard.js',
     '../../frame/lib/js-yaml.min.js'
   ],
   // les déclarations de chaque pilote (un fichier par pilote et par semaine), les catégories de la compagnie (lues, jamais écrites) et
