@@ -21226,14 +21226,13 @@ def k3513(c):
     want = norm(_K3513_SAID[c.lang].replace('{l}', 'FL386'))
     # the pure rule: above the level, at it, under it, another source, no source
     planned = _wx_hours_open(c)
-    got = c.js("""async () => { const W = await import('/modules/fuel/winds.js?v=0'), B = await import('/modules/fuel/brief.js?v=0'),
-        li = Math.max(0, ['fr', 'en', 'de', 'es'].indexOf(document.documentElement.lang.slice(0, 2))),
+    got = c.js("""async (li) => { const W = await import('/modules/fuel/winds.js?v=0'), B = await import('/modules/fuel/brief.js?v=0'),
         tt = (r, v = {}) => String(r[li]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), fl = ft => 'FL' + String(Math.round(ft / 100)).padStart(3, '0'),
         say = src => typeof W.topSaid === 'function' ? W.topSaid(src, tt, fl, '') : null,
         lines = top => B.enrouteOf({ enroute: { windSrc: 'x', windTop: top, wind: null } }, { tt, hhmmZ: () => '' }).lines;
       return { said: [43000, 38700, 38649, 38600, 35000, 0].map(ft => say({ kind: 'aloft', levelFt: ft })), other: [say({ kind: 'weather', levelFt: 43000, ids: [] }), say(null)],
                lead: typeof W.topSaid === 'function' ? W.topSaid({ kind: 'aloft', levelFt: 43000 }, tt, fl).startsWith(' ') : null,
-               brief: typeof B.enrouteOf === 'function' ? [lines('S'), lines('')] : null } }""")
+               brief: typeof B.enrouteOf === 'function' ? [lines('S'), lines('')] : null } }""", ['fr', 'en', 'de', 'es'].index(c.lang))
     c.eq([norm(x) if x else x for x in got['said']], [want, want, '', '', '', ''],
          'FL430 and FL387: the sentence; 38 649 ft (written FL386, the level read), FL386, FL350, no level: nothing', what='the rule')
     c.eq(got['other'], ['', ''], 'a wind read from the METARs, no source: nothing', what='other sources')
