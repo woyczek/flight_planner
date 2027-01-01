@@ -370,8 +370,10 @@ def j4(c):
 
     c.step(P, 3, 'filters: search and period')
     c.page.fill('[data-module="flightlog"] input[data-k="find"]', 'F-ZBMB')
+    c.page.press('[data-module="flightlog"] input[data-k="find"]', 'Enter')   # the search acts on Enter or on leaving the field, never on a key (K3718)
     c.until("document.querySelectorAll('[data-module=flightlog] .f-list [data-key]').length === 1", what='the search by registration keeps one flight')
     c.page.fill('[data-module="flightlog"] input[data-k="find"]', '')
+    c.page.press('[data-module="flightlog"] input[data-k="find"]', 'Enter')   # the search acts on Enter or on leaving the field, never on a key (K3718)
     c.until("document.querySelectorAll('[data-module=flightlog] .f-list [data-key]').length === 3", what='clearing the search brings the three flights back')
     c.page.select_option('[data-module="flightlog"] select[data-k="days"]', '7')
     c.until("document.querySelectorAll('[data-module=flightlog] .f-list [data-key]').length === 3", what='the 7-day period still holds the three flights (1 to 3 days old)')
