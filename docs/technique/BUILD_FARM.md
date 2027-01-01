@@ -667,7 +667,18 @@ downloaded and none is started (both cases are static); the runner cuts its own 
 the job asks the network for GitHub, crates.io and PyPI, and nothing else. The module built here is the
 developers' one, never the module of a package (the recipe above, with its named toolchain); nothing is uploaded.
 The workflow starts on demand and on a push to a branch of the farm that changes its own file; the request of a
-trial (section 16) does not start it. No run is claimed here before one is read.
+trial (section 16) does not start it.
+
+**Its first run** (1 January 2027, run 53118237199, on the tree of the tag v6.0.0-beta.1 plus this workflow and its
+two documents; green, one job, two minutes). No Git LFS object fetched; the three sources in CRLF, no line ending
+in LF alone. The Rust of the image was `rustc 1.100.1 (20ddd0171 2026-11-25)` with `cargo 1.100.1`: not the named
+toolchain of the packages. `compile_core.py --oui` listed the 15 crates of the lock file, built, and ended on « Le
+cœur Rust est prêt »: `route_core_native.dll`, 641 536 bytes, with its local record (source « local », provenance
+« poste »). pip installed `playwright 1.64.1` with `greenlet 3.5.6`, `pyee 14.0.0` and `typing-extensions 4.16.0`;
+the runner said « python 3.12.10 », the Chrome of the image, and then « PASS » for K2653, « PASS » for K2654 and
+« 2 case(s): pass 2, fail 0, known 0, skip 0 ». What it is: a Windows machine of GitHub, once. What it is not: a
+developer's own computer, a Linux or a macOS build, or a word on the module of a package. Seen and not judged: under
+Python 3.12 the import of the case files prints about thirty « SyntaxWarning: invalid escape sequence ».
 
 ## 12. The installed suite: Linux packages (`.deb`, `.rpm`)
 
