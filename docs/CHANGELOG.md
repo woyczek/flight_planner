@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Publication workflows: `actions/setup-python` v7.1.0 (the commit the build farm already runs under Node.js 24) in `release.yml`, `site.yml` and `pages.yml`, and `actions/checkout` v7.0.1 in `site.yml`; GitHub forced the former lines, written for Node.js 20, under Node.js 24. `release.yml` keeps `checkout` v4.4.0 on purpose: with `lfs: true` it is the only form a real tag has proven (beta 1). `pages.yml` keeps it too: it removes the checkout token from the git configuration by name, and v7 keeps that token elsewhere.
 
 ## [6.0.0-beta.1] — 2027-01-01
 
