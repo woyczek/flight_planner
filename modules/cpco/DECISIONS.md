@@ -176,3 +176,8 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
 - **1 Jan 2027 — the flight orders are copied as text** (SOG-1035, the ergonomist: the form of the text is hers). Mine: a ferry without a ferry pilot reads « convoyage LFXD → LFXC : à
   affecter »; a standby that passes midnight carries the date of its other end; the flights already gone stay in it, as on the screen; the screen stops at 100 lines, the text
   does not.
+- **1 Jan 2027 — a flight is moved within the day** (SOG-1037; the conditions are in the SPEC, the ergonomist's). Mine: a move that waited until one of its flights left, or would
+  have, is not saved as it is (`move.js` late): the note says it and the move stays to be adjusted. A file of another device read while a move waits does not drop it: the day is
+  drawn with it, and saving refuses if the line itself changed. The bench compares what Missions writes with what was shown.
+  Only the lines that count are moved (`move.js` counted): the first of each key, the one Missions replaces; a duplicate lower down or a role that is no role is nobody's assignment
+  (the security session, on the shared ferry flight of Missions). A pilot assigned twice to one mission, or a ferry line that names a pilot it does not bring, is not dragged.

@@ -15,6 +15,7 @@ fonctionnalités d'affectation de mission »), the fact and the mock-up v3 of SO
 | P1 | « Libres ensemble » in the « Semaine » (SOG-1015): the slots where several pilots are free at the same time, then « À affecter » at that hour (`together.js`, `together_view.js`) | done (1 Jan 2027) |
 | P4 | one day hour by hour in the « Semaine » (SOG-1018): the flights of the day and what is left to settle, read only (`day.js`, `day_view.js`) | done (1 Jan 2027) |
 | SOG-1035 | the flight orders of a day or of the week, copied as text (`day_view.js` order) | done (1 Jan 2027) |
+| SOG-1037 | a flight moved within the day, with the mouse (`move.js`, `move_view.js`) | done (1 Jan 2027) |
 | L5 | « Journal » (`#cpco?view=journal`, the last tab): the LAST action of each assignment line — assigned or withdrawn, by which device, when — the most recent first, read only (`journal.js`, `journal_view.js`) | done (24 Dec) |
 
 ## 2. « Mes disponibilités » (`#cpco?view=dispos`, the default view)
@@ -108,6 +109,36 @@ The mock-up validated by the ergonomist on 1 Jan 2027 with six changes. READ ONL
 - To assign, at an hour: a ferry without a ferry pilot, a mission withdrawn from its pilot (its take-off then; `todo.js`, once the register is read).
   The others have no date in the register: one line, « 3 missions n’ont ni pilote ni heure. », leads to « À affecter ».
 - The assignments unreadable: the heads are text, no count, no day. A list stops at 100 lines and says how many more there are.
+
+### A flight moved within the day (SOG-1037)
+
+The conditions of the ergonomist (1 Jan 2027, model f559a949dd):
+
+- With the mouse only, where the day has its timeline (760 px and more). Nothing new for a phone, a finger or the keyboard: the assignment is opened again in
+  its mission, twice for a crew of two; the help says so. The legend carries « Tirez un vol pour changer son heure. » where the gesture exists.
+- A flight is dragged by 15 minutes, on the quarters (17:20 becomes 17:15 or 17:30; the sheet « Affecter » takes any minute). Its old place stays in dashes; a label
+  says the hour and what would be left (« 21:00Z · 3 à régler »). The list « À régler » does not move during the gesture.
+- Released, NOTHING is written. A bar under the mission: « X-902A ABC 20:00Z → 21:00Z », « Déplacer aussi : » and its boxes, « Annuler », « Enregistrer la
+  modification ». What the move settles is struck out at its place (« réglé par ce déplacement »); what it brings comes last, and prevents nothing. A mission changes
+  its place in the day once saved only.
+- The crew of the same mission at the same hour and the ferry flights follow, by as much; so do the other pilots of a shared ferry flight, even at another hour
+  (the ergonomist, 22:19). Each has its box, ticked. A box that the hour forbids is greyed and a sentence says why: the ferry flight would leave after its
+  mission, a flight before now, or another day.
+- A shared ferry flight is ONE flight: moved, its line and the assignment of every pilot it serves say the same new hour, even of a pilot unticked, and « ordre
+  modifié » names them. A pilot unticked who shares it is said before saving, and prevents nothing: « Convoyage commun : il passera à 18:00Z pour GHI aussi ; sa
+  mission reste à 20:30Z. » The ferry flight unticked too, nothing changes for that pilot, who is not named. Assignments that already tell two hours of one ferry flight are
+  not dragged.
+- Within the day, never before now. A standby moves whole. A ferry flight dragged alone moves alone, and stops before the take-off.
+- What cannot be dragged does not look as if it could: no hand, no hover. A flight gone, a mission to assign; and what saving would change beyond the hour,
+  because the entry of an assignment keeps the hour of a ferry flight and of the end of a standby, not their date: a ferry flight 24 hours or more before its mission,
+  a standby of more than 24 hours or ready at another hour than its take-off.
+- One move waits at a time: the same flight can be dragged again, the others cannot. Leaving the day (« ‹ Semaine », another day, week or tab, a window too narrow)
+  drops it and says it: « Déplacement abandonné : rien n’a été enregistré. » Never a silent loss. Escape and « Annuler » say nothing.
+- The bar names the pilots who will read « ordre modifié » (the words of Missions, `assigned_view.js`), and the rendezvous at a fixed hour the move removes; an « H-30 »
+  follows and is not said. A ferry pilot is not named: Missions has no such mark on a ferry line, the new hour is read there.
+- ONE write, the one of « Affecter » (`../missions/assign_drafts.js` saveMoves): all the lines or none. Changed elsewhere: its refusal, the move is dropped and the day
+  read again. Then « Vol déplacé : X-902A, 20:00Z → 21:00Z, ABC et GHI. » with « Annuler ». The « Journal » keeps its words.
+- The day a move would give is the index with the hours changed, judged by the rule of the day (`day.js`, `drafts.js`); there is no second rule.
 
 ### The flight orders copied (SOG-1035)
 

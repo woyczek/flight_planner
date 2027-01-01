@@ -16,9 +16,11 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `gesture.js` | one gesture of this view written on the week as it is: read, change, conditional write (`put` with `expect: { text }`, needs the frame's 9293e95fbe), again when refused |
 | `free.js` | « libre » on a given day, the CONTRACT with « Affecter » of Missions: `weekFilesFor`, `freeOn`, `declaredOn`; imports `dispos.js` and `OCCUPY_MS` of `../missions/assigned.js` |
 | `week.js` | the pure part of the « Semaine »: files of a week, assignments of the week, day, rank, free, pieces of a day, hours, chips; L4b: `missionChoices`, `assignHref` |
-| `week_view.js` | the view « Semaine » (read only) |
+| `week_view.js` | the view « Semaine »; its only write is a flight moved (`move_view.js`) |
 | `day.js` | the pure part of one day hour by hour (SOG-1018): `itemsOf(doc, week)`, the assignments in the form the rule of the drafts judges; `daysOf(…)`, the flights and what is left to settle of the seven days; `dayText`, `dayOfText`, the day in an address (`#cpco?view=week&day=2026-12-23`) |
 | `day_view.js` | its pieces of page, laid by `week_view.js`: `createDayView({ t, dayLong })` → `{ desk, phone, count, order, copyHtml }`; `order(days)`, the flight orders as text (SOG-1035), copied through `frame/lib/clipboard.js` |
+| `move.js` | the pure part of a flight moved within the day (SOG-1037): `grab`, what moves with it or null; `aimed`, the quarters and the bounds; `choices`, `toggled`, the boxes; `movedDoc`, the index it would give, judged by `day.js`; `entriesOf`, what `saveMoves` takes; `namesOf`, `laid`, `late` |
+| `move_view.js` | the gesture and its bar: `createMove(el, host)` → `{ start, stop, view, clicked, leave }`; `day_view.js` draws what `view(day)` says. It writes through `saveMoves` of `../missions/assign_drafts.js`, nothing else |
 | `week_read.js` | `loadWeek(data, week)` → `{ cats, config, models, index, unread }`; `weekDocs(data, asked)` → `weekOf(tri, week)`, the files the rule of the drafts asks for; `readDocs(data, week)` → `{ docs, unread }` (`unread`: the pilots whose file is there and cannot be read; said by `register.js` `unreadHtml` with `UNREAD_STYLE`, the same block on every screen): the files of one week of the airline, for the « Semaine » and for « À affecter » when it comes from a slot |
 | `together.js` | the pure part of « Libres ensemble »: `slotsOfWeek`, `crewOf`, the slot in an address (`slotText`, `slotOf`, `slotAt`), the threshold (`minOf`) |
 | `together_view.js` | its pieces of page, laid by `week_view.js` and `todo_view.js` |
@@ -35,6 +37,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `test/gesture.html` | the bench of `gesture.js` (case N368); the screen is cases N365 to N367 |
 | `test/free.html` | the bench of `free.js`, the contract (case N320) |
 | `test/day.html` | the bench of `day.js` (case N436); the screen is cases N437 (wide, four languages), N438 (gestures, address, flights gone), N439 (phone), N440 (unreadable or hostile files), and N442 to N444 (the flight orders copied) |
+| `test/move.html` | the bench of `move.js` (case N451); the screen is cases N445 (the gesture), N446 (the bar, saving), N447 (the boxes), N448 (dropped), N449 (refused), N450 (what cannot be dragged) |
 | `test/week.html` | the bench of `week.js` (case N318); the screen is case N319 |
 | `test/together.html` | the bench of `together.js` (case N420); the screen is case N418 (390 and 1280, four languages), the gestures N419 |
 | `test/drafts.html` | the bench of `drafts.js` (case N421); the list is case N422 (390 and 1280, four languages), its gestures N423, the line of the Semaine N424 |

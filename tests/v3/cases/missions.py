@@ -21656,7 +21656,7 @@ def n379(c):
            'leads to it')
 def n363(c):
     from lib import ROOT
-    anchors = ['cpco-dispos', 'cpco-week', 'cpco-day', 'cpco-order', 'cpco-together', 'cpco-assign', 'cpco-todo', 'cpco-journal']
+    anchors = ['cpco-dispos', 'cpco-week', 'cpco-day', 'cpco-move', 'cpco-order', 'cpco-together', 'cpco-assign', 'cpco-todo', 'cpco-journal']
     for lang in ('fr', 'en', 'de', 'es'):
         p = ROOT / 'modules' / 'cpco' / 'help' / f'{lang}.md'
         c.ok(p.is_file(), f'modules/cpco/help/{lang}.md is missing', f'the chapter in {lang}', what=f'{lang} chapter')
@@ -24212,6 +24212,311 @@ def n444(c):
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
+
+
+_MV, _MV_ORD = 'modules/cpco/move_view.js', 'modules/missions/assigned_view.js'
+_MV_D = f'{CP} .cw-desk'
+# the same invented day, each line complete enough to be written again (a callsign, who assigned it); ABC of X-902A has a rendezvous at a fixed hour
+_MV_INDEX = {**_DJ_INDEX, 'assignments': [{'callsign': f'XCA{i}', 'by': 'PQR', 'updated_at': '2026-12-22T10:00:00Z', **l, **({'rendezvous_at': f'{_DJ_DAY}T18:30:00Z'} if i == 4 else {})}
+                                          for i, l in enumerate(_DJ_INDEX['assignments'])]}
+
+
+def _mv_open(c, index=_MV_INDEX, texts=()):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    _dj_open(c, f'cpco?view=week&day={_DJ_DAY}', index=index, texts=texts)
+    c.until(f"!!document.querySelector('{_MV_D} [data-rest]')", timeout=15000, what='the day, and the register read')
+
+
+def _mv_bar(m, p, kind='mission'):
+    return f'{_MV_D} .cd-m[data-m="{m}"] .cd-b[data-k="{kind}"]' + (f':has(span:text-is("{p}"))' if p else '')
+
+
+def _mv_drag(c, m, p, hours, kind='mission', drop=True):
+    """Drags a flight along its 24 hours with the mouse; drop=False: the button stays down."""
+    bar = c.page.locator(_mv_bar(m, p, kind))
+    bar.scroll_into_view_if_needed()
+    b, w = bar.bounding_box(), c.page.locator(f'{_MV_D} .cd-hd .cd-t').bounding_box()['width']
+    x, y = b['x'] + 12, b['y'] + b['height'] / 2
+    c.page.mouse.move(x, y)
+    c.page.mouse.down()
+    c.page.mouse.move(x + hours * w / 24, y, steps=6)
+    if drop:
+        c.page.mouse.up()
+    c.settle()
+
+
+def _mv_rows(c, m):
+    """The flights of a mission on the timeline: hour, pilot, « * » when the move takes it along."""
+    return c.js("""m => [...document.querySelectorAll(`.cw-desk .cd-m[data-m="${m}"] .cd-r`)].slice(1).map(r => `${r.querySelector('time').textContent} ${r.querySelector('.cd-b').textContent}${r.querySelector('.cd-on') ? ' *' : ''}`)""", m)
+
+
+def _mv_text(c):
+    return norm(c.js("document.querySelector('.cw-desk [data-move]')?.innerText || ''"))
+
+
+def _mv_hours(c):
+    return [(l['mission'], l['pilot'], l['takeoff'][11:16], (l.get('ferry') or {}).get('takeoff', '')[11:16]) for l in c.doc(_CT_INDEX)['assignments'] if l['mission'] in ('X-901A', 'X-902A')]
+
+
+@case('N445', 'Coordination › Semaine, a day open on a wide screen: a flight is dragged along its hours by steps of 15 minutes; its label says the hour and what would be left to settle, its old place stays in dashes, its '
+      'crew comes with it, the list does not move, and nothing is written', 'N',
+      tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=True,
+      rule='SOG-1037 (the ergonomist, 1 Jan 2027, model f559a949dd): « pendant le geste la liste « À régler » ne bouge pas » ; 15 minutes, on the quarters')
+def n445(c):
+    try:
+        _mv_open(c)
+        hint = f'{_MV_D} .cd-hint'
+        c.eq([norm(c.text(hint)), c.js(f"getComputedStyle(document.querySelector('{hint}')).display") != 'none'], [_dj_say(c, 'hint', _MV), True], 'the legend says that a flight can be dragged', what='hint')
+        was = _dj_texts(c, f'{_MV_D} .cd-todo li')
+        _mv_drag(c, 'X-902A', 'ABC', 1.05, drop=False)
+        left = {'fr': '3 à régler', 'en': '3 to resolve', 'de': '3 zu klären', 'es': '3 por resolver'}[c.lang]
+        c.eq(norm(c.text(f'{_MV_D} .cd-tag')), f'21:00Z · {left}', 'the hour on the quarter, and what would be left to settle', what='label')
+        c.eq(_mv_rows(c, 'X-902A'), ['21:00Z ABC *', '21:00Z GHI *'], 'the crew of the same hour comes along', what='crew')
+        c.eq(c.count(f'{_MV_D} .cd-from'), 2, 'the two old places in dashes', what='old place')
+        c.eq(_dj_texts(c, f'{_MV_D} .cd-todo li'), was, 'the list has not moved', what='list')
+        c.eq(c.count(f'{_MV_D} [data-move]'), 0, 'no bar before the mouse is released', what='bar')
+        c.ok(c.js('document.scrollingElement.scrollWidth <= innerWidth'), c.js('document.scrollingElement.scrollWidth'), 'nothing wider than the screen', what='width')
+        c.shot(f'N445_{c.design}_{c.width}_{c.lang}_geste.png')
+        c.page.mouse.up()
+        c.settle()
+        c.eq([c.count(f'{_MV_D} .cd-tag'), c.count(f'{_MV_D} [data-move]')], [0, 1], 'released: the label gives way to the bar', what='released')
+        c.eq(c.js('location.hash'), f'#cpco?view=week&day={_DJ_DAY}', 'the end of the gesture opens nothing', what='address')
+        c.eq(c.doc(_CT_INDEX), _MV_INDEX, 'nothing is written', what='file')
+        c.check_errors()
+    finally:
+        c.page.mouse.up()
+        c.js(_DW_CLEAR)
+
+
+@case('N446', 'Coordination › Semaine: a flight dragged waits under its mission: the bar says the hours, who will read « ordre modifié », the rendezvous it removes; what it settles is struck out, a new problem comes last; '
+      '« Enregistrer la modification » writes both pilots at once, says it, and « Annuler » puts the file back', 'N',
+      tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=True,
+      rule='SOG-1037 (the ergonomist, 1 Jan 2027): a button saves, never the end of the gesture; one write, the one of « Affecter »; « un nouveau problème se dit, ne bloque pas »')
+def n446(c):
+    both = {'fr': 'ABC et GHI', 'en': 'ABC and GHI', 'de': 'ABC und GHI', 'es': 'ABC y GHI'}[c.lang]
+    changed = tx(_MV_ORD, 'orderChanged', c.lang)
+    try:
+        _mv_open(c)
+        _mv_drag(c, 'X-902A', 'ABC', 1)
+        bar = _mv_text(c)
+        for want in ('X-902A ABC 20:00Z → 21:00Z', _dj_say(c, 'also', _MV), 'GHI', _dj_say(c, 'orderTold', _MV_ORD, w=changed, p=both), _dj_say(c, 'rdvLost', _MV_ORD, t='18:30Z', p='ABC'), _dj_say(c, 'save', _MV), _dj_say(c, 'cancel', _MV)):
+            c.ok(norm(want) in bar, bar, f'the bar says « {want} »', what='bar')
+        rows = c.js("[...document.querySelectorAll('.cw-desk .cd-todo li')].map(l => l.hasAttribute('data-settled'))")
+        c.eq(rows, [False, False, True, True, False], 'the two double bookings are settled, at their place', what='settled')
+        c.ok(_dj_say(c, 'settled', _MV) in norm(c.text(f'{_MV_D} .cd-todo li[data-settled]')), _dj_texts(c, f'{_MV_D} .cd-todo li'), 'it is said on the line', what='settled')
+        c.shot(f'N446_{c.design}_{c.width}_{c.lang}_barre.png')
+        if c.lang in ('fr', 'de'):
+            for w in (1440, 1024):  # the captures the ergonomist reads
+                c.page.set_viewport_size({'width': w, 'height': 900})
+                c.settle()
+                c.ok(c.js('document.scrollingElement.scrollWidth <= innerWidth'), c.js('document.scrollingElement.scrollWidth'), f'nothing wider than {w} px', what='width')
+                c.shot(f'N446_{c.design}_{w}_{c.lang}_barre.png')
+            c.page.set_viewport_size({'width': c.width, 'height': 900})
+            c.settle()
+        c.tap(f'{_MV_D} [data-do=mvsave]')
+        c.until_doc(_CT_INDEX, lambda d: sum(l['takeoff'][11:16] == '21:00' for l in d['assignments'] if l['mission'] == 'X-902A') == 2, what='both pilots at 21:00Z')
+        c.until(f"!document.querySelector('{_MV_D} [data-move]')", what='the bar gone')
+        now, rest = c.doc(_CT_INDEX)['assignments'], [l for l in _MV_INDEX['assignments'] if l['mission'] != 'X-902A']
+        c.eq([l for l in now if l['mission'] != 'X-902A'], rest, 'the other assignments are as they were', what='others')
+        mine = [l for l in now if l['mission'] == 'X-902A']
+        c.ok(all('rendezvous_at' not in l and l.get('changed_at') and l['updated_at'] > '2026-12-22T10:00:00Z' for l in mine), mine, 'the fixed rendezvous removed, the change dated', what='lines')
+        said = _dj_say(c, 'done', _MV, m='X-902A', a='20:00Z', b='21:00Z', p=both)
+        c.ok(any(said in norm(x) for x in c.note_log()), c.note_log(), f'the note says « {said} »', what='note')
+        c.eq(c.count(f'{_MV_D} .cd-todo li'), 3, 'the day read again: three lines left', what='settled for good')
+        c.shot(f'N446_{c.design}_{c.width}_{c.lang}_note.png')
+        c.tap('#fNotes [data-key="cpco-move"] button:not([data-x])')
+        bare = lambda d: [{k: v for k, v in l.items() if k not in ('updated_at', 'assigned_at')} for l in d['assignments']]  # noqa: E731 — « Annuler » dates the line again
+        c.until_doc(_CT_INDEX, lambda d: bare(d) == bare(_MV_INDEX), what='« Annuler »: the assignments as they were, the rendezvous too')
+        c.until("JSON.stringify([...document.querySelectorAll('.cw-desk .cd-m[data-m=\"X-902A\"] time')].map(x => x.textContent)) === '[\"20:00Z\",\"20:00Z\"]'", what='the day as it was')
+
+        _mv_drag(c, 'X-901A', 'ABC', -5)
+        rows = _dj_texts(c, f'{_MV_D} .cd-todo li')
+        c.ok(len(rows) == 6 and 'ABC' in rows[5] and '14:00Z' in rows[5], rows, 'what the move brings comes last', what='new problem')
+        c.ok(c.js(f"!document.querySelector('{_MV_D} [data-do=mvsave]').disabled"), '', 'it does not prevent saving', what='new problem')
+        c.shot(f'N446_{c.design}_{c.width}_{c.lang}_nouveau.png')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N447', 'Coordination › Semaine: in the bar of a move, the crew and the ferry flight of the same mission are ticked; one unticked stays at its hour; a box that the hour forbids is greyed, and why is said; a ferry '
+      'flight shared with a pilot unticked is said before saving, and his assignment gets its new hour', 'N',
+      tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=True,
+      rule='SOG-1037 (the ergonomist, 1 Jan 2027): « l’équipage de la même heure et le convoyage suivent, chacun sa case cochée d’office » ; (22:19) « Jamais une ligne commune qui change d’heure sans que l’affectation de l’autre le sache. »')
+def n447(c):
+    box = f'{_MV_D} [data-do=mvwith]'
+    try:
+        _mv_open(c)
+        _mv_drag(c, 'X-902A', 'ABC', 1)
+        c.eq(c.js(f"[...document.querySelectorAll('{box}')].map(b => [b.dataset.key, b.checked])"), [['f:GHI', True]], 'GHI, ticked', what='box')
+        c.tap(box)
+        c.eq(_mv_rows(c, 'X-902A'), ['21:00Z ABC *', '20:00Z GHI'], 'GHI is back at 20:00Z', what='unticked')
+        c.ok(_dj_say(c, 'orderTold', _MV_ORD, w=tx(_MV_ORD, 'orderChanged', c.lang), p='ABC') in _mv_text(c), _mv_text(c), 'ABC alone will read « ordre modifié »', what='told')
+        c.tap(f'{_MV_D} [data-do=mvsave]')
+        c.until_doc(_CT_INDEX, lambda d: any(l['takeoff'][11:16] == '21:00' for l in d['assignments'] if l['mission'] == 'X-902A'), what='ABC written')
+        c.eq([x[1:3] for x in _mv_hours(c) if x[0] == 'X-902A'], [('ABC', '21:00'), ('GHI', '20:00')], 'GHI is not touched', what='file')
+
+        _mv_open(c)
+        _mv_drag(c, 'X-901A', 'ABC', 1)
+        c.eq(_mv_rows(c, 'X-901A'), ['16:00Z STU *', '20:00Z ABC *'], 'the ferry flight follows, by as much', what='ferry')
+        c.eq(c.js(f"[...document.querySelectorAll('{box}')].map(b => [b.dataset.key, b.checked, b.disabled])"), [['r:STU', True, False]], 'its box can change', what='ferry')
+        _mv_drag(c, 'X-901A', 'ABC', -6)
+        c.eq(_mv_rows(c, 'X-901A'), ['10:00Z STU *', '14:00Z ABC *'], 'the same flight is dragged again from where it waits', what='again')
+        c.eq(c.js(f"[...document.querySelectorAll('{box}')].map(b => [b.dataset.key, b.checked, b.disabled])"), [['r:STU', True, True]], 'left at 15:00Z it would go after its mission: greyed', what='locked')
+        c.ok(_dj_say(c, 'lockFerry', _MV) in _mv_text(c), _mv_text(c), 'why is said', what='locked')
+        c.shot(f'N447_{c.design}_{c.width}_{c.lang}_case_eteinte.png')
+        c.tap(f'{_MV_D} [data-do=mvsave]')
+        c.until_doc(_CT_INDEX, lambda d: any(l['takeoff'][11:16] == '14:00' for l in d['assignments'] if l['mission'] == 'X-901A'), what='ABC and the ferry flight written')
+        c.ok(('X-901A', 'ABC', '14:00', '10:00') in _mv_hours(c), _mv_hours(c), 'the mission and its ferry flight, by as much', what='file')
+
+        # X-902A: ABC at 20:00Z and GHI at 20:30Z, brought by one ferry flight of PQR at 17:00Z, whose line names GHI
+        leg = {'ferry': _dj_ferry('17:00', 'PQR')}
+        both = {**_MV_INDEX, 'assignments': [l if l['mission'] != 'X-902A' else {**l, **leg, **({'takeoff': f'{_DJ_DAY}T20:30:00Z'} if l['pilot'] == 'GHI' else {})} for l in _MV_INDEX['assignments']]
+                + [{**_dj_line('X-902A', 'PQR', '17:00', 'Feu inventé', 'EC25', 'F-ZXCA', role='convoyage', for_pilot='GHI', destination='LFXC'), 'departure': 'LFXD', 'by': 'PQR', 'updated_at': '2026-12-22T10:00:00Z'}]}
+        _mv_open(c, index=both)
+        _mv_drag(c, 'X-902A', 'ABC', 1)
+        c.eq(c.js(f"[...document.querySelectorAll('{box}')].map(b => [b.dataset.key, b.checked])"), [['f:GHI', True], ['r:PQR', True]], 'the other pilot of the ferry flight, at another hour, is ticked too', what='shared')
+        said = _dj_say(c, 'common', _MV, t='18:00Z', p='GHI', h='20:30Z')
+        c.ok(said not in _mv_text(c), _mv_text(c), 'all move together: nothing to say', what='shared')
+        c.tap(f'{_MV_D} [data-do=mvwith][data-key="f:GHI"]')
+        c.ok(said in _mv_text(c), _mv_text(c), f'« {said} »', what='shared')
+        c.shot(f'N447_{c.design}_{c.width}_{c.lang}_convoyage_commun.png')
+        told = lambda p: _dj_say(c, 'orderTold', _MV_ORD, w=tx(_MV_ORD, 'orderChanged', c.lang), p=p)  # noqa: E731
+        c.tap(f'{_MV_D} [data-do=mvwith][data-key="r:PQR"]')
+        c.ok(said not in _mv_text(c) and told('ABC') in _mv_text(c), _mv_text(c), 'the ferry flight stays too: nothing changes for GHI, who is not named', what='shared, both unticked')
+        c.tap(f'{_MV_D} [data-do=mvwith][data-key="r:PQR"]')
+        c.ok(said in _mv_text(c), _mv_text(c), 'ticked again, it is said again', what='shared')
+        c.tap(f'{_MV_D} [data-do=mvsave]')
+        d = c.until_doc(_CT_INDEX, lambda d: any(l['takeoff'][11:16] == '21:00' for l in d['assignments'] if l['mission'] == 'X-902A'), what='ABC written')
+        c.eq(sorted((l['pilot'], l['takeoff'][11:16], (l.get('ferry') or {}).get('takeoff', '')[11:16]) for l in d['assignments'] if l['mission'] == 'X-902A'),
+             [('ABC', '21:00', '18:00'), ('GHI', '20:30', '18:00'), ('PQR', '18:00', '')], 'GHI keeps his take-off, and his assignment says the new hour of the ferry flight', what='shared file')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N448', 'Coordination › Semaine: a move that waits is dropped when the day is left (« ‹ Semaine », another day, another tab, a window too narrow), and the note says that nothing was saved; Escape and « Annuler » put the flight back '
+      'and the day stays', 'N',
+      tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=True,
+      rule='SOG-1037 (the ergonomist, 1 Jan 2027): « Jamais une perte en silence. »')
+def n448(c):
+    left = _dj_say(c, 'left', _MV)
+    try:
+        ways = (('the week', lambda: c.tap(f'{_MV_D} [data-do=week]')), ('another day', lambda: c.tap(f'{_MV_D} .cw-dow [data-d="3"]')), ('the next week', lambda: c.tap(f'{CP} [data-do=next]')),
+                ('another tab', lambda: c.js("location.hash = '#cpco?view=journal'")), ('a narrow window', lambda: c.page.set_viewport_size({'width': 600, 'height': 900})))
+        for name, leave in ways:
+            _mv_open(c)
+            _mv_drag(c, 'X-902A', 'ABC', 1)
+            c.eq([c.count(f'{_MV_D} [data-move]'), [x for x in c.note_log() if left in norm(x)]], [1, []], 'it waits, and no note yet', what=name)
+            leave()
+            c.until("(window.__notes || []).length > 0", what=f'{name}: a note')
+            c.ok(left in norm(c.note_log()[-1]), c.note_log(), f'the note says « {left} »', what=name)
+            c.eq([c.count(f'{CP} [data-move]'), c.doc(_CT_INDEX) == _MV_INDEX], [0, True], 'no bar, nothing written', what=name)
+        c.page.set_viewport_size({'width': c.width, 'height': 900})
+
+        _mv_open(c)
+        for name, give in (('Escape', lambda: c.page.keyboard.press('Escape')), ('« Annuler »', lambda: c.tap(f'{_MV_D} [data-do=mvcancel]'))):
+            _mv_drag(c, 'X-902A', 'ABC', 1)
+            give()
+            c.settle()
+            c.eq([_mv_rows(c, 'X-902A'), c.count(f'{_MV_D} [data-move]'), c.js('location.hash')], [['20:00Z ABC', '20:00Z GHI'], 0, f'#cpco?view=week&day={_DJ_DAY}'], 'back at 20:00Z, the day still open', what=name)
+        _mv_drag(c, 'X-902A', 'ABC', 1)
+        _mv_drag(c, 'X-902A', 'ABC', 1, drop=False)
+        c.page.keyboard.press('Escape')
+        c.page.mouse.up()
+        c.settle()
+        c.eq(_mv_rows(c, 'X-902A'), ['21:00Z ABC *', '21:00Z GHI *'], 'Escape while dragging again: the move that waited is still there', what='second drag')
+        c.eq(c.note_log(), [], 'given up by oneself: no note', what='silent')
+        c.check_errors()
+    finally:
+        c.page.mouse.up()
+        c.js(_DW_CLEAR)
+
+
+@case('N449', 'Coordination › Semaine: a move is refused whole when the assignment was changed on another device meanwhile, or when the mission no longer has the type of one of its pilots: nothing is half written, and the note says why', 'N',
+      tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=True,
+      rule='SOG-1037 (the ergonomist, 1 Jan 2027): « fichier changé : refus existant, rien d’écrit à moitié »')
+def n449(c):
+    import json
+    try:
+        _mv_open(c)
+        _mv_drag(c, 'X-902A', 'ABC', 1)
+        other = json.loads(json.dumps(_MV_INDEX))
+        other['assignments'][5]['aircraft'] = {'type': 'EC25', 'registration': 'F-ZXCZ'}  # GHI has been given another aircraft
+        _dispos_arrive(c, _CT_INDEX, other)
+        c.until(f"document.querySelector('{_MV_D} .cd-m[data-m=\"X-902A\"]').innerText.includes('F-ZXCZ')", what='the file of the other device read')
+        c.eq([_mv_rows(c, 'X-902A'), c.count(f'{_MV_D} [data-move]')], [['21:00Z ABC *', '21:00Z GHI *'], 1], 'the day read again, the move still waits', what='read again')
+        c.tap(f'{_MV_D} [data-do=mvsave]')
+        c.until("(window.__notes || []).length > 0", what='a note')
+        said = norm(tx(ADT, 'changed', c.lang)).rstrip('.')
+        c.ok(said in norm(c.note_log()[-1]), c.note_log(), f'« {said} »', what='changed')
+        c.eq(c.doc(_CT_INDEX)['assignments'], other['assignments'], 'nothing is written over it', what='changed')
+        c.until(f"!document.querySelector('{_MV_D} [data-move]')", what='the move dropped, the day read again')
+        c.shot(f'N449_{c.design}_{c.width}_{c.lang}_change.png')
+
+        # the mission file says EC25 alone: GHI could be written, ABC (AS50) cannot
+        _mv_open(c, texts=[['missions/X_CO/X-902A/missionX-902A.yaml', _AS_MISSION.replace('X-905A', 'X-902A')]])
+        _mv_drag(c, 'X-902A', 'ABC', 1)
+        c.tap(f'{_MV_D} [data-do=mvsave]')
+        c.until("(window.__notes || []).length > 0", what='a note')
+        said = _dj_say(c, 'refused', _MV, m='X-902A', p='ABC', e='').rstrip()
+        c.ok(said in norm(c.note_log()[-1]) and 'AS50' in c.note_log()[-1], c.note_log(), f'« {said} … » and the type that is missing', what='refused')
+        c.eq(c.doc(_CT_INDEX), _MV_INDEX, 'GHI is not written either', what='refused')
+        c.eq(c.count(f'{_MV_D} [data-move]'), 1, 'the move still waits: it can be adjusted or given up', what='refused')
+        c.shot(f'N449_{c.design}_{c.width}_{c.lang}_refus.png')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N450', 'Coordination › Semaine: a flight that cannot be dragged does not look as if it could (gone, to assign, its ferry flight 24 hours before); a move stops at now, at midnight and before the take-off; while one waits, the others '
+      'cannot be dragged', 'N',
+      tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=False,
+      rule='SOG-1037 (the ergonomist, 1 Jan 2027): « Un vol qui ne se tire pas n’en a pas l’air (pas de curseur de prise, pas de survol). »')
+def n450(c):
+    far = {**_MV_INDEX, 'assignments': [l if l['mission'] != 'X-905A' else {**l, 'ferry': {**_dj_ferry('17:30'), 'takeoff': '2026-12-22T17:30:00Z'}} for l in _MV_INDEX['assignments']]}
+    hand = "s => { const b = document.querySelector(s); return [b.hasAttribute('data-mv'), getComputedStyle(b).cursor] }"
+    try:
+        c.page.goto(c.base + '/frame/manifest.webmanifest')
+        _dj_open(c, f'cpco?view=week&day={_DJ_DAY}', clock='10:30', index=far)
+        c.until(f"!!document.querySelector('{_MV_D} [data-rest]')", timeout=15000, what='the day, and the register read')
+        bar = lambda m, k: f'{_MV_D} .cd-m[data-m="{m}"] .cd-b[data-k="{k}"]'  # noqa: E731
+        for name, m, kind in (('gone at 09:00Z', 'X-906A', 'mission'), ('to assign', 'X-907A', 'open'), ('its ferry flight left the day before', 'X-905A', 'mission')):
+            c.eq(c.js(hand, bar(m, kind)), [False, 'pointer'], 'no hand', what=name)
+            before = c.js("document.querySelector('.cw-desk .cd-g').innerText")
+            _mv_drag(c, m, '', 2, kind, drop=False)
+            c.eq([c.count(f'{_MV_D} .cd-tag'), c.js("document.querySelector('.cw-desk .cd-g').innerText") == before], [0, True], 'it does not move', what=name)
+            c.page.mouse.move(5, 5)
+            c.page.mouse.up()
+            c.settle()
+        c.eq(c.js(hand, bar('X-904A', 'standby')), [True, 'grab'], 'the hand', what='a standby to come')
+        _mv_drag(c, 'X-904A', 'JKL', -9, 'standby')
+        c.eq(_mv_rows(c, 'X-904A'), ['10:30–16:30Z JKL *'], 'the whole standby, never before now', what='now')
+        c.eq(c.count(f'{_MV_D} .cd-b[data-mv]'), 1, 'the other flights cannot be dragged while it waits', what='one at a time')
+        c.tap(f'{_MV_D} [data-do=mvcancel]')
+        _mv_drag(c, 'X-902A', 'GHI', 3.9)
+        c.eq(_mv_rows(c, 'X-902A'), ['23:45Z ABC *', '23:45Z GHI *'], 'never the next day', what='midnight')
+        c.tap(f'{_MV_D} [data-do=mvcancel]')
+        _mv_drag(c, 'X-901A', 'STU', 6, 'ferry')
+        c.eq(_mv_rows(c, 'X-901A'), ['18:45Z STU *', '19:00Z ABC'], 'a ferry flight alone stops before the take-off', what='ferry')
+        c.eq(c.count(f'{_MV_D} [data-do=mvwith]'), 0, 'it moves alone', what='ferry')
+        c.check_errors()
+    finally:
+        c.page.mouse.up()
+        c.js(_DW_CLEAR)
+
+
+@case('N451', 'Coordination › Semaine: the bench of modules/cpco/move.js (the quarters, the bounds, who follows, the greyed boxes, what Missions would write against what was shown, a hostile file) passes', 'N',
+      tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=False,
+      rule='SOG-1037 (the ergonomist, 1 Jan 2027): the day a move would give is judged by the rule of the day (day.js, drafts.js), not by a second one')
+def n451(c):
+    c.page.goto(f'{c.base}/modules/cpco/test/move.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/move.html') from None
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 40, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (40 at least)')
 
 
 ASV, ADT = 'modules/missions/assign_view.js', 'modules/missions/assign_drafts.js'

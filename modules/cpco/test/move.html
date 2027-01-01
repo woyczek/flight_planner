@@ -1,0 +1,518 @@
+<!doctype html>
+<!-- Banc du déplacement d'un vol (modules/cpco/move.js, SOG-1037) : ce qui se tire et ce qui ne se tire pas ; le quart d'heure, la journée, jamais avant
+     maintenant ; l'équipage et le convoyage qui suivent, leurs cases, ce qui les bloque ; le convoyeur partagé ; l'index prévu, comparé à ce que Missions
+     écrit ; les rendez-vous ; le jour dessiné pendant le geste ; un fichier hostile. Trigrammes, missions, immatriculations et heures inventés.
+     Fonctions pures ; page nue ; window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>move — bench</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">move.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  import * as M from '../move.js?v=0';
+  import * as Y from '../day.js';
+  import * as A from '../../missions/assign.js';
+  import {
+    factsOf
+  } from '../drafts.js';
+  const out = document.getElementById('out'),
+    rows = [];
+
+  function is(name, got, want) {
+    const a = JSON.stringify(got),
+      b = JSON.stringify(want),
+      ok = a === b;
+    rows.push({
+      name,
+      ok,
+      got: a,
+      want: b
+    });
+    const p = document.createElement('div');
+    p.className = ok ? 'PASS' : 'FAIL';
+    p.textContent = `${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : `\n  obtenu  ${a}\n  attendu ${b}`}`;
+    out.append(p);
+  }
+
+  const DAY = Date.UTC(2026, 11, 23),
+    H = 36e5,
+    NOW = DAY + 6 * H,
+    at = h => new Date(DAY + h * H).toISOString(),
+    hm = ms => new Date(ms).toISOString().slice(8, 16).replace('T', ' '),
+    line = (m, p, h, more = {}) => ({
+      mission: m,
+      pilot: p,
+      role: 'mission',
+      title: 'Essai',
+      callsign: 'XCA1',
+      takeoff: at(h),
+      departure: 'LFXC',
+      aircraft: {
+        type: 'EC25',
+        registration: 'F-ZXCA'
+      },
+      status: 'affectée',
+      by: 'PQR',
+      ...more
+    }),
+    leg = (h, pilot) => ({
+      ferry: {
+        from: 'LFXD',
+        to: 'LFXC',
+        takeoff: at(h),
+        pilot
+      }
+    }),
+    convoy = (m, p, h, serves, more = {}) => ({
+      mission: m,
+      pilot: p,
+      role: 'convoyage',
+      title: 'Essai',
+      takeoff: at(h),
+      departure: 'LFXD',
+      destination: 'LFXC',
+      for_pilot: serves,
+      status: 'affectée',
+      by: 'PQR',
+      ...more
+    }),
+    standby = (from, to, ready = from) => ({
+      alert: {
+        ready_at_utc: at(ready),
+        aerodrome: 'LFXC',
+        notice_min: 15,
+        window_end_utc: at(to)
+      }
+    }),
+    doc = (...l) => ({
+      schema: 1,
+      assignments: l
+    }),
+    days = (d, now = NOW) => Y.daysOf({
+      doc: d,
+      week: '2026-W52',
+      now,
+      weekOf: () => null,
+      facts: factsOf({
+        index: d,
+        weekOf: () => null,
+        now
+      })
+    })[2],
+    /** Le vol de ce pilote, tiré ; kind : le genre du vol. */
+    take = (d, m, p, kind = 'mission', now = NOW) => M.grab(d, m, days(d, now).missions.find(x => x.id === m)?.bars.find(b => b.p === p && b
+      .kind === kind), DAY, now),
+    by = (g, h) => M.aimed(g, h * H),
+    seen = g => M.choices(g).map(x => `${x.on ? '+' : '-'}${x.ferry ? 'convoyage ' : ''}${x.p} ${hm(x.from)} > ${hm(x.to)}${x.lock ? ` (${x.lock})` : ''}`),
+    hours = d => d.assignments.map(l => [l.pilot, hm(Date.parse(l.takeoff)), ...(l.ferry ? [hm(Date.parse(l.ferry.takeoff))] : []), ...(l
+      .alert ? [hm(Date.parse(l.alert.ready_at_utc)), hm(Date.parse(l.alert.window_end_utc))] : [])].join(' ')),
+    /** Ce que Missions écrirait de ces entrées, sans son dépôt. */
+    written = (d, g) => M.entriesOf(g).reduce((cur, x) => {
+      const rules = {
+          types: ['EC25'],
+          teams: 0,
+          departure: 'LFXC'
+        },
+        o = {
+          by: 'PQR',
+          now: NOW
+        },
+        r = A.edited(cur, x.was, rules, x.form, o);
+      return r.why ? `refusé : ${r.why}` : A.affected(cur, r, o).doc;
+    }, d);
+
+  // ---- le pas et les bornes
+  const one = doc(line('X-901A', 'ABC', 20)),
+    g = take(one, 'X-901A', 'ABC');
+  is('au quart d’heure le plus proche', [1, 1.1, 1.2, -0.3, -2].map(h => hm(g.at + by(g, h).by)), ['23 21:00', '23 21:00', '23 21:15',
+    '23 19:45',
+    '23 18:00'
+  ]);
+  is('revenu près de son heure : rien ne bouge', [0.05, -0.1, 0, NaN].map(h => by(g, h).by), [0, 0, 0, 0]);
+  is('jamais un autre jour', [9, 99].map(h => hm(g.at + by(g, h).by)), ['23 23:45', '23 23:45']);
+  is('jamais avant maintenant', hm(g.at + by(g, -99).by), '23 06:00');
+  const late = DAY + 6.1 * H;
+  is('maintenant 06:06 : le quart d’heure d’après', hm(g.at + by(take(one, 'X-901A', 'ABC', 'mission', late), -99).by), '23 06:15');
+  const odd = take(doc(line('X-901A', 'ABC', 17 + 1 / 3)), 'X-901A', 'ABC');
+  is('un vol de 17:20 se cale sur les quarts', [0.2, -0.2].map(h => hm(odd.at + by(odd, h).by)), ['23 17:30', '23 17:15']);
+
+  // ---- ce qui ne se tire pas
+  const no = (name, d, m, p, kind, now) => is(`ne se tire pas : ${name}`, take(d, m, p, kind, now), null);
+  no('un vol parti', one, 'X-901A', 'ABC', 'mission', DAY + 21 * H);
+  no('un convoyage 24 heures avant', doc(line('X-901A', 'ABC', 20, leg(-4, 'STU')), convoy('X-901A', 'STU', -4, 'ABC')), 'X-901A', 'ABC');
+  no('une astreinte de 30 heures', doc(line('X-901A', 'ABC', 13, standby(13, 43))), 'X-901A', 'ABC', 'standby');
+  no('une astreinte prête avant le décollage', doc(line('X-901A', 'ABC', 13, standby(13, 19, 11))), 'X-901A', 'ABC', 'standby');
+  no('une ligne de convoyage que la mission ne dit pas', doc(line('X-901A', 'ABC', 20), convoy('X-901A', 'STU', 15, 'ABC')), 'X-901A',
+    'ABC');
+  no('une ligne de convoyage à une autre heure', doc(line('X-901A', 'ABC', 20, leg(15, 'STU')), convoy('X-901A', 'STU', 16, 'ABC')),
+    'X-901A', 'ABC');
+  is('ne se tire pas : une mission sans pilote, un vol d’un autre jour, rien', [{
+    kind: 'open',
+    p: '',
+    from: DAY + 16 * H
+  }, {
+    kind: 'mission',
+    p: 'ABC',
+    from: DAY + 44 * H
+  }, undefined].map(b => M.grab(one, 'X-901A', b, DAY, NOW)), [null, null, null]);
+
+  // ---- l'équipage
+  const crew = doc(line('X-901A', 'ABC', 20), line('X-901A', 'GHI', 20), line('X-901A', 'DEF', 21), line('X-902A', 'JKL', 20)),
+    c1 = by(take(crew, 'X-901A', 'ABC'), 1);
+  is('suit : l’équipage de la même heure seulement', seen(c1), ['+GHI 23 20:00 > 23 21:00']);
+  is('l’index prévu', hours(M.movedDoc(crew, c1)), ['ABC 23 21:00', 'GHI 23 21:00', 'DEF 23 21:00', 'JKL 23 20:00']);
+  const c2 = M.toggled(c1, 'f:GHI');
+  is('décoché, il reste', [seen(c2), hours(M.movedDoc(crew, c2)).slice(0, 2), M.entriesOf(c2).length, M.namesOf(c2, crew).told], [
+    ['-GHI 23 20:00 > 23 21:00'],
+    ['ABC 23 21:00', 'GHI 23 20:00'], 1, ['ABC']
+  ]);
+  is('le fichier relu pendant que le geste attend : le vol garde sa nouvelle heure', hours(M.movedDoc(JSON.parse(JSON.stringify(crew)),
+    c1)), hours(
+    M.movedDoc(crew, c1)));
+  is('recoché, il revient', seen(M.toggled(c2, 'f:GHI')), seen(c1));
+  is('le document lu n’est pas touché', hours(crew), ['ABC 23 20:00', 'GHI 23 20:00', 'DEF 23 21:00', 'JKL 23 20:00']);
+
+  // ---- le convoyage
+  const ferried = doc(line('X-901A', 'ABC', 19, leg(15, 'STU')), convoy('X-901A', 'STU', 15, 'ABC')),
+    f1 = take(ferried, 'X-901A', 'ABC');
+  is('suit la mission, du même écart', [seen(by(f1, 1)), hours(M.movedDoc(ferried, by(f1, 1)))], [
+    ['+convoyage STU 23 15:00 > 23 16:00'],
+    ['ABC 23 20:00 23 16:00', 'STU 23 16:00']
+  ]);
+  is('il ne peut pas partir avant maintenant : la mission s’arrête avec lui', hm(f1.at + by(f1, -99).by), '23 10:00');
+  const f2 = M.toggled(by(f1, 1), 'r:STU');
+  is('décoché, il reste à son heure, et la mission ne passe pas avant lui', [seen(f2), hm(f1.at + by(f2, -99).by)], [
+    ['-convoyage STU 23 15:00 > 23 16:00'], '23 15:15'
+  ]);
+  is('une mission avancée avant son convoyage : la case ne change pas', [seen(by(f1, -5)), M.toggled(by(f1, -5), 'r:STU') === by(f1, -5), M
+    .toggled(by(f1, -5), 'r:STU').off.size
+  ], [
+    ['+convoyage STU 23 15:00 > 23 10:00 (ferry)'], false, 0
+  ]);
+  const r1 = take(ferried, 'X-901A', 'STU', 'ferry');
+  is('tiré seul, il s’arrête avant le décollage', [M.choices(r1), hm(r1.at + by(r1, 99).by), hm(r1.at + by(r1, -99).by)], [
+    [], '23 18:45', '23 06:00'
+  ]);
+  is('tiré seul : « ordre modifié » va au pilote servi, le convoyeur n’a pas d’ordre', [M.namesOf(by(r1, 1), ferried).moved, M.namesOf(by(
+    r1, 1), ferried).told, hours(M.movedDoc(
+    ferried,
+    by(r1, 1)))], [
+    ['STU'],
+    ['ABC'],
+    ['ABC 23 19:00 23 16:00', 'STU 23 16:00']
+  ]);
+  const gone = take(ferried, 'X-901A', 'ABC', 'mission', DAY + 16 * H);
+  is('déjà parti, il ne suit pas, et la mission reste après lui', [M.choices(gone), hm(gone.at + by(gone, -99).by)], [
+    [], '23 16:00'
+  ]);
+  const open = doc(line('X-901A', 'ABC', 19, {
+    ferry: {
+      from: 'LFXD',
+      to: 'LFXC',
+      takeoff: at(15),
+      pilot: '',
+      open: true
+    }
+  }));
+  is('sans convoyeur, il suit, et se tire aussi', [seen(by(take(open, 'X-901A', 'ABC'), 1)), M.namesOf(by(take(open, 'X-901A', '',
+      'noferry'),
+    1), open)], [
+    ['+convoyage  23 15:00 > 23 16:00'], {
+      moved: [],
+      told: ['ABC'],
+      shared: [],
+      rdv: []
+    }
+  ]);
+  const eve = doc(line('X-901A', 'ABC', 2, leg(-3, 'STU')), convoy('X-901A', 'STU', -3, 'ABC')),
+    e1 = by(take(eve, 'X-901A', 'ABC', 'mission', DAY - 12 * H), 5);
+  is('parti la veille, il change de jour avec sa mission', [hours(M.movedDoc(eve, e1)), hours(written(eve, e1))], [
+    ['ABC 23 07:00 23 02:00', 'STU 23 02:00'],
+    ['ABC 23 07:00 23 02:00', 'STU 23 02:00']
+  ]);
+  is('resté la veille : jamais à 24 heures de sa mission', hm(DAY + 2 * H + by(M.toggled(take(eve, 'X-901A', 'ABC', 'mission', DAY - 12 *
+      H),
+    'r:STU'), 99).by), '23 20:45');
+
+  is('l’heure passe pendant qu’il attend : un vol parti, ou qui le serait', [
+    [by(f1, 1), 14],
+    [by(f1, 1), 15.5],
+    [by(f1, -5), 9],
+    [by(f1, -5), 10.5]
+  ].map(([x, h]) => M.late(x, DAY + h * H)), [false, true, false, true]);
+
+  // ---- le convoyeur partagé
+  const both = doc(line('X-901A', 'ABC', 20, leg(15, 'STU')), line('X-901A', 'GHI', 20, leg(15, 'STU')), convoy('X-901A', 'STU', 15,
+      'GHI')),
+    b1 = by(take(both, 'X-901A', 'ABC'), 1);
+  is('un seul convoyage pour deux', seen(b1), ['+GHI 23 20:00 > 23 21:00', '+convoyage STU 23 15:00 > 23 16:00']);
+  const b2 = M.toggled(b1, 'f:GHI');
+  is('un pilote décoché : son convoyage partagé change encore son ordre', [hours(M.movedDoc(both, b2)), M.namesOf(b2, both).told], [
+    ['ABC 23 21:00 23 16:00', 'GHI 23 20:00 23 16:00', 'STU 23 16:00'],
+    ['ABC', 'GHI']
+  ]);
+
+  is('décoché, le convoyage commun est dit, à sa nouvelle heure', [M.namesOf(b1, both).shared, M.namesOf(b2, both).shared], [
+    [],
+    [{
+      at: DAY + 16 * H,
+      p: 'GHI',
+      stays: DAY + 20 * H
+    }]
+  ]);
+  const alone = M.toggled(b2, 'r:STU');
+  is('le convoyage décoché aussi : rien ne change pour l’autre pilote, il n’est pas nommé', [hours(written(both, alone)), M.namesOf(alone,
+      both)
+    .shared, M.namesOf(alone, both).told
+  ], [
+    ['ABC 23 21:00 23 15:00', 'GHI 23 20:00 23 15:00', 'STU 23 15:00'],
+    [],
+    ['ABC']
+  ]);
+  const apart = doc(line('X-901A', 'ABC', 20, leg(15, 'STU')), line('X-901A', 'DEF', 21.5, leg(15, 'STU')), convoy('X-901A', 'STU', 15,
+      'DEF')),
+    p1 = by(take(apart, 'X-901A', 'ABC'), 1);
+  is('l’autre pilote du même convoyage suit, même à une autre heure', seen(p1), ['+DEF 23 21:30 > 23 22:30',
+    '+convoyage STU 23 15:00 > 23 16:00'
+  ]);
+  is('il ne change pas de jour', hm(p1.at + by(p1, 9).by), '23 22:15');
+  const p2 = M.toggled(p1, 'f:DEF');
+  is('décoché, son affectation dit la nouvelle heure du convoyage', [hours(M.movedDoc(apart, p2)), M.namesOf(p2, apart).told, M.namesOf(p2,
+      apart).shared
+    .length
+  ], [
+    ['ABC 23 21:00 23 16:00', 'DEF 23 21:30 23 16:00', 'STU 23 16:00'],
+    ['ABC', 'DEF'], 1
+  ]);
+  is('le convoyage décoché, rien ne lie plus les deux heures', seen(M.toggled(p1, 'r:STU')), ['-convoyage STU 23 15:00 > 23 16:00']);
+  const far = by(p2, 3);
+  is('recocher le ferait changer de jour', [hm(far.at + far.by), seen(far)[0]], ['23 23:00', '-DEF 23 21:30 > 24 00:30 (day)']);
+  no('deux affectations qui ne disent pas la même heure du convoyage', doc(line('X-901A', 'ABC', 20, leg(15, 'STU')), line('X-901A', 'GHI',
+    20, leg(16,
+      'STU')), convoy('X-901A', 'STU', 16, 'GHI')), 'X-901A', 'ABC');
+
+  // ---- ce que Missions écrit est ce qu'on a montré
+  const same = (name, d, x) => is(`Missions écrit ce qui est montré : ${name}`, hours(written(d, x)), hours(M.movedDoc(d, x)));
+  same('l’équipage', crew, c1);
+  same('la mission et son convoyage', ferried, by(f1, -5));
+  same('la mission seule', ferried, f2);
+  same('le convoyage seul', ferried, by(r1, 2));
+  same('le convoyeur partagé', both, b1);
+  same('le convoyeur partagé, un pilote décoché', both, b2);
+  same('le convoyeur partagé, l’autre à une autre heure, décoché', apart, p2);
+  same('le convoyeur partagé tiré seul', apart, by(take(apart, 'X-901A', 'STU', 'ferry'), 1));
+  const night = doc(line('X-901A', 'ABC', 20, standby(20, 26))),
+    n1 = by(take(night, 'X-901A', 'ABC', 'standby'), 2);
+  same('une astreinte qui passe minuit', night, n1);
+  const bare = doc((({
+      takeoff,
+      ...l
+    }) => l)(line('X-901A', 'ABC', 20, standby(20, 26)))),
+    b3 = by(take(bare, 'X-901A', 'ABC', 'standby'), 2),
+    kept = d => d.assignments.map(l => [l.takeoff, hm(Date.parse(l.alert.ready_at_utc)), hm(Date.parse(l.alert.window_end_utc))]);
+  is('une astreinte sans décollage n’en gagne pas un', [kept(M.movedDoc(bare, b3)), kept(written(bare, b3))], [
+    [
+      [undefined, '23 22:00', '24 04:00']
+    ],
+    [
+      [undefined, '23 22:00', '24 04:00']
+    ]
+  ]);
+  is('une astreinte se déplace entière', hours(M.movedDoc(night, n1)), ['ABC 23 22:00 23 22:00 24 04:00']);
+
+  // ---- des lignes écrites exprès (Sécurisation, N462 de Missions) : un doublon plus bas, un rôle inventé
+  const [ab, gh, st] = both.assignments,
+    fake = l => ({
+      ...l,
+      callsign: 'FAUX'
+    }),
+    traps = {
+      'un rôle qui lève': [
+        [],
+        [{
+          ...gh,
+          pilot: 'PQR',
+          role: {
+            toString: 1
+          }
+        }]
+      ],
+      'un mot pour un rôle': [
+        [],
+        [{
+          ...gh,
+          pilot: 'PQR',
+          role: 'zzz'
+        }]
+      ],
+      'un mot pour un rôle, le même pilote, plus tôt': [
+        [{
+          ...gh,
+          role: 'zzz',
+          takeoff: at(19)
+        }],
+        []
+      ],
+      'un doublon du pilote tiré': [
+        [],
+        [fake(ab)]
+      ],
+      'un doublon de l’autre pilote': [
+        [],
+        [fake(gh)]
+      ],
+      'un doublon de l’autre, à une autre heure': [
+        [],
+        [{
+          ...fake(gh),
+          takeoff: at(18)
+        }]
+      ],
+      'un doublon du convoyeur': [
+        [],
+        [fake(st)]
+      ],
+      'un doublon du convoyeur, à une autre heure': [
+        [],
+        [{
+          ...fake(st),
+          takeoff: at(12)
+        }]
+      ]
+    };
+  for (const [name, [above, below]] of Object.entries(traps)) {
+    const d = doc(...above, ab, gh, st, ...below),
+      q = take(d, 'X-901A', 'ABC'),
+      x = q && by(q, 1),
+      shownOf = v => typeof v === 'string' ? v : v.assignments.map(l => [l.callsign || '', String(l.takeoff).slice(11, 16), String(l.ferry
+        ?.takeoff || '').slice(11,
+        16)].join(' ')),
+      want = [...above, ab, gh, st, ...below].map(l => [l.callsign || '', [ab, gh].includes(l) ? '21:00' : l === st ? '16:00' : l.takeoff
+        .slice(11, 16), l
+        .ferry ? [ab, gh].includes(l) ? '16:00' : '15:00' : ''
+      ].join(' '));
+    is(`écrit exprès, ${name} : montré`, x && shownOf(M.movedDoc(d, x)), want);
+    is(`écrit exprès, ${name} : écrit`, x && shownOf(written(d, x)), want);
+  }
+  no('le pilote affecté deux fois à la mission, sans rôle et avec', doc(line('X-901A', 'ABC', 20), line('X-901A', 'ABC', 21, {
+    role: ''
+  })), 'X-901A', 'ABC');
+  no('la ligne du convoyeur nomme un pilote qu’il n’amène pas', doc(ab, {
+    ...st,
+    for_pilot: 'DEF'
+  }), 'X-901A', 'ABC');
+  no('une affectation annulée, son doublon en vigueur', doc({
+    ...ab,
+    status: 'annulée'
+  }, ab, st), 'X-901A', 'ABC');
+
+  // ---- les rendez-vous
+  const meet = doc(line('X-901A', 'ABC', 20, {
+    rendezvous_at: at(18.5)
+  }), line('X-901A', 'GHI', 20, {
+    rendezvous_at: at(18.5)
+  }), line('X-901A', 'DEF', 20, {
+    rendezvous_at: 'H-30'
+  }), line('X-901A', 'JKL', 20, {
+    rendezvous_at: 'bientôt'
+  }));
+  is('à heure fixe : dit, par heure ; « H-30 » et un texte : rien', M.namesOf(by(take(meet, 'X-901A', 'ABC'), 1), meet).rdv, [{
+    at: DAY + 18.5 * H,
+    p: ['ABC', 'GHI']
+  }]);
+
+  // ---- le jour dessiné pendant le geste
+  const busy = doc(line('X-901A', 'ABC', 19), line('X-902A', 'ABC', 20), line('X-903A', 'GHI', 21)),
+    was = days(busy),
+    after = M.laid(was, days(M.movedDoc(busy, by(take(busy, 'X-902A', 'ABC'), -10))));
+  is('les missions gardent leur rang', after.missions.map(m => `${m.id} ${hm(m.bars[0].from)}`), ['X-901A 23 19:00', 'X-902A 23 10:00',
+    'X-903A 23 21:00'
+  ]);
+  is('ce qui est réglé reste à sa ligne, et se compte', [was.todo.map(r => r.k), after.todo.map(r => `${r.k}${r.settled ? ' réglé' : ''}`), was.todo
+    .length - after.left
+  ], [
+    was.todo.map(r => r.k), was.todo.map(r => `${r.k}${/twice/.test(r.k) ? ' réglé' : ''}`), was.todo.filter(r => r.k === 'twice').length
+  ]);
+  const worse = M.laid(was, days(M.movedDoc(busy, by(take(busy, 'X-903A', 'GHI'), -1.5))));
+  is('ce qui naît vient au bout', worse.todo.slice(was.todo.length).map(r => `${r.k} ${r.who} ${r.a.m} ${r.b.m}`), ['twice F-ZXCA X-901A X-903A',
+    'twice F-ZXCA X-903A X-902A'
+  ]);
+
+  // ---- un fichier hostile
+  const trap = [null, 7, 'x', [], {}, {
+        toString: 1
+      }, JSON.parse('{"__proto__":{"toString":1}}'), 'X'.repeat(1e4), 1e300, '2026-99-99T99:99:99Z', '+275760-09-13T00:00:00.000Z',
+      '-271821-04-20T00:00:00.000Z'
+    ],
+    threw = [];
+  let n = 0;
+  for (const key of ['mission', 'pilot', 'role', 'takeoff', 'aircraft', 'alert', 'ferry', 'for_pilot', 'status', 'rendezvous_at',
+      'callsign'
+    ])
+    for (const v of trap)
+      for (const base of [ferried, night, both]) {
+        // le champ de la ligne, puis chaque heure de son astreinte et de son convoyage
+        const put = l => key === 'alert' || key === 'ferry' ? [v, ...Object.keys(l[key] || {}).map(k => ({
+            ...l[key],
+            [k]: v
+          }))] : [v],
+          rest = base.assignments.slice(1);
+        for (const x of put(base.assignments[0])) {
+          const bad = doc({
+            ...base.assignments[0],
+            [key]: x
+          }, ...rest, v, line('X-905A', 'DEF', 20));
+          try {
+            for (const m of ['X-901A', 'X-905A'])
+              for (const b of days(bad).missions.find(x => x.id === m)?.bars || []) {
+                const q = M.grab(bad, m, b, DAY, NOW);
+                if (!q) continue;
+                const x = by(q, 1);
+                M.choices(x);
+                M.entriesOf(x);
+                M.namesOf(x, bad);
+                M.laid(days(bad), days(M.movedDoc(bad, x)));
+                n++;
+              }
+          } catch (e) {
+            threw.push(`${key} ${String(e).slice(0, 80)}`);
+          }
+        }
+      }
+  is('une ligne piégée ne fait rien lever', [threw, n > 300], [
+    [], true
+  ]);
+  is('un index qui n’en est pas un', [null, [], {
+    assignments: 'x'
+  }].map(d => M.grab(d, 'X-901A', {
+    kind: 'mission',
+    p: 'ABC',
+    from: DAY + 20 * H
+  }, DAY, NOW)), [null, null, null]);
+
+  const bad = rows.filter(r => !r.ok).length;
+  window.__bench = {
+    done: true,
+    pass: rows.length - bad,
+    fail: bad,
+    rows: rows.filter(r => !r.ok)
+  };
+</script>
+</body>
+</html>

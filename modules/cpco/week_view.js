@@ -90,6 +90,9 @@ import {
   createDayView
 } from './day_view.js'; // ses morceaux de page
 import {
+  createMove
+} from './move_view.js'; // un vol tiré à une autre heure (SOG-1037)
+import {
   factsOf,
   weeksOf
 } from './drafts.js'; // la règle de « pris », « libre » et « sans convoyeur »
@@ -466,28 +469,28 @@ export function createWeekView(el, ctx, {
   function days7() {
     const now = Date.now();
     if (s.bad || !s.judge) return [];
-    if (!s.days || now - s.days.at > 6e4) {
-      const open = unassigned();
-      s.days = {
-        at: now,
-        rest: Y.restOf(open),
-        list: Y.daysOf({
-          doc: s.index,
-          week: s.week,
-          facts: factsOf({
-            index: s.index,
-            now,
-            ...s.judge
-          }),
-          weekOf: s.judge.weekOf,
-          cats: s.cats,
-          now,
-          open
-        })
-      };
-    }
+    if (!s.days || now - s.days.at > 6e4) s.days = {
+      at: now,
+      rest: Y.restOf(unassigned()),
+      list: judged(s.index, now)
+    };
     return s.days.list;
   }
+
+  /** Les sept jours que donnerait cet index : celui qu'on a lu, ou ce qu'il serait après un déplacement. */
+  const judged = (doc, now) => Y.daysOf({
+    doc,
+    week: s.week,
+    facts: factsOf({
+      index: doc,
+      now,
+      ...s.judge
+    }),
+    weekOf: s.judge.weekOf,
+    cats: s.cats,
+    now,
+    open: unassigned()
+  });
 
   // ---------------------------------------------------------------- les mots
 
@@ -520,9 +523,20 @@ export function createWeekView(el, ctx, {
     m: DTX.months[new Date(ms).getUTCMonth()][li()]
   });
   const dayView = createDayView({
-    t,
-    dayLong
-  });
+      t,
+      dayLong
+    }),
+    move = createMove(el, {
+      ctx,
+      t,
+      z: dayView.z,
+      left: dayView.count,
+      shown: () => s.hours ? days7()[s.day] : null,
+      index: () => s.index,
+      judged: doc => judged(doc, Date.now())[s.day],
+      draw: () => draw(),
+      reload: () => reload()
+    });
   /** « Libres ensemble » dans la langue de l'écran, et les plages au seuil choisi. */
   const together = createTogether({
       t,
@@ -724,7 +738,10 @@ export function createWeekView(el, ctx, {
   /** L'écran large : la semaine en tableau (une ligne par pilote), la journée touchée dans un volet à droite ; ou un jour, heure par heure. */
   function deskHtml() {
     const hours = s.hours && days7()[s.day];
-    if (hours) return `<div class="cw-desk">${dayView.desk(hours, dowHtml('desk'), s.days.rest)}</div>`;
+    if (hours) {
+      const mv = move.view(hours);
+      return `<div class="cw-desk">${dayView.desk(mv.day, dowHtml('desk'), s.days.rest, mv)}</div>`;
+    }
     const mon = D.weekStart(s.week),
       days = Array.from({
         length: 7
@@ -848,9 +865,12 @@ export function createWeekView(el, ctx, {
 
   /** Les clics de l'écran (un seul écouteur) ; un lien de mission suit son adresse (le cadre ouvre la fiche). */
   function onClick(e) {
+    if (move.clicked(e)) return;
     const b = e.target.closest('[data-do]');
     if (!b || !el.contains(b)) return;
     const what = b.dataset.do;
+    // on quitte ce jour : ce qui attendait est abandonné, et dit
+    if (['prev', 'next', 'today', 'day', 'hours', 'week'].includes(what)) move.leave();
     if (what === 'prev') return void go(-1);
     if (what === 'next') return void go(1);
     if (what === 'today') return void go(0);
@@ -953,6 +973,7 @@ export function createWeekView(el, ctx, {
       el.addEventListener('input', onInput);
       document.addEventListener('keydown', onKey);
       window.addEventListener('frame-titled', onTitled);
+      move.start();
       const asked = G.slotOf(ctx.query?.slot); // une plage dans l'adresse : sa semaine, son jour, elle ouverte
       if (asked) {
         s.week = D.isoWeek(asked.a);
@@ -988,6 +1009,7 @@ export function createWeekView(el, ctx, {
     /** Arrête tout ; une lecture encore en cours ne dessine plus rien. */
     stop() {
       s.alive = false;
+      move.stop();
       s.stops.forEach(f => f());
       s.stops = [];
       el.removeEventListener('click', onClick);

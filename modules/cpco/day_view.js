@@ -1,10 +1,12 @@
 // V3 cpco — la journée du Centre à l'écran (SOG-1018 ; maquette validée par l'ergonome le 01/01/2027) : ses morceaux de page, posés par la
-// Semaine (week_view.js), qui garde le jour ouvert et reçoit les gestes. En LECTURE : rien ne s'affecte d'ici, chaque ligne mène à une mission.
+// Semaine (week_view.js), qui garde le jour ouvert et reçoit les gestes. En LECTURE : rien ne s'affecte d'ici, chaque ligne mène à une mission ;
+// seule l'heure d'un vol se change, à la souris (move_view.js).
 //
-//   createDayView({ t, dayLong }) → { desk(d, dow, rest), phone(d, open, rest), count(n), order(days), copyHtml(what, where) }
+//   createDayView({ t, dayLong }) → { desk(d, dow, rest, mv), phone(d, open, rest), count(n), z(at, day), order(days), copyHtml(what, where) }
 //     desk : le jour à la place du tableau, à partir de 760 px — « À régler », puis la frise de 24 heures et sa légende ; dow : la rangée des sept
 //     jours. phone : sous le titre du jour, la ligne « Heure par heure » et, ouverte, les vols par heure. d : un jour de day.js daysOf ; rest : les
-//     missions sans pilote ni heure, 0 tant qu'on ne sait pas. count(n) : « 5 à régler », sous l'en-tête d'un jour.
+//     missions sans pilote ni heure, 0 tant qu'on ne sait pas. count(n) : « 5 à régler », sous l'en-tête d'un jour. mv : le déplacement
+//     d'un vol (move_view.js view) ; sans lui, rien ne se tire. z(at, day) : une heure, avec sa date hors du jour.
 //     order(days) : l'ordre de vol de ces jours en texte brut (SOG-1035), '' sans mission — un titre par jour, puis une ligne par vol, les lignes de
 //     « Heure par heure » (flightsOf, partsOf) ; un jour sans mission n'y est pas, ce qui reste à régler non plus. Les titres viennent d'un fichier
 //     que tout pilote écrit : chacun tient sur sa ligne, sans signe qui en change le sens, et n'appelle personne dans Discord (« @ » devient « ＠ »). copyHtml(what, where) : le bouton qui le copie, 'day' ou 'week',
@@ -28,6 +30,10 @@ import {
 import {
   clean
 } from '../../frame/lib/untrusted.js'; // un texte d'un fichier, sans caractères invisibles
+import {
+  TX as MOVE,
+  STYLE as MOVE_STYLE
+} from './move_view.js'; // le vol que l'on tire (SOG-1037)
 import '../../frame/lib/esc.js'; // l'échappement HTML du cadre (FrameEsc), une seule définition
 
 const esc = globalThis.FrameEsc,
@@ -180,7 +186,7 @@ export const STYLE = `
 .cw-dh .cd-n{display:block;width:max-content;margin:2px 0 0;padding-left:5px;border-left:3px solid var(--sog-warn);font-weight:400;font-size:.85em}
 @media (pointer:coarse){.cd-todo li>a,.cd-l a{min-height:44px}}
 @container (min-width:760px){.cw[data-hours] .cw-chk{display:none}.cw-top{flex-wrap:wrap}.cw-top>.cd-copy{align-self:center}.cw-top>.cd-copybox{order:9}}
-`;
+${MOVE_STYLE}`;
 
 const sheet = id => `#missions?open=${encodeURIComponent(id)}`;
 
@@ -202,6 +208,8 @@ export function createDayView({
 
   /** Une chose à régler : la ligne entière mène à sa mission ; prise par deux missions, chacune est un lien dans la phrase. */
   function todoRow(r, day) {
+    const kept = r.settled ? ' data-settled' : '', // le déplacement en attente la réglerait
+      tail = r.settled ? `<small>${esc(t(MOVE.settled))}</small>` : '';
     if (r.k === 'twice') {
       const text = esc(t(TX.twice, {
         p: r.who,
@@ -210,7 +218,7 @@ export function createDayView({
         t: z(r.a.at, day),
         u: z(r.b.at, day)
       })).replace('\uE000', () => link(r.a.m)).replace('\uE001', () => link(r.b.m));
-      return `<li data-k="twice"><a class="cd-id" href="${esc(sheet(r.m))}">${esc(r.m)}</a><span>${text}</span></li>`;
+      return `<li data-k="twice"${kept}><a class="cd-id" href="${esc(sheet(r.m))}">${esc(r.m)}</a><span>${text}</span>${tail}</li>`;
     }
     const at = Number.isFinite(r.at) ? z(r.at, day) : '',
       alone = t(MINE.ferryOpen),
@@ -225,10 +233,10 @@ export function createDayView({
         p: r.p,
         t: at
       });
-    return `<li data-k="${r.k}"><a class="cd-all" href="${esc(sheet(r.m))}"><b class="cd-id">${esc(r.m)}</b><span>${esc(text)}</span></a></li>`;
+    return `<li data-k="${r.k}"${kept}><a class="cd-all" href="${esc(sheet(r.m))}"><b class="cd-id">${esc(r.m)}</b><span>${esc(text)}</span></a>${tail}</li>`;
   }
   const moreHtml = list => list.length > SHOWN ? `<p class="cd-s" data-more>${esc(t(TX.more, { n: list.length - SHOWN }))}</p>` : '',
-    todoHtml = d => d.todo.length ? `<h4>${esc(t(TX.todo, { n: d.todo.length }))}</h4><ul class="cd-todo">${d.todo.slice(0, SHOWN).map(r => todoRow(r, d.day)).join('')}</ul>${moreHtml(d.todo)}` : `<p class="cd-s" data-clear>${esc(t(TX.clear))}</p>`,
+    todoHtml = d => d.todo.length ? `<h4>${esc(t(TX.todo, { n: d.left ?? d.todo.length }))}</h4><ul class="cd-todo">${d.todo.slice(0, SHOWN).map(r => todoRow(r, d.day)).join('')}</ul>${moreHtml(d.todo)}` : `<p class="cd-s" data-clear>${esc(t(TX.clear))}</p>`,
     restHtml = n => n ? `<p class="cd-s" data-rest>${esc(n === 1 ? t(TX.rest1) : t(TX.rest, { n }))} <a href="#cpco?view=todo">${esc(t(TX.assign))}</a></p>` : '',
     /** Les vols d'un jour par heure, chacun avec sa mission : la liste du téléphone, et celle de l'ordre copié. */
     flightsOf = d => d.missions.flatMap(m => m.bars.map(b => ({
@@ -289,24 +297,27 @@ export function createDayView({
   /** Voir l'en-tête. */
   const copyHtml = (what, where) => `<button type="button" class="cd-copy" data-do="copy${what}" data-k="cd-copy${what}" data-i="${where}">${esc(t(TX[`copy${what}`]))}</button><textarea class="cd-copybox" data-copybox rows="6" readonly hidden aria-label="${esc(t(TX.copyBox))}"></textarea>`;
 
-  /** Une ligne de la frise : ses mots à gauche, son vol à sa place ; ce qui dépasse minuit est coupé au bord du jour. */
-  function barRow(id, b, day) {
+  /** Une ligne de la frise : ses mots à gauche, son vol à sa place ; ce qui dépasse minuit est coupé au bord du jour. i : son rang, pour le tirer ; x : ce que
+   *  le déplacement dit de lui (move_view.js view). */
+  function barRow(id, b, day, i, x) {
     const a = Math.max(0, (b.from - day) / DAY),
-      z = Math.min(1, (b.to - day) / DAY);
-    return `<div class="cd-r" data-kind="${b.kind}"${b.warn ? ' data-warn' : ''}><div class="cd-l"><time>${esc(when(b, day))}</time><span>${esc(words(b))}</span></div><div class="cd-t"><a class="cd-b" href="${esc(sheet(id))}" tabindex="-1" aria-hidden="true" data-k="${b.kind}"${b.warn ? ' data-warn' : ''}${b.known && b.to <= day + DAY ? ' data-end' : ''} style="left:${pct(a)};width:${pct(z - a)}"><span>${esc(b.p)}</span></a></div></div>`;
+      z = Math.min(1, (b.to - day) / DAY),
+      size = `width:${pct(z - a)}`;
+    return `<div class="cd-r" data-kind="${b.kind}"${b.warn ? ' data-warn' : ''}><div class="cd-l"><time>${esc(when(b, day))}</time><span>${esc(words(b))}</span></div><div class="cd-t">${x?.from >= day ? `<i class="cd-from" style="left:${pct((x.from - day) / DAY)};${size}"></i>` : ''}<a class="cd-b${x?.on ? ' cd-on' : ''}" href="${esc(sheet(id))}" tabindex="-1" aria-hidden="true"${x?.grab ? ` data-mv="${i}" data-m="${esc(id)}"` : ''} data-k="${b.kind}"${b.warn ? ' data-warn' : ''}${b.known && b.to <= day + DAY ? ' data-end' : ''} style="left:${pct(a)};${size}"><span>${esc(b.p)}</span></a>${x?.tag ? `<span class="cd-tag" style="${a < .75 ? `left:${pct(a)}` : `right:${pct(1 - z)}`}">${esc(x.tag)}</span>` : ''}</div></div>`;
   }
 
   return {
     count,
+    z,
     order,
     copyHtml,
-    desk(d, dow, rest) {
+    desk(d, dow, rest, mv = null) {
       const ticks = Array.from({
           length: 11
         }, (_, i) => `<span style="left:${pct((i + 1) / 12)}">${String(2 * i + 2).padStart(2, '0')}</span>`).join(''),
         sw = (k, row) => `<span><i class="cd-sw" data-k="${k}"></i>${esc(t(row))}</span>`;
-      return `<div class="cd" data-hours-of="${d.day}"><div class="cd-top"><button type="button" data-do="week" data-k="cd-week" data-i="desk">${esc(t(TX.week))}</button><h3>${esc(dayLong(d.day))}</h3>${d.missions.length ? copyHtml('day', 'desk') : ''}${dow}</div>${todoHtml(d)}${d.missions.length ? `<div class="cd-g"><div class="cd-r cd-hd" aria-hidden="true"><div class="cd-l">${esc(t(TX.hours))}</div><div class="cd-t">${ticks}</div></div>${d.missions.slice(0, SHOWN).map(m => `<div class="cd-m" data-m="${esc(m.id)}"><div class="cd-r"><div class="cd-l"><a href="${esc(sheet(m.id))}" title="${esc(t(TX.openMission, { m: m.id }))}"><b>${esc(m.id)}</b><span>${esc(m.title)}</span></a></div><div class="cd-t"></div></div>${m.bars.slice(0, SHOWN).map(b => barRow(m.id, b, d.day)).join('')}${moreHtml(m.bars)}</div>`).join('')}</div>${moreHtml(d.missions)}
-        <p class="cd-key">${sw('warn', TX.key)}${sw('standby', TX.standby)}${sw('ferry', TX.ferry)}${sw('open', TX.open)}<span>${esc(t(TX.length))}</span></p>` : `<p class="cd-s" data-none>${esc(t(TX.noneDay))}</p>`}${restHtml(rest)}</div>`;
+      return `<div class="cd" data-hours-of="${d.day}"${mv?.live ? ' data-drag' : ''}><div class="cd-top"><button type="button" data-do="week" data-k="cd-week" data-i="desk">${esc(t(TX.week))}</button><h3>${esc(dayLong(d.day))}</h3>${d.missions.length ? copyHtml('day', 'desk') : ''}${dow}</div>${todoHtml(d)}${d.missions.length ? `<div class="cd-g"><div class="cd-r cd-hd" aria-hidden="true"><div class="cd-l">${esc(t(TX.hours))}</div><div class="cd-t">${ticks}</div></div>${d.missions.slice(0, SHOWN).map(m => `<div class="cd-m" data-m="${esc(m.id)}"><div class="cd-r"><div class="cd-l"><a href="${esc(sheet(m.id))}" title="${esc(t(TX.openMission, { m: m.id }))}"><b>${esc(m.id)}</b><span>${esc(m.title)}</span></a></div><div class="cd-t"></div></div>${m.bars.slice(0, SHOWN).map((b, i) => barRow(m.id, b, d.day, i, mv?.bar(m.id, b))).join('')}${moreHtml(m.bars)}${mv?.under(m.id) || ''}</div>`).join('')}</div>${moreHtml(d.missions)}
+        <p class="cd-key">${sw('warn', TX.key)}${sw('standby', TX.standby)}${sw('ferry', TX.ferry)}${sw('open', TX.open)}<span>${esc(t(TX.length))}</span>${mv ? `<span class="cd-hint">${esc(t(MOVE.hint))}</span>` : ''}</p>` : `<p class="cd-s" data-none>${esc(t(TX.noneDay))}</p>`}${restHtml(rest)}</div>`;
     },
     phone(d, open, rest) {
       const n = d.missions.length,
