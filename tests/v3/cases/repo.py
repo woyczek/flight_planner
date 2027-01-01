@@ -12972,3 +12972,19 @@ def i152(c):
         D.RULES, D._COMPILED = real_rules, real_compiled
     sel = D.selectors_for('frame/store/frame_data.js')[0]
     c.ok({'K3384', 'K3370', 'K1713', 'A53', 'K3747'} <= set(sel), sel, 'the real rules of frame/store/frame_data.js: the later ones count too (K3384, K3370, K1713, A53, K3747)')
+
+
+@case('I153', 'The domains of --touched and --changed: a rule of an EXACT file never names the whole zone K (about three thousand cases) as a bare letter unless the file is in the list written for it (WHOLE_K_ZONE, the rules of the time when the zone was small) or its reason says « whole K zone: » and why; a folder (wildcard) is not concerned; the four rules that had become whole passes now name the cases that exercise their file',
+      'I', static=True, tags=('essais',),
+      rule="the relay, 1 Jan 2027: a replay of one file that is a whole pass is never played, and its rule becomes a letter nobody reads; the letter K written when the zone was small now holds almost every case")
+def i153(c):
+    import importlib
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    D = importlib.import_module('domains')
+    rules = [('a.py', ['K', 'I'], 'the file of a fix'), ('b.py', ['K1', 'I'], 'named cases'), ('c.py', ['K'], 'whole K zone: every screen loads it'), ('d/**', ['K'], 'a folder'), ('e.py', ['K'], 'kept')]
+    c.eq(D.whole_zone_rules(rules, allowed={'e.py'}), ['a.py'], 'a new exact file with the letter K and no reason: refused; named cases, a written reason, a folder, a listed file: allowed', what='guard')
+    bad = D.whole_zone_rules()
+    c.ok(not bad, bad, 'no rule of an exact file names the zone K without being in WHOLE_K_ZONE or saying why: ' + ', '.join(bad))
+    for f in ('shared/aero_zones.js', 'tools/proc_local_corpus.py', 'tools/proc_replay.py', 'tools/pdf_guard.py'):
+        sel = D.selectors_for(f)[0]
+        c.ok('K' not in sel and f not in D.WHOLE_K_ZONE, sel, f'{f}: the cases that exercise it, not the whole zone')

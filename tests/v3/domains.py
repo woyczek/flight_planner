@@ -15,6 +15,67 @@ HELP = ['I', 'A11', 'A17', 'A18', 'K2070', 'K2072', 'K2073', 'K2074', 'K2076']
 TITLED = ['A2', 'A17', 'A18']          # non-fixed modules: title in the phone header, "?" at the right paragraph, how-to card
 BASE_DEFAULT = 'origin/v3'
 
+# Files whose rule names the WHOLE K zone (about three thousand cases): written when the zone was small, kept as they are.  A NEW rule of an exact file never names the zone 'K' alone:
+# it lists the cases that exercise the file (the ones that name it, import it, call it, play the screen it serves); if the file really serves everywhere (like frame/app.js), its
+# reason says « whole K zone: » and why (I153).  Rules written and never read, then read whole, made a targeted replay a whole pass (1 Jan 2027).
+WHOLE_K_ZONE = frozenset((
+    'tools/proc_rnp_star_rows.py',
+    'tools/proc_appendix_positions.py',
+    'tools/proc_ils_rnav_segments.py',
+    'tools/proc_ils_segments_annex.py',
+    'tools/proc_named_rnp.py',
+    'tools/proc_named_rnp_annex.py',
+    'tools/proc_reader_contract.py',
+    'tools/proc_rnp_metric_rows.py',
+    'tools/proc_serial_coding.py',
+    'tools/aip/package.py',
+    'tools/aip/html_tables.py',
+    'tools/uk_package.py',
+    'tools/avians_eaip.py',
+    'frame/aerodb/catalogue.js',
+    'tools/aero_cycles.py',
+    'tools/edition_gate.py',
+    'tools/base_upload.py',
+    'tests/v3/cases/aerodb.py',
+    'tools/proc_sia.py',
+    'tools/proc_it_es.py',
+    'tools/proc_layouts.py',
+    'tools/proc_records.py',
+    'tools/proc_pdf.py',
+    'tools/proc_fr_iac.py',
+    'tools/proc_iac_positions.py',
+    'tools/proc_iac_levels.py',
+    'tools/pdf_rows_child.py',
+    'tools/proc_inventory.py',
+    'tools/proc_readers.py',
+    'tools/proc_ie_public.py',
+    'tools/ground_geo.py',
+    'tools/ground_pdf.py',
+    'tools/ground_positions.py',
+    'tools/aip_ground_names.py',
+    'tools/chart_catalogue.py',
+    'tools/proc_ie_iac.py',
+    'tools/proc_se.py',
+    'tools/proc_roadmap.py',
+    'tools/proc_national.py',
+    'tools/proc_geometry.py',
+    'tools/make_eaip_fixtures.py',
+    'tools/proc_ocr.py',
+    'tools/ead_probe.py',
+    'tools/proc_cifp.py',
+    'tools/proc_ead.py',
+    'tools/proc_manual.py',
+    'tools/regen/proc.py',
+    'frame/aerodb/build/headless.js',
+    'tools/regen/base.py',
+    'tools/regen/base_state.py',
+    'tools/regen/base_sources.py',
+    'tools/aero_fetch.py',
+    'tools/data_template/.gitignore',
+    'shared/sia_base.js',
+    'tools/vfr_circuits.py',
+))
+
 # (glob, selectors, why) -- order matters: specific before general
 RULES = [
     ('shared/carto/vertical_profile.js', ['D358', 'D362', 'I'], 'the vertical profile of the studio (the V2 screens): which spaces the cut holds'),
@@ -743,8 +804,8 @@ RULES = [
     ('tests/v3/cases/chart_pages.py', ['K1440', 'K1441', 'K1442', 'K1443', 'K1444', 'K1445', 'K1446', 'K1447', 'K1448', 'K1449', 'K1450', 'K1451', 'K1452', 'K1453', 'K1542', 'K1543', 'K1544', 'K1545', 'K1546', 'K1549', 'K1550', 'K1552', 'K1553', 'K1554', 'K1555', 'K1556', 'K1557', 'K1583', 'K1584', 'K2431'], 'Chart pages: shape and bounds, strict reading, the three sources, the merge, the stale pages, the links, the reader, what the build writes'),
     ('tools/proc_ie_iac.py', ['K', 'I'], 'the Irish final fixes of an ILS and their aerodb cases'),
     ('tools/proc_se.py', ['K', 'I'], 'the Swedish LFV coding tables and their aerodb cases'),
-    ('tools/proc_replay.py', ['K', 'I'], 'the immutable snapshot of the local corpus inputs and the offline replay, and their aerodb cases'),
-    ('tools/proc_local_corpus.py', ['K', 'I'], 'the candidate builds from local packages and cached PDFs, and their aerodb cases'),
+    ('tools/proc_replay.py', ['K610', 'K611', 'K612', 'K617', 'K620', 'K626', 'K630', 'K2974', 'K2978', 'I'], 'the immutable snapshot of the local corpus inputs and the offline replay: the cases that name the file'),
+    ('tools/proc_local_corpus.py', ['K591', 'K2973', 'I'], 'the candidate builds from local packages and cached PDFs: the cases that name the file'),
     ('tools/proc_roadmap.py', ['K', 'I'], 'the coordinator of the national and local source builds, and its aerodb cases'),
     ('tools/proc_national.py', ['K', 'I'], 'the national source build of the SIA (workstation tool, injected get) and its aerodb cases'),
     ('tools/proc_geometry.py', ['K', 'I'], 'the geometry check and the doubt policy and their aerodb cases'),
@@ -768,7 +829,7 @@ RULES = [
     ('tools/regen_auto.py', ['K2627', 'K2628', 'K2629', 'K2831', 'K2837'], 'A-bis (23 Dec 2026): the judgment of the take before the place, the queue when busy'),
     ('tools/jobs_view.py', ['K2627'], 'A-bis (23 Dec 2026): the stop class of route/rad-take'),
     ('tests/v3/cases/rad_take.py', ['K2838', 'K2620', 'K2621', 'K2622', 'K2623', 'K2624', 'K2625', 'K2626', 'K2627', 'K2628', 'K2629', 'K2831', 'K2837', 'K2806'], 'the cases of the RAD taken at the need of a flight (stand-in opener)'),
-    ('shared/aero_zones.js', ['K', 'I'], 'the zone and source catalogue (the fetch job keeps a mirror of it) and the mirror case'),
+    ('shared/aero_zones.js', ['K43', 'K52', 'K64', 'K86', 'K94', 'K112', 'K127', 'K149', 'K174', 'K206', 'K243', 'K280', 'K726', 'K763', 'K1310', 'K1331', 'K1431', 'K1691', 'K1693', 'K2041', 'K2406', 'K2414', 'K2435', 'K2736', 'K2801', 'K2802', 'K2916', 'L1', 'L101', 'L196', 'I'], 'the zone and source catalogue (the fetch job keeps a mirror of it) and the mirror case: the cases that name the file, not the whole K zone'),
     ('tools/data_template/.gitignore', ['K', 'I'], 'the data repository template: the raw sources it ignores (case of the fetch and purge jobs)'),
     ('shared/maintenance_page.js', ['K1360', 'I'], 'the V2 maintenance panel: for which sources it offers to drop files (SOG-0808)'),
     ('shared/sia_base.js', ['K', 'I'], 'the base builders (V2 page, Worker path, per-zone build of the launcher) and their aerodb cases'),
@@ -907,7 +968,7 @@ RULES = [
     ('tools/lock_watch.py', ['K1665', 'K1667'], 'The locks of the launcher that say who holds and who waits (SOG-0916): the synchronisation and the aeronautical download'),
     ('shared/defa_site.js', ['I109'], 'the read of the company website: only once a company is set on the workstation'),
     ('tools/pdf_child.py', ['K1583', 'K1543', 'I'], 'The child library that every PDF read loads (a file of the print of the readers of the local charts, SOG-0863)'),
-    ('tools/pdf_guard.py', ['K', 'I'], 'The guard of every PDF read by a bounded child: shared by the wired readers (ENR deposits and EAD, procedures, VAC)'),
+    ('tools/pdf_guard.py', ['K268', 'K282', 'K284', 'K291', 'K343', 'K344', 'K362', 'K427', 'K437', 'K468', 'K504', 'K508', 'K551', 'K608', 'K615', 'K666', 'K687', 'K718', 'K724', 'K737', 'K753', 'K757', 'K770', 'K773', 'K776', 'K781', 'K793', 'K888', 'K1122', 'K1178', 'K1179', 'K1180', 'K1263', 'K1264', 'K1267', 'K1292', 'K1451', 'K1452', 'K1453', 'K1462', 'K1465', 'K1506', 'K1543', 'K1554', 'K1583', 'K1606', 'K1607', 'K1616', 'K1706', 'K1710', 'K1774', 'K1775', 'K1831', 'K1855', 'K1869', 'K1954', 'K1980', 'K2205', 'K2216', 'K2270', 'K2359', 'K2405', 'K2408', 'K2431', 'K2512', 'K2563', 'K2613', 'K2629', 'K2639', 'K2641', 'K2651', 'K2776', 'K2778', 'K2838', 'K2847', 'K2919', 'K3356', 'K3563', 'L1468', 'I'], 'The guard of every PDF read by a bounded child, shared by the wired readers (ENR deposits and EAD, procedures, VAC): the cases that name the file, not the whole K zone'),
     ('tools/faa_nasr.py', ['K54', 'K131', 'K153', 'K166', 'K184', 'K286', 'K501', 'K717', 'I'], 'the FAA NASR tool: the cases that import it'),
     ('tools/regen/recette.py', ['I', 'A147', 'A148', 'A153', 'A154', 'A211', 'A212', 'A445', 'A446', 'A447', 'A448', 'A449', 'A450', 'A451', 'A452'], "the launcher's verbs recette/verdict and recette/decision (organisation/RECETTE.json, DECISIONS_REPONSES.json): the bounds of an entry, the merge, SOG-0847 the origin of a folded entry"),
     ('lancer.sh', ['I', 'K284'], 'the launcher for macOS / Linux: Python 3.11 at least, Homebrew on a Mac (I79); the search for Python is tools/find_python.sh, the same as installer_bibliotheques.sh (K284, I106)'),
@@ -962,6 +1023,12 @@ def selectors_for(path):
             union = list(dict.fromkeys(x for s, _ in same for x in s))
             return union, (why if len(same) == 1 else f'{why} (+{len(same) - 1} more rule(s) of this path)'), g
     return FALLBACK[0], FALLBACK[1], '*'
+
+
+def whole_zone_rules(rules=None, allowed=None):
+    """The rules of an EXACT file (no wildcard) that name the zone 'K' as a bare letter, are not in WHOLE_K_ZONE and do not say « whole K zone: » in their reason: the list of their globs."""
+    allowed = WHOLE_K_ZONE if allowed is None else allowed
+    return [g for g, sel, why in (RULES if rules is None else rules) if '*' not in g and 'K' in sel and g not in allowed and 'whole K zone:' not in why]
 
 
 def select(paths):
