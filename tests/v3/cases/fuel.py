@@ -17203,7 +17203,7 @@ def f433(c):
 # the sticky bar « Résultat » measured: its height, the rows of the block and the tiles, what is cut (a figure, a label), and whether the
 # rule of the low bar applies; `long` writes long invented values in the bar first (the layout measured, not the computation)
 _F434_BAR = """(long) => { const b = document.querySelector('[data-module=fuel] .fu-result'), big = b.querySelector('.fu-big'),
-    ts = [...b.querySelectorAll('.f-tiles > *')], bs = ts.map(t => t.querySelector('b'));
+    ts = [...b.querySelectorAll('.f-tiles > *')], bs = ts.map(t => t.querySelector('b')), span = long || bs[0].classList.contains('fu-span');   // the trip is a range (no wind known: the bench flight), or forged as one
   if (long) { big.textContent = '12 147 kg – 14 477 kg'; bs[0].textContent = '10 912–11 422 kg'; bs[0].classList.add('fu-span');
     bs[1].textContent = '12:28'; bs[2].textContent = '135 NM'; bs[2].dataset.short = 'TOD' }   // a trip written as a range: the low bar keeps « TOD » (todTile, K3783)
   const cut = e => e.scrollWidth > e.clientWidth + 1, box = e => e.getBoundingClientRect(), r = box(b);
@@ -17213,7 +17213,7 @@ _F434_BAR = """(long) => { const b = document.querySelector('[data-module=fuel] 
     res: getComputedStyle(b.querySelector('[data-res]')).display, tile: getComputedStyle(ts[0]).display,
     oneRow: Math.max(...tops) - Math.min(...tops) <= 2 && ts.every(t => Math.abs(mid(t) - mid(big)) <= 8),
     cutFig: [big, ...bs].filter(cut).map(e => e.textContent), cutLabel: ts.filter(cut).map(t => t.textContent),
-    ellipsis: ts.some(t => t.textContent.includes('…')), short: getComputedStyle(bs[2], '::before').content, big: big.textContent.trim(), tiles: ts.map(t => t.textContent.trim()) } }"""
+    ellipsis: ts.some(t => t.textContent.includes('…')), short: getComputedStyle(bs[2], '::before').content, span, big: big.textContent.trim(), tiles: ts.map(t => t.textContent.trim()) } }"""
 
 
 @case('F434', 'Result bar, SOG-0913: on a phone in landscape the sticky bar « Résultat » takes a quarter of the height at most (it took '
@@ -17238,7 +17238,8 @@ def f434(c):
         c.ok(bar['oneRow'], bar, f'{w}×{h}: the block and the three tiles on one row (never a second row)')
         c.ok(bar['big'] and len(bar['tiles']) == 3 and all(bar['tiles']), bar, f'{w}×{h}: the block and the three tiles still said')
         c.eq([bar['cutFig'], bar['cutLabel'], bar['ellipsis']], [[], [], False], f'{w}×{h}: no figure nor label cut, no ellipsis', what='cut')
-        c.eq(bar['short'], '"TOD"' if long else '"TOD → LFML"', f'{w}×{h}: in the low bar the TOD tile says its label « TOD → LFML » (1 Jan 2027, the ergonomist: one form everywhere — it said « TOD » alone, '
+        # 1 Jan 2027, the CASE was wrong, not the screen: it expected the label beside the real quote of the bench flight, which has no wind known and is a range — the bar keeps « TOD » there
+        c.eq(bar['short'], '"TOD"' if bar['span'] else '"TOD → LFML"', f'{w}×{h}: in the low bar the TOD tile says its label « TOD → LFML » (1 Jan 2027, the ergonomist: one form everywhere — it said « TOD » alone, '
              'which no longer says from where the distance is counted), and « TOD » alone beside a trip written as a range, as the screen writes it (K3783)', what=f'{bar}')
     # a tablet: the rule of the low bar does not apply, the bar as before (the block alone on its line, label above value in each tile)
     c.page.set_viewport_size({'width': 1024, 'height': 768})
