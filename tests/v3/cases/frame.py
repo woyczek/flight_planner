@@ -15188,13 +15188,17 @@ def a408(c):
       tags=('frame',), designs=('standard',), screens=False, night=False, langs4=False,
       rule="SOG-0720 (the ergonomist, BUGS' fact): `tone === 'night' || (tone !== 'day' && matchMedia(...).matches)` was copied in signaler.js, cards.js and atmosphere, and the Map read the lightness of --sog-chart-bg; no function, no ctx, no event said « dark »")
 def a409(c):
+    # a choice kept as « black » (« Noir », replaced by « Tactique » the same day, 01/01/2027) reads « tactique »: the mirror of the choice says so
+    c.open('hello', docs=[['device/design.json', {'design': 'black', 'tone': 'day'}, 'cache']])
+    c.until('''() => (localStorage.getItem('sogFrame:design') || '').includes('"tactique"')''', timeout=15000, what='a kept « black » read as « tactique »')
+    c.eq(c.js("() => (localStorage.getItem('sogFrame:design') || '').includes('black')"), False, what='« black » no longer in the mirror')
     c.open('hello')
     c.until("!!window.SogFrame && !!window.SogFrame.theme", timeout=20000, what='the frame and its theme reader')
     r = c.js("""async () => {
       const T = window.SogFrame.theme, h = document.documentElement, out = {};
       const fake = (design, tone) => ({ dataset: { ...(design ? { design } : {}), ...(tone ? { tone } : {}) } });
       out.pure = [[fake('metro', 'day'), true], [fake('metro', 'night'), false], [fake('aqua'), false], [fake('aqua'), true], [fake(), false], [fake('swiss', 'rien'), true],
-        [fake('black'), false], [fake('black', 'day'), false], [fake('black', 'night'), false], [fake('black', 'day'), true]]
+        [fake('tactique'), false], [fake('tactique', 'day'), false], [fake('tactique', 'night'), false], [fake('tactique', 'day'), true]]
         .map(([root, dark]) => { const t = T.themeOf(root, dark); return [t.design, t.tone, t.dark, t.auto].join(' '); });
       out.resolve = [T.resolveTone('day', true), T.resolveTone('night', false), T.resolveTone('auto', true), T.resolveTone('auto', false), T.resolveTone(undefined, true), T.resolveTone('rien', false)].join(' ');
       // the page itself: what the frame set on <html> is what the reader says
@@ -15220,8 +15224,8 @@ def a409(c):
       window.__a409 = { T, seen, ac, keep, tick };
       return out; }""")
     c.eq(r['pure'], ['metro day false false', 'metro night true false', 'aqua day false true', 'aqua night true true', 'standard day false true', 'swiss night true true',
-          'black day true true', 'black day true false', 'black night true false', 'black day true false'],
-         'the pure reader: a set tone wins, auto follows the device, the design is the one on the page (standard without), an unknown tone is auto (here with a dark device); « Noir » (black) is dark by nature, its day included, and keeps its tone day (01/01/2027)', what='themeOf')
+          'tactique day true true', 'tactique day true false', 'tactique night true false', 'tactique day true false'],
+         'the pure reader: a set tone wins, auto follows the device, the design is the one on the page (standard without), an unknown tone is auto (here with a dark device); « Tactique » is dark by nature, its day included, and keeps its tone day (01/01/2027)', what='themeOf')
     c.eq(r['resolve'], 'day night night day night day', 'resolveTone: day and night are set, auto follows the device', what='resolveTone')
     c.eq(r['page'].split(' ')[0], 'true', 'the design the reader gives is the design on <html>', what='page')
     c.eq(r['seen'], ['cabinet day false false', 'cabinet night true false', 'cabinet day false true'], 'one event per RESOLVED change (day, night, then auto-light), none for the same value set twice', what='events')
@@ -25145,7 +25149,7 @@ def k2742(c):
     thm = (ROOT / 'frame' / 'lib' / 'theme.js').read_text(encoding='utf-8')
     dk = re.search(r"DARK_DESIGNS = Object\.freeze\(\[([^\]]*)\]\)", thm)
     dark = re.findall(r"'([a-z]+)'", dk.group(1)) if dk else None
-    c.eq(dark, ['black'], 'frame/lib/theme.js declares the designs dark by nature (black), once', what='theme.js dark')
+    c.eq(dark, ['tactique'], 'frame/lib/theme.js declares the designs dark by nature (tactique), once', what='theme.js dark')
     c.eq([d for d in dark if d not in ids] if dark else None, [], 'every design dark by nature is a design of app.js', what='dark in list')
     sheets = sorted(f.stem for f in (ROOT / 'frame' / 'design').glob('*.css') if f.stem not in ('tokens', 'primitives'))
     css = (ROOT / 'frame' / 'frame.css').read_text(encoding='utf-8')
