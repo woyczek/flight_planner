@@ -3630,7 +3630,7 @@ function isaAloft() {
   }
   return tot ? {
     dT: Math.round(sum / tot),
-    levelFt: +S.flight.level?.ft || 0,
+    levelFt: WD.readFt(+S.flight.level?.ft || 0),
     short: S.aloft.short || S.aloft.model
   } : null;
 }
