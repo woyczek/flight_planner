@@ -121,7 +121,7 @@ export function unreadRowText(u) {
     }) +
     (u.dept ? ` — ${u.name ? `${u.name} (${u.dept})` : u.dept}` : '') + (u.why === 'invalid' ? ` · ${tt(TX.scoop.incoherent)}` : '');
 }
-/** Sous l'état, dans le corps de la ligne : la liste lue sur CE poste dit ses lignes non lues sous un pli fermé ; livrée ou publiée, la ligne dit seulement que l'ordre fait foi (ni pli ni rang : le pilote n'a pas le fichier sous les yeux). */
+/** Sous l'état, dans le corps de la ligne : la liste lue sur CE poste dit ses lignes non lues sous un pli fermé ; livrée ou publiée, ni pli ni rang (la phrase qui dit que l'ordre fait foi est `remind`, déjà dans le corps : le pilote n'a pas le fichier sous les yeux). */
 function checkHtml(st) {
   if (!st?.ok || !ORIGINS.includes(st.origin)) return '';
   const rows = st.origin === 'workstation' ? unreadRows(st) : [],
@@ -137,7 +137,7 @@ function checkHtml(st) {
     }),
     body: `<ul class="f-muted">${rows.map(u => `<li data-scoop-unread-row data-why="${u.why}">${esc(unreadRowText(u))}</li>`).join('')}</ul>${total > rows.length ? `<p class="f-muted" data-scoop-unread-more>${esc(tt(TX.scoop.unreadMore, { n: total - rows.length }))}</p>` : ''}`
   });
-  return st.origin !== 'workstation' || total > 0 ? `<p class="f-muted" data-scoop-verify>${esc(tt(TX.scoop.verify))}</p>` : '';
+  return ''; // sans pli : la phrase « Liste à vérifier avant le vol : l'ordre d'opérations fait foi » est TX.scoop.remind, dite une fois dans le corps de la ligne, quelle que soit l'origine
 }
 /** La fin d'une prise : ce qui est lu, le nombre de ceux qui n'ont pas pu l'être (à vérifier dans l'ordre), où reste la liste ; le `commit` du lanceur n'est jamais dit. */
 export function takenText(r) {

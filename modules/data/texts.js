@@ -2102,11 +2102,6 @@ export const TX = {
       'posición leída incoherente'
     ],
     unreadMore: ['… et {n} autres', '… and {n} more', '… und {n} weitere', '… y {n} más'],
-    verify: ['Liste à vérifier avant le vol : l’ordre d’opérations fait foi.',
-      'List to check before the flight: the operations order is the authority.',
-      'Liste vor dem Flug prüfen: maßgeblich ist die Einsatzanordnung.',
-      'Lista por verificar antes del vuelo: la orden de operaciones es la que vale.'
-    ],
     unreadOne: ['{k} n’a pas pu être lu : vérifiez-le dans l’ordre d’opérations.',
       '{k} could not be read: check it in the operations order.',
       '{k} konnte nicht gelesen werden: Prüfen Sie es in der Einsatzanordnung.',

@@ -21525,8 +21525,9 @@ def k3734(c):
     PAGE = {'fr': 'page %d de l’annexe', 'en': 'page %d of the annex', 'de': 'Seite %d des Anhangs', 'es': 'página %d del anexo'}[lang]
     INCO = {'fr': 'position lue incohérente', 'en': 'position read is inconsistent', 'de': 'gelesene Position ist widersprüchlich', 'es': 'posición leída incoherente'}[lang]
     MORE = {'fr': '… et 5 autres', 'en': '… and 5 more', 'de': '… und 5 weitere', 'es': '… y 5 más'}[lang]
-    VERIFY = {'fr': 'Liste à vérifier avant le vol : l’ordre d’opérations fait foi.', 'en': 'List to check before the flight: the operations order is the authority.',
-              'de': 'Liste vor dem Flug prüfen: maßgeblich ist die Einsatzanordnung.', 'es': 'Lista por verificar antes del vuelo: la orden de operaciones es la que vale.'}[lang]
+    # ONE sentence, `remind` (the one the Map copies, K3727): said once in the body of the row whatever the origin of the list
+    REMIND = {'fr': 'Liste à vérifier avant le vol : l’ordre d’opérations fait foi.', 'en': 'List to check before the flight: the operations order prevails.',
+              'de': 'Liste vor dem Flug prüfen: maßgeblich ist die Einsatzanordnung.', 'es': 'Lista por verificar antes del vuelo: prevalece la orden de operaciones.'}[lang]
     rows = lambda: [norm(t) for t in c.js("[...document.querySelectorAll('[data-scoop-unread-row]')].map(e => e.textContent)")]
     # ---- two lines not read on this workstation: a closed fold, its title says how many, each line says page, line of the page and department; never the rank, never « illisible »
     show(mine({'unreadable': 1, 'invalid': 1}, 'workstation', [U(3, 12, '33', 'Gironde', 'unreadable'), U(2, 5, '83', 'Var', 'invalid')]))
@@ -21557,9 +21558,10 @@ def k3734(c):
     c.eq([len(rows()), norm(c.text('[data-scoop-unread] > summary')), norm(c.text('[data-scoop-unread-more]'))], [40, norm(TITLE % 45), norm(MORE)], 'the forty first, the true total in the title, « … et 5 autres » at the end', what='more')
     # ---- nothing unread on this workstation: no fold, no sentence
     show(mine({}, 'workstation', []))
-    c.eq([c.count('[data-scoop-unread]'), c.count('[data-scoop-verify]')], [0, 0], 'a list read in full: no fold, no sentence', what='none')
+    c.eq([c.count('[data-scoop-unread]'), c.count('[data-scoop-verify]')], [0, 0], 'a list read in full: no fold (and no second sentence of the operations order: the one of the row is enough)', what='none')
     # ---- a list delivered with the suite, or published: no fold (the pilot has no file under the eyes), the operations order is the authority
     for origin in ('delivered', 'published'):
         show(mine({'unreadable': 1}, origin, [U(3, 12, '33', 'Gironde', 'unreadable')]))
-        c.eq([c.count('[data-scoop-unread]'), norm(c.text('[data-scoop-verify]'))], [0, norm(VERIFY)], f'a {origin} list: no fold, and the sentence that the operations order is the authority', what=origin)
+        c.eq([c.count('[data-scoop-unread]'), c.count('[data-scoop-verify]'), c.count('[data-scoop-remind]'), norm(c.text('[data-scoop-remind]'))], [0, 0, 1, norm(REMIND)],
+             f'a {origin} list: no fold, and ONE sentence that the operations order prevails (the one of the row)', what=origin)
     c.check_errors()
