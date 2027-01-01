@@ -26114,3 +26114,45 @@ def k3722(c):
     c.wait(300)
     c.shot(f'K3722_{c.design}_390_{c.lang}_liste.png')
     c.check_errors()
+
+
+# SOG-1034: every write of a line box or of the « Changer » button, and whether it put back the SAME content (useless: it replaces the buttons under a finger)
+_SAME_WRITES = """() => { window.__same = {}; const W = new WeakMap(), m = document.querySelector('[data-module=fuel]');
+  const key = n => n.dataset.linesBox ? 'lines:' + n.dataset.linesBox : n.dataset.do === 'procchange' ? 'procchange:' + n.dataset.side : null;
+  m.querySelectorAll('[data-lines-box], [data-do=procchange]').forEach(n => W.set(n, n.innerHTML));
+  new MutationObserver(l => { for (const x of l) { const n = x.target.nodeType === 1 ? x.target : x.target.parentElement, k = n && key(n);
+    if (!k) continue; const h = n.innerHTML, s = W.get(n) === h; W.set(n, h); const e = window.__same[k] || (window.__same[k] = [0, 0]); e[0]++; if (s) e[1]++ } })
+    .observe(m, { childList: true, subtree: true, characterData: true }); return true }"""
+
+
+@case('K3738', 'SOG-1034: the Route step of Préparer open, its departure unfolded and « Source et cartes » read in the UK package — a line box and the « Changer » '
+      'button are written again only when what they say changes, never put back identical (their buttons replaced under a finger)', 'F',
+      tags=('fuel',), designs=('standard',), screens=False, langs4=False,
+      rule='The relay, 1 Jan 2027 (F231 « cannot tap » under load: « combien de redessins après l’ouverture de l’étape Route, lesquels ne changent rien »); '
+           'red before: here the boxes « vol » and « route » written 6 and 5 times, all identical (plan_lines compared its HTML with box.innerHTML, '
+           'which the browser writes its own way), « Changer » 16 times, 11 identical; over the whole of F231, 36 and 32 writes, 35 and 30 identical')
+def k3738(c):
+    D = f'{FUEL} [data-proc="dep"]'
+    L = f'{D} [data-ukline]'
+    c.page.add_init_script(_UK_STUB)
+    _route_launcher(c, ['route/compute'])
+    c.open('fuel', docs=_uk_docs())
+    c.js(_SAME_WRITES)  # from the opening: the first draws of the screen are watched too
+    to_step(c, 1)
+    c.until(f"!document.querySelector('{D}[data-procwait]') && !!document.querySelector('{D} [data-procfoot]')", timeout=15000, what='the departure drawn')
+    unfold(c, 'dep')
+    open_foot(c, 'dep')
+    c.until(f"!!document.querySelector('{D} [data-do=procukpkg]')", timeout=15000, what='the gesture of the UK package')
+    for ans in ("{ ok: false, reason: 'not-personal' }", "{ ok: false, reason: 'no-package' }"):
+        prev = c.js(f"(document.querySelector('{L} [data-ukres]') || {{}}).textContent || ''")
+        c.tap(f'{D} [data-do=procukpkg]')
+        c.until("window.__uk.go !== null", timeout=8000, what='asked')
+        c.js(f"window.__uk.go({ans})")
+        c.until(f"(p) => {{ const e = document.querySelector('{L} [data-ukres]:not([data-ukres=held])'); return !!e && e.textContent !== p }}", prev,
+                timeout=8000, what='the answer in the line')
+    # a real change is written (« Changer » becomes « Fermer »): the observer sees it
+    c.js(f"document.querySelector('{D} [data-prow=main] [data-do=procchange]').click()")
+    c.wait(1500)
+    same = c.js("() => window.__same")
+    c.ok(same.get('procchange:dep', [0])[0] >= 1, same, 'the real change of « Changer » is seen (the observer works)', what='seen')
+    c.eq({k: v for k, v in same.items() if v[1]}, {}, 'no line box and no « Changer » put back identical', what='identical writes')

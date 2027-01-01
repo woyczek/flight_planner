@@ -45,6 +45,10 @@ export const gesture = (label, act, attrs) => ({
   }
 });
 
+// SOG-1034 : le dernier HTML posé dans chaque boîte. Le comparer à box.innerHTML ne marchait jamais (le navigateur relit le HTML à sa façon :
+// attributs, entités) : chaque appel réécrivait la boîte à l'identique, 35 fois sur 36 pendant F231, et remplaçait ses boutons sous le doigt
+const PAINTED = new WeakMap();
+
 /** Dessine les lignes du groupe g dans sa boîte, par le bloc du cadre ; force : même quand rien ne change. */
 function paint(lines, body, g, t, force) {
   const box = body?.querySelector(`[data-lines-box="${g}"]`);
@@ -58,7 +62,9 @@ function paint(lines, body, g, t, force) {
   }).filter(Boolean), {
     t
   });
-  if (force || box.innerHTML !== html) box.innerHTML = html;
+  if (!force && PAINTED.get(box) === html) return;
+  box.innerHTML = html;
+  PAINTED.set(box, html);
 }
 
 /** Écrit une ligne et redessine son groupe (voir l'en-tête). */

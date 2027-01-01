@@ -1363,7 +1363,8 @@ export function createProcedures(host) {
       if (list) list.hidden = !on;
       if (b) {
         b.setAttribute('aria-expanded', String(on));
-        b.textContent = tt(on ? TX.procCloseBtn : TX.procChangeBtn);
+        const label = tt(on ? TX.procCloseBtn : TX.procChangeBtn);
+        if (b.textContent !== label) b.textContent = label; // SOG-1034 : réécrit seulement quand son mot change
       }
     }
   }
@@ -1434,7 +1435,8 @@ export function createProcedures(host) {
         if (list) list.hidden = !on;
         if (b) {
           b.setAttribute('aria-expanded', String(on));
-          b.textContent = tt(on ? TX.procCloseBtn : TX.procChangeBtn);
+          const label = tt(on ? TX.procCloseBtn : TX.procChangeBtn);
+          if (b.textContent !== label) b.textContent = label; // SOG-1034 : réécrit seulement quand son mot change
         }
       }
     if (cardState.change === k && !coarse()) host.body()?.querySelector(`[data-proc="${side}"] [data-prow="${row}"] select`)?.focus();
