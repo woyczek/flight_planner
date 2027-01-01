@@ -14539,3 +14539,49 @@ def k3718(c):
     got = _cp_run(c, body)
     c.eq((got['pages'], got['dropped']), ([[1, 7], [4, None]], 2), 'the page accepts `pages` (an integer from 1 up) and keeps it; a card with 0 or with a text for it is dropped, as every card with a bad field; a card with none is served as before', what='accepted')
     c.eq(sorted(set(many) - set(none)), ['cause', 'pages'], 'the count is the ONLY new field besides `cause` (`no-frame`, which a PDF the reader kept already had: its geometry is read and this page has no box)', what='only pages')
+
+
+@case('K3691', "SOG-1008 (the page of Features, 1 Jan 2027): the SAME chart held under two cycles is served ONCE: `found()` keeps, for one aerodrome and one genre (VAC and VACH apart), the pages of the most recent cycle the source states; a page with no cycle stays as before; the plan of an older cycle goes with its page. Red before: one track per set, superposed (the user saw it on LFMN).", 'K', tags=('chart-pages', 'aerodb'), static=True,
+      rule="Features, 1 Jan 2027 (SOG-1008, seen by the user on LFMN: « des doublons de tracés qui se superposent »): the rule lives in ONE place, `found()`, before a page is counted, placed or read. Invented pages.")
+def k3691(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = ("global.window={};require(process.argv[1]);const C=window.AeroDBChartCandidates;"
+              "const COS=Math.cos(48*Math.PI/180);"
+              "const geo=dN=>({origin:'automatic',method:'automatic_graticule_fit',datum:'WGS84',frame:'bl',box:[0,0,100,200],"
+              "corners:[[1,48+dN/111320],[1+100*100/(111320*COS),48+dN/111320],[1+100*100/(111320*COS),48+dN/111320+100*200/111320],[1,48+dN/111320+100*200/111320]]});"
+              "const meta={runways:[],hands:[],phase:'unknown',aircraftTypes:['all'],aircraftScope:'default-all',closed:false,altitudeFt:null,heightFt:null};"
+              "const LONG=[[10,100],[30,100],[50,100],[70,100],[90,100]];"
+              "const pg=(s,g,cy,dN,x)=>({sha256:s.repeat(64),page:1,state:'current',genres:[g],georef:geo(dN),...(cy?{cycle:cy}:{}),...(x||{})});"
+              "const run=async pages=>{const job=async b=>({ok:true,state:'ok',traces:[{id:'t',segments:[LONG],meta}]});"
+              "const r=await C.found(job,{chartPages:async()=>({state:'ok',pages})},'LFZZ');return (r.traces||[]).map(t=>t.sha256[0]+':'+t.id).sort()};"
+              "(async()=>{const o={};"
+              "o.two=await run([pg('a','VAC','2025-12-25',0),pg('c','VAC','2026-01-22',5000)]);"                                  # the same VAC under two cycles: the recent one only
+              "o.apart=await run([pg('a','VAC','2025-12-25',0),pg('b','VACH','2026-01-22',5000)]);"                              # a VAC and a VACH are two genres: the older VAC is not the twin of the VACH
+              "o.alone=await run([pg('a','VAC','2025-12-25',0)]);"                                                               # one cycle only, even an old one: served
+              "o.undated=await run([pg('a','VAC',null,0),pg('c','VAC','2026-01-22',5000)]);"                                      # a page the source does not date stays
+              "o.three=await run([pg('a','VAC','2025-12-25',0),pg('c','VAC','2026-01-22',5000),pg('d','VAC','2026-01-22',9000)]);"  # two pages of the newest cycle: both stay
+              "o.plan=await run([pg('a','VAC','2025-12-25',0),pg('c','VAC','2026-01-22',5000),{...pg('a','VAC','2025-12-25',0),drawing:'plan',drawingBox:[0,0,50,50]}]);"
+              "o.newUncal=await run([pg('a','VAC','2025-12-25',0),pg('c','VAC','2026-01-22',0,{georef:null})]);"                  # the recent page is not calibrated: the old one stays (stale data stays valid)
+              "o.newBad=await run([pg('a','VAC','2025-12-25',0),pg('c','VAC','2026-01-22',5000,{tracks:'bad'})]);"                 # the tracks of the recent page are judged false: the old one stays
+              "o.newPlan=await run([pg('a','VAC','2025-12-25',0),pg('c','VAC','2026-01-22',0,{georef:null}),{...pg('c','VAC','2026-01-22',5000),drawing:'plan',drawingBox:[0,0,100,200]}]);"  # the recent page serves by its plan: the old one goes
+              "o.both=await run([pg('a','VAC','2025-12-25',0),{...pg('c','VAC','2026-01-22',5000),genres:['VAC','VACH']}]);"     # a VAC+VACH against an older VAC: the genre in common, one copy
+              "o.oldBoth=await run([{...pg('a','VAC','2025-12-25',0),genres:['VAC','VACH']},pg('c','VACH','2026-01-22',5000)]);"    # a recent VACH retires the VACH in common of an older VAC+VACH
+              "process.stdout.write(JSON.stringify(o));})().catch(e=>{console.error(String(e&&e.stack||e));process.exit(3)});")
+    run = subprocess.run([node, '-e', script, str((ROOT / 'frame' / 'aerodb' / 'chart_candidates.js').resolve())], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-600:], what='runs')
+    got = json.loads(run.stdout)
+    c.eq(got['newUncal'], ['a:t'], 'the recent page is NOT calibrated: the old calibrated one stays served (the stale data stays valid; the rule never empties the Map at the change of AIRAC)', what='new uncalibrated')
+    c.eq(got['newBad'], ['a:t'], 'the tracks of the recent page are judged false (`tracks: bad`): the old page with good tracks stays served', what='new bad')
+    c.eq(got['newPlan'], ['c:t'], 'the recent page with no calage of its own but a plan that serves: it counts as one that can serve, the older copy goes', what='new by plan')
+    c.eq(got['both'], ['c:t'], 'a page of the genres VAC and VACH against an older VAC: a genre in common, one copy (the recent one)', what='vac+vach')
+    c.eq(got['oldBoth'], ['c:t'], 'a recent VACH against an older page of the genres VAC and VACH: the genre in common, the recent one only', what='old both')
+    c.eq(got['two'], ['c:t'], 'the same VAC under two cycles (2512 and 2601): ONE track is served, the one of the most recent cycle (red before: both, superposed)', what='two cycles')
+    c.eq(got['apart'], ['a:t', 'b:t'], 'a VAC of an old cycle and a VACH of a recent one are two genres: both kept', what='genres apart')
+    c.eq(got['alone'], ['a:t'], 'a chart held under ONE cycle only, even an old one, is served (the rule retires a twin, never the only copy)', what='alone')
+    c.eq(got['undated'], ['a:t', 'c:t'], 'a page the source does not date stays as before', what='undated')
+    c.eq(got['three'], ['c:t', 'd:t'], 'two pages of the newest cycle: both stay, only the older cycle goes', what='newest kept')
+    c.eq(got['plan'], ['c:t'], 'the plan of the older cycle goes with its page', what='plan')

@@ -657,6 +657,7 @@ RULES = [
     ('frame/aerodb/chart_candidates.js', ['K2402', 'K2126'], '`found()` waits for a launcher that is busy (the ergonomist, 22 Dec 2026): no more `busy` after three asks.'),
     ('tools/charts_queue.py', ['K3718'], 'The card of the queue says the page count of its PDF (`pages`), where the reader of the workstation kept it'),
     ('frame/aerodb/chart_pages.js', ['K3718'], 'The acceptor of the queue keeps `pages` (an integer from 1 up), drops a card whose `pages` is not one'),
+    ('frame/aerodb/chart_candidates.js', ['K3691'], 'The same chart held under two cycles is served once: per genre (VAC, VACH apart) only the pages of the most recent cycle the source states; an undated page stays (SOG-1008)'),
     ('frame/aerodb/chart_candidates.js', ['K2183'], 'The same itinerary read on the VAC and on the VACH is served once: the twin of the VACH (no hand, no runway, same extent under the bound of the recall) is not served'),
     ('frame/aerodb/chart_state.js', ['K2189'], 'approachSummary takes the list of chartOnly the caller has just read: one question to the charts per display'),
     ('frame/lib/pdf_cause.js', ['K2209'], 'REASON[`source-unreadable`]: the word of a reading that fails because a charts folder cannot be listed, four languages, no path'),

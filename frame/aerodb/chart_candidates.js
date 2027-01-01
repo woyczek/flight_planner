@@ -586,8 +586,18 @@
     const vac = p => p.state === 'current' && ['VAC', 'VACH'].some(k => p.genres?.includes(k)),
       placed = g => g?.corners && g.box,
       boxed = q => Array.isArray(q.drawingBox) && q.drawingBox.length === 4 && q.drawingBox.every(Number.isFinite),
-      planOf = p => r.pages.find(q => q.drawing === 'plan' && q.sha256 === p.sha256 && q.page === p.page && vac(q) && boxed(q)),
-      all = r.pages.filter(p => !p.drawing && vac(p)),
+      // SOG-1008 : la MÊME carte tenue sous deux cycles (deux dossiers, deux fichiers, deux sha256) ne sort qu'UNE fois : une page VAC ou VACH est écartée quand une page PLUS RÉCENTE (le `cycle` que la source dit)
+      // du même genre (un genre en commun : une « VAC+VACH » fait doublon d'une VAC plus ancienne) PEUT SERVIR, c'est-à-dire calée (ou par son plan) et dont les tracés ne sont pas jugés « faux » : si la neuve ne sert rien,
+      // l'ancienne reste servie (« les données périmées restent valides »). Une page SANS cycle reste comme avant. Une seule place décide : ici, avant que la page soit comptée, calée ou lue.
+      planIn = (list, p) => list.find(q => q.drawing === 'plan' && q.sha256 === p.sha256 && q.page === p.page && vac(q) && boxed(q)),
+      kinds = p => ['VAC', 'VACH'].filter(k => p.genres?.includes(k)),
+      serves = p => !p.drawing && p.tracks !== 'bad' && (placed(p.georef) || planIn(r.pages, p)),
+      dated = p => vac(p) && typeof p.cycle === 'string',
+      newer = p => dated(p) && r.pages.some(q => dated(q) && q.cycle > p.cycle && serves(q) && kinds(q).some(k => kinds(p).includes(
+        k))),
+      pool = r.pages.filter(p => !newer(p)),
+      planOf = p => planIn(pool, p),
+      all = pool.filter(p => !p.drawing && vac(p)),
       pages = all.filter(p => p.tracks !== 'bad' && (placed(p.georef) || planOf(p))).slice(0, MAX_PAGES),
       traces = [],
       origin = [], // de chaque tracé servi : la carte (VACH ou non), la feuille (plan ?) et le calage qui l'a placé, pour le rappel
