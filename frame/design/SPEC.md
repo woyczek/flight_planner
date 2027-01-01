@@ -180,8 +180,9 @@ what depends on the device stays in `@media`: the bottom tab bar (the rail on a 
     « Mes disponibilités », module page titles. Never on a title that is data (a mission's id and title, a registry sheet
     head, the editor head), nor on body text, labels, fields or values. Without the font, titles use the text font.
   - No image; the font is the only `url()`. No outline, no pseudo-element added.
-  - A mission is a beige cardboard folder: a tabbed folder for the envelope (the module's seal and flap hidden), paper
-    pages with dark ink, a gutter between two pages, larger page-turn signs. Muted paper at night.
+  - A mission is a kraft envelope, then paper pages. The envelope keeps the module's flap, filled in beige and edged in brown,
+    with a plain round seal and the label on the front. The button says « Ouvrir l'enveloppe », and the picture says the same.
+    The pages are paper with dark ink, a gutter between two pages, larger page-turn signs. Muted paper at night.
   - It replaces `black` (« Noir » = Tactique).
   - Its night is another state: deeper backgrounds, dimmed ink `#c3cfdc`, dimmer cyan `#0ea5e9` and brackets. Every ink
     and background pair is at least 4.5:1 (lowest: 5.78 by day, 5.58 at night).

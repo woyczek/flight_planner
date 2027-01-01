@@ -563,7 +563,7 @@ The user, Metro: « les icônes actives non centrées. peut-être même les inac
 - **The user**, on « style noir (pas nuit) » for the missions: « Tactique. » So Noir is Tactique.
 - **`black` removed** from this folder: its token blocks in `tokens.css`, cases H11 and H12 (nothing H15 / H16 lack). The
   entry above stays as history. Frame removes `black` from its lists and reads a stored `black` as `tactique`.
-- **The mission folder** (the ergonomist). Envelope and pages are beige paper with dark ink, drawn with gradients. The
+- **The mission envelope and pages** (the ergonomist). They are beige paper with dark ink, drawn with gradients. The envelope was first drawn as a tabbed folder. It is now a kraft envelope, with the module's triangular flap, because the module's button and sentence say « enveloppe », and that word is the module's. The
   paper's inks are local `--tq-paper-*` tokens; inside a page the design tokens are redefined from them, so that any text,
   link, status or focus ring of the module reads on paper. At night the paper is muted (`#ada082` to `#b9ad8e`), not
   removed; every ink stays at 4.5:1 or more.

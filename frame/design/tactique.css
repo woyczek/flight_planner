@@ -5,7 +5,7 @@
    --sog-title-rule), puis quelques règles : cartes à angles droits, en-têtes de tableau, titres. Boutons de verre cerné,
    principal cyan plein, équerres cyan aux quatre coins des cartes (couches du fond). Aucune image ; le seul url() est la
    police Orbitron des TITRES (shared/fonts, licence OFL à côté), jamais le corps, les libellés, les champs ni les valeurs.
-   Les missions : une CHEMISE de carton beige (enveloppe à onglet, pages en papier, encre sombre), dessinée en dégradés.
+   Les missions : une ENVELOPPE de kraft (le rabat du module en papier beige) et des pages en papier à encre sombre, dessinée en dégradés.
    Ni outline (réservé au focus) ni pseudo-élément ajouté ; cibles et focus inchangés. Sans la police (paquet qui ne livre pas
    shared/fonts), les titres retombent sur la police du texte. Écran seulement. */
 @font-face {
@@ -15,7 +15,7 @@
   font-display: swap
 }
 @media screen {
-  /* ---- le papier de la chemise (missions), déclaré ici une fois ; la nuit n'en change que les valeurs (papier assourdi) */
+  /* ---- le papier des missions (enveloppe et pages), déclaré ici une fois ; la nuit n'en change que les valeurs (papier assourdi) */
   html.f-desk[data-design="tactique"] {
     --tq-paper: #e8dcbc;
     --tq-paper-light: #f1e8ce;
@@ -126,29 +126,34 @@
     text-shadow: var(--tq-glow)
   }
 
-  /* ---- missions : la chemise de carton. L'enveloppe : le dos et son onglet (en haut à gauche), un feuillet qui dépasse, le
-     rabat de devant ; le sceau et le rabat dessinés par le module s'effacent ; l'étiquette collée sur le devant */
+  /* ---- missions : l'enveloppe de kraft (l'image dit ce que dit le bouton du module, « Ouvrir l'enveloppe ») : le corps en papier
+     beige, le rabat du module (le triangle sous ses deux traits, ::before) rempli d'un beige plus soutenu et bordé de brun, le sceau en pastille
+     sobre ; l'étiquette collée en bas du devant, sous la pointe du rabat */
   html.f-desk[data-design="tactique"] [data-reader] .rd-env {
+    --tq-flap: color-mix(in srgb, var(--tq-paper) 78%, var(--tq-paper-edge));
     width: min(300px, 100%);
-    height: 220px;
-    border: 0;
-    background:
-      linear-gradient(#ffffff59, #ffffff59) 0 38px / 100% 1px no-repeat,
-      linear-gradient(var(--tq-paper-light), var(--tq-paper)) 0 38px / 100% calc(100% - 38px) no-repeat,
-      linear-gradient(var(--tq-paper-light), var(--tq-paper-light)) center 27px / calc(100% - 32px) 11px no-repeat,
-      linear-gradient(var(--tq-paper-edge), var(--tq-paper-edge)) 0 19px / 100% 20px no-repeat,
-      linear-gradient(225deg, #0000 10px, var(--tq-paper-edge) 10.5px) 14px 0 / 132px 19px no-repeat;
+    height: 200px;
+    border: 1px solid var(--tq-paper-edge);
+    background: linear-gradient(var(--tq-paper-light), var(--tq-paper));
     filter: drop-shadow(0 8px 14px #000000a6)
   }
-  html.f-desk[data-design="tactique"] [data-reader] .rd-env::before,
+  html.f-desk[data-design="tactique"] [data-reader] .rd-env::before {
+    background:
+      linear-gradient(to bottom right, #0000 calc(50% - 1px), var(--tq-paper-edge) 50%, var(--tq-flap) calc(50% + 1px)) top left / 50% 55% no-repeat,
+      linear-gradient(to bottom left, #0000 calc(50% - 1px), var(--tq-paper-edge) 50%, var(--tq-flap) calc(50% + 1px)) top right / 50% 55% no-repeat
+  }
   html.f-desk[data-design="tactique"] [data-reader] .rd-seal {
-    visibility: hidden
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    background: radial-gradient(circle at 40% 35%, #8a7a55, var(--tq-paper-edge));
+    box-shadow: 0 1px 2px #0000004d
   }
   html.f-desk[data-design="tactique"] [data-reader] .rd-lab {
     left: 22px;
     right: 22px;
-    bottom: 34px;
-    padding: 8px 10px;
+    bottom: 10px;
+    padding: 6px 10px;
     border: 1px solid var(--tq-paper-edge);
     background: var(--tq-paper-light);
     color: var(--tq-paper-ink)
