@@ -276,6 +276,8 @@ def l1400(c):
         c.eq(got['rows'], ['Approche ILS RWY 27', 'Approche à vue', 'Approche à vue', 'Approche RNAV RWY 09', 'Départ PELE 2B · RWY 14'], 'one line per chart, its title')
         c.eq(got['words'], ['éditeur', 'grille', 'grille', 'grille', 'éditeur'], 'the short word of the method')
         c.eq(got['folds'], ['2 pages sans grille'], 'one folded line for the pages without a grid')
+    c.eq(c.js("() => { const [a, b] = [...document.querySelector('[data-planches] [data-nogrid]').children].map(e => e.getBoundingClientRect()); return b.top < a.bottom && a.top < b.bottom }"), True,
+         'the triangle of the fold and its words stand on one line, never the triangle alone above them')
     _shot(c, 'L1400_queue')
     c.tap('[data-nogrid]')
     c.eq(c.count('[data-planches] .pl-nogrid'), 2, 'the fold opens one line per page')

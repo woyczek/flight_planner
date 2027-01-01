@@ -114,7 +114,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-row.pl-nogrid .pl-t{flex-basis:100%}
 [data-planches] .pl-row .pl-dot{align-self:flex-start;margin-top:calc((1lh - 10px) / 2)}
 [data-planches] .pl-row .pl-w{margin-left:auto;color:var(--sog-muted);font-size:var(--sog-size-s)}
-[data-planches] .pl-fold{border-style:dashed;background:none;color:var(--sog-muted)}
+[data-planches] .pl-fold{flex-wrap:nowrap;border-style:dashed;background:none;color:var(--sog-muted)}
 [data-planches] .pl-row.pl-nogrid{padding-left:24px}
 [data-planches] .pl-detail{min-width:0}
 [data-planches] .pl-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-bottom:var(--sog-gap-s)}
