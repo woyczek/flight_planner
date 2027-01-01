@@ -38,6 +38,18 @@ ran whole and green**: `packages_linux.yml` run 52956248730, `packages_windows.y
 green for the first time), `packages_macos.yml` run 52956248807, and the trial of the whole release form,
 `release_trial.yml` run 52956248724 (section 16); and again on that head moved once (`b2c1b35820`, head
 `6137fe94dd`): runs 52959803826, 52959804017, 52959803822 and 52959803784, green.
+**Before the tag of 6.0.0-beta.1 (1 January 2027)** the four trials ran three times, each on a frozen head
+github.com already held and asked by one line of the request file (section 16), each time green: on `07aa9fb51b`
+(runs 53054019103, 53054019169, 53054019109 and 53054019134: the tree carried the number for the first time, and
+the three workflows of the installed suite installed, started, upgraded and removed a suite named 6.0.0-beta.1), on
+`7ce0f5f4fc` (runs 53070928309, 53070928354, 53070928391 and 53070928305), and on `f34394e2a2`, the head that was
+tagged: `release_trial.yml` run 53091006571, `packages_linux.yml` run 53091006572, `packages_windows.yml` run
+53091006561, `packages_macos.yml` run 53091006567. Each tried a tree, not a tag. **The tag ran the release workflow
+itself: `release.yml` run 53116380506, green**, its macOS job skipped (the switch is off). What no trial could play
+ran there: the start by a tag, the checkout of the tag with its Git LFS images, the page created as a draft with
+its 12 files, their names read again, then made public. Its files are not the trial's: the archive has the same
+2087 entries and another SHA-256, as each run builds its own. Still played by no run: a rerun of the release
+workflow, and an installed 6.0.0-alpha.8 upgraded to 6.0.0-beta.1.
 The three workflows of the shells have NOT run on any of these bases; their last runs are older still:
 
 - `android.yml`: last run 51825451987, 25 Dec 2026, green, on the base of that day; not run since.
