@@ -579,7 +579,7 @@ function rowHtml(C, it) {
 }
 /** La liaison manquante entre l'arrivée choisie et l'approche choisie (SOG-0569, décision 4 : la liste de la scène « Sans raccord » de la maquette EST celle de ce mode) : la
  *  phrase procNoLink, MOT POUR MOT celle de la note sous le profil (procs.js gapNote), sous la ligne d'état de l'approche ; rien quand l'approche reprend la fin de la STAR (même
- *  règle que procGap : même nom à moins de 3 NM, sinon à moins de 0,3 NM) ou quand l'une des deux n'est pas choisie ; ni quand l'une
+ *  règle que procGap : même nom à moins de 3 NM, sinon à moins de 0,3 NM ; l'approche commence par sa transition choisie) ou quand l'une des deux n'est pas choisie ; ni quand l'une
  *  d'elles est écartée du chemin (l'ergonome, 04/12/2026 : procedureUses du vol, sinon l'usage de la fiche seule). */
 function gapHtml(C) {
   const star = C.model.rows.find(i => i.fam === 'star' && i.chosen),
@@ -589,8 +589,11 @@ function gapHtml(C) {
     dropped = r => !!r && (used[r.id] ?? procedureUse(r)) === 'dropped',
     starRec = (star.members ? star.members.find(x => x.chosen) || star.members[0] : star).rec;
   if (dropped(starRec) || dropped(app.rec)) return '';
-  const e = ptsOf(star).at(-1),
-    b = ptsOf(app)[0];
+  // l'approche commence par sa transition choisie quand il y en a une (le relais, 01/01/2027 : la transition qui part de la fin de la STAR
+  // comble le trou, la phrase disait faux) ; une transition écartée du chemin ne compte pas
+  const trans = C.model.subs.find(i => i.chosen && i.rec && !dropped(i.rec)),
+    e = ptsOf(star).at(-1),
+    b = ptsOf(trans || app)[0];
   if (!e?.id || !b?.id) return '';
   const same = gcNm(e, b) < (e.id.toUpperCase() === b.id.toUpperCase() ? 3 : .3);
   if (same) return '';

@@ -1870,6 +1870,27 @@ def d424(c):
     c.check_errors()
 
 
+
+@case('K3723', 'Choosing on the Map: a chosen approach transition that starts at the end of the chosen STAR fills the gap — « Aucune liaison publiée » '
+      'is no longer said under the approach; without the transition it is', 'D', tags=('maps',), screens=False, designs=('standard',), night=False,
+      langs4=False,
+      rule='The relay, 1 Jan 2027 (found on the D424 capture): with the transition from MD31 (end of SOLO1) chosen, the pane still said « Aucune liaison '
+      'publiée entre MD31 (fin de SOLO1) et XF01 »: it looked at the final, not at the transition; invented points; red before: the sentence stays')
+def k3723(c):
+    _ch_open(c, {'rwy': '31'}, file={**_CH_FILE, 'procedures': _D424_PROCS})
+    star = c.js("() => window.__mp.S.choose.model.rows.find(r => r.fam === 'star' && /SOLO1/.test(r.id)).id")
+    _ch_keep(c, star)
+    _ch_keep(c, 'LFML.APP.I31.RW31.NONE')
+    c.until("() => !!document.querySelector('.mp-ch-grp[data-fam=app] [data-proc-gap]')", timeout=10000,
+            what='without transition: the gap MD31 – XF01 is said')
+    c.until("() => !!document.querySelector('.mp-ch-subs')", timeout=10000, what='the transitions under the chosen approach')
+    c.tap('.mp-ch-subs .mp-ch-row[data-id="LFML.APP.I31.RW31.IAF1"]')
+    c.until("() => (document.querySelector('.mp-ch-subs .mp-ch-row[data-id=\"LFML.APP.I31.RW31.IAF1\"]') || {}).getAttribute?.('aria-pressed') === 'true'",
+            timeout=10000, what='the transition chosen')
+    c.until("() => !document.querySelector('.mp-ch-grp[data-fam=app] [data-proc-gap]')", timeout=10000,
+            what='the transition starts at MD31: no sentence of a missing link')
+    c.check_errors()
+
 @case('D66', 'Choosing on the Map: a STAR family is one row, its runway resolves it; an approach’s transitions are sub-rows', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False, langs4=True,
       rule='V3 § 10.30 second reading: OKRI5L / OKRI5R are one row "OKRI5" with its runways as tags; a tap chooses the family and narrows the runways, a tap on a runway resolves the record; the chosen approach shows "No transition" then its transitions; the summary reads "I31 via IAF1"; one trip back with apptrans')
