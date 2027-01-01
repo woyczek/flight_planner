@@ -4517,6 +4517,9 @@ def k3771(c):
         got = L.entries(adc, row(page), frames)[0]
         c.eq((got['georef']['method'], got['georef']['origin'], got.get('confirmed'), 'why' in got, (sha('ADC'), 1) in frames), ('automatic_graticule_fit', 'automatic', 0, False, True),
              'an ADC whose graticule was read: calibrated like a SID, no published point to confirm it (0), a frame for the build', what='cal')
+        import charts_queue as Q
+        card = Q.card(entry(A, **{'sha256': sha('adc'), 'page': 1, 'aerodrome': 'LFXC', 'genres': ['ADC'], 'title': 'ADC LFXC', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': dict(_AUTO_GEOREF)}))
+        c.eq((card['status'], card['method'], card['kind'], 'verdict' in card), ('pending', 'grid', 'ADC', False), 'on the screen of the charts an ADC calibrated by its graduations is to be checked (`pending`, its provenance `grid`), never verified of itself: only the owner\'s word (or his own calage) makes it so', what='queue')
         c.eq([(e['georef'], e.get('why')) for e in (L.entries(adc, row(bare), {})[0], L.entries(adc, row(nopos), {})[0], L.entries(adc, row(unbuilt), {})[0])],
              [(None, 'few-graduations'), (None, 'no-position'), (None, 'no-base')],
              'an ADC with no graduated frame says so; with graduations that have no letter and the aerodrome unknown, `no-position`; on a station whose base is not built, `no-base`', what='causes')
@@ -5826,7 +5829,7 @@ def k1809(c):
 
 
 
-@case('K1816', "The queue of the charts says `no-auto` on a page with no calage of a kind for which no automatic calage is tried (SID, STAR, ADC, APDC, GMC; ONE constant of tools/, next to the readers): a VAC or VACH with no calage has no cause, an IAC keeps its own "
+@case('K1816', "The queue of the charts says `no-auto` on a page with no calage of a kind for which no automatic calage is tried (APDC, GMC since the ADC has its reader; ONE constant of tools/, next to the readers): a VAC or VACH with no calage has no cause, an IAC keeps its own "
       "cause, a calibrated page has none, and the page of AeroDB accepts `no-auto` on an uncalibrated card only", 'K', static=True,
       rule="the relay, 16 Dec 2026 (decision): « la file sert une cinquième cause fermée, no-auto … la liste de ces genres est UNE constante de tools/, à côté de celles des lecteurs, pour qu'un genre qui gagne un lecteur en sorte de lui-même ; les VAC et VACH sans calage restent sans cause »")
 def k1816(c):
