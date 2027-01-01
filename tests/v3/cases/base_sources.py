@@ -3520,6 +3520,11 @@ def k262(c):
                          ({**GOOD_SG, 'ctx': {'design': 'neon'}}, 'a design outside the list'), ({**GOOD_SG, 'ctx': {'version': '../1'}}, 'a version with a path'), ({**GOOD_SG, 'ctx': {'version': 'v' * 41}}, 'a version of 41 signs')):
             c.ok(check(bad) is None, repr(bad)[:50], f'refused: {why}')
         c.ok(check({**GOOD_SG, 'title': 'x' * 80, 'text': 'y' * 5000}) is not None and check({**GOOD_SG, 'ctx': {'version': 'alpha.6-25-g1a2b3c4d5e'}}) is not None, '', 'a title of 80, a text of 5000 and a version of the form milestone-n-gSHA are accepted')
+        page = re.search(r'DESIGNS = \[([^\]]*)\]', (ROOT / 'frame' / 'help' / 'signaler.js').read_text(encoding='utf-8'))
+        sent = re.findall(r"'([a-z]+)'", page.group(1)) if page else []
+        refused = [d for d in dict.fromkeys(sent + ['flightlog', 'black']) if check({**GOOD_SG, 'ctx': {'design': d}}) is None]
+        c.ok(sent and not refused, refused,
+             'every design the page of the report sends (DESIGNS of frame/help/signaler.js), « Carnet de vol » (flightlog) and the coming « Noir » (black) are accepted by the launcher: a refused design refuses the whole report')
         c.eq((ajout(GOOD_SG).get('reason'), (root / 'organisation').exists(), rd(Job('signalement', 'lire', {}), {}, ctx).get('reason')), ('no-organisation', False, 'no-organisation'),
              'no organisation folder: said, nothing created (the ergonomist poste is the one that has it)', what='no organisation')
         org = root / 'organisation'
