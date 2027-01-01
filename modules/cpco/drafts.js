@@ -6,12 +6,15 @@
 //     index : l'index des affectations ; drafts : les brouillons (modules/missions/assign_drafts.js readDrafts) ; except : l'identifiant du
 //     brouillon rouvert dans la feuille, sans effet sur les autres ; now : ms ; t, lang : ceux du cadre (ctx.t ; 'fr' | 'en' | 'de' | 'es').
 //     weekOf(tri, semaine) : le fichier de disponibilités tel qu'il est lu ; null : il n'y en a pas (rien de déclaré) ; undefined : pas lu, pas
-//     lisible — alors rien n'est dit de ses heures, jamais « n'a pas déclaré ».
+//     lisible — alors rien n'est dit de ses heures, jamais « n'a pas déclaré » ; unreadOf dit de qui. Un fichier qui n'est pas celui de ce pilote
+//     et de cette semaine compte comme illisible.
 //     x : { id, mission: { id, departure }, value } — un brouillon, ou la saisie de la feuille (value : celui d'assign.js check).
 //     k, dans l'ordre : 'change' (le pilote est déjà affecté à cette mission : la ligne remplacera), 'past' (décollage passé), 'pilot' (il est pris
 //     par une AUTRE mission sur ces heures : lui, ou le convoyeur), 'aircraft' (la même immatriculation à moins de deux heures, la même mission
 //     comprise), 'notFree' (pas déclaré libre au décollage), 'until' (libre, mais moins de deux heures après), 'ferry' (sans convoyeur).
 //   weeksOf(drafts) → [{ tri, week }] : les fichiers que weekOf devra rendre : la semaine du décollage, et la suivante quand deux heures après c'est elle.
+//   unreadOf({ drafts, weekOf, config, now }) → ['ABC'] : les pilotes dont les heures n'ont pas pu être lues, une fois chacun, dans l'ordre des
+//     brouillons ; un décollage passé n'en demande pas.
 //   inOrder(drafts) → par décollage, puis mission, puis pilote.
 //
 // Comparer les brouillons entre eux ne demande aucune règle neuve : tous sont posés sur une COPIE de l'index par la fonction qui écrit une
@@ -99,17 +102,31 @@ function freeUntil(tri, at, weekOf, cats) {
   const week = D.isoWeek(at),
     next = D.isoWeek(at + OCCUPY_MS),
     docs = (next === week ? [week] : [week, next]).map(w => [w, weekOf(tri, w)]);
-  if (docs[0][1] === undefined) return NaN;
-  const ranges = docs.flatMap(([w, doc]) => D.readWeek(doc, {
-      tri,
-      week: w,
-      cats
-    })?.ranges || []),
+  // null : pas de fichier, rien de déclaré ; undefined : pas lu, ou un fichier qui n'est pas celui de ce pilote et de cette semaine
+  const [first, second] = docs.map(([w, doc]) => doc === null ? [] : D.readWeek(doc, {
+    tri,
+    week: w,
+    cats
+  })?.ranges);
+  if (!first) return NaN;
+  const ranges = [...first, ...(second || [])],
     end = Math.max(0, ...gapsOf(piecesOfWeek({
       ranges
     }), [], cats).filter(g => g.a <= at && at < g.b).map(g => g.b));
   // libre jusqu'au bout de la semaine, et la suivante ne se lit pas : la suite est inconnue
-  return docs[1] && docs[1][1] === undefined && end === D.weekStart(next) ? NaN : end;
+  return docs[1] && !second && end === D.weekStart(next) ? NaN : end;
+}
+
+/** Voir l'en-tête. */
+export function unreadOf({
+  drafts = [],
+  weekOf = () => undefined,
+  config,
+  now = Date.now()
+}) {
+  const cats = D.categoriesOf(config);
+  return [...new Set(drafts.filter(x => atOf(x) >= now && Number.isNaN(freeUntil(x.value.pilot, atOf(x), weekOf, cats))).map(x => x.value
+    .pilot))];
 }
 
 /** Voir l'en-tête. */

@@ -111,7 +111,8 @@ The mock-up E4 validated by the ergonomist on 23 Dec 2026, with its eight answer
   draft says « est aussi en brouillon »; a saved assignment has the words of Missions.
 - **The rule of two hours**: « {p} n’est libre que jusqu’à {t}. » is said when the pilot is free at the take-off and his free time ends less
   than two hours after it (`OCCUPY_MS`, what a mission occupies everywhere). Exactly two hours: nothing. His hours are those he declared,
-  Sunday to Monday included; a file that cannot be read says nothing, never « n’a pas déclaré ».
+  Sunday to Monday included. A file that cannot be read never says « n’a pas déclaré »: the pilots are named ONCE, under the title,
+  « Disponibilités illisibles pour GHI : on ne peut pas dire si ce pilote est libre. » (none for a take-off already passed).
 - « Enregistrer ({n}) » goes through Missions (`assign_drafts.js` saveDrafts): one reading, one write, one « Annuler » for the whole. A draft
   the mission of today refuses stays with « Pas enregistrée : … »; the note is one sentence, « 3 affectations enregistrées, 1 pas enregistrée. »;
   nothing written: « Aucune affectation enregistrée. », without « Annuler ».

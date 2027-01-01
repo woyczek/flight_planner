@@ -17,6 +17,7 @@ import {
 } from '../missions/assign_drafts.js';
 import {
   judgeOf,
+  unreadOf,
   weeksOf,
   inOrder,
   atOf
@@ -46,6 +47,17 @@ export const TX = {
   title: ['Brouillons ({n})', 'Drafts ({n})', 'Entwürfe ({n})', 'Borradores ({n})'],
   cut: ['Sur cet appareil seulement, pas encore enregistrées.', 'On this device only, not saved yet.',
     'Nur auf diesem Gerät, noch nicht gespeichert.', 'Solo en este dispositivo, aún sin guardar.'
+  ],
+  // des disponibilités pas lues : une seule fois sous le titre (les mots de l'ergonome, 01/01/2027), sur le modèle de week_view.js noFree
+  unread1: ['Disponibilités illisibles pour {p} : on ne peut pas dire si ce pilote est libre.',
+    'Availability unreadable for {p}: we cannot tell whether this pilot is free.',
+    'Verfügbarkeit von {p} unlesbar: Es lässt sich nicht sagen, ob dieser Pilot frei ist.',
+    'Disponibilidad de {p} ilegible: no se puede decir si este piloto está libre.'
+  ],
+  unread: ['Disponibilités illisibles pour {p} : on ne peut pas dire si ces pilotes sont libres.',
+    'Availability unreadable for {p}: we cannot tell whether these pilots are free.',
+    'Verfügbarkeit von {p} unlesbar: Es lässt sich nicht sagen, ob diese Piloten frei sind.',
+    'Disponibilidad de {p} ilegible: no se puede decir si estos pilotos están libres.'
   ],
   save: ['Enregistrer ({n})', 'Save ({n})', 'Speichern ({n})', 'Guardar ({n})'],
   remove: ['Retirer', 'Remove', 'Entfernen', 'Retirar'],
@@ -77,6 +89,7 @@ export const STYLE = `
 .cq-s{font-size:.85em;border-left:3px solid var(--sog-warn);padding-left:7px;margin:4px 0 0;grid-column:1/-1}
 .cq-s[data-k=refused]{border-left-color:var(--sog-err)}
 .cq-s[data-k=change]{border-left-color:var(--sog-muted)}
+.cq-u{margin:0}
 .cq-l button{min-height:44px}
 .cq>button{align-self:flex-start;min-height:44px}
 .cq-n{white-space:nowrap}
@@ -98,6 +111,11 @@ export function savedText(t, n, no) {
   return `${part(TX.saved1, TX.saved, n)}${no ? part(TX.but1, TX.but, no) : ''}.`;
 }
 
+/** La ligne des pilotes dont les disponibilités n'ont pas pu être lues ; '' quand elles l'ont toutes été. */
+export const unreadText = (t, tris) => tris.length ? t(tris.length === 1 ? TX.unread1 : TX.unread, {
+  p: tris.join(', ')
+}) : '';
+
 /** Voir l'en-tête. */
 export function createDrafts(ctx, {
   t,
@@ -106,6 +124,7 @@ export function createDrafts(ctx, {
 }) {
   let list = [],
     said = new Map(), // identifiant → ses états
+    unread = [], // les pilotes dont les disponibilités n'ont pas pu être lues
     busy = false,
     seq = 0; // la lecture en cours : une plus ancienne qui finit après ne compte pas
   const refused = new Map(), // identifiant → la raison du dernier refus, jusqu'au prochain essai ou à sa modification
@@ -139,6 +158,7 @@ export function createDrafts(ctx, {
       key: 'cpco-drafts-file'
     });
     const states = new Map();
+    let blind = [];
     if (drafts.length) {
       const asked = weeksOf(drafts),
         // les fichiers qui existent : un pilote sans fichier n'a rien déclaré ; sans cette liste, on ne sait pas
@@ -153,19 +173,24 @@ export function createDrafts(ctx, {
           },
           [index, cfg, docs] = await Promise.all([loadIndex(ctx.data), readSure(ctx.data, CONFIG), Promise.all(asked.map(weekDoc))]),
           weeks = new Map(asked.map((a, i) => [`${a.tri}|${a.week}`, docs[i]])),
-          judge = judgeOf({
-            index: index?.doc ?? null,
+          hours = {
             drafts,
             weekOf: (tri, week) => weeks.get(`${tri}|${week}`),
-            config: cfg?.doc,
+            config: cfg?.doc
+          },
+          judge = judgeOf({
+            ...hours,
+            index: index?.doc ?? null,
             t,
             lang: ctx.t(['fr', 'en', 'de', 'es'])
           });
       for (const x of drafts) states.set(x.id, judge(x));
+      blind = unreadOf(hours);
     }
     if (mine !== seq) return;
     list = drafts;
     said = states;
+    unread = blind;
   }
 
   /** Une ligne : la toucher rouvre le brouillon. */
@@ -209,7 +234,7 @@ export function createDrafts(ctx, {
     load,
     all: () => list,
     of: id => list.filter(x => x.mission.id === id).map(x => x.value.pilot),
-    html: () => list.length ? `<section class="cq" data-drafts><h3>${esc(t(TX.title, { n: list.length }))}</h3><p class="cq-cut">${esc(t(TX.cut))}</p><ul class="cq-l">${list.map(rowHtml).join('')}</ul><button type="button" class="primary" data-do="draft-save">${esc(t(TX.save, { n: list.length }))}</button></section>` : '',
+    html: () => list.length ? `<section class="cq" data-drafts><h3>${esc(t(TX.title, { n: list.length }))}</h3><p class="cq-cut">${esc(t(TX.cut))}</p>${unread.length ? `<p class="cq-s cq-u" data-unread>${esc(unreadText(t, unread))}</p>` : ''}<ul class="cq-l">${list.map(rowHtml).join('')}</ul><button type="button" class="primary" data-do="draft-save">${esc(t(TX.save, { n: list.length }))}</button></section>` : '',
     act(b) {
       const what = b.dataset.do;
       if (what !== 'draft-drop' && what !== 'draft-save') return false;

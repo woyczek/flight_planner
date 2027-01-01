@@ -30,7 +30,8 @@
   import * as DR from '../../missions/assign_drafts.js?v=0';
   import {
     TX as VTX,
-    savedText
+    savedText,
+    unreadText
   } from '../drafts_view.js?v=0';
   const out = document.getElementById('out'),
     rows = [];
@@ -191,6 +192,47 @@
   is('fichier pas lu : rien n’est affirmé', one(A1, {
     weekOf: () => undefined
   }), []);
+  is('le fichier d’un autre pilote, ou d’une autre semaine : illisible, rien n’est affirmé', [week('DEF', W, [
+    [23, 18, 24]
+  ]), week('ABC', '2026-W53', [
+    [28, 18, 24]
+  ]), 'x'].map(doc => one(A1, {
+    weekOf: () => doc
+  })), [
+    [],
+    [],
+    []
+  ]);
+  const UNREAD = (list, weekOf, o) => Q.unreadOf({
+      drafts: read(list),
+      weekOf,
+      now: NOW,
+      ...o
+    }),
+    B1 = dr(3, 'X-903A', 'GHI', '19:00');
+  is('de qui les heures n’ont pas été lues : une fois chacun ; sans fichier, rien de déclaré ; décollage passé, rien à lire', [
+    UNREAD([A1, A2, B1], () => undefined), UNREAD([A1, B1], tri => tri === 'GHI' ? undefined : null), UNREAD([A1, B1], free),
+    UNREAD([A1], () => undefined, {
+      now: Date.UTC(2026, 11, 24)
+    })
+  ], [
+    ['ABC', 'GHI'],
+    ['GHI'],
+    [],
+    []
+  ]);
+  is('la ligne sous le titre, un pilote puis plusieurs', [0, 1, 2, 3].flatMap(li => [unreadText(tr(li), ['ABC']), unreadText(tr(li), ['ABC',
+    'GHI'
+  ])]), [
+    'Disponibilités illisibles pour ABC : on ne peut pas dire si ce pilote est libre.',
+    'Disponibilités illisibles pour ABC, GHI : on ne peut pas dire si ces pilotes sont libres.',
+    'Availability unreadable for ABC: we cannot tell whether this pilot is free.',
+    'Availability unreadable for ABC, GHI: we cannot tell whether these pilots are free.',
+    'Verfügbarkeit von ABC unlesbar: Es lässt sich nicht sagen, ob dieser Pilot frei ist.',
+    'Verfügbarkeit von ABC, GHI unlesbar: Es lässt sich nicht sagen, ob diese Piloten frei sind.',
+    'Disponibilidad de ABC ilegible: no se puede decir si este piloto está libre.',
+    'Disponibilidad de ABC, GHI ilegible: no se puede decir si estos pilotos están libres.'
+  ]);
   const SUN = dr(1, 'X-901A', 'ABC', '23:00', {
       date: '2026-12-27'
     }),

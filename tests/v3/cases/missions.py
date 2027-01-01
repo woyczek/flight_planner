@@ -23476,15 +23476,16 @@ def _cq_list():
             _cq_draft('draft4', 'X-906A', 'STU', '18:30', types=('ZZZD',))]
 
 
-def _cq_open(c, drafts, target='cpco?view=todo', broken=False):
-    """Coordination with the week of « Libres ensemble » and these drafts kept on the device; the index cut short when broken."""
+def _cq_open(c, drafts, target='cpco?view=todo', broken=False, unread=()):
+    """Coordination with the week of « Libres ensemble » and these drafts kept on the device; the index cut short when broken, the weeks of unread too."""
     c.page.clock.set_fixed_time('2026-12-23T16:00:00Z')
     _cpco_entry(c)
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     c.js(_DW_CLEAR)
     c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _CT_REGISTRY], ['missions/X_CO/X-906A/missionX-906A.yaml', _CT_MISSION]] +
-         ([[_CT_INDEX, _broken(_ce_index())]] if broken else []))
-    c.open(target, wait=False, app='company', docs=[[f'disponibilites/{t}/2026-W52.json', _cw_week(t, r), 'document'] for t, r in _CE_WEEKS.items()] +
+         ([[_CT_INDEX, _broken(_ce_index())]] if broken else []) +
+         [[f'disponibilites/{t}/2026-W52.json', _broken(_cw_week(t, _CE_WEEKS[t]))] for t in unread])
+    c.open(target, wait=False, app='company', docs=[[f'disponibilites/{t}/2026-W52.json', _cw_week(t, r), 'document'] for t, r in _CE_WEEKS.items() if t not in unread] +
            [['device/level.json', {'level': 2}, 'cache']] + ([] if broken else [[_CT_INDEX, _ce_index(), 'document']]) +
            ([[_CQ_DRAFTS, {'drafts': drafts}, 'cache']] if drafts else []))
     view = 'todo' if 'todo' in target else 'week'
@@ -23501,7 +23502,7 @@ _CQ = f'{CP} [data-drafts]'
 
 @case('N421', 'Coordination bench: what is said of an assignment kept as a draft BEFORE it is saved (modules/cpco/drafts.js, SOG-1016): the pilot or the ferry pilot taken by '
       'another draft or by a saved assignment, the same aircraft (the same mission at the same hour too), not declared free, free less than two hours after the take-off, a file '
-      'that cannot be read says nothing, the assignment it replaces, the hour that has passed, the ferry without a ferry pilot, Sunday to Monday, four languages',
+      'that cannot be read claims nothing and its pilot is named once, the assignment it replaces, the hour that has passed, the ferry without a ferry pilot, Sunday to Monday, four languages',
       'N', tags=('missions',), designs=('standard',), screens=False,
       rule='SOG-1016 lot P2 (the ergonomist, 1 Jan 2027): every state is said before saving and prevents nothing; the same aircraft on the same mission is ALWAYS said; one rule of '
            '« libre », the one of free.js')
@@ -23512,11 +23513,11 @@ def n421(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/drafts.html') from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 30, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (30 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 33, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (33 at least)')
 
 
 @case('N422', 'Coordination › À affecter, « Brouillons (4) » at the head of the list: one line per draft by take-off, its states under it, « Enregistrer (4) »; the line of a mission '
-      'names its pilots in draft and stays in the list; a draft touched opens the sheet of Missions on it; in the FOUR languages nothing sticks out; no draft, no block',
+      'names its pilots in draft and stays in the list; a draft touched opens the sheet of Missions on it; in the FOUR languages nothing sticks out; weeks that cannot be read: one line under the title; no draft, no block',
       'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
       rule='SOG-1016 lot P2, mock-up validated by the ergonomist on 1 Jan 2027, with the word « Brouillon » (« en attente » is what the frame sends by itself): the visual contract')
 def n422(c):
@@ -23545,6 +23546,13 @@ def n422(c):
             c.shot(f'N422_{c.design}_{c.width}_{lang}_brouillons.png')
         c.eq(c.js(f"document.querySelector('{_CQ} [data-draft=draft2] a').getAttribute('href')"), '#missions?open=X-902A&assign=&draft=draft2', 'a draft touched opens the sheet of Missions on it', what='address')
         c.check_errors()
+        c.eq(c.count(f'{_CQ} [data-unread]'), 0, 'every week read: no line about it', what='all read')
+        _cq_open(c, _cq_list(), unread=('ABC', 'STU'))
+        c.eq([norm(x) for x in c.js(f"[...document.querySelectorAll('{_CQ} [data-unread]')].map(e => e.textContent)")],
+             ['Disponibilidad de ABC, STU ilegible: no se puede decir si estos pilotos están libres.'], 'two weeks that cannot be read: one line, under the title', what='unread')
+        c.eq([r for r in c.js(_CQ_ROWS) if r[0] == 'X-906A STU'], [['X-906A STU']], 'never « has not declared being free » of a week that was not read', what='not claimed')
+        c.eq(c.js(out), [], 'the line stays on the screen', what='unread bounds')
+        c.shot(f'N422_{c.design}_{c.width}_es_illisible.png')
         _cq_open(c, [])
         c.eq(c.count(_CQ), 0, 'no draft: no block', what='none')
     finally:

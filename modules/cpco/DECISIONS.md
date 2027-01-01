@@ -147,3 +147,6 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
 - **1 Jan 2027 — how a draft is compared with the others** (Création and Coordination). All of them are laid on a COPY of the index by the function
   that writes an assignment, then the readings of Missions say who is taken: no second rule of a conflict. Mine: the ferry pilot of a draft
   is compared too; by take-off rather than in the order they were kept, since a conflict is read between neighbours.
+- **1 Jan 2027 — hours that could not be read are said, once** (the ergonomist, against my first choice of saying nothing: silence reads as
+  « everything was checked »). One line under « Brouillons ({n}) », the words of « Affectations illisibles : … » of the Semaine. A file that is not
+  the one of this pilot and week counts as unreadable. The Semaine itself still keeps silent on such a file: a lot of its own, after this one.

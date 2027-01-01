@@ -18,7 +18,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `week_read.js` | `loadWeek(data, week)` → `{ cats, models, index }`: the files of one week of the airline, for the « Semaine » and for « À affecter » when it comes from a slot |
 | `together.js` | the pure part of « Libres ensemble »: `slotsOfWeek`, `crewOf`, the slot in an address (`slotText`, `slotOf`, `slotAt`), the threshold (`minOf`) |
 | `together_view.js` | its pieces of page, laid by `week_view.js` and `todo_view.js` |
-| `drafts.js` | the pure part of « Brouillons » (SOG-1016): `judgeOf` (what is said of a draft before it is saved), `weeksOf`, `inOrder` |
+| `drafts.js` | the pure part of « Brouillons » (SOG-1016): `judgeOf` (what is said of a draft before it is saved), `unreadOf` (the pilots whose hours could not be read), `weeksOf`, `inOrder` |
 | `drafts_view.js` | the list of « À affecter » (`createDrafts`) and the line of an opened slot (`lineHtml`) |
 | `register.js` | the register of the missions read once for the « Semaine » and « À affecter »: `REGISTRY`, `loadRegister(data)` |
 | `todo.js` | the pure part of « À affecter »: `unassignedOf(register, index, now)`, null when the index cannot be read; `assignFormHref(m, now)`; `orderedMissions(register, index, now)`, the whole register in the order of the list of the « Semaine » |
