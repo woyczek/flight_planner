@@ -21435,6 +21435,7 @@ def k3049(c):
     c.eq(c.js("document.querySelector('[data-certify]').checked"), False, 'and it is NOT ticked: the link never ticks for the pilot', what='no tick')
     if c.width == 390:
         c.shot('K3049_390.png')
+    # a hardening, not the repair of a reproducible state (the relay, 1 Jan 2027): the screen ticks every zone of the coverage, so the card and the gesture never list different sources in a state it can reach; this only checks that they agree
     # Sécurisation (1 Jan 2027): the tick saves EXACTLY the sources the card names (the same function for the card and for the gesture), never an empty list with certified: true
     listed = c.js("[...document.querySelectorAll('[data-personal-row]')].map(r => r.dataset.personalRow)")
     c.ok(len(listed) >= 2, listed, 'the card names several sources of the catalogue', what='listed')
