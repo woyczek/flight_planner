@@ -11283,7 +11283,8 @@ console.log(JSON.stringify({
                           {'auto': 1, 'manual': 1, 'folder': 'not-built', 'choose': 1}], 'a profile added later has its four ways derived from its intake, without touching ways.js', what='derived')
     PINNED = ['sia_helistations:choose:no-reader', 'aimbe:folder:not-built', 'lvnl:folder:not-built', 'eans:folder:not-built', 'sloveniacontrol:folder:not-built', 'albcontrol:folder:not-built',
               'kazaeronavigatsia:folder:not-built', 'sia_eaip_html:folder:not-built', 'anslt:folder:no-reader', 'hungarocontrol:folder:no-reader', 'vac:choose:not-built',
-              'pelicandromes:folder:not-built', 'pelicandromes:choose:not-built', 'eaip_fr_package:choose:not-built']
+              'pelicandromes:folder:not-built', 'pelicandromes:choose:not-built', 'eaip_fr_package:choose:not-built',
+              'awc_sigwx:folder:no-reader', 'awc_sigwx:choose:no-reader']   # awc_sigwx (SOG-1028): an outgoing link alone, no file to read: the two ways draw nothing, as for any source without a reader
     c.eq(sorted(out['gaps']), sorted(PINNED), 'the gaps of the code are pinned: closing one is an edit of this list, with its case', what='gaps')
 
 @case('K3220', 'Données: the ONE template of the line of ways (waysParts): the sentence of way 1 for the closed line, then ways 2 to 4 in order inside the open source; the link of the publisher page in the place of way 2 for page and licence, the EAD phrases for access; an off button keeps its place and its cause is written ONCE; nothing is drawn for open, no-file, no-reader, not-built',
