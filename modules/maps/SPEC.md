@@ -544,7 +544,7 @@ aerodromes of the flight always drawn, the search finds any aerodrome by its cod
   of the path, carry `gap` and are dashed; their length is the straight line, as for any gap. A point `off_track` is neither drawn nor
   measured (a French ILS « See chart »: one point read, the FAF and the threshold added by AeroDB with `gap`: all dashed, D370). The leg
   around a point of a traced record that has neither a position nor a course is dashed too (Frame's review, A425). It never enters a flight plan
-  file. **The rule of a leg, junctions included** (the ergonomist, 4 Dec 2026; written down, the code already applied it: `chainOf`
+  file. **A track with holes is said** (the ergonomist, 14 December 2026; case D424): under the chosen SID, STAR or approach of the chooser, « tracé incomplet : n points non placés » (`TX.procUnplaced`, `[data-proc-unplaced]`) counts the named points without a position, missed approach apart, of the record (the approach: with its chosen transition); a record dropped from the path and a course leg without a fix count for nothing. **The rule of a leg, junctions included** (the ergonomist, 4 Dec 2026; written down, the code already applied it: `chainOf`
   `loose` in `frame/lib/flight_path.js`, `procGap` in `procs.js`): SOLID — a published leg that was read (two points read joined by a leg
   read), or a direct of the pilot's plan (the route, and the last leg to the aerodrome when no approach nor transition is chosen:
   unchanged). DASHED — published but not read or not in the path (a record read in part, a point with neither a position nor a course, an

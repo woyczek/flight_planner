@@ -4424,3 +4424,10 @@ The ergonomist: only the declared ceiling is « Plafond »; the profile draws th
   suggestion (its order kept; `add` drops the duplicates; `said` still keeps a closed one out until its code or name is typed in full);
   a coded one takes the rank of what is typed (its exact code first), one without code stays at 3.5. I141, K2895, K2865, K1843, D281.
 
+
+## 14 December 2026 — « tracé incomplet : n points non placés » under the chosen procedure (case D424)
+
+- **The ergonomist** (LFBG): when the track of an approach has holes without saying it, the card of the procedure says it. The dashes of a traced record
+  (`point-track`, SOG-0822) were already there; only the sentence was missing.
+- **Where:** under the chosen row of the chooser, as the sentence of the missing link (SOG-0569); not repeated in the notes under the profile.
+- **Counted:** named points without a position, out of the missed approach; the same id once; SIDs and STARs by the same rule.

@@ -601,6 +601,22 @@ function gapHtml(C) {
     debut: b.id
   }))}</p>`;
 }
+/** « tracé incomplet : n points non placés » (l'ergonome, 14 décembre 2026 ; LFBG) sous la procédure choisie : ses points NOMMÉS sans position, hors approche interrompue (l'approche : sa
+ *  transition choisie comprise), que le tracé saute en tireté. Une jambe à cap sans point n'en est pas un ; une fiche écartée du chemin n'a pas de tracé : rien. */
+function unplacedHtml(C, it, fam) {
+  const m = it.members ? it.members.find(x => x.chosen) || it.members[0] : it,
+    trans = fam === 'app' ? C.model.subs.find(i => i.chosen) : null,
+    used = S.route?.flight && S.procs ? procedureUses(S.route.flight, S.procs) : {},
+    ids = new Set();
+  for (const rec of [m?.rec, trans?.rec]) {
+    if (!rec || (used[rec.id] ?? procedureUse(rec)) === 'dropped') continue;
+    for (const p of Array.isArray(rec.points) ? rec.points : [])
+      if (p?.id && p.phase !== 'missed' && (p.lat === null || p.lon === null)) ids.add(String(p.id));
+  }
+  return ids.size ? `<p class="mp-ch-gap" data-proc-unplaced>${esc(tt(ids.size === 1 ? TX.procUnplaced.one : TX.procUnplaced.many, {
+    n: ids.size
+  }))}</p>` : '';
+}
 /** Sous-lignes de l'approche choisie : « Sans transition », puis ses transitions (V3 § 10.30 : la transition sous l'approche). */
 function subsHtml(C) {
   const subs = C.model.subs;
@@ -625,7 +641,8 @@ function groupHtml(C, fam) {
     head = g.head?.kind === 'toRoute' ? tt(TX.chToRoute) : g.head?.kind === 'toward' ? tt(TX.chToward, {
       icao: g.head.icao
     }) : '',
-    rows = (head ? `<div class="mp-ch-subh">${esc(head)}</div>` : '') + shownOf(C, fam).map(it => rowHtml(C, it) + (fam === 'app' && it
+    rows = (head ? `<div class="mp-ch-subh">${esc(head)}</div>` : '') + shownOf(C, fam).map(it => rowHtml(C, it) + (fam !== 'rwy' && it.chosen ? unplacedHtml(C, it, fam) :
+      '') + (fam === 'app' && it
       .chosen ? gapHtml(C) + subsHtml(C) : '')).join('');
   const title = tt((TX.chGrp[fam] || TX.chFam[fam]));
   return `<section class="mp-ch-grp" data-fam="${fam}"><h4 class="mp-ch-head">${esc(title)}</h4><div class="mp-ch-list" role="group" aria-label="${esc(title)}">${noneOn ? `<div class="mp-ch-row mp-ch-none" data-state="chosen" data-fam="${fam}" data-id="none" data-hl="0"><span class="mp-ch-name">${esc(tt(noneWord))}${fam === 'rwy' || C.consult ? '' : ` · ${esc(tt(TX.chChosen))}`}</span></div>` : `<button type="button" class="mp-ch-row mp-ch-none" data-fam="${fam}" data-id="none" data-hl="0" aria-pressed="false"><span class="mp-ch-name">${esc(tt(noneWord))}</span></button>`}${rows}${fold ? `<button type="button" class="mp-ch-fold" data-more="${fam}" aria-expanded="${!!C.state.open.more[fam]}">${esc(fold)}</button>` : ''}</div>${fix ? `<p class="mp-ch-fix">${esc(fix.text)}${fix.val ? ` <button type="button" class="f-btn" data-fix="${fix.fam}" data-val="${esc(fix.val)}">${esc(fix.act)}</button>` : ''}</p>` : ''}${list.length ? '' : `<p class="f-muted mp-ch-empty">${esc(tt(TX.chEmpty, { icao: C.icao }))}</p>`}</section>`;

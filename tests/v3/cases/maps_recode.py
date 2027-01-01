@@ -1838,6 +1838,38 @@ _CH2_PROCS = [_proc('LFML', 'STAR', 'OKRI5L', '31', [_pp(1, 'OKR', 44.0, 4.4), _
 _CH2_FILE = {**_CH_FILE, 'procedures': _CH2_PROCS}
 
 
+# an approach of invented points, one of them without a position (two more in its transition), and a course leg that has none by nature; the transition starts at MD31, the end of
+# the STAR SOLO1 chosen first (the pane lists only the transitions whose IAF is on the chosen STAR, PR.compatible)
+_D424_PROCS = [p for p in _CH2_PROCS if not (p['kind'] == 'APP' and p['name'] == 'I31')] + [
+    _proc('LFML', 'APP', 'I31', '31', [_pp(1, 'XF01', 43.52, 4.95), _pp(2, 'XNOPOS', None, None), _pp(3, None, None, None, leg='VA', crs=310), _pp(4, 'RW31', 43.44, 5.20)], cycle=AERO_CYCLE),
+    _proc('LFML', 'APP', 'I31', '31', [_pp(1, 'MD31', 43.6, 4.9), _pp(2, 'XNOPO2', None, None), _pp(3, 'XNOPO3', None, None), _pp(4, 'XF01', 43.52, 4.95)], trans='IAF1', cycle=AERO_CYCLE)]
+
+
+@case('D424', 'Choosing on the Map: a chosen procedure whose track has holes says it under its row — « tracé incomplet : n points non placés »; a course leg is not a point, a procedure wholly placed says nothing', 'D',
+      tags=('maps',), screens=False, designs=('standard',), night=False, langs4=True,
+      rule='the ergonomist, 14 December 2026 (LFBG): the track of an approach that has holes without saying it: the card of the procedure says « tracé incomplet : n points non placés »; invented points')
+def d424(c):
+    _ch_open(c, {'rwy': '31'}, file={**_CH_FILE, 'procedures': _D424_PROCS})
+    c.eq(c.count('[data-proc-unplaced]'), 0, 'nothing chosen: no sentence', what='nothing')
+    star = c.js("() => window.__mp.S.choose.model.rows.find(r => r.fam === 'star' && /SOLO1/.test(r.id)).id")
+    _ch_keep(c, star)
+    c.eq(c.count('[data-proc-unplaced]'), 0, 'every point of this arrival is placed: no sentence', what='whole')
+    _ch_keep(c, 'LFML.APP.I31.RW31.NONE')
+    said = "() => [...document.querySelectorAll('.mp-ch-grp[data-fam=app] [data-proc-unplaced]')].map(e => e.textContent.replace(/[\\u00a0\\u202f]/g, ' '))"
+    c.until("() => !!document.querySelector('.mp-ch-grp[data-fam=app] [data-proc-unplaced]')", timeout=10000, what='the sentence under the approach (red before: none)')
+    one = {'fr': 'tracé incomplet : 1 point non placé', 'en': 'incomplete track: 1 point not placed', 'de': 'Verlauf unvollständig: 1 Punkt ohne Position', 'es': 'trazado incompleto: 1 punto sin situar'}[c.lang]
+    c.eq(c.js(said), [one], 'one named point without a position (the course leg has none by nature): the singular, once', what='one')
+    c.until("() => !!document.querySelector('.mp-ch-subs')", timeout=10000, what='the transitions under the chosen approach')
+    c.tap('.mp-ch-subs .mp-ch-row[data-id="LFML.APP.I31.RW31.IAF1"]')   # the sub-row (as D66): the transition
+    three = {'fr': 'tracé incomplet : 3 points non placés', 'en': 'incomplete track: 3 points not placed', 'de': 'Verlauf unvollständig: 3 Punkte ohne Position', 'es': 'trazado incompleto: 3 puntos sin situar'}[c.lang]
+    c.until(f"() => (document.querySelector('.mp-ch-grp[data-fam=app] [data-proc-unplaced]')?.textContent || '').includes('3')", timeout=10000, what='the transition chosen')
+    c.eq(c.js(said), [three], 'with the chosen transition, its points too', what='with transition')
+    c.js("() => { document.querySelector('[data-proc-unplaced]').scrollIntoView({ block: 'center' }); return true }")
+    c.wait(300)
+    c.shot(f'D424_{c.width}_{c.lang}_trace_incomplet.png')
+    c.check_errors()
+
+
 @case('D66', 'Choosing on the Map: a STAR family is one row, its runway resolves it; an approach’s transitions are sub-rows', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False, langs4=True,
       rule='V3 § 10.30 second reading: OKRI5L / OKRI5R are one row "OKRI5" with its runways as tags; a tap chooses the family and narrows the runways, a tap on a runway resolves the record; the chosen approach shows "No transition" then its transitions; the summary reads "I31 via IAF1"; one trip back with apptrans')

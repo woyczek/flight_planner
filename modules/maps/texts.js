@@ -685,6 +685,15 @@ export const TX = {
   // UN mot, pas un signe, pour une donnée gardée après son cycle (« ⌛ » se lit « calcul en cours ») : le mot de Données, REPRIS tel quel (modules/data/texts.js, dsWhyOld), pas retraduit (SOG-0569)
   procStale: ['périmé', 'out of date', 'veraltet', 'caducado'],
   procMissed: ['approche interrompue', 'missed approach', 'Fehlanflug', 'aproximación frustrada'],
+  // le tracé troué d'une procédure choisie, dit sous sa ligne (l'ergonome, 14 décembre 2026)
+  procUnplaced: {
+    one: ['tracé incomplet : {n} point non placé', 'incomplete track: {n} point not placed',
+      'Verlauf unvollständig: {n} Punkt ohne Position', 'trazado incompleto: {n} punto sin situar'
+    ],
+    many: ['tracé incomplet : {n} points non placés', 'incomplete track: {n} points not placed',
+      'Verlauf unvollständig: {n} Punkte ohne Position', 'trazado incompleto: {n} puntos sin situar'
+    ]
+  },
   // la phrase du trou entre la fin d'une arrivée et le début d'une approche non rattachée ; la même, mot pour mot, que celle de Carburant et
   // du choix de l'approche (SOG-0569, arbitrage du 23 nov.) : {fin} et {debut} les points, {arrivee} le nom de l'arrivée
   procNoLink: ['Aucune liaison publiée entre {fin} (fin de {arrivee}) et {debut} (début de l\'approche).',
