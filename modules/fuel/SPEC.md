@@ -1330,12 +1330,13 @@ the airline's settings are read as the device holds them, without that question.
 
 **Above the highest level of the forecast** (the ergonomist, 31 Dec 2026, a defect of function). `atLevel` gives, above the highest pressure
 level asked (`LEVELS`, 200 hPa = 38 631 ft in the standard atmosphere), the value of that level: the computation is unchanged, but the screen
-says it. `topSaid(src, tt, flTxt)` gives « Vent et température lus au FL386, le plus haut niveau de la prévision. » (`TOP_TX`, four languages)
-when the wind comes from the forecast aloft and the planned level (`windSource.levelFt`) is above that level, both compared as the screen
-writes its levels (to the hundred of feet); nothing otherwise. It follows the source line under the wind fields (`windSourceLine` of
+says it. `topSaid(flight, tt, flTxt)` gives « Vent et température lus au FL386, le plus haut niveau de la prévision. » (`TOP_TX`, four languages)
+when the wind comes from the forecast aloft and the HIGHEST level at which the quote reads that wind during the flight — the planned level
+and the steps of the route's points (`highestFt`, the points of `levelAt`) — is above that level, both compared as the screen writes its
+levels (to the hundred of feet); nothing otherwise. It follows the source line under the wind fields (`windSourceLine` of
 module.js) and is a line of its own in « En route » of the brief (`enroute.windTop`), so « Copier » carries it. The level is written from
-the levels asked, never a constant in a sentence. Known limit: a stepped route whose planned level is under that level but one of whose
-points climbs above it does not get the sentence (the source keeps one level, the planned one). Case K3513.
+the levels asked, never a constant in a sentence. A planned level of FL350 with one step at FL410 gets the sentence (the ergonomist: the silence
+on that leg is the very defect). Case K3513.
 
 ## 11 bis. SIGMET on the route (`modules/fuel/sigmet_route.js` pure, `modules/fuel/sigmet_ctl.js` the controller; 23–26 Dec 2026, cases F463–F469, F486–F494)
 

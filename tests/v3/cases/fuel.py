@@ -21211,16 +21211,16 @@ def f462(c):
 # the highest level of the forecast, said in the four languages ({l} = the level as the screen writes its levels)
 _K3513_SAID = {'fr': 'Vent et température lus au {l}, le plus haut niveau de la prévision.',
                'en': 'Wind and temperature read at {l}, the highest level of the forecast.',
-               'de': 'Wind und Temperatur auf {l} gelesen, der höchsten Fläche der Vorhersage.',
+               'de': 'Wind und Temperatur von {l}, der höchsten Fläche der Vorhersage.',
                'es': 'Viento y temperatura leídos a {l}, el nivel más alto de la previsión.'}
 
 
 @case('K3513', 'Fuel, wind aloft above the highest level of the forecast: the source line under the wind fields and the brief say at which level the wind and the temperature were really read',
       'K', tags=('fuel', 'weather'), designs=('standard',), screens=False, langs4=True,
       rule='The ergonomist, 31 Dec 2026 (a defect of function: « une valeur d\'un autre niveau donnée sans le dire »): `atLevel` of modules/fuel/winds.js gives, above the highest pressure level '
-      'read (200 hPa), the value of that level. When the planned level is above it, the source line of the wind under the wind fields and the « En route » part of the brief add '
-      '« Vent et température lus au FL386, le plus haut niveau de la prévision. » — the level written from the levels asked (`LEVELS`), as the screen writes its levels; nothing '
-      'at or under that level, nothing for a wind typed or read from the METARs. The computation does not change. Hand value: 200 hPa in the standard atmosphere = '
+      'read (200 hPa), the value of that level. When the flight goes above it, the source line of the wind under the wind fields and the « En route » part of the brief add '
+      '« Vent et température lus au FL386, le plus haut niveau de la prévision. » — the level written from the levels asked (`LEVELS`), as the screen writes its levels; decided on the HIGHEST level '
+      'at which the quote reads the wind (the planned level and the steps of the route\'s points); nothing at or under that level, nothing for a wind typed or read from the METARs. The computation does not change. Hand value: 200 hPa in the standard atmosphere = '
       '(1 − (200 / 1013.25)^0.190263) / 6.87559e-6 = 38 631 ft, written FL386. Invented LFXC, LFXD. Red before: no sentence (no `topSaid`)')
 def k3513(c):
     want = norm(_K3513_SAID[c.lang].replace('{l}', 'FL386'))
@@ -21230,12 +21230,17 @@ def k3513(c):
         tt = (r, v = {}) => String(r[li]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), fl = ft => 'FL' + String(Math.round(ft / 100)).padStart(3, '0'),
         say = src => typeof W.topSaid === 'function' ? W.topSaid(src, tt, fl, '') : null,
         lines = top => B.enrouteOf({ enroute: { windSrc: 'x', windTop: top, wind: null } }, { tt, hhmmZ: () => '' }).lines;
-      return { said: [43000, 38700, 38649, 38600, 35000, 0].map(ft => say({ kind: 'aloft', levelFt: ft })), other: [say({ kind: 'weather', levelFt: 43000, ids: [] }), say(null)],
-               lead: typeof W.topSaid === 'function' ? W.topSaid({ kind: 'aloft', levelFt: 43000 }, tt, fl).startsWith(' ') : null,
+        fly = (ft, pts = [], kind = 'aloft') => ({ windSource: kind ? { kind } : null, level: { ft }, route: { points: pts } }), at = a => ({ alt_ft: a });
+      return { said: [43000, 38700, 38649, 38600, 35000, 0].map(ft => say(fly(ft))), other: [say(fly(43000, [], 'weather')), say(fly(43000, [], '')), say(null)],
+               steps: [say(fly(35000, [at(0), at(41000), at(0)])), say(fly(35000, [at(0), at(37000), at(38600), at(0)])), say(fly(35000, [at(41000), at(0), at(41000)])), say(fly(35000, [at(0), at(41000), at(0)], 'weather'))],
+               lead: typeof W.topSaid === 'function' ? W.topSaid(fly(43000), tt, fl).startsWith(' ') : null,
                brief: typeof B.enrouteOf === 'function' ? [lines('S'), lines('')] : null } }""", ['fr', 'en', 'de', 'es'].index(c.lang))
     c.eq([norm(x) if x else x for x in got['said']], [want, want, '', '', '', ''],
          'FL430 and FL387: the sentence; 38 649 ft (written FL386, the level read), FL386, FL350, no level: nothing', what='the rule')
-    c.eq(got['other'], ['', ''], 'a wind read from the METARs, no source: nothing', what='other sources')
+    c.eq(got['other'], ['', '', ''], 'a wind read from the METARs, a wind typed (no source), no flight: nothing', what='other sources')
+    c.eq([norm(x) if x else x for x in got['steps']], [want, '', '', ''],
+         'a flight planned at FL350: one step at FL410, the sentence (the quote reads the wind of that leg at its level); steps at FL370 and FL386, nothing; '
+         'a level on the departure or the arrival point is no step, nothing; the step with a wind from the METARs, nothing', what='the steps')
     c.eq(got['lead'], True, 'after the source line, the sentence comes after a space', what='the space')
     c.eq(got['brief'], [['x', 'S'], ['x']], 'the brief, « En route »: the sentence is a line after the source, absent when there is none', what='the brief')
     # the screen: a flight planned at FL430 with the forecast aloft, then at FL350

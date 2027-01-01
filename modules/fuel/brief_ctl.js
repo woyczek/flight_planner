@@ -155,7 +155,7 @@ export function createBriefCtl(api) {
       },
       enroute: {
         windSrc: api.windShort(),
-        windTop: topSaid(f.windSource, api.tt, api.flTxt, ''),
+        windTop: topSaid(f, api.tt, api.flTxt, ''),
         runSec: aloft ? +s.aloft?.run || null : null,
         wind: w,
         comp: w && Number.isFinite(+r.trackDeg) ? WIND.components(+r.trackDeg, w.dirDeg, w.speedKt) : null,

@@ -187,15 +187,20 @@ export const topFt = () => paFt(LEVELS.at(-1));
  *  donne pas sans le dire). */
 export const TOP_TX = ['Vent et température lus au {l}, le plus haut niveau de la prévision.',
   'Wind and temperature read at {l}, the highest level of the forecast.',
-  'Wind und Temperatur auf {l} gelesen, der höchsten Fläche der Vorhersage.',
+  'Wind und Temperatur von {l}, der höchsten Fläche der Vorhersage.',
   'Viento y temperatura leídos a {l}, el nivel más alto de la previsión.'
 ];
-/** La phrase du plus haut niveau lu, pour la source du vent `src` (flight.windSource) : seulement pour une prévision en altitude dont le niveau
- *  prévu dépasse le plus haut niveau lu, comparés comme l'écran les écrit (à la centaine de pieds) ; '' sinon. `flTxt` : l'écriture d'un niveau ;
- *  `lead` : ce qui la sépare de la ligne qu'elle suit (une espace ; '' pour une ligne à elle). Le niveau vient des niveaux demandés, jamais en dur. */
-export function topSaid(src, tt, flTxt, lead = ' ') {
+/** Le plus haut niveau auquel le devis lit le vent pendant le vol (ft) : le niveau prévu et les paliers des points de la route — les mêmes
+ *  points que levelAt (ni le départ ni l'arrivée). */
+export const highestFt = (points, planFt) => Math.max(+planFt || 0, ...(points || []).slice(1, -1).map(p => +p?.alt_ft > 0 ? +p.alt_ft :
+  0));
+/** La phrase du plus haut niveau lu, pour le vol `f` : seulement quand son vent vient de la prévision en altitude (f.windSource) et que le plus
+ *  haut niveau où le devis lit ce vent (niveau prévu, paliers) dépasse le plus haut niveau de la prévision, comparés comme l'écran les écrit (à
+ *  la centaine de pieds) ; '' sinon. `flTxt` : l'écriture d'un niveau ; `lead` : ce qui la sépare de la ligne qu'elle suit (une espace ; ''
+ *  pour une ligne à elle). Le niveau vient des niveaux demandés, jamais en dur. */
+export function topSaid(f, tt, flTxt, lead = ' ') {
   const top = topFt();
-  if (src?.kind !== 'aloft' || !(Math.round(+src.levelFt / 100) > Math.round(top / 100))) return '';
+  if (f?.windSource?.kind !== 'aloft' || !(Math.round(highestFt(f.route?.points, f.level?.ft) / 100) > Math.round(top / 100))) return '';
   return lead + tt(TOP_TX, {
     l: flTxt(top)
   });
