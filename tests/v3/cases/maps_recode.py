@@ -29510,7 +29510,11 @@ def k3737(c):
     c.shot(f'K3737_{c.lang}_390_tuile.png')
     # the Map, at 1440: its profile reads the same flight; its TOD is the same number of NM before the arrival
     c.page.set_viewport_size({'width': 1440, 'height': 900})
-    c.wait(400)
+    # the Map beside Carburant at 1440: the shot waits for its route and its profile drawn, not a delay (the relay, 1 Jan 2027: 400 ms, the Map was empty)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.route && window.__mp.S.route.path && window.__mp.S.prof && window.__mp.S.prof.plan && window.__mp.S.prof.plan.tod)",
+            timeout=20000, what='the Map beside: its route and its profile drawn')
+    c.settle()
     c.shot(f'K3737_{c.lang}_1440_tuile.png')
     c.js("() => { location.hash = '#maps' }")
     c.until("() => !!document.querySelector('#fView > section.f-module[data-module=maps]')", timeout=30000, what='the Carte shown')
