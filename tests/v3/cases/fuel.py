@@ -3340,11 +3340,22 @@ def _route_launcher(c, verbs, alts=None, checked=None):
     common = {'rad': {'title': 'RAD test', 'start': '2026-10-29'}, 'fra': None, 'report': '', 'limitation': 'Précontrôle de simulation, jamais une validation IFPS.',
               'gaps': [{'name': 'RAD complet', 'reason': 'Seules les interdictions simples H24.'}]}
 
-    def polled():
-        """The job a GET follows (?id=jN), else the last one posted (SOG-0529: two jobs at once never mix)."""
+    def polled_n():
+        """The number (1…) of the job a GET follows (?id=jN), else of the last one posted; 0 before any post."""
         i = urllib.parse.parse_qs(urllib.parse.urlparse(polled.url).query).get('id', [''])[0]
         n = int(i[1:]) if i[:1] == 'j' and i[1:].isdigit() else 0
-        return st['posts'][n - 1] if 1 <= n <= len(st['posts']) else (st['posts'][-1] if st['posts'] else {})
+        return n if 1 <= n <= len(st['posts']) else len(st['posts'])
+
+    def polled():
+        """The job a GET follows (?id=jN), else the last one posted (SOG-0529: two jobs at once never mix)."""
+        n = polled_n()
+        return st['posts'][n - 1] if n else {}
+
+    def since():
+        """Seconds since the job a GET follows was posted (SOG-1034, F157: a job posted after it — the rad-state of the screen, a job of the Map beside —
+        never delays it again)."""
+        n = polled_n()
+        return time.time() - (st['ts'][n - 1] if n and len(st.get('ts', [])) >= n else st.get('t', 0))
 
     def handler(route):
         req = route.request
@@ -3382,6 +3393,7 @@ def _route_launcher(c, verbs, alts=None, checked=None):
         elif u.path.endswith('/__setup/regen/job') and req.method == 'POST':
             st['posts'].append(json.loads(req.post_data or '{}'))
             st['t'] = time.time()
+            st.setdefault('ts', []).append(st['t'])   # the time of EACH job: its delay runs from its own post, never from a later job's
             body = {'job': 'j' + str(len(st['posts']))}
         elif u.path.endswith('/__setup/regen/job/cancel'):
             st.setdefault('cancels', []).append(json.loads(req.post_data or '{}'))
@@ -3405,16 +3417,16 @@ def _route_launcher(c, verbs, alts=None, checked=None):
             body = {'id': jid, 'state': 'running', 'step': 'route : niveaux', 'done': prog[0], 'total': prog[1], 'unit': 'niveau', 'log': []} \
                 if res is None \
                 else {'id': jid, 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': res}
-        elif u.path.endswith('/__setup/regen/job') and st['posts'] and (st['posts'][-1].get('args') or {}).get('alternatives') \
-                and time.time() - st.get('t', 0) < st.get('delay_alt', 0):
-            body = {'id': 'j' + str(len(st['posts'])), 'state': 'running', 'step': '', 'done': 0, 'total': 1, 'unit': '', 'log': []}
-        elif u.path.endswith('/__setup/regen/job') and time.time() - st.get('t', 0) < st.get('delay', 0):
+        elif u.path.endswith('/__setup/regen/job') and st['posts'] and (polled().get('args') or {}).get('alternatives') \
+                and since() < st.get('delay_alt', 0):
+            body = {'id': 'j' + str(polled_n()), 'state': 'running', 'step': '', 'done': 0, 'total': 1, 'unit': '', 'log': []}
+        elif u.path.endswith('/__setup/regen/job') and since() < st.get('delay', 0):
             # SOG-0134: a slow launcher (st['delay'] seconds after the request): the job says « running » until then
-            body = {'id': 'j' + str(len(st['posts'])), 'state': 'running', 'step': '', 'done': 0, 'total': 1, 'unit': '', 'log': []}
+            body = {'id': 'j' + str(polled_n()), 'state': 'running', 'step': '', 'done': 0, 'total': 1, 'unit': '', 'log': []}
         elif u.path.endswith('/__setup/regen/job'):
-            last = (st['posts'][-1].get('args') or {}) if st['posts'] else {}
-            other = bool(st['posts']) and (st['posts'][-1].get('set') or 'route') != 'route'
-            a = (polled().get('args') or {}) if 'levels' in last or other else last  # SOG-0529: a route/levels job posted after it never answers for it; nor the job of another set (the Map beside reads scoop/zones, SOG-1026)
+            # the job the GET follows answers for ITSELF (SOG-0529: a route/levels job posted after it; c77d0ec4b1: a job of another set, the Map beside reads
+            # scoop/zones; SOG-1034, F157: the rad-state the screen posts right after « Calculer » — the same set — made the alternatives answer as a check)
+            a = polled().get('args') or {}
             # lot (d) of alpha 7: st['answer'], the whole answer of a compute given by the case (a refusal with its code, an answer without a route)
             # (a callable: the answer computed for the request posted — K2500 gives the REAL job route/compute of tools/regen/route.py)
             res = dict(st['answer'](a) if callable(st['answer']) else st['answer']) if a.get('action') == 'compute' and st.get('answer') is not None else \
@@ -3425,7 +3437,7 @@ def _route_launcher(c, verbs, alts=None, checked=None):
                      issues=st['issues'] if 'issues' in st else [{'level': 'error', 'text': 'RAD LF9999', 'kind': 'RAD'}], message=''), **(st.get('extra_check') or {}))   # absent: the default error; `issues = []`: NO issue (an empty list is not « absent »)
             # SOG-0954: no RAD book on the workstation (st['norad']): the job calculates without the RAD check, and its answer says `noRad: true`
             res = dict(res, noRad=True, rad=None) if st['norad'] and res.get('ok') else res
-            body = {'id': 'j' + str(len(st['posts'])), 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': res}
+            body = {'id': 'j' + str(polled_n()), 'state': 'done', 'step': '', 'done': 1, 'total': 1, 'unit': '', 'log': [], 'result': res}
         route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
     c.context.route(re.compile(r'/__setup/'), handler)
     return st
