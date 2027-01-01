@@ -1673,13 +1673,15 @@ _RP_LABELS_JS = """() => [...document.querySelectorAll('[data-module=report] .rp
   .map(f => { const s = f.querySelector(':scope > span'), i = f.querySelector(':scope > input, :scope > select');
     return { label: s.textContent.trim(), cut: s.scrollWidth > s.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1,
              lines: Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight || '20')),
-             top: i ? Math.round(i.getBoundingClientRect().top) : null, ltop: Math.round(s.getBoundingClientRect().top) } })"""
+             top: i ? Math.round(i.getBoundingClientRect().top) : null, ltop: Math.round(s.getBoundingClientRect().top),
+             gap: i ? Math.round(i.getBoundingClientRect().top - (() => { const r = document.createRange(); r.selectNodeContents(s); return r.getBoundingClientRect().bottom })()) : null } })"""
 
 
 @case('K2245', 'Report at 390: the labels of the Flight step (and under « Plus de champs ») are never cut by an ellipsis — two lines at most; '
-      'the fields of a row stay aligned when one label takes two lines', 'G',
+      'the fields of a row stay aligned when one label takes two lines, and a short label beside a long one stands at the bottom, against its field', 'G',
       tags=('report',), designs=('standard',), screens=False, langs4=True,
-      rule='The ergonomist (21 Dec 2026): « Terrain d’atterrissage r… », « Indicatif plan de vol (7 … » cut at 390; on two lines, no new word')
+      rule='The ergonomist (21 Dec 2026): « Terrain d’atterrissage r… », « Indicatif plan de vol (7 … » cut at 390; on two lines, no new word; then (21 Dec 2026): « Base de départ », « Base de retour » at the top of their '
+      'row, a blank under them: « Un libellé se lit avec son champ : qu’il s’aligne en bas, contre lui »')
 def k2245(c):
     R = '[data-module="report"]'
     c.open('report')
@@ -1695,6 +1697,13 @@ def k2245(c):
     for r in rows:
         rows_of.setdefault(r['ltop'], set()).add(r['top'])
     c.eq({k: sorted(v) for k, v in rows_of.items() if len(v) > 1}, {}, 'the inputs of a row line up', what='misaligned rows')
+    # the ergonomist, 21 Dec 2026: « Un libellé se lit avec son champ : qu'il s'aligne en bas, contre lui » — a short label beside one on two lines
+    # sits on its field (the row gap of the grid, 4 px), not at the top of the row with a blank under it: measured on its TEXT (the label's box
+    # stretches to the row, its words stayed at the top; red before: 28 px under « Base de départ » and « Base de retour »)
+    c.eq([r['label'] for r in rows if r['gap'] is not None and r['gap'] > 6], [], 'each label stands against its field (4 px)', what='label far from its field')
+    c.js("() => document.querySelector('[data-module=report] input[data-k=baseDeparture], [data-module=report] [data-k*=baseDeparture]')?.scrollIntoView({ block: 'center' })")
+    c.wait(300)
+    c.shot(f'K2245_{c.lang}_390_bases.png')  # for the ergonomist: « Base de départ » and « Base de retour » against their fields
     c.check_errors()
 
 
