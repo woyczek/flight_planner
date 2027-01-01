@@ -20931,7 +20931,8 @@ _K1927_TWICE = """async () => { const G = await import('/modules/maps/ground.js'
       rule='The ergonomist, 18 Dec 2026, through the relay: « Là où un numéro de seuil, un vecteur ou une flèche de main est dessiné, la piste l\'est aussi (stripsOf), '
            'sur les seuils connus. Jamais deux fois : à partir du zoom 13, c\'est la couche du sol qui la peint. » Invented aerodrome; the ink written by hand (#111111 on light)')
 def k1927(c):
-    _d418(c, {'compiled': _D418_COMPILED, 'vac': _vac(('32', 'mg', ['MG']), ('05', 'md', ['MD']))})
+    # its three runways named: the bench's default grew 14L/32R for the six runways of K3649 (06a3f76851), a fourth runway that is drawn once, rightly
+    _d418(c, {'compiled': _D418_COMPILED, 'runways': ['10', '28', '14', '32', '05', '23'], 'vac': _vac(('32', 'mg', ['MG']), ('05', 'md', ['MD']))})
     bands = c.js(_K1927_BANDS)
     c.eq(len(bands), 3, 'the three runways of LFXA (10/28, 14/32, 05/23) at zoom 12, no ground file: three bands (red before: none, the numbers and arrows '
          'beside nothing on a basemap without runways)', what=str(bands))
