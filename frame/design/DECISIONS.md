@@ -479,3 +479,16 @@ The user, Metro: « les icônes actives non centrées. peut-être même les inac
   - The stitched page frame of V2, around the whole page (a hook on the frame's page container would be needed; not asked).
   - The black design, the mission book and the registry sheets. These wait for the ergonomist's answer to the inventory.
 
+## 1 January 2027 — « Noir » (`black`): V2's « outil sombre » palette as a design (cases H11, H12)
+
+- **Why.** The user's « style noir (pas nuit) » for the missions. The ergonomist: a design of its own, key `black`, offered to the whole suite. I found it on evidence in V2's « outil sombre » palette (`shared/repository_nav.css:919-934`, `<html data-tool="dark">` on the flight-order pages). Tactique (navy blue, cyan, Orbitron) is the other candidate: the user will choose on the side-by-side captures.
+- **What.**
+  - Tokens only, in `tokens.css`: no file of its own, no image, nothing to precache.
+  - Skin tokens under `html.f-desk`: flat dark buttons, cards with a fine border, a rail under the tabs, an accent rule under titles.
+  - Night is another state: dimmed ink, amber accent, deeper backgrounds.
+- **Judgement calls (contestable).**
+  - Radius 2 px rather than 0: the flight-order pages had square corners, but the header keeps its design's rounding.
+  - Inter if the machine has it, otherwise Segoe UI. No font file shipped.
+  - The map and procedure colours are the night ones by day, because the page is dark.
+- **Outside this folder (Frame's).** Four lines: `DESIGNS` in `frame/app.js`, the two lists in `frame/index.html`, the list in `frame/help/signaler.js`, and `themeOf().dark` for `black` in `frame/lib/theme.js`. Without the last one, the Map draws dark ink on the dark page (seen on a probe). The diff is in the notes, `noir_frame_lines.diff`.
+

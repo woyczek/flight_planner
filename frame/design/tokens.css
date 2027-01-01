@@ -520,6 +520,91 @@
   --sog-radius-s: 5px
 }
 
+/* ---- black (« Noir », ordinateur seulement ; l'utilisateur, 01/01/2027 : « style noir (pas nuit) du plus bel effet pour toute la
+   partie missions ») : la palette « outil sombre » de la V2 (shared/repository_nav.css, html[data-tool="dark"] : Ordres de vols,
+   planning ODV, reporting des opérations), sombre par nature ; angles presque droits, aucune image, matière par jetons seulement.
+   Contrastes : encre 15,2 : 1 sur la surface, secondaire 7,0 : 1, lien 9,3 : 1, encre sombre sur l'accent 9,0 : 1, sur l'erreur 5,2 : 1.
+   Sa nuit est un AUTRE état, visible : encre atténuée #c9d2da (11,7 : 1), accent ambre #e0a33b (8,1 : 1 sur la surface), fonds
+   plus profonds. Hors ordinateur, le cadre pose standard (frame/app.js) : ces jetons ne servent pas. */
+[data-design="black"] {
+  color-scheme: dark;
+  --sog-bg: #101317;
+  --sog-surface: #181d23;
+  --sog-surface-2: #11161c;
+  --sog-fg: #eef3f7;
+  --sog-muted: #9ba8b5;
+  --sog-border: #2b3440;
+  --sog-accent: #71b7ff;
+  --sog-accent-ink: #0b1018;
+  --sog-link: #8cc4ff;
+  --sog-focus: #9ccfff;
+  --sog-ok: #44c06a;
+  --sog-warn: #e2b84b;
+  --sog-err: #e05a63;
+  --sog-on-status: #101317;
+  --sog-module: var(--sog-accent);
+  --sog-module-ink: var(--sog-accent-ink);
+  --sog-module-text: var(--sog-link);
+  --sog-shadow: 0 10px 28px #000c;
+  --sog-shadow-up: 0 -4px 14px #0009;
+  --sog-veil: #000b;
+  --sog-chart-1: #71b7ff;
+  --sog-chart-2: #b18cff;
+  --sog-chart-3: #44c06a;
+  --sog-chart-4: #ffb74d;
+  --sog-chart-5: #e05a63;
+  --sog-chart-6: #9ba8b5;
+  --sog-chart-grid: #2b3440;
+  --sog-chart-bg: #14181d;
+  --sog-font: 15px/1.45 "Inter", "Segoe UI", system-ui, sans-serif;
+  --sog-font-title: "Inter", "Segoe UI", system-ui, sans-serif;
+  --sog-title-case: none;
+  --sog-title-spacing: normal;
+  --sog-title-weight: 650;
+  --sog-radius: 2px;
+  --sog-radius-s: 2px;
+  --sog-reader: #e08ff5;
+  --sog-map-sid: #5cd27a;
+  --sog-map-star: #ff9a4d;
+  --sog-map-app: #5cc4f5;
+  --sog-proc-1: #64b5f6;
+  --sog-proc-2: #ffa65c;
+  --sog-proc-3: #7bd88a;
+  --sog-proc-4: #4dd0e1;
+  --sog-proc-5: #f0c24b;
+  --sog-proc-6: #c8a38f;
+  --sog-proc-7: #b4e04a;
+  --sog-proc-8: #ff7b72
+}
+/* matière de Noir, ordinateur seulement : des jetons (boutons, cartes, barres, rail des onglets, filet des titres) */
+@media screen {
+  html.f-desk[data-design="black"] {
+    --sog-btn-bg: linear-gradient(#1f252d, #181d23);
+    --sog-btn-border: 1px solid #36414f;
+    --sog-btn-shadow: inset 0 1px 0 #ffffff0f;
+    --sog-btn-primary-bg: var(--sog-accent);
+    --sog-btn-primary-border: var(--sog-accent);
+    --sog-card-bg: #181d23;
+    --sog-card-border: 1px solid #2b3440;
+    --sog-card-shadow: 0 1px 0 #000;
+    --sog-bar-bg: #14181d;
+    --sog-bar-radius: 0;
+    --sog-head-bg: #0b0e12;
+    --sog-head-border: 1px solid #2b3440;
+    --sog-head-shadow: none;
+    --sog-nav-bg: #0d1014;
+    --sog-nav-border: 1px solid #2b3440;
+    --sog-btn-hover-filter: brightness(1.18);
+    --sog-btn-active-shadow: inset 0 2px 4px #000000b3;
+    --sog-tabs-pad: 4px;
+    --sog-tabs-border: 1px solid #2b3440;
+    --sog-tabs-bg: #0d1014;
+    --sog-tabs-shadow: none;
+    --sog-title-rule: linear-gradient(90deg, var(--sog-accent), #0000);
+    --sog-title-rule-pad: 6px
+  }
+}
+
 /* ---- couleur repère du module affiché : le cadre pose data-landmark (id du module ou de l'écran du cadre) sur <html>,
    sur le volet de chaque module et sur son lien du menu (pas data-module : les modules s'en servent dans leurs propres
    sélecteurs, qui déborderaient sur la page) ; ailleurs que dans metro, swiss, cupertino et material, --sog-module reste l'accent */
@@ -897,8 +982,112 @@
     --sog-radius: 8px;
     --sog-radius-s: 5px
   }
+  [data-design="black"][data-tone="night"] {
+    color-scheme: dark;
+    --sog-bg: #0b0d10;
+    --sog-surface: #14171b;
+    --sog-surface-2: #0e1114;
+    --sog-fg: #c9d2da;
+    --sog-muted: #8d98a3;
+    --sog-border: #262c33;
+    --sog-accent: #e0a33b;
+    --sog-accent-ink: #101317;
+    --sog-link: #f0c36a;
+    --sog-focus: #f0c36a;
+    --sog-ok: #6fbf73;
+    --sog-warn: #e0a33b;
+    --sog-err: #ef7d85;
+    --sog-on-status: #101317;
+    --sog-module: var(--sog-accent);
+    --sog-module-ink: var(--sog-accent-ink);
+    --sog-module-text: var(--sog-link);
+    --sog-shadow: 0 10px 28px #000c;
+    --sog-shadow-up: 0 -4px 14px #0009;
+    --sog-veil: #000b;
+    --sog-chart-1: #e0a33b;
+    --sog-chart-2: #b39ddb;
+    --sog-chart-3: #6fbf73;
+    --sog-chart-4: #90caf9;
+    --sog-chart-5: #ef7d85;
+    --sog-chart-6: #8d98a3;
+    --sog-chart-grid: #262c33;
+    --sog-chart-bg: #101317;
+    --sog-font: 15px/1.45 "Inter", "Segoe UI", system-ui, sans-serif;
+    --sog-font-title: "Inter", "Segoe UI", system-ui, sans-serif;
+    --sog-title-case: none;
+    --sog-title-spacing: normal;
+    --sog-title-weight: 650;
+    --sog-radius: 2px;
+    --sog-radius-s: 2px
+  }
+  html.f-desk[data-design="black"][data-tone="night"] {
+    --sog-btn-bg: linear-gradient(#1a1e23, #14171b);
+    --sog-btn-border: 1px solid #2e353d;
+    --sog-btn-shadow: inset 0 1px 0 #ffffff0a;
+    --sog-card-bg: #14171b;
+    --sog-card-border: 1px solid #262c33;
+    --sog-bar-bg: #101317;
+    --sog-head-bg: #07090b;
+    --sog-head-border: 1px solid #3a2f18;
+    --sog-nav-bg: #090b0d;
+    --sog-nav-border: 1px solid #262c33;
+    --sog-tabs-border: 1px solid #262c33;
+    --sog-tabs-bg: #090b0d
+  }
 }
 @media screen and (prefers-color-scheme: dark) {
+  :root[data-design="black"]:not([data-tone="day"]) {
+    color-scheme: dark;
+    --sog-bg: #0b0d10;
+    --sog-surface: #14171b;
+    --sog-surface-2: #0e1114;
+    --sog-fg: #c9d2da;
+    --sog-muted: #8d98a3;
+    --sog-border: #262c33;
+    --sog-accent: #e0a33b;
+    --sog-accent-ink: #101317;
+    --sog-link: #f0c36a;
+    --sog-focus: #f0c36a;
+    --sog-ok: #6fbf73;
+    --sog-warn: #e0a33b;
+    --sog-err: #ef7d85;
+    --sog-on-status: #101317;
+    --sog-module: var(--sog-accent);
+    --sog-module-ink: var(--sog-accent-ink);
+    --sog-module-text: var(--sog-link);
+    --sog-shadow: 0 10px 28px #000c;
+    --sog-shadow-up: 0 -4px 14px #0009;
+    --sog-veil: #000b;
+    --sog-chart-1: #e0a33b;
+    --sog-chart-2: #b39ddb;
+    --sog-chart-3: #6fbf73;
+    --sog-chart-4: #90caf9;
+    --sog-chart-5: #ef7d85;
+    --sog-chart-6: #8d98a3;
+    --sog-chart-grid: #262c33;
+    --sog-chart-bg: #101317;
+    --sog-font: 15px/1.45 "Inter", "Segoe UI", system-ui, sans-serif;
+    --sog-font-title: "Inter", "Segoe UI", system-ui, sans-serif;
+    --sog-title-case: none;
+    --sog-title-spacing: normal;
+    --sog-title-weight: 650;
+    --sog-radius: 2px;
+    --sog-radius-s: 2px
+  }
+  html.f-desk[data-design="black"]:not([data-tone="day"]) {
+    --sog-btn-bg: linear-gradient(#1a1e23, #14171b);
+    --sog-btn-border: 1px solid #2e353d;
+    --sog-btn-shadow: inset 0 1px 0 #ffffff0a;
+    --sog-card-bg: #14171b;
+    --sog-card-border: 1px solid #262c33;
+    --sog-bar-bg: #101317;
+    --sog-head-bg: #07090b;
+    --sog-head-border: 1px solid #3a2f18;
+    --sog-nav-bg: #090b0d;
+    --sog-nav-border: 1px solid #262c33;
+    --sog-tabs-border: 1px solid #262c33;
+    --sog-tabs-bg: #090b0d
+  }
   :root:not([data-tone="day"]) {
     color-scheme: dark;
     --sog-bg: #121519;

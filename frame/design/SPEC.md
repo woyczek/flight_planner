@@ -171,6 +171,22 @@ what depends on the device stays in `@media`: the bottom tab bar (the rail on a 
     panels (`CREDITS.md`).
   - Cases H9 (computer) and H10 (phone: not one request).
 
+- **`black`** (« Noir », the user, 1 Jan 2027: « style noir (pas nuit) du plus bel effet pour toute la partie missions »;
+  the ergonomist: a design of its own, offered to the whole suite, computers only).
+  - It is V2's « outil sombre » palette (`shared/repository_nav.css`, `html[data-tool="dark"]`: flight orders, ODV
+    planning, operations reporting). Dark by nature, almost square corners (2 px), Inter if present, no image: tokens only,
+    in `tokens.css`.
+  - Day: ink 15.2:1 on the surface, secondary 7.0:1, link 9.3:1, dark ink on the accent 9.0:1 and on the error red 5.2:1.
+  - Its night is another state, visibly: dimmed ink `#c9d2da` (11.7:1), amber accent `#e0a33b` (8.1:1), deeper
+    backgrounds.
+  - Four lines belong to Frame, not to this folder, and are asked through the ergonomist:
+    - the entry in `DESIGNS` (`frame/app.js`, label « Noir », “Black”, „Schwarz“, « Negro », `desktop: true`);
+    - the two lists in `frame/index.html`;
+    - the list in `frame/help/signaler.js`;
+    - `themeOf().dark` true for `black` (`frame/lib/theme.js`), so that the Map, the charts and the signs draw for a dark
+      page by day.
+  - Cases H11 (computer) and H12 (phone).
+
 - **Choice**:
   - The user chooses in Settings (a Design card, owned by the settings session).
   - The choice is written to `device/design.json` (`{ design, tone }`, cache policy, never synchronised) through
