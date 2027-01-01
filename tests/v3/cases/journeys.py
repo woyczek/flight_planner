@@ -109,7 +109,7 @@ def j1(c):
     c.tap(step_btn(c, 3))
     c.until("!!document.querySelector('[data-module=fuel] .fu-result .f-tiles b')", timeout=15000, what='the quote is computed (result bar with its tiles)')
     tiles = c.js("[...document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles > *')].map(t => ({ label: (t.firstChild && t.firstChild.nodeType === 3 ? t.firstChild.textContent : '').trim(), value: ((t.querySelector('b') || {}).textContent || '').trim() }))")
-    c.eq([t['label'] for t in tiles], [tx(FU, 'trip', c.lang), tx(FU, 'time', c.lang), tx(FU, 'todS', c.lang)], 'the quote shows Trip / Time / TOD', what='quote tiles')
+    c.eq([t['label'] for t in tiles], [tx(FU, 'trip', c.lang), tx(FU, 'time', c.lang), 'TOD → LFML'], 'the quote shows Trip / Time / TOD to the arrival (1 Jan 2027: the tile says « TOD → LFML », one form in the four languages)', what='quote tiles')
     c.ok(all(re.search(r'\d', t['value']) for t in tiles), f'tile values {[t["value"] for t in tiles]}', 'a figure in each of Trip, Time and TOD')
     big = c.text(f'{FUEL} .fu-result .fu-big') or ''
     c.ok(re.search(r'\d', big), f'block fuel {big!r}', 'a block fuel figure')

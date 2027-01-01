@@ -115,7 +115,7 @@ def f2(c):
     tiles = c.js("""[...document.querySelectorAll('[data-module=fuel] .fu-result .f-tiles > *')].map(t => { const cs = getComputedStyle(t), r = t.getBoundingClientRect();
         return { label: (t.firstChild && t.firstChild.nodeType === 3 ? t.firstChild.textContent : '').trim(), value: ((t.querySelector('b') || {}).textContent || '').trim(), ws: cs.whiteSpace, top: Math.round(r.top), h: r.height } })""")
     c.eq(len(tiles), 3, 'three tiles', what='result tiles')
-    c.eq([t['label'] for t in tiles], [row(c, 'trip'), row(c, 'time'), row(c, 'todS')], 'tiles Trip / Time / TOD in the language of the run', what='tile labels')
+    c.eq([t['label'] for t in tiles], [row(c, 'trip'), row(c, 'time'), 'TOD → LFML'], 'tiles Trip / Time in the language of the run, « TOD → LFML » (the arrival of lib.FLIGHT; 1 Jan 2027, the ergonomist: one form in the four languages — « TOD avant l’arrivée » was cut at 390 in Spanish and at 360 in French; the CODE changed, the case read the old label)', what='tile labels')
     c.ok(len({t['top'] for t in tiles}) == 1, f'tile tops {[t["top"] for t in tiles]}', 'the three tiles are on one row')
     for t in tiles:
         c.ok(t['ws'] == 'nowrap' and t['value'], f'tile "{t["label"]}" white-space {t["ws"]}, value {t["value"]!r}', 'label and value on one line each')
@@ -17205,7 +17205,7 @@ def f433(c):
 _F434_BAR = """(long) => { const b = document.querySelector('[data-module=fuel] .fu-result'), big = b.querySelector('.fu-big'),
     ts = [...b.querySelectorAll('.f-tiles > *')], bs = ts.map(t => t.querySelector('b'));
   if (long) { big.textContent = '12 147 kg – 14 477 kg'; bs[0].textContent = '10 912–11 422 kg'; bs[0].classList.add('fu-span');
-    bs[1].textContent = '12:28'; bs[2].textContent = '135 NM' }
+    bs[1].textContent = '12:28'; bs[2].textContent = '135 NM'; bs[2].dataset.short = 'TOD' }   // a trip written as a range: the low bar keeps « TOD » (todTile, K3783)
   const cut = e => e.scrollWidth > e.clientWidth + 1, box = e => e.getBoundingClientRect(), r = box(b);
   const tops = ts.map(t => Math.round(box(t).top)), mid = e => (box(e).top + box(e).bottom) / 2;
   return { w: innerWidth, h: Math.round(r.height), vh: innerHeight,
@@ -17238,7 +17238,8 @@ def f434(c):
         c.ok(bar['oneRow'], bar, f'{w}×{h}: the block and the three tiles on one row (never a second row)')
         c.ok(bar['big'] and len(bar['tiles']) == 3 and all(bar['tiles']), bar, f'{w}×{h}: the block and the three tiles still said')
         c.eq([bar['cutFig'], bar['cutLabel'], bar['ellipsis']], [[], [], False], f'{w}×{h}: no figure nor label cut, no ellipsis', what='cut')
-        c.eq(bar['short'], '"TOD"', f'{w}×{h}: the TOD tile says « TOD » in the low bar (« TOD avant l’arrivée » was cut at 667×375)', what=f'{bar}')
+        c.eq(bar['short'], '"TOD"' if long else '"TOD → LFML"', f'{w}×{h}: in the low bar the TOD tile says its label « TOD → LFML » (1 Jan 2027, the ergonomist: one form everywhere — it said « TOD » alone, '
+             'which no longer says from where the distance is counted), and « TOD » alone beside a trip written as a range, as the screen writes it (K3783)', what=f'{bar}')
     # a tablet: the rule of the low bar does not apply, the bar as before (the block alone on its line, label above value in each tile)
     c.page.set_viewport_size({'width': 1024, 'height': 768})
     c.wait(300)
@@ -17365,7 +17366,7 @@ def f437(c):
     tiles = c.js(_F437_TILES)
     tod = next((t for t in tiles if t.startswith('TOD')), '')
     c.eq(round(p['todNm']), 72, 'the descent the fuel counts: 250 kt × 26 000 ft ÷ 1 500 ft/min = 72 NM', what=f'profile {p}')
-    c.eq(tod, f'TOD avant l’arrivée {round(p["todNm"])} NM', 'the tile says the descent the fuel counts (red before: 92 NM, the '
+    c.eq(tod, f'TOD → LFPO {round(p["todNm"])} NM', 'the tile says the descent the fuel counts (red before: 92 NM, the '
          'sheet\'s « pente + marge »)', what='tile TOD')
     c.eq([q['block'], q['trip'], q['minutes']], [24756, 22256, 600], 'no fuel figure moves: block 24 756 kg, trip 22 256 kg, 10:00',
          what=f'quote {q}')
@@ -17429,7 +17430,7 @@ def f438(c):
     p = f['profile']
     tod = next((t for t in c.js(_F437_TILES) if t.startswith('TOD')), '')
     c.ok(abs(p['todNm'] - want) <= .3, f'profile {p}', f'the profile\'s TOD is the converted descent: {want:.1f} NM before the arrival')
-    c.eq(tod, f'TOD avant l’arrivée {round(want)} NM', 'the tile says it (red before: 72 NM)', what='tile TOD')
+    c.eq(tod, f'TOD → LFPO {round(want)} NM', 'the tile says it (red before: 72 NM)', what='tile TOD')
     mk = next((m for m in p.get('marks') or [] if m.get('kind') == 'tod'), None)
     c.ok(mk is not None and abs(mk['nm'] - (p['path'][-1]['nm'] - p['todNm'])) <= .2 and mk['ft'] == 26000, f'marks {p.get("marks")}',
          'the TOD mark of the path is there, on FL260')
@@ -21304,6 +21305,54 @@ def k3513(c):
     c.ok(want not in norm(c.js(f"() => {src}")), c.js(f"() => {src}"), 'FL350, under the highest level read: the sentence is gone')
     c.eq(c.js(f"() => {{ const t = {isa}; return [t.includes('FL350'), t.includes('FL386')] }}"), [True, False],
          'FL350: the ISA line names the level of the flight, its own', what='ISA level at FL350')
+
+
+_K3783_FORGE = """(v) => { const r = document.querySelector('[data-module="fuel"] .fu-result'), ts = [...r.querySelectorAll('.f-tiles > *')], bs = ts.map(t => t.querySelector('b'));
+  if (v) { bs[0].textContent = v[0]; bs[0].className = 'fu-span'; bs[1].textContent = v[1]; bs[2].textContent = v[2]; }
+  return { h: Math.round(r.getBoundingClientRect().height), label: ts[2].firstChild.textContent, short: bs[2].dataset.short, title: ts[2].title,
+    cut: ts.map(t => t.scrollWidth - t.clientWidth), cutB: bs.map(b => b.scrollWidth - b.clientWidth) } }"""
+
+
+@case('K3783', 'Fuel, result bar: the tile of the TOD says « TOD → LFXD », the code of the arrival, whole at 360 and at 390 in the four languages, also beside a trip written as a range',
+      'K', tags=('fuel',), designs=('standard',), screens=False, langs4=True,
+      rule='The ergonomist, 1 Jan 2027: « TOD avant l’arrivée » was cut in the row of three tiles (measured: 26 px at 390 and 36 px at 360 in Spanish, 11 px at 360 in French; beside a trip '
+      'written as a range, 30 to 51 px in Spanish). One form, the same in the four languages, which says from where the distance is counted (the Map and the cut write the TOD from the '
+      'departure): `todTile(arr, q, long, short)` of modules/fuel/plan_points_view.js → « TOD → {arrival code} »; no arrival code: the sentence of before. The title of the tile keeps '
+      'the whole sentence. The low bar of a phone in landscape (`data-short`) takes the same label, except beside a range, where it keeps « TOD » (« TOD → LFMM » would be cut by 42 to 86 px '
+      'at 568 wide; known and not treated: a very large range already cuts « TOD » by 18 to 36 px there). The bar keeps its height. Invented LFXC, LFXD; the range is written in the tiles by '
+      'the case. Red before: the label « TOD avant l’arrivée », cut')
+def k3783(c):
+    # the pure rule
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { const { todTile: t } = await import('/modules/fuel/plan_points_view.js?v=0');
+        const one = { windKnown: true, tripLow: 1, tripHigh: 2 }, span = { windKnown: false, tripLow: 3100, tripHigh: 3400 }, same = { windKnown: false, tripLow: 3100, tripHigh: 3100 };
+        return [t('LFXD', one, 'L', 'S'), t(' lfxd ', span, 'L', 'S'), t('LFXD', same, 'L', 'S'), t('', one, 'L', 'S'), t(null, span, 'L', 'S'), t('47N008W', one, 'L', 'S'), t('<b>', null, 'L', 'S')] }""")
+    c.eq(got, [{'label': 'TOD → LFXD', 'low': 'TOD → LFXD'}, {'label': 'TOD → LFXD', 'low': 'S'}, {'label': 'TOD → LFXD', 'low': 'TOD → LFXD'}, {'label': 'L', 'low': 'S'},
+               {'label': 'L', 'low': 'S'}, {'label': 'L', 'low': 'S'}, {'label': 'L', 'low': 'S'}],
+         'a code (upper case): « TOD → code », in the low bar too unless the quote gives the trip as a range (unknown wind, two different bounds — read in the data, not in the text drawn); '
+         'no code, or what is not one (a coordinate, a tag): the sentence, « TOD » in the low bar', what='the rule')
+    # the screen, at the width of the run then at 360
+    c.open('fuel', docs=_xc_docs(), forecast=True, aero_extra=_XC_AERO)
+    wait_quote(c)
+    c.settle()
+    long = row(c, 'tod') + ' : '
+    for w in ([c.width, 360] if c.phone else [c.width]):
+        c.page.set_viewport_size({'width': w, 'height': c.height})
+        c.wait(300)
+        base = c.js(_K3783_FORGE, None)
+        c.eq([base['label'], base['short'], base['cut'], base['cutB']], ['TOD → LFXD', 'TOD → LFXD', [0, 0, 0], [0, 0, 0]],
+             f'{w}: « TOD → LFXD », nothing cut in the three tiles (red before: the label of before, cut)', what=f'tiles at {w}')
+        c.ok(base['title'].startswith(long), base['title'], 'the title of the tile keeps the whole sentence')
+        for v in (['12\u202f345–13\u202f456 kg', '12:34', '1\u202f234 NM'], ['123\u202f456–134\u202f567 kg', '12:34', '1\u202f234 NM'], ['45\u202f000–47\u202f500 lb', '9:59', '250 NM']):
+            f = c.js(_K3783_FORGE, v)
+            # a six-figure range at 360 leaves 84 px to the TOD tile: its FIGURE « 1 234 NM » loses 2 px there, as before this change (known, not treated); the label is whole everywhere
+            six = v[0].startswith('123')
+            c.eq([f['cut'], f['cutB'][:2] if six else f['cutB'], f['h']], [[0, 0, 0], [0, 0] if six else [0, 0, 0], base['h']],
+                 f'{w}, the trip « {v[0]} »: no label cut, no figure cut, the bar keeps its height', what=f'range at {w}')
+        if w == 360 and c.lang == 'es':
+            c.shot('K3783_tuile_tod_360_es.png')   # for the ergonomist: the tile beside a range, Spanish, 360
+        c.open('fuel', docs=_xc_docs(), forecast=True, aero_extra=_XC_AERO)   # the tiles drawn again by the screen
+        wait_quote(c)
 
 
 # ---------------------------------------------------------------- the SIGMET of the flight (modules/fuel/sigmet_route.js, SPEC 11 bis, F463-F466)

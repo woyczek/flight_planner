@@ -115,6 +115,7 @@ All checked by the quote and levels benches (F80) unless said.
   FLxxx » buttons follow them); the result bar keeps the plan's real quote. Beyond the ceiling the model's extension stays (dotted).
 - **Totals**: trip = climb + cruise + steps + descent; contingency = the greater of trip × % and 5 min at the holding flow (§ 3 bis); block =
   taxi + trip + contingency + reserve + supplement (the alternate's fuel is added to the block by the screen, after these).
+- **The label of the TOD tile** (the ergonomist, 1 Jan 2027; case K3783): « TOD → LFXD », the code of the arrival — one form in the four languages, which says from where the distance is counted (`todTile(arr, q, long, short)` of `plan_points_view.js`; the range is read in the quote, never in the text drawn). « TOD avant l'arrivée », named so in the paragraphs below, is now only the title of the tile and the label of a flight without an arrival code: in the row of three tiles it was cut (26 px at 390 in Spanish, 11 px at 360 in French). Known, not treated: in landscape at 568 wide, a very large range cuts « TOD » by 18 to 36 px.
 - **Time and TOD**: time = climb + cruise + steps + descent minutes; TOD = the descent the fuel counts, `descent.nm` = descent TAS ×
   last level ÷ descent rate (the sheet's, else 1 500 ft/min; the TAS as under « Descent »). ONE descent (SOG-0927, Q-0383 decided by the user, 12 Dec 2026,
   « Calcul carbu. »): the tile « TOD avant l'arrivée », `profile.todNm`, the TOD mark of the cut and the winds of the route read it; the
@@ -925,7 +926,7 @@ before the start, in step 5 after (F11).
   `--sog-h3`, TOD's value without « before », the full name in each tile's `title`. A started flight shows « Flight started at hh:mm ·
   for 1 h 12 ». Module-scoped rules on `.f-bar` and `.f-tiles` (F2). A phone in landscape (`(orientation: landscape) and
   (max-height: 500px)`, SOG-0913, F434): the context line, then the block and the three tiles on ONE row (label and value of each tile
-  inline), a quarter of the height at most (55 px at 844×390); the TOD tile says « TOD » (`TX.todXs`, `data-short`); never an ellipsis
+  inline), a quarter of the height at most (55 px at 844×390); the TOD tile says its label « TOD → LFXD » (`data-short`; « TOD » alone, `TX.todXs`, beside a trip written as a range or without an arrival code); never an ellipsis
   nor a second row; a tablet (1024×768) does not match the rule.
 - Folded under the result: **Open in ▾**, the V2 links (`frame/lib/external_links.js`): SimBrief dispatch prefilled (departure,
   arrival, type, route points, registration, callsign, alternate, level), SkyVector (`?fpl=` with the speed / level group, departure,

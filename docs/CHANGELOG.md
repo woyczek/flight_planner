@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fuel, result bar: the tile of the top of descent says « TOD → LFML », the code of the arrival, in the four languages. « TOD avant l’arrivée » was cut on a phone (« TOD avant l’arri… »), most in Spanish; the whole sentence stays in the title of the tile.
 - **Coordination, « Semaine »: the flight orders can be copied as text** (SOG-1035): « Copier l’ordre du jour » on a day open hour by hour, « Copier l’ordre de la semaine » beside the week. One line per mission, standby, ferry flight or flight to assign, UTC hours, in the language of the screen, ready to paste into a message. Cases N442 to N444.
 - Report: a short label beside one on two lines (« Base de départ », « Base de retour » at 390) now stands against its field, not at the top of the row
 - Data: the scooping areas row says « List to check before the flight: the operations order prevails » once, with ONE translation (the one the Map copies); the second key of the same sentence is gone.
