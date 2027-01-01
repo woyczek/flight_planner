@@ -618,7 +618,7 @@ function ferryKeysFor(doc, missionId, pilot, keepPilot = '') {
   const r = readIndex(doc),
     out = [];
   if (!r.ok) return out;
-  eachLine(r.lines, l => {
+  eachFirst(r.lines, l => {
     const who = triOf(own(l, 'pilot'));
     if (who && who !== keepPilot && own(l, 'role') === 'convoyage' && own(l, 'status') !== 'annulée' && own(l, 'mission') ===
       missionId &&
@@ -695,6 +695,34 @@ const SHEET_KEYS = ['mission', 'title', 'pilot', 'callsign', 'takeoff', 'departu
 ];
 const STAMPS = ['updated_at', 'by', 'assigned_at', 'assigned_by', 'changed_by', 'changed_at'];
 
+/** La ligne d'un convoyeur que ce pilote quitte : annulée, ou remise au nom d'un autre pilote de la mission que ce convoyeur amène encore. */
+function leftBy(doc, ref, pilot, opts = {}) {
+  const r = readIndex(doc),
+    id = midOf(own(ref, 'mission')),
+    who = triOf(own(ref, 'pilot')),
+    me = triOf(pilot),
+    by = triOf(opts.by),
+    now = Number.isFinite(opts.now) ? opts.now : Date.now(),
+    at = r.ok ? rankOf(r.lines, keyOf(ref)) : -1;
+  let heir = '';
+  eachFlown(r.ok ? r.lines : [], id, l => {
+    const p = triOf(own(l, 'pilot'));
+    if (!heir && p && p !== me && triOf(own(sub(l, 'ferry'), 'pilot')) === who) heir = p;
+  });
+  if (!heir || at < 0 || !by) return withdrawn(doc, ref, opts);
+  const line = replacing(doc, {
+      ...Object.fromEntries(Object.entries(r.lines[at]).filter(([k]) => !STAMPS.includes(k))),
+      for_pilot: heir,
+      updated_at: new Date(now).toISOString(),
+      by
+    }, false, true).line,
+    out = withLine(doc, line, now);
+  return out.error ? out : {
+    ...out,
+    line
+  };
+}
+
 /** « Affecter » (voir l'en-tête) : chaque ligne écrite par withLine, chaque convoyage qui ne vaut plus annulé par withdrawn ; les pas
  *  gardés pour « Annuler ». La première erreur arrête tout : rien n'est écrit (le fichier rendu est celui d'avant). */
 export function affected(doc, {
@@ -740,7 +768,7 @@ export function affected(doc, {
     cur = m.doc;
   }
   for (const ref of off(cur)) {
-    const w = withdrawn(cur, ref, {
+    const w = leftBy(cur, ref, line.pilot, {
       by,
       now
     });
@@ -822,7 +850,7 @@ export function withdrawnAll(doc, ref, opts = {}) {
   let cur = first.doc;
   if ((ref?.role ?? 'mission') !== 'convoyage')
     for (const k of ferryKeysFor(cur, own(first.line, 'mission'), word(own(first.line, 'pilot')).toUpperCase())) {
-      const w = withdrawn(cur, k, opts);
+      const w = leftBy(cur, k, own(first.line, 'pilot'), opts);
       if (w.error) return w;
       steps.push({
         wrote: w.line,

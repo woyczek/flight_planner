@@ -11,6 +11,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 - Fuel, result bar: the tile of the top of descent says « TOD → LFML », the code of the arrival, in the four languages. « TOD avant l’arrivée » was cut on a phone (« TOD avant l’arri… »), most in Spanish; the whole sentence stays in the title of the tile.
+- Missions: the first of two pilots brought by one ferry flight is withdrawn, or gets another ferry pilot: the line of the ferry pilot goes on in the name of the other, instead of being withdrawn with him (case N460).
 - Missions, « Assign »: a ferry flight that brings several pilots stays one flight. The take-off of one of them changed, the sheet says before saving that their hours no longer agree; the hour of the ferry flight changed, it changes in the assignment of each pilot it brings, and the sheet says who will be told (cases N459, N462).
 - Missions, « Assign »: when the take-off of an assignment is changed, the sheet says before saving that its rendezvous at a fixed hour will be taken out of the order (case N456).
 - Missions, « Assign »: an assignment opened again and saved without a change stays exactly as it was, and it is said (« nothing changed »); a field that is changed changes only itself. A ferry flight leaving more than a day before the mission, a standby of more than 24 hours, one ready before the take-off and what the sheet does not know were lost; the day that is written is now shown next to the hour (SOG-1038; cases N452 to N455, N457, N458).

@@ -24875,3 +24875,29 @@ def n459(c):
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
+
+
+@case('N460', 'Missions bench: a ferry pilot brings two pilots of one mission, and his line names the first — the first is withdrawn, or has another ferry pilot, or none any more: the line goes on, in the '
+      'name of the other — one the file really assigns, never a line written on purpose; « Annuler » gives it back; nobody left to bring, it is withdrawn as before', 'N', tags=('missions',), designs=('standard',), screens=False, langs4=False,
+      rule='SOG-1038 (1 Jan 2027): a shared ferry flight is ONE flight; its line was withdrawn with the first pilot, and the ferry pilot no longer saw the flight that the order of the other still counts on')
+def n460(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    r = c.js("""async () => {
+      const A = await import('/modules/missions/assign.js'), T = h => `2026-12-23T${h}:00.000Z`, by = { by: 'QRS' }, rules = { types: ['EC25'], teams: 0, departure: 'XTST' },
+        jkl = { mission: 'X-905A', pilot: 'JKL', role: 'mission', callsign: 'TEST31', takeoff: T('20:00'), status: 'affectée', by: 'MNO', ferry: { from: 'LFXD', to: 'XTST', takeoff: T('18:00'), pilot: 'DEF' } },
+        ghi = { ...jkl, pilot: 'GHI', callsign: 'TEST32' }, def = { mission: 'X-905A', pilot: 'DEF', role: 'convoyage', for_pilot: 'JKL', takeoff: T('18:00'), status: 'affectée', by: 'MNO', note: 'gardé' },
+        traps = [{ ...ghi, pilot: 'PQR', role: 'zzz' }, { ...ghi, pilot: 'PQR', role: { toString: 1 } }, { ...ghi, pilot: 'PQR', status: 'annulée' }, { ...ghi, pilot: 'PQR' }], // the last, a duplicate
+        both = { assignments: [jkl, ...traps, ghi, def, { ...def, for_pilot: 'PQR', note: 'faux' }] }, one = { assignments: [jkl, def] }, ref = A.listOf(both, 'X-905A').find(l => l.tri === 'JKL'),
+        left = { withdrawn: d => A.withdrawnAll(d, ref, by), ...Object.fromEntries([['another', { ferryPilot: 'STU' }], ['none', { ferry: '' }]].map(([k, f]) =>
+          [k, d => A.affected(d, A.edited(d, jkl, rules, { ...A.editOf(d, jkl).form, ...f }, by), by)])) },
+        of = d => { const l = d.assignments.find(x => x.pilot === 'DEF'); return [l.status, l.for_pilot, l.takeoff.slice(11, 16), l.note] };
+      return Object.entries(left).map(([k, f]) => {
+        const a = f(both), back = A.restoredAll(a.doc, a.steps).doc.assignments;
+        return [k, of(a.doc), of({ assignments: back }), of(f(one).doc)[0]];
+      }) }""")
+    for k, got, back, alone in r:
+        c.eq(got, ['affectée', 'GHI', '18:00', 'gardé'], 'the line of the ferry pilot, in the name of the one he still brings', what=f'{k}: both')
+        c.eq(back, ['affectée', 'JKL', '18:00', 'gardé'], '« Annuler »', what=f'{k}: back')
+        c.eq(alone, 'annulée', 'nobody left to bring', what=f'{k}: alone')
+    c.eq([x[0] for x in r], ['withdrawn', 'another', 'none'], 'the three gestures', what='all')
+    c.check_errors()

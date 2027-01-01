@@ -582,6 +582,7 @@
     s'accorderont plus. » (`ferryShared`, one text with « déplacer un vol »); that prevents nothing. Its own hour or departure changed, the assignments of the others and the line of the ferry
     pilot change with it, and the sheet says to whom « ordre modifié » will be shown. « Déplacer un vol » gives all the assignments itself (`alone`).
     Only a line that counts is taken for another pilot (`eachFlown`: the first of its key, no role or « mission »): a duplicate would be written in its place (Sécurisation, N462).
+    The pilot whom its line names gone (« Retirer », another ferry pilot, none), the line goes to another one it still brings (`leftBy`, N460).
   - Any pilot writes the file: an hour is read by `msOf`, never by `Date.parse` on a raw field, which throws on an object; a date moved past what a date can hold takes the hour of
     the sheet (Sécurisation; N457, N458).
   - A rendezvous at a fixed hour still goes with the take-off it was made for (SOG-1016); « H-30 » stays. The sheet says it before saving, in the words of « déplacer
