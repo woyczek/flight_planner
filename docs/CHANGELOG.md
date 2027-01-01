@@ -8,11 +8,8 @@ La version affichée en pied de page de chaque page (lien vers ce fichier) vient
 Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n`.
 
 ## [Unreleased]
-- SIGMET reader (`frame/lib/sigmet.js`, K3711): an element whose hours no date can show (`validTimeTo` in microseconds, 1.8e15: `toISOString` threw in every screen that shows it and the whole SIGMET map was no longer drawn) is dropped, beyond 1e11 seconds; the good elements of the same feed are read. The dropped are COUNTED: `readSigmetsCounted(json, kind)` gives `{ items, skipped }`, the store keeps `skipped` with the copy of each family and `ctx.weather.sigmet()` returns the sum (only when above 0). A caller that says how many SIGMET it read adds `skipped` to it, so that the head of a map does not state a total it cannot stand behind.
 
 ### V3
-
-- Fuel, weather: the SIGMET are judged at the altitude of the flight profile between the points of the route; on a direct flight, a SIGMET crossed in cruise was only counted, and the card said none touched the route (K3712).
 
 ## [6.0.0-beta.1] — 2027-01-01
 
@@ -20,6 +17,8 @@ First beta of the **Pilot** and **Company** applications (V3), after the alpha.8
 Linux with the fast route engine inside, the writing help of the route field in Fuel, the flight brief, the aircraft and
 their costs, the FRA points and the SIGMET read by themselves. The known gaps are in [VERSION.md](VERSION.md).
 
+- Fuel, weather: the SIGMET are judged at the altitude of the flight profile between the points of the route; on a direct flight, a SIGMET crossed in cruise was only counted, and the card said none touched the route (K3712).
+- SIGMET reader (`frame/lib/sigmet.js`, K3711): an element whose hours no date can show (`validTimeTo` in microseconds, 1.8e15: `toISOString` threw in every screen that shows it and the whole SIGMET map was no longer drawn) is dropped, beyond 1e11 seconds; the good elements of the same feed are read. The dropped are COUNTED: `readSigmetsCounted(json, kind)` gives `{ items, skipped }`, the store keeps `skipped` with the copy of each family and `ctx.weather.sigmet()` returns the sum (only when above 0). A caller that says how many SIGMET it read adds `skipped` to it, so that the head of a map does not state a total it cannot stand behind.
 - Map, flight follow-up: back from Fuel, the line no longer says « La Carte affiche une autre route » for up to 15 seconds, without its button, when the Map shows the same flight.
 - Fuel, route step: the routes proposed level by level are laid out again with the level, the verdict and the reasons each on its line (the style of the « Route » title line applied to them).
 - Release page (French, English): the automatic reading of the SIGMETs, never run against the real site, with the weather button that still reads them.

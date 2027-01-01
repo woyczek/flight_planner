@@ -62,6 +62,8 @@ Known gaps).
     the Map greys those of another runway than the flight's, but does not yet keep only the one that fits the aircraft.
   - SIGMET: the reading by itself was tried on invented answers only, never on the real site. If it fails, “Read the
     aerodromes’ weather” still reads them. A SIGMET off your route is counted, not listed.
+  - Fast route engine: building the module on a developer’s own computer was not replayed on this version; the module
+    shipped with it is built, and loaded in Python, on the build machines.
   - A departure from a place without a code is not handled yet.
   - The places the route editor proposes are on its small map, not yet on the Map.
   - A route written without “VFR” or “IFR” is drawn in grey on the small map and no flight-rules line is shown; the
