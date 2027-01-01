@@ -178,3 +178,25 @@ def k910(c):
     failed = [] if regen_jobs.REGISTRY else regen_jobs.load_verbs()
     verbs = sorted(f'{a}/{b}' for a, b in regen_jobs.REGISTRY if 'fra_routes' in f'{a}{b}')
     c.eq((named, pages, verbs, failed), ([], [], [], []), 'no tool, no verb and no page names `fra_routes`: the launcher never starts it (a tool of the workstation, started by hand)', what='by hand only')
+
+
+@case('K3740', "FRA points, a time window written twice (winter, then summer in brackets: « 22:30 - 04:00 (21:30 - 03:00) ») is judged by the season of the instant: the summer window in summer, the winter window in winter, closed within 24 hours of a clock change (the two windows then disagree and the season is not decided); a single window and H24 are judged as before. Red before: the line is closed at EVERY hour.",
+      'K', tags=('fra', 'route-engine'), static=True,
+      rule="the relay, 1 Jan 2027 (a false verdict today: « un verdict faux aujourd'hui, donc une vraie correction »; the winter/summer windows of the published FRA books, judged by `rad_flight.window_active`, the evaluator the RAD already uses). Invented instants. The same rule is written in the Rust core (`fra.rs`) in the same commit as the Python: its parity case comes with that commit.")
+def k3740(c):
+    import datetime as dt
+    _tools()
+    from route_engine import clock as route_clock, fra
+    line = '22:30 - 04:00 (21:30 - 03:00)'
+    at = lambda y, mo, d, h, mi=0: dt.datetime(y, mo, d, h, mi)  # noqa: E731
+    got = [fra.time_ok(line, t) for t in (at(2026, 7, 1, 22), at(2026, 7, 1, 3, 30), at(2026, 12, 1, 22), at(2026, 12, 1, 23), at(2026, 12, 1, 3, 30), at(2026, 7, 2, 2, 59), at(2026, 7, 2, 3))]
+    c.eq(got, [True, False, False, True, True, True, False],
+         'in summer the window in brackets decides (22:00 open, 03:30 closed: the winter window would say open; 02:59 open, 03:00 closed, the end excluded), in winter the first window (22:00 closed, 23:00 open, 03:30 open)', what='season')
+    c.eq([fra.time_ok(line, t) for t in (at(2026, 10, 25, 3), at(2026, 3, 29, 3), at(2026, 10, 24, 23), at(2026, 3, 30, 0))], [False, False, True, True],
+         'within 24 hours of a clock change (the last Sunday of March and of October, 01:00 UTC): where the two windows DISAGREE (03:00: the winter one is open, the summer one closed) the season is not decided and the line is closed, never open; where they AGREE (23:00 and 00:00 are inside both) the verdict holds', what='clock change')
+    c.eq([fra.time_ok('H24', at(2026, 7, 1, 22)), fra.time_ok('10:00 - 12:00', at(2026, 7, 1, 11)), fra.time_ok('10:00 - 12:00', at(2026, 7, 1, 12)), fra.time_ok('garbage (21:30 - 03:00', at(2026, 7, 1, 22))],
+         [True, True, False, False], 'H24 and a single window are judged as before; a text that is not read is closed', what='unchanged')
+    with route_clock.record() as h:
+        opened = fra.time_ok(line, at(2026, 7, 1, 22))
+    c.eq((opened, h.slack, h.unknown), (True, dt.timedelta(minutes=30), None),
+         'the verdict keeps until the nearest border of the two windows (the winter window opens 30 minutes later): a slack of 30 minutes, and the answer stays KNOWN (no unknown horizon)', what='slack')
