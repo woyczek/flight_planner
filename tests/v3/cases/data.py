@@ -17218,10 +17218,10 @@ def k3730(c):
     WS = {'fr': 'Lue sur ce poste : 4 plans d’eau, édition 2025', 'en': 'Read on this workstation: 4 water areas, edition 2025', 'de': 'Auf diesem Rechner gelesen: 4 Gewässer, Ausgabe 2025',
           'es': 'Leída en este puesto: 4 superficies de agua, edición 2025'}[lang]
     c.eq(norm(c.text('[data-scoop-meta]')), norm(WS), 'the state is the one aerodb reads now: this workstation, its count and its edition', what='state')
-    TAKEN = {'fr': 'Liste lue : 4 plans d’eau, édition 2025. 1 n’a pas pu être lu : vérifiez-le dans l’ordre d’opérations. Elle reste sur ce poste jusqu’à la synchronisation.',
-             'en': 'List read: 4 water areas, edition 2025. 1 could not be read: check it in the operations order. It stays on this workstation until the synchronisation.',
-             'de': 'Liste gelesen: 4 Gewässer, Ausgabe 2025. 1 konnte nicht gelesen werden: Prüfen Sie es in der Einsatzanordnung. Sie bleibt bis zur Synchronisierung auf diesem Rechner.',
-             'es': 'Lista leída: 4 superficies de agua, edición 2025. 1 no se pudo leer: verifíquelo en la orden de operaciones. Se queda en este puesto hasta la sincronización.'}[lang]
+    TAKEN = {'fr': 'Liste lue : 4 plans d’eau, édition 2025. 1 n’a pas pu être lu : la ligne dit à quelle page le chercher. Elle reste sur ce poste jusqu’à la synchronisation.',
+             'en': 'List read: 4 water areas, edition 2025. 1 could not be read: the row says which page to look at. It stays on this workstation until the synchronisation.',
+             'de': 'Liste gelesen: 4 Gewässer, Ausgabe 2025. 1 konnte nicht gelesen werden: die Zeile nennt die Seite, auf der Sie suchen. Sie bleibt bis zur Synchronisierung auf diesem Rechner.',
+             'es': 'Lista leída: 4 superficies de agua, edición 2025. 1 no se pudo leer: la línea dice en qué página buscarlo. Se queda en este puesto hasta la sincronización.'}[lang]
     c.eq([len(_notes_with(c, TAKEN)), len(_notes_with(c, 'abc1234'))], [1, 0], 'ONE notification says what was read, what could not be, and where the list stays; the commit of the launcher is never said', what='notified')
     c.ok(not re.search(r'\b0 (plans? d’eau|water areas?|Gewässer|superficies? de agua)', ' '.join(c.note_log())), ' | '.join(c.note_log()), 'a plan that counted nothing (counted: false) never says « 0 zones »')
     c.eq(c.js("window.__stub.calls.scoopFresh.slice(-1)[0]"), True, 'after the take the list is read FRESH: the launcher wrote the file outside the data layer', what='fresh')
@@ -17307,6 +17307,7 @@ def k3731(c):
     mod = rd('module.js')
     c.ok("'scoop-take'" in mod and "'scoop-choose'" in mod and "S.uploadSource === 'scoop'" in mod and 'scoopInit()' in mod, '', 'the module carries the two gestures, the upload routing and the state of the row', what='module')
     c.ok('S.scoop?.phase' in rd('state.js') and '[data-scoop-running]' in rd('busy.js'), '', 'a take in progress counts as an operation (busyNow) and « Voir son avancement » finds its bar', what='busy')
+    c.ok(not re.search(r'\.rank\b|\brank\b\s*[:,}]', re.sub(r'/\*.*?\*/|//[^\n]*', '', code, flags=re.S)), '', 'SOG-1031: the rank in the whole annex is never read by the row (the pilot cannot read it on the document): the page and the line of the page only', what='no rank')
     c.ok('scoopRowHtml()' in rd('screen.js') and 'readScoop' not in rd('screen.js') and re.search(r"\n  scoop: \(id, open\) => \{\n    if \(open\) scoopOpened\(\)", rd('module.js').replace('\r\n', '\n')) and 'if (S.scoop && !S.scoop.read) readScoop()' in rd('scoop.js'), '',
          'the screen draws the row in the procedures group and reads nothing at the opening: the list is read ONCE, when the fold of the row opens (no read of the launcher at the opening of Données)', what='screen')
     if not node:
@@ -21488,4 +21489,69 @@ def k3732(c):
     c.js("document.querySelector('[data-update-reason=busy]').scrollIntoView({ block: 'center' })")
     if c.width == 390 and lang == 'fr':
         c.shot('K3732_390_fr_zone_dite.png')
+    c.check_errors()
+
+
+@case('K3734', 'Données: the « Zones d\'écopage » row says WHICH water areas were not read (SOG-1031): a list read on this workstation names each line under a closed fold « À vérifier dans l\'annexe de l\'ordre d\'opérations (n) » by the page of the annex, the line of the page and the department of our table (never a word of the PDF, never the rank in the whole annex), only « position lue incohérente » is written as a reason, more than 40 say « … et n autres », a file older than the field says the page alone, a list delivered or published has no fold and says « the operations order is the authority »; capture at 390', 'K', tags=('data',), langs4=True,
+      designs=('standard',), screens=False, night=False,
+      rule='SOG-1031 (AeroDB d28a9e8922: unread { rank, page, line, dept, deptName, why }); the ergonomist, 1 Jan 2027: no number the pilot cannot read on the document, « de l\'annexe » said, « illisible » not repeated, a closed fold, 40 at most then « … et n autres », the delivered or published list without fold. '
+           'Fabricated values only: no station count, no real document.')
+def k3734(c):
+    lang = c.lang
+    cfg, _ = _fixture()
+    sites = [{'zone': 'Z%d' % i, 'dept': '00', 'listedDept': '00', 'deptName': 'Fictif', 'name': 'Lac fictif %d' % i, 'lat': 45.0 + i / 10, 'lon': 3.0 + i / 10, 'toTest': False} for i in range(3)]
+    cfg['scoop'] = {'ok': True, 'origin': 'delivered', 'edition': '2024', 'readAt': '2026-12-20', 'counts': {'read': 3}, 'sites': sites}
+    _launcher(c, [], verbs=_VERBS + ['scoop/import'])
+    _open(c, cfg)
+    _all_open(c)
+    c.until("!!document.querySelector('[data-set=scoop]')", timeout=10000, what='the row')
+    mine = lambda counts, origin, unread: {'ok': True, 'origin': origin, 'edition': '2025', 'readAt': '2027-01-01', 'counts': {'read': 4, **counts}, 'sites': sites, 'unread': unread}
+    U = lambda page, line, dept, name, why, rank=37: {'rank': rank, 'page': page, 'line': line, 'dept': dept, 'deptName': name, 'why': why}
+
+    def show(state):
+        """Reads the screen again (a new mount: the row reads nothing before its fold opens), puts the list the aerodb of the case will answer, unfolds the row."""
+        c.page.reload()
+        c.until("!!document.querySelector('[data-set=scoop]')", timeout=20000, what='the screen again')
+        c.js("window.__stub.scoop = %s" % json.dumps(state))
+        c.js("document.querySelector('[data-set=scoop] > summary').click()")
+        c.until("document.querySelector('[data-set=scoop]').dataset.state === 'ok'", timeout=10000, what='the list read')
+    TITLE = {'fr': 'À vérifier dans l’annexe de l’ordre d’opérations (%d)', 'en': 'To check in the annex of the operations order (%d)', 'de': 'Im Anhang der Einsatzanordnung zu prüfen (%d)',
+             'es': 'Por verificar en el anexo de la orden de operaciones (%d)'}[lang]
+    AT = {'fr': 'page %d de l’annexe, ligne %d de la page', 'en': 'page %d of the annex, line %d of the page', 'de': 'Seite %d des Anhangs, Zeile %d der Seite', 'es': 'página %d del anexo, línea %d de la página'}[lang]
+    PAGE = {'fr': 'page %d de l’annexe', 'en': 'page %d of the annex', 'de': 'Seite %d des Anhangs', 'es': 'página %d del anexo'}[lang]
+    INCO = {'fr': 'position lue incohérente', 'en': 'position read is inconsistent', 'de': 'gelesene Position ist widersprüchlich', 'es': 'posición leída incoherente'}[lang]
+    MORE = {'fr': '… et 5 autres', 'en': '… and 5 more', 'de': '… und 5 weitere', 'es': '… y 5 más'}[lang]
+    VERIFY = {'fr': 'Liste à vérifier avant le vol : l’ordre d’opérations fait foi.', 'en': 'List to check before the flight: the operations order is the authority.',
+              'de': 'Liste vor dem Flug prüfen: maßgeblich ist die Einsatzanordnung.', 'es': 'Lista por verificar antes del vuelo: la orden de operaciones es la que vale.'}[lang]
+    rows = lambda: [norm(t) for t in c.js("[...document.querySelectorAll('[data-scoop-unread-row]')].map(e => e.textContent)")]
+    # ---- two lines not read on this workstation: a closed fold, its title says how many, each line says page, line of the page and department; never the rank, never « illisible »
+    show(mine({'unreadable': 1, 'invalid': 1}, 'workstation', [U(3, 12, '33', 'Gironde', 'unreadable'), U(2, 5, '83', 'Var', 'invalid')]))
+    c.eq([c.count('[data-scoop-unread]'), c.js("document.querySelector('[data-scoop-unread]').open"), norm(c.text('[data-scoop-unread] > summary')), c.count('[data-scoop-verify]')],
+         [1, False, norm(TITLE % 2), 0], 'a closed fold whose title says how many lines were not read; nothing else under the state', what='fold')
+    c.js("document.querySelector('[data-scoop-unread] > summary').click()")
+    c.wait(200)
+    c.eq(rows(), [norm(AT % (3, 12) + ' — Gironde (33)'), norm(AT % (2, 5) + ' — Var (83) · ' + INCO)],
+         'one line per entry: the page of the annex, the line of the page, the department; only the second reason is written (« illisible » is the title)', what='rows')
+    c.ok('37' not in c.text('[data-scoop-unread]') and 'unreadable' not in c.text('[data-scoop-unread]') and 'invalid' not in c.text('[data-scoop-unread]'), c.text('[data-scoop-unread]'),
+         'the rank in the whole annex and the codes of the launcher are never shown')
+    c.js("(() => { const r = document.querySelector('[data-scoop-unread]'); r.style.scrollMarginTop = '80px'; r.scrollIntoView({ block: 'start' }) })()")
+    c.wait(200)
+    c.shot(f'K3734_non_lus_{c.width}_{lang}.png')
+    # ---- a file older than the field (line 0) and a department not in our table: the page alone, or the page and the department alone
+    show(mine({'unreadable': 2}, 'workstation', [U(4, 0, '', '', 'unreadable'), U(1, 0, '2A', 'Corse-du-Sud', 'unreadable')]))
+    c.js("document.querySelector('[data-scoop-unread] > summary').click()")
+    c.wait(200)
+    c.eq(rows(), [norm(PAGE % 4), norm(PAGE % 1 + ' — Corse-du-Sud (2A)')], 'no line of the page known: the page alone, never « ligne 0 »; no department: nothing after the page', what='line 0')
+    # ---- more than 40: the 40 first, then how many others (the counts stay complete)
+    show(mine({'unreadable': 40, 'invalid': 5}, 'workstation', [U(1 + i % 12, 1 + i, '33', 'Gironde', 'unreadable') for i in range(40)]))
+    c.js("document.querySelector('[data-scoop-unread] > summary').click()")
+    c.wait(200)
+    c.eq([len(rows()), norm(c.text('[data-scoop-unread] > summary')), norm(c.text('[data-scoop-unread-more]'))], [40, norm(TITLE % 45), norm(MORE)], 'the forty first, the true total in the title, « … et 5 autres » at the end', what='more')
+    # ---- nothing unread on this workstation: no fold, no sentence
+    show(mine({}, 'workstation', []))
+    c.eq([c.count('[data-scoop-unread]'), c.count('[data-scoop-verify]')], [0, 0], 'a list read in full: no fold, no sentence', what='none')
+    # ---- a list delivered with the suite, or published: no fold (the pilot has no file under the eyes), the operations order is the authority
+    for origin in ('delivered', 'published'):
+        show(mine({'unreadable': 1}, origin, [U(3, 12, '33', 'Gironde', 'unreadable')]))
+        c.eq([c.count('[data-scoop-unread]'), norm(c.text('[data-scoop-verify]'))], [0, norm(VERIFY)], f'a {origin} list: no fold, and the sentence that the operations order is the authority', what=origin)
     c.check_errors()

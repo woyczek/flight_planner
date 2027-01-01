@@ -94,15 +94,60 @@ export function stateText(st) {
     ed: editionOf(st.edition)
   });
 }
+/** Les lignes non lues d'une liste (entrée non fiable : bornée à 40, page 1…12, rang dans la page 1…1000 ou 0 = inconnu, département de notre table) : jamais un mot du PDF, jamais le rang dans toute l'annexe. */
+export function unreadRows(st) {
+  const rows = [];
+  for (const u of (Array.isArray(st?.unread) ? st.unread : []).slice(0, 40)) {
+    const page = int(u?.page),
+      line = int(u?.line),
+      dept = typeof u?.dept === 'string' && /^(\d{2,3}|2[AB])$/.test(u.dept) ? u.dept : '';
+    if (!page || page > 12 || (u?.why !== 'unreadable' && u?.why !== 'invalid')) continue;
+    rows.push({
+      page,
+      line: line && line <= 1000 ? line : 0,
+      dept,
+      name: dept && typeof u.deptName === 'string' ? u.deptName.replace(/[\p{Cc}<>]/gu, ' ').trim().slice(0, 40) : '',
+      why: u.why
+    });
+  }
+  return rows;
+}
+/** Une ligne non lue, dite : « page 3 de l'annexe, ligne 12 de la page — Gironde (33) · position lue incohérente » ; sans rang (fichier plus ancien) : la page seule. */
+export function unreadRowText(u) {
+  return tt(u.line ? TX.scoop.unreadAt : TX.scoop.unreadPage, {
+      p: u.page,
+      l: u.line
+    }) +
+    (u.dept ? ` — ${u.name ? `${u.name} (${u.dept})` : u.dept}` : '') + (u.why === 'invalid' ? ` · ${tt(TX.scoop.incoherent)}` : '');
+}
+/** Sous l'état, dans le corps de la ligne : la liste lue sur CE poste dit ses lignes non lues sous un pli fermé ; livrée ou publiée, la ligne dit seulement que l'ordre fait foi (ni pli ni rang : le pilote n'a pas le fichier sous les yeux). */
+function checkHtml(st) {
+  if (!st?.ok || !ORIGINS.includes(st.origin)) return '';
+  const rows = st.origin === 'workstation' ? unreadRows(st) : [],
+    total = Math.max(rows.length, UNREAD.reduce((a, key) => a + (int(st.counts?.[key]) ?? 0), 0));
+  if (rows.length) return fold({
+    cls: 'd-scoop-unread',
+    key: 'scoop-unread',
+    attrs: {
+      'data-scoop-unread': true
+    },
+    title: tt(TX.scoop.unreadTitle, {
+      n: total
+    }),
+    body: `<ul class="f-muted">${rows.map(u => `<li data-scoop-unread-row data-why="${u.why}">${esc(unreadRowText(u))}</li>`).join('')}</ul>${total > rows.length ? `<p class="f-muted" data-scoop-unread-more>${esc(tt(TX.scoop.unreadMore, { n: total - rows.length }))}</p>` : ''}`
+  });
+  return st.origin !== 'workstation' || total > 0 ? `<p class="f-muted" data-scoop-verify>${esc(tt(TX.scoop.verify))}</p>` : '';
+}
 /** La fin d'une prise : ce qui est lu, le nombre de ceux qui n'ont pas pu l'être (à vérifier dans l'ordre), où reste la liste ; le `commit` du lanceur n'est jamais dit. */
 export function takenText(r) {
   const k = UNREAD.reduce((a, key) => a + (int(r?.[key]) ?? 0), 0);
   return [tt(TX.scoop.taken, {
       n: int(r?.sites) ?? 0,
       ed: editionOf(r?.edition)
-    }), k > 0 ? tt(k === 1 ? TX.scoop.unreadOne : TX.scoop.unreadMany, {
-      k
-    }) : '',
+    }), k > 0 ? tt(r?.published === true ? (k === 1 ? TX.scoop.unreadOne : TX.scoop.unreadMany) : k === 1 ? TX.scoop.whereOne : TX.scoop
+      .whereMany, {
+        k
+      }) : '',
     tt(r?.published === true ? TX.scoop.published : TX.scoop.stays)
   ].filter(Boolean).join(' ');
 }
@@ -166,6 +211,7 @@ export function scoopRowHtml() {
     head: `<span class="d-sum"><b>${esc(tt(TX.scoop.name))}</b><span class="f-muted" data-scoop-meta>${esc(unread ? tt(TX.scoop.contains) : stateText(st))}</span></span>${pill}`,
     body: chap('scoop-import', `<p class="f-muted" data-scoop-sub>${esc(tt(TX.scoop.sub))}</p>
     <p data-scoop-how>${esc(tt(TX.scoop.how))}</p>
+    ${S.scoop.phase ? '' : checkHtml(st)}
     ${S.scoop.phase === 'running' ? `<div data-scoop-running><span>${esc(S.scoop.step || tt(TX.scoop.reading))}</span><div class="d-bar" role="progressbar" data-indeterminate><i></i></div></div>` : p.body}
     <p class="f-warn" data-scoop-remind>${esc(tt(TX.scoop.remind))}</p>`) // l'état à 2 ; le fichier de l'ordre pris à la main à 3
   });

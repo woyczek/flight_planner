@@ -2076,6 +2076,34 @@ export const TX = {
     taken: ['Liste lue : {n} plan(s) d’eau{ed}.', 'List read: {n} water area(s){ed}.', 'Liste gelesen: {n} Gewässer{ed}.',
       'Lista leída: {n} superficie(s) de agua{ed}.'
     ],
+    // SOG-1031 : les lignes non lues, DITES (page de l'annexe, rang dans la page, département de notre table ; jamais un mot du PDF), sous un pli fermé de la ligne quand la liste est celle du poste
+    whereOne: ['{k} n’a pas pu être lu : la ligne dit à quelle page le chercher.',
+      '{k} could not be read: the row says which page to look at.',
+      '{k} konnte nicht gelesen werden: die Zeile nennt die Seite, auf der Sie suchen.',
+      '{k} no se pudo leer: la línea dice en qué página buscarlo.'
+    ],
+    whereMany: ['{k} n’ont pas pu être lus : la ligne dit à quelle page les chercher.',
+      '{k} could not be read: the row says which pages to look at.',
+      '{k} konnten nicht gelesen werden: die Zeile nennt die Seiten, auf denen Sie suchen.',
+      '{k} no se pudieron leer: la línea dice en qué páginas buscarlos.'
+    ],
+    unreadTitle: ['À vérifier dans l’annexe de l’ordre d’opérations ({n})', 'To check in the annex of the operations order ({n})',
+      'Im Anhang der Einsatzanordnung zu prüfen ({n})', 'Por verificar en el anexo de la orden de operaciones ({n})'
+    ],
+    unreadAt: ['page {p} de l’annexe, ligne {l} de la page', 'page {p} of the annex, line {l} of the page',
+      'Seite {p} des Anhangs, Zeile {l} der Seite',
+      'página {p} del anexo, línea {l} de la página'
+    ],
+    unreadPage: ['page {p} de l’annexe', 'page {p} of the annex', 'Seite {p} des Anhangs', 'página {p} del anexo'],
+    incoherent: ['position lue incohérente', 'position read is inconsistent', 'gelesene Position ist widersprüchlich',
+      'posición leída incoherente'
+    ],
+    unreadMore: ['… et {n} autres', '… and {n} more', '… und {n} weitere', '… y {n} más'],
+    verify: ['Liste à vérifier avant le vol : l’ordre d’opérations fait foi.',
+      'List to check before the flight: the operations order is the authority.',
+      'Liste vor dem Flug prüfen: maßgeblich ist die Einsatzanordnung.',
+      'Lista por verificar antes del vuelo: la orden de operaciones es la que vale.'
+    ],
     unreadOne: ['{k} n’a pas pu être lu : vérifiez-le dans l’ordre d’opérations.',
       '{k} could not be read: check it in the operations order.',
       '{k} konnte nicht gelesen werden: Prüfen Sie es in der Einsatzanordnung.',
