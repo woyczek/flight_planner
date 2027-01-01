@@ -433,7 +433,10 @@ function rewritten(doc, x, opts, whole) {
       ''),
     l = lost ? {
       why: lost
-    } : A.edited(doc, x.was, rules, x.form, opts);
+    } : A.edited(doc, x.was, rules, x.form, {
+      ...opts,
+      alone: whole // « déplacer un vol » donne lui-même toutes les affectations d'un convoyage commun
+    });
   return l.why ? {
     why: ['type', 'team', 'ferryTo'].includes(l.why) ? l.why : 'entry',
     v: {

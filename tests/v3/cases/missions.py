@@ -24759,7 +24759,7 @@ def n458(c):
       rule='the ergonomist, 1 Jan 2027, by Coordination: « Le rendez-vous de {t} sera retiré de l’ordre de {p}. », the words of « déplacer un vol »; on leaving the field, never while typing')
 def n456(c):
     said = lambda: norm(c.text(f'{_AS_BOX} [data-as-rdv]')) if c.count(f'{_AS_BOX} [data-as-rdv]') else ''
-    want = norm(tx(ASV, 'rdvLost', c.lang).replace('{t}', '19:15Z').replace('{p}', 'JKL'))
+    want = norm(tx('modules/missions/assigned_view.js', 'rdvLost', c.lang).replace('{t}', '19:15Z').replace('{p}', 'JKL'))
     row = {**_RO_BASE, 'rendezvous_at': '2026-12-23T19:15:00.000Z'}
     try:
         _ro_save(c, [row])
@@ -24786,6 +24786,92 @@ def n456(c):
             read = isinstance(meet, str)
             c.eq(bool(said()), read, 'said only when its hour can be read', what=f'said: {json.dumps(meet)}')
             c.eq('rendezvous_at' in _ro_go(c)[0], not read, 'taken out only when it is said', what=f'written: {json.dumps(meet)}')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)
+
+
+@case('N462', 'Missions bench: the hour of a shared ferry flight changed while the file holds lines written on purpose — one whose role is no role ({"toString": 1}, a word, a list), a second line of '
+      'the same key lower down: the change is written, the line that counts for the other pilot takes the new hour and nothing else, the lines on purpose stay as they are', 'N',
+      tags=('missions', 'security'), designs=('standard',), screens=False, langs4=False,
+      rule='Sécurisation (1 Jan 2027, on 020c4c58b2): any pilot writes missions/affectations.json; a duplicate of the line of JKL was written in place of the line that counts, its callsign and its '
+           'ferry pilot lost; a role that is no role threw, or refused the whole writing')
+def n462(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    r = c.js("""async () => {
+      const A = await import('/modules/missions/assign.js'), T = h => `2026-12-23T${h}:00.000Z`, by = { by: 'QRS' }, rules = { types: ['EC25'], teams: 0, departure: 'XTST' }, leg = { from: 'LFXD', to: 'XTST', takeoff: T('18:00'), pilot: 'DEF' },
+        ghi = { mission: 'X-905A', pilot: 'GHI', role: 'mission', callsign: 'TEST32', takeoff: T('20:00'), status: 'affectée', by: 'MNO', ferry: leg }, jkl = { ...ghi, pilot: 'JKL', callsign: 'TEST31' },
+        def = { mission: 'X-905A', pilot: 'DEF', role: 'convoyage', for_pilot: 'JKL', callsign: 'CONV1', takeoff: T('18:00'), status: 'affectée', by: 'MNO' },
+        bad = {
+          'a role that throws': [[], [{ ...jkl, pilot: 'PQR', role: { toString: 1 } }]], 'a word for a role': [[], [{ ...jkl, pilot: 'PQR', role: 'zzz' }]], 'no role at all but null': [[], [{ ...jkl, pilot: 'PQR', role: null }]],
+          'a list for a role, above': [[{ ...jkl, role: ['mission'], callsign: 'FAUX', ferry: 3 }], []], 'a duplicate of the other pilot': [[], [{ ...jkl, callsign: 'FAUX', note: 'faux' }]],
+          'a duplicate of the other, whose line has another ferry pilot': [[], [{ ...jkl, callsign: 'FAUX' }], { ferry: { ...leg, pilot: 'STU' } }],
+          'a duplicate of the ferry pilot': [[], [{ ...def, callsign: 'FAUX' }]], 'a duplicate of the ferry pilot, whose line is withdrawn': [[], [{ ...def, callsign: 'FAUX' }], {}, { status: 'annulée' }]
+        };
+      return Object.entries(bad).map(([k, [above, below, j = {}, d = {}]]) => {
+        const J = { ...jkl, ...j }, D = { ...def, ...d }, doc = { assignments: [...above, ghi, J, D, ...below] }, n = above.length;
+        try {
+          const a = A.affected(doc, A.edited(doc, ghi, rules, { ...A.editOf(doc, ghi).form, ferryTime: '16:00' }, by), by), l = a.doc?.assignments || [];
+          return [k, a.error || '', [l[n], l[n + 1], l[n + 2]].map(x => [x?.callsign, x?.ferry?.pilot || '', (x?.ferry?.takeoff || x?.takeoff || '').slice(11, 16)].join(' ')),
+            JSON.stringify([l.slice(0, n), l.slice(n + 3)]) === JSON.stringify([above, below])];
+        } catch (x) { return [k, x.name, [], false] }
+      }) }""")
+    ok = ['TEST32 DEF 16:00', 'TEST31 DEF 16:00', 'CONV1  16:00']
+    want = {k: ['', ok, True] for k, *_ in r}
+    want['a list for a role, above'][1] = [ok[0], 'TEST31 DEF 18:00', 'CONV1  18:00']  # its key is that of JKL, and it comes first: the line of JKL is not the one that counts
+    want['a duplicate of the other, whose line has another ferry pilot'][1] = [ok[0], 'TEST31 STU 18:00', 'CONV1  18:00']  # nothing is shared, and the line of DEF serves JKL: it is left
+    want['a duplicate of the ferry pilot, whose line is withdrawn'][1] = [ok[0], ok[1], 'CONV1  18:00']  # withdrawn, it stays so
+    got = {k: v for k, *v in r}
+    c.eq([[k, got[k]] for k in got if got[k] != want[k]], [], 'written, and the lines of the others keep everything else', what='on purpose')
+    c.eq(len(r), 8, 'all of them', what='count')
+    c.check_errors()
+
+
+@case('N459', 'Missions › « Affecter cette mission »: the ferry flight of an assignment opened again also brings another pilot — the take-off alone changed, it stays common and the sheet says that their '
+      'hours no longer agree; its own hour changed, the assignment of the other pilot and the line of the ferry pilot say the new hour too, and the sheet names who will be told; « Annuler » puts all '
+      'back', 'N', tags=('missions',), designs=('standard',), screens=True, langs4=True,
+      rule='the ergonomist (1 Jan 2027, 22:19): « Jamais une ligne commune qui change d’heure sans que l’affectation de l’autre le sache. » Said before saving, prevents nothing; one text with « déplacer '
+           'un vol »')
+def n459(c):
+    T = lambda d, h: f'2026-12-{d}T{h}:00.000Z'  # noqa: E731
+    leg = {'from': 'LFXD', 'to': 'XTST', 'takeoff': T(23, '18:00'), 'pilot': 'DEF'}
+    jkl = {**_RO_BASE, 'ferry': leg}
+    ghi = {**jkl, 'pilot': 'GHI', 'callsign': 'TEST32', 'aircraft': {'type': 'EC25', 'registration': 'F-XQ13'}}
+    ferryman = {**_RO_BASE, 'pilot': 'DEF', 'callsign': '', 'role': 'convoyage', 'for_pilot': 'GHI', 'takeoff': T(23, '18:00'), 'departure': 'LFXD', 'destination': 'XTST'}
+    rows = [jkl, ghi, ferryman]
+    line = lambda k: norm(c.text(f'{_AS_BOX} [data-as-state={k}]')) if c.count(f'{_AS_BOX} [data-as-state={k}]') else ''  # noqa: E731
+    said = lambda: [line('shared'), line('told')]  # noqa: E731
+    shared = lambda t: norm(tx('modules/missions/assigned_view.js', 'ferryShared', c.lang).replace('{t}', t).replace('{p}', 'JKL').replace('{q}', 'GHI'))  # noqa: E731
+    told = norm(tx('modules/missions/assigned_view.js', 'orderTold', c.lang).replace('{w}', tx('modules/missions/assigned_view.js', 'orderChanged', c.lang)).replace('{p}', 'GHI'))
+    hours = lambda ls: {l['pilot']: [l['takeoff'][8:16], (l.get('ferry') or {}).get('takeoff', '')[8:16]] for l in ls}  # noqa: E731
+    try:
+        _ro_save(c, rows)
+        c.eq(said(), ['', ''], 'nothing changed, nothing to say', what='opened')
+        _as_fill(c, 'time', '21:00')
+        c.eq(said(), [shared('18:00Z'), ''], 'the ferry flight stays common', what='take-off')
+        c.js(f"document.querySelector('{_AS_BOX} [data-as-state=shared]').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'N459_{c.design}_{c.width}_{c.lang}.png')
+        got = _ro_go(c)
+        c.eq([hours(got), got[1:]], [{'JKL': ['23T21:00', '23T18:00'], 'GHI': ['23T20:00', '23T18:00'], 'DEF': ['23T18:00', '']}, rows[1:]], 'the take-off of JKL alone', what='take-off, written')
+
+        _ro_save(c, rows, ferryTime='17:00')
+        c.eq(said(), ['', told], 'the hour of the ferry flight is that of GHI too', what='ferry')
+        c.js(f"document.querySelector('{_AS_BOX} [data-as-state=told]').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'N459_{c.design}_{c.width}_{c.lang}_convoyage.png')
+        got = _ro_go(c)
+        c.eq(hours(got), {'JKL': ['23T20:00', '23T17:00'], 'GHI': ['23T20:00', '23T17:00'], 'DEF': ['23T17:00', '']}, 'one ferry flight, one hour', what='ferry, written')
+        c.eq([got[1].get('changed_by'), _ro_less(got[1])], ['QRS', _ro_less({**ghi, 'ferry': {**leg, 'takeoff': T(23, '17:00')}})], 'GHI: the hour of the ferry flight, nothing else, and who changed it', what='the other')
+        c.tap('#fNotes .f-note [data-act]')
+        c.until_doc(_RO_FILE, lambda d: hours(d['assignments']) == hours(rows), what='« Annuler »: the three lines')
+
+        _ro_save(c, rows, date='2026-12-24')
+        c.eq(said(), [shared('18:00Z'), ''], 'another day: the common ferry flight does not leave GHI', what='day')
+        c.eq(hours(_ro_go(c)), {'JKL': ['24T20:00', '23T18:00'], 'GHI': ['23T20:00', '23T18:00'], 'DEF': ['23T18:00', '']}, 'its day stays', what='day, written')
+
+        _ro_save(c, rows, time='21:00', ferryPilot='STU')
+        c.eq(said(), ['', ''], 'JKL has another ferry pilot: nothing is common any more', what='alone')
+        got = hours(_ro_go(c))
+        c.eq([got['GHI'], got['DEF'], got['STU']], [['23T20:00', '23T18:00'], ['23T18:00', ''], ['23T18:00', '']], 'GHI keeps the ferry flight of DEF', what='alone, written')
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)

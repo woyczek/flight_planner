@@ -32,14 +32,16 @@
 //   convoyLineOf(mission, value, { by, now }) → la ligne `role: 'convoyage'` du convoyeur quand ce n'est pas le pilote de la mission
 //     (pilot = convoyeur, for_pilot, departure, destination, takeoff), null sinon.
 //   nextCallsign(cs) → l'indicatif de l'ailier (« SOG901 » → « SOG902 », « SOG09 » → « SOG10 »), '' quand cs ne finit pas par un nombre.
-//   edited(doc, was, rules, form, { by, now }) → { line, convoy, hold, full } ou { why } : une affectation rouverte puis enregistrée (SOG-1038). On part
+//   edited(doc, was, rules, form, { by, now, alone }) → { line, convoy, mates, hold, full } ou { why } : une affectation rouverte puis enregistrée (SOG-1038). On part
 //     de SA ligne (was) ; seuls les champs de `form` qui ne sont plus ceux d'editOf y sont posés, et eux seuls se jugent (rules : ce que check
 //     demande ; why : ses raisons, et 'team'). Le décollage déplacé, « prêt », la fin et le convoyage suivent, chacun à sa distance en jours.
+//     mates : un convoyage commun est UN vol ; son heure ou son départ changé, les affectations des autres pilotes qu'il amène le disent aussi. Le
+//     décollage seul changé, il reste à son heure. `alone` : celui qui appelle écrit lui-même les autres (« déplacer un vol »).
 //     hold : le convoyeur reste le même, aucune ligne de convoyage n'est à annuler. full : la ligne est entière, rien de l'ancienne n'y revient.
 //   hourOf(e, form, 'end' | 'ferryTime') → { at, shifted, odd? } | null : l'instant de cette heure ; e : l'affectation rouverte ({ was, form }), ou
 //     null (shiftOf). odd : un jour que l'heure seule ne dirait pas (un convoyage deux jours avant) ; c'est celui du fichier qui vaut.
 //   fixedMeet(line) → l'instant du rendez-vous à heure fixe, celui qui tombe quand le décollage change ; null sinon (« H-30 », illisible).
-//   affected(doc, { line, convoy, hold, full }, { by, now }) → { doc, updated, steps } : « Affecter » — la ligne, la ligne du convoyeur, et les
+//   affected(doc, { line, convoy, mates, hold, full }, { by, now }) → { doc, updated, steps } : « Affecter » — la ligne, la ligne du convoyeur, et les
 //     anciennes lignes de convoyage du pilote dans cette mission qui ne valent plus (annulées) ; une affectation modifiée garde `by` et
 //     `assigned_at`, et gagne `changed_by` et `changed_at` (le Journal de Coordination) ; steps : [{ wrote, before }] pour
 //     « Annuler » ; ou { error }.
@@ -49,7 +51,7 @@
 //   restoredAll(doc, steps, { now }) → { doc } : « Annuler » d'un geste de plusieurs lignes, à rebours, TOUT ou rien ; ou { error }.
 //     Un même geste peut écrire deux fois la même ligne (deux affectations qui partagent leur convoyeur) : sa première forme revient.
 //   visibleOf(id, mission) → { id, title, departure, types, teams } : ce que celui qui affecte voit de la mission ; null si elle ne se lit pas.
-//   editOf(doc, ref) → { was, form } : une affectation enregistrée, rendue en saisie pour la rouvrir (was : sa ligne) ; null pour un convoyage
+//   editOf(doc, ref) → { was, form, mates } (mates : ceux que le même convoyage amène, [{ p, at, line }]) : une affectation enregistrée, rendue en saisie pour la rouvrir (was : sa ligne) ; null pour un convoyage
 //     seul, une ligne annulée ou partie. isStill(doc, was) → vrai tant que le fichier tient cette ligne telle quelle.
 //   keyOf(line) → « mission|pilot|role » : la clé de la règle de fusion.
 //   withLine(doc, line, now) → { doc, updated, before } (updated : la clé existait déjà, non annulée ; before : la ligne de la clé
@@ -457,6 +459,22 @@ function eachLine(lines, fn) {
   });
 }
 
+/** Les lignes qui font foi : la première de chaque clé, celle que withLine remplace (comparaison de rankOf). Un doublon plus bas n'est jamais
+ *  lu : l'écrire mettrait son contenu à la place de la bonne ligne (Sécurisation, N462). */
+function eachFirst(lines, fn) {
+  const seen = new Set();
+  eachLine(lines, l => {
+    const k = keyOf(l);
+    if (seen.has(k)) return;
+    seen.add(k);
+    fn(l);
+  });
+}
+/** Les affectations en vigueur d'une mission, parmi les lignes qui font foi : sans rôle ou 'mission', jamais un rôle inventé. */
+const eachFlown = (lines, id, fn) => eachFirst(lines, l => {
+  if ([undefined, '', 'mission'].includes(own(l, 'role')) && own(l, 'status') !== 'annulée' && midOf(own(l, 'mission')) === id) fn(l);
+});
+
 /** Le rang de la ligne de cette clé dans les lignes du fichier, -1 sinon (comparaison EXACTE, comme la règle de fusion). */
 function rankOf(lines, key) {
   let at = -1;
@@ -682,6 +700,7 @@ const STAMPS = ['updated_at', 'by', 'assigned_at', 'assigned_by', 'changed_by', 
 export function affected(doc, {
   line,
   convoy = null,
+  mates = [],
   hold = false,
   full = false
 } = {}, {
@@ -708,6 +727,17 @@ export function affected(doc, {
       before: c.before
     });
     cur = c.doc;
+  }
+  for (const l of mates) {
+    const mate = replacing(cur, l, false, true);
+    if (mate.same) continue;
+    const m = withLine(cur, mate.line, now);
+    if (m.error) return m;
+    steps.push({
+      wrote: mate.line,
+      before: m.before
+    });
+    cur = m.doc;
   }
   for (const ref of off(cur)) {
     const w = withdrawn(cur, ref, {
@@ -926,6 +956,7 @@ export function editOf(doc, ref) {
       convoy = ferry && typeof ferry === 'object';
     return x ? {
       was: l,
+      mates: matesOf(r.lines, l),
       form: {
         pilot: x.tri,
         callsign: x.callsign,
@@ -946,6 +977,27 @@ export function editOf(doc, ref) {
   } catch {
     return null;
   }
+}
+
+/** Les autres affectations de cette mission que le même convoyage amène : même convoyeur, même heure. → [{ p, at : son décollage, line }] */
+function matesOf(lines, was) {
+  const leg = l => [triOf(own(sub(l, 'ferry'), 'pilot')), msOf(own(sub(l, 'ferry'), 'takeoff'))],
+    [who, at] = leg(was),
+    id = midOf(own(was, 'mission')),
+    me = triOf(own(was, 'pilot')),
+    out = [];
+  if (!who || at === null) return out;
+  eachFlown(lines, id, l => {
+    const p = triOf(own(l, 'pilot')),
+      [w, t] = leg(l);
+    if (!p || p === me || w !== who || t !== at) return;
+    out.push({
+      p,
+      at: msOf(own(l, 'takeoff')) ?? msOf(own(sub(l, 'alert'), 'ready_at_utc')),
+      line: l
+    });
+  });
+  return out;
 }
 
 /** La ligne est-elle encore celle qu'on a lue ? (une affectation rouverte, changée ou retirée ailleurs entre-temps) */
@@ -969,6 +1021,9 @@ export function fixedMeet(l) {
 }
 const offOf = f => Date.parse(`${f?.date}T${f?.time}:00Z`);
 
+/** Les pilotes avec qui ce convoyage reste commun (mates d'editOf) : personne quand la saisie l'ôte ou lui donne un autre convoyeur. */
+export const sharedBy = (e, form) => form?.ferry === 'on' && triOf(form.ferryPilot) === triOf(e?.form?.ferryPilot) && e?.mates || [];
+
 /** L'instant d'une heure du formulaire (voir l'en-tête). */
 export function hourOf(e, form, which) {
   const dir = which === 'end' ? 1 : -1,
@@ -977,6 +1032,12 @@ export function hourOf(e, form, which) {
     at = e && plain ? msOf(which === 'end' ? own(sub(e.was, 'alert'), 'window_end_utc') : own(sub(e.was, 'ferry'), 'takeoff')) : null,
     off0 = at === null ? NaN : offOf(e.form),
     plain0 = Number.isFinite(off0) ? shiftOf(new Date(off0).toISOString(), e.form[which], dir) : null;
+  // un convoyage commun auquel personne n'a touché ne quitte pas les autres : il reste à son heure, tant qu'il part avant ce décollage
+  if (at !== null && which === 'ferryTime' && sharedBy(e, form).length && form[which] === e.form[which] && at < off) return {
+    at: new Date(at).toISOString(),
+    shifted: Math.floor(at / DAY) !== Math.floor(off / DAY),
+    odd: Math.floor(at / MIN) * MIN !== Date.parse(plain.at)
+  };
   if (!plain0 || Date.parse(plain0.at) === Math.floor(at / MIN) * MIN) return plain;
   // le fichier tient un autre jour que celui que l'heure seule dirait : rien touché, il reste ; sinon le même écart en jours
   const day = ms => Math.floor(ms / DAY),
@@ -991,8 +1052,10 @@ export function hourOf(e, form, which) {
 /** Une affectation rouverte puis enregistrée (voir l'en-tête). */
 export function edited(doc, was, rules, form, {
   by,
-  now = Date.now()
+  now = Date.now(),
+  alone = false
 } = {}) {
+  // la saisie d'avant vient de la ligne donnée, même quand le fichier a déjà bougé (une affectation écrite juste avant celle-ci)
   const e = editOf({
       assignments: [was]
     }, was),
@@ -1000,6 +1063,7 @@ export function edited(doc, was, rules, form, {
   if (!e || !me) return {
     why: 'pilot'
   };
+  if (!alone) e.mates = matesOf(readIndex(doc).lines || [], was);
   const clean = f => Object.fromEntries(Object.keys(e.form).map(k => {
       const v = cut(own(f, k), 40).trim();
       return [k, ['standby', 'ferry'].includes(k) ? v : ['time', 'end', 'ferryTime'].includes(k) ? v.slice(0, 5) : v.toUpperCase()];
@@ -1098,12 +1162,27 @@ export function edited(doc, was, rules, form, {
       else leg.open = true;
     }
   }
+  const mates = sharedBy(e, f),
+    leg = sub(line, 'ferry'),
+    shift = msOf(own(leg, 'takeoff')) !== msOf(own(sub(was, 'ferry'), 'takeoff'));
   return {
     line: {
       ...line,
       ...stamp
     },
+    mates: shift || moved('ferryFrom') ? mates.map(m => ({
+      ...Object.fromEntries(Object.entries(m.line).filter(([k]) => !STAMPS.includes(k))),
+      ferry: {
+        ...sub(m.line, 'ferry'),
+        takeoff: own(leg, 'takeoff'),
+        ...(moved('ferryFrom') ? {
+          from: own(leg, 'from')
+        } : {})
+      },
+      ...stamp
+    })) : [],
     convoy: convoyEdited(doc, was, line, {
+      mates: mates.map(m => m.p),
       fresh: newPilot,
       from: moved('ferryFrom'),
       flown: inAircraft ? flown : null,
@@ -1115,8 +1194,9 @@ export function edited(doc, was, rules, form, {
 }
 
 /** La ligne du convoyeur d'une affectation rouverte : la sienne, où seul ce qui a changé change ; neuve quand le convoyeur vient d'être
- *  choisi et qu'il n'en a pas. null : rien à écrire (personne, le pilote lui-même, ou une ligne qui sert un autre pilote). */
+ *  choisi et qu'il n'en a pas ; un convoyage commun (mates) a la sienne au nom d'un seul des pilotes. null : rien à écrire (personne, le pilote lui-même, ou une ligne qui sert un autre pilote). */
 function convoyEdited(doc, was, line, {
+  mates,
   fresh,
   from,
   flown,
@@ -1131,9 +1211,9 @@ function convoyEdited(doc, was, line, {
     r = readIndex(doc);
   if (!who || who === me || !r.ok || !(fresh || from || later || flown)) return null;
   let old = null;
-  eachLine(r.lines, l => {
+  eachFirst(r.lines, l => {
     if (!old && own(l, 'role') === 'convoyage' && own(l, 'status') !== 'annulée' && midOf(own(l, 'mission')) === id && triOf(own(l,
-        'pilot')) === who && triOf(own(l, 'for_pilot')) === me) old = l;
+        'pilot')) === who && [me, ...mates].includes(triOf(own(l, 'for_pilot')))) old = l;
   });
   if (!old && !fresh) return null;
   const out = old ? Object.fromEntries(Object.entries(old).filter(([k]) => !STAMPS.includes(k))) : {
@@ -1150,7 +1230,7 @@ function convoyEdited(doc, was, line, {
     status: 'affectée',
     role: 'convoyage'
   };
-  if (old && flown) out.aircraft = flown(old);
+  if (old && flown && triOf(own(old, 'for_pilot')) === me) out.aircraft = flown(old);
   if (old && later) out.takeoff = at;
   if (old && from) out.departure = own(leg, 'from');
   return {

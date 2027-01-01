@@ -118,10 +118,6 @@ export const TX = {
     '{p} está asignado a {m}, despegue {t}.'
   ],
   updated: ['{p} : affectation mise à jour', '{p}: assignment updated', '{p}: Zuweisung aktualisiert', '{p}: asignación actualizada'],
-  // les mots de « déplacer un vol » (Coordination, l'ergonome, 1er janv. 2027)
-  rdvLost: ['Le rendez-vous de {t} sera retiré de l’ordre de {p}.', 'The {t} rendezvous will be removed from the order of {p}.',
-    'Das Treffen um {t} wird aus dem Auftrag von {p} entfernt.', 'El encuentro de las {t} se retirará de la orden de {p}.'
-  ],
   same: ['{p} : rien n’a changé.', '{p}: nothing changed.', '{p}: nichts hat sich geändert.', '{p}: nada ha cambiado.'],
   removed: ['{p} n’est plus affecté à {m}.', '{p} is no longer assigned to {m}.', '{p} ist {m} nicht mehr zugewiesen.',
     '{p} ya no está asignado a {m}.'
@@ -851,13 +847,48 @@ function draftSaid(w, v, k, ferry) {
 }
 const NOBODY = 'ZZZ'; // personne encore à Pilote : l'aéronef et le convoyeur se jugent quand même
 
-/** Sous le décollage d'une affectation rouverte : un rendez-vous à heure fixe tombe quand le décollage change (assign.js edited), dit avant. */
+/** Des lignes d'état dites avant d'enregistrer, ou rien. */
+const sayHtml = (attr, rows) => rows.length ?
+  `<div class="ms-astaken" ${attr}>${rows.map(([k, text]) => `<p data-as-state="${k}">${esc(text)}</p>`).join('')}</div>` : '';
+
+/** Sous le décollage changé d'une affectation rouverte (assign.js edited) : le convoyage commun dont les heures ne s'accorderont plus (l'ergonome,
+ *  1er janv. 2027 : dit, n'empêche rien) ; un rendez-vous à heure fixe, qui tombe. */
 function rdvHtml(w, v) {
-  const at = w.edit ? A.fixedMeet(w.edit.was) : null,
-    f = w.edit?.form;
-  return at !== null && Number.isFinite(whenOf(v).at) && (v.date !== f.date || v.time !== f.time) ?
-    `<div class="ms-astaken" data-as-rdv><p data-as-state="rdv">${esc(w.tt(TX.rdvLost, { t: fmtZ(new Date(at).toISOString()), p: w.edit.ref.tri }))}</p></div>` :
-    '';
+  const f = w.edit?.form,
+    off = whenOf(v).at;
+  if (!f || !Number.isFinite(off) || (v.date === f.date && v.time === f.time)) return '';
+  const at = A.fixedMeet(w.edit.was),
+    mates = A.sharedBy(w.edit, v),
+    ferry = A.hourOf(w.edit, v, 'ferryTime'),
+    all = [...new Set([w.edit.ref.tri, ...mates.map(m => m.p)])];
+  return sayHtml('data-as-rdv', [
+    ...(ferry && mates.some(m => m.at !== off) ? [
+      ['shared', w.tt(MINE_TX.ferryShared, {
+        t: fmtZ(ferry.at),
+        p: all.slice(0, -1).join(', '),
+        q: all.at(-1)
+      })]
+    ] : []),
+    ...(at !== null ? [
+      ['rdv', w.tt(MINE_TX.rdvLost, {
+        t: fmtZ(new Date(at).toISOString()),
+        p: w.edit.ref.tri
+      })]
+    ] : [])
+  ]);
+}
+
+/** Sous l'heure d'un convoyage commun qui change d'heure ou de départ : à qui cela sera signalé (leur affectation le dit aussi). */
+function toldHtml(w, v) {
+  const mates = A.sharedBy(w.edit, v),
+    ferry = mates.length ? A.hourOf(w.edit, v, 'ferryTime') : null;
+  return sayHtml('data-as-ftold', ferry && (msOf(ferry.at) !== msOf(w.edit.was.ferry.takeoff) || v.ferryFrom.trim().toUpperCase() !== w.edit
+    .form.ferryFrom) ? [
+    ['told', w.tt(MINE_TX.orderTold, {
+      w: w.tt(MINE_TX.orderChanged),
+      p: [...new Set(mates.map(m => m.p))].join(', ')
+    })]
+  ] : []);
 }
 
 /** La ligne d'état sous le champ Pilote. */
@@ -894,6 +925,7 @@ function updateTaken(w) {
   for (const [attr, html, field] of [
       ['data-as-taken', takenHtml(w, v), 'pilot'],
       ['data-as-rdv', rdvHtml(w, v), 'time'],
+      ['data-as-ftold', toldHtml(w, v), 'ferryTime'],
       ['data-as-ftaken', ferryTakenHtml(w, v), 'ferryPilot'],
       ['data-as-rtaken', aircraftTakenHtml(w, v), 'registration']
     ]) {
@@ -956,7 +988,9 @@ function onInput(e) {
   if (k === 'ferryFrom') w.ad?.onInput(e);
 }
 
-const LEFT = ['pilot', 'registration', 'ferryPilot', 'date', 'time', 'end', 'ferryTime']; // les champs dont la sortie change l'écran
+const LEFT = ['pilot', 'registration', 'ferryPilot', 'date', 'time', 'end', 'ferryTime',
+  'ferryFrom'
+]; // les champs dont la sortie change l'écran
 /** Ce que ces champs disent : la sortie d'un champ que rien n'a changé ne redessine rien. */
 const leftKey = v => JSON.stringify(LEFT.map(k => v[k]));
 
@@ -1024,7 +1058,7 @@ function ferryHtml(w, v) {
   const tt = w.tt;
   return `<div class="ms-asferry" data-as-ferry>
     <label class="f-field"><span>${esc(tt(TX.ferryFrom))}</span><input data-as="ferryFrom" data-k="asferry" value="${esc(v.ferryFrom)}" maxlength="160" autocomplete="off" spellcheck="false" autocapitalize="characters" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="as-adsug"><small class="ms-adname" data-adline="asferry"></small></label><div class="ms-adsug" id="as-adsug" data-adsug role="listbox" hidden></div>
-    <div class="f-field" role="group" aria-label="${esc(tt(TX.ferryTime))}"><span>${esc(tt(TX.ferryTime))}</span><div class="ms-asrow"><input type="time" data-as="ferryTime" aria-label="${esc(tt(TX.ferryTime))}" value="${esc(v.ferryTime)}"><span class="ms-asday" data-as-shift="ferry">${esc(shiftWord(w, v, 'ferry'))}</span></div></div>
+    <div class="f-field" role="group" aria-label="${esc(tt(TX.ferryTime))}"><span>${esc(tt(TX.ferryTime))}</span><div class="ms-asrow"><input type="time" data-as="ferryTime" aria-label="${esc(tt(TX.ferryTime))}" value="${esc(v.ferryTime)}"><span class="ms-asday" data-as-shift="ferry">${esc(shiftWord(w, v, 'ferry'))}</span></div></div>${toldHtml(w, v)}
     <label class="f-field"><span>${esc(tt(TX.ferryPilot))}</span><input data-as="ferryPilot" list="asPilots" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.ferryPilot)}"></label>${ferryTakenHtml(w, v)}<p class="ms-asnone f-muted" data-as-nobody${v.ferryPilot ? ' hidden' : ''}>${esc(tt(TX.noFerryPilot))}</p>
   </div>`;
 }

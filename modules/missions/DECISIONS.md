@@ -577,6 +577,11 @@
   - Ready before the take-off: the field is labelled « Décollage », since that is the hour it holds.
   - Nothing changed: nothing is written, and it is said (« rien n'a changé », the words of Données).
   - The line of the ferry pilot changes only in what changed; it is made or withdrawn only when the ferry pilot changes, or the box. One that names another pilot is left to that pilot.
+  - A ferry flight that brings several pilots of the mission (same ferry pilot, same hour) is ONE flight (N459; the ergonomist, 1 Jan 2027: « Jamais une ligne commune qui change d'heure sans
+    que l'affectation de l'autre le sache »). The take-off of one of them changed, it stays at its hour and the sheet says « Le convoyage de {t} restera commun à {p} et {q} : leurs heures ne
+    s'accorderont plus. » (`ferryShared`, one text with « déplacer un vol »); that prevents nothing. Its own hour or departure changed, the assignments of the others and the line of the ferry
+    pilot change with it, and the sheet says to whom « ordre modifié » will be shown. « Déplacer un vol » gives all the assignments itself (`alone`).
+    Only a line that counts is taken for another pilot (`eachFlown`: the first of its key, no role or « mission »): a duplicate would be written in its place (Sécurisation, N462).
   - Any pilot writes the file: an hour is read by `msOf`, never by `Date.parse` on a raw field, which throws on an object; a date moved past what a date can hold takes the hour of
     the sheet (Sécurisation; N457, N458).
   - A rendezvous at a fixed hour still goes with the take-off it was made for (SOG-1016); « H-30 » stays. The sheet says it before saving, in the words of « déplacer
