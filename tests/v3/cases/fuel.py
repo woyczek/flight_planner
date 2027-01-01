@@ -6260,9 +6260,10 @@ def f216(c):
     c.page.keyboard.press('Tab')
     c.settle()
     c.eq(c.js(f"[...document.querySelectorAll('{FUEL} [data-unres-pt]')].map(e => e.dataset.unresPt)"), [], 'no unknown point', what='unknown points')
-    # SOG-0408: read AFTER the resolution — the text written again from the resolved points (its « DCT » set between the two points); read
-    # before it, the case passed alone and failed under load
-    c.until(f"(document.querySelector('{FUEL} [data-k=rtext]')?.value || '').includes(' DCT ')", timeout=12000, what='the text normalised')
+    # SOG-0408: read AFTER the resolution — the points of the reading written in the flight; no « DCT » appears between two coordinates
+    # (SOG-1004, SPEC: AIP France ENR 1.10), so the text cannot tell it
+    c.until_doc('pilot/ABC/current_flight.json', lambda d: d and [p.get('id') for p in d['route'].get('points') or []]
+                == ['LFRS', '51/20', '5030/30', 'LFML'], 'the points of the reading', timeout=12000)
     v = c.js(f"document.querySelector('{FUEL} [data-k=rtext]').value") or ''
     c.ok('51/20' in v and '5030/30' in v and '5100N' not in v, v, 'once resolved, the text keeps « 51/20 » and « 5030/30 »')
     # the red run of 72a59c9d0's parent read « … 5030N03000W LFML LFML »: the arrival written twice — a guard
@@ -13419,7 +13420,7 @@ def f416(c):
 
 
 @case('F337', 'Route: a text rebuilt from the points never loses a word the points do not know — coordinates typed and not yet read, a '
-      'name the base does not place: they stay written, with their « DCT »; only a point the pilot removed goes; on the screen, a level set '
+      'name the base does not place: they stay written, with the « DCT » of the ICAO form; only a point the pilot removed goes; on the screen, a level set '
       'in the list of points right after the route is typed keeps both coordinates in the text, the points and the flight', 'F',
       tags=('fuel', 'maps'), designs=('standard',), screens=False, langs4=False,
       rule='SOG-0661 (SIG-0b5eeccc1f, 25 Nov, the user\'s report, by its form: a departure, a name, two points in coordinates with DCT, a name not placed, the arrival: the text rebuilt lost the second point and the name): RT.textFromPoints dropped every name or coordinates of the text that the points it was given did not hold — a '
@@ -13438,9 +13439,10 @@ def f337(c):
         RT.textFromPoints(before, 'LFRS LUGEN DCT ZQXYZ DCT NEPIX LFML', before),
         RT.textFromPoints([before[0], before[1], before[3]], 'LFRS LUGEN DCT NEPIX LFML', before)];
     }""")
-    c.eq(got, ['LFRS LUGEN DCT 4630N00100W DCT 4500N00100E DCT NEPIX LFML', 'LFRS LUGEN/F150 DCT 4630N00100W DCT 4500N00100E DCT NEPIX LFML',
+    c.eq(got, ['LFRS LUGEN DCT 4630N00100W 4500N00100E DCT NEPIX LFML', 'LFRS LUGEN/F150 DCT 4630N00100W 4500N00100E DCT NEPIX LFML',
                'LFRS LUGEN ZQXYZ NEPIX LFML', 'LFRS LUGEN LFML'],
-         'coordinates the points of before do not hold stay written, with their « DCT » and next to a level set; a name not placed stays; '
+         'coordinates the points of before do not hold stay written, next to a level set, with no « DCT » between two of them (SOG-1004); '
+         'a name not placed stays; '
          'a point removed goes (red before: « LFRS LUGEN DCT NEPIX LFML », « LFRS LUGEN NEPIX LFML »)', what='texts')
     # B. on the screen: the route typed, and at once (the reading waits 500 ms) a level set on LUGEN in the list of points
     c.open('fuel', docs=flight_docs())
