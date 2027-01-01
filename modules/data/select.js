@@ -112,6 +112,10 @@ function draw() {
   box.querySelector('[data-rect-count]').textContent = count('country', r.ids.length);
   box.hidden = false;
 }
+/** Après un redessin des panneaux (le cadre de la carte est réécrit, la boîte du rectangle avec lui) : le rectangle en cours et son nombre reviennent sans attendre le mouvement suivant de la souris ; sans rectangle en cours, rien. */
+export function rectRedraw() {
+  if (S?.cw?.rect) draw();
+}
 /** Commence un rectangle (`mode` : 'mouse' | 'touch') entre deux points de la fenêtre. */
 function begin(mode, svg, x0, y0, x1, y1) {
   S.cw.rect = {

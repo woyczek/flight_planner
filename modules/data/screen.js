@@ -20,6 +20,9 @@ import {
   fmtDateZ
 } from '../../frame/lib/time.js'; // heures en UTC (« 16:30Z »)
 import {
+  rectRedraw
+} from './select.js'; // le rectangle de sélection en cours revient avec la carte redessinée
+import {
   ask,
   catSource,
   count,
@@ -453,6 +456,7 @@ function render() {
     .body); // « à moitié » ne s'écrit pas en HTML : posé après chaque dessin, aussi celui d'un pays coché dans un paquet (SOG-0186)
   attachMaps(); // les panneaux sont neufs : les cartes MapLibre reprennent la place de leur emplacement
   watchHatch(); // la carte des pays est neuve : ses hachures reprennent leur pas en pixels (SOG-0842)
+  rectRedraw(); // la boîte du rectangle en cours et son nombre : redessinés avec la carte
   afterDraw(); // les procédures par pays (la hachure) et, fiche ouverte, la liste du cycle : lues une fois
   corrAfterDraw(); // le pli « Corrections (n) » : le nombre de son résumé est lu une fois (SOG-0882)
 }

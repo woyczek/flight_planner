@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Data, the countries map: the selection rectangle (Shift + drag) and its count come back by themselves when the panels are drawn again with the mouse still (the redraw wrote the map frame anew and erased the box until the next movement); L113 draws again during a held rectangle.
 
 - Build farm: a new workflow, `route_core_cases.yml`, builds the Rust core of the route engine with the developers' script on a Windows machine of GitHub and plays K2653 and K2654 whole there; their last part needs a compiled module beside them, and both stop on « skip » where there is none. A trial: nothing is uploaded or published, and a « skip » is a failure of the job.
 

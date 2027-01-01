@@ -9581,6 +9581,8 @@ def l113(c):
         if txt and not txt.startswith('0 '):
             break
         c.wait(100)
+    c.js("document.querySelector('[data-act=world-toggle]').click()")      # the map panel is drawn again (the world is already framed: same view) with the button held and the mouse still: the frame is written anew, the box of the rectangle with it
+    c.until("!!document.querySelector('[data-rect]:not([hidden])') && !/^0 /.test((document.querySelector('[data-rect-count]')?.textContent || '').trim()) && (document.querySelector('[data-rect-count]')?.textContent || '').trim() !== ''", timeout=3000, what='the rectangle and its count come back after a redraw of the map, with no movement of the mouse')
     live = norm(c.text('[data-rect-count]'))
     c.eq(c.js(_L113_SEL), [], 'nothing is picked before the release', what='before release')
     c.page.mouse.up()

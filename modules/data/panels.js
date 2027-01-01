@@ -84,6 +84,9 @@ import {
   refreshFoldStates
 } from './screen.js';
 import {
+  rectRedraw
+} from './select.js'; // le rectangle de sélection en cours revient après un redessin de la carte
+import {
   chainBelowHtml,
   chainButton,
   zonesLeft
@@ -1303,6 +1306,7 @@ export function renderBuild() {
   refreshFoldStates
     (); // la ligne repliée de chaque jeu suit son travail (« en cours » pendant qu'il tourne, SOG-0929 e), sans attendre un dessin complet de l'écran
   watchHatch(); // la carte des pays peut être neuve : ses hachures reprennent leur pas en pixels (SOG-0842)
+  rectRedraw(); // la carte est neuve : la boîte du rectangle en cours et son nombre sont redessinés, la souris immobile
   if (S.xpReveal && (Date.now() > S.xpReveal || xplaneReveal())) S.xpReveal =
     0; // l'adresse #data?xplane=1 : le champ du dossier d'X-Plane, amené dans la vue une fois dessiné (SOG-0521 (1))
   renderLater(); // cycle suivant, quand ça change, vu pas encore lu : lus dans la liste du cycle, qui vient peut-être d'arriver
