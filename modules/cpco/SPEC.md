@@ -52,6 +52,7 @@ keep the list above.
   written, nothing opens.
 - One gesture, one write (`gesture.js`), one note with « Annuler »: « Plage ajoutée : … », « Plage ajoutée sur 4 jours : … », « Plage modifiée : … »,
   « Plages réunies : … », then what it replaces: one sentence per slot, with its day when several days are touched; past two, « Remplace 3 plages. ».
+  The note leaves by itself after 12 s.
 - A slot too short for its words keeps them in its tooltip and in its accessible name (day, hours, category).
 - Four languages (fr, en, de, es).
 

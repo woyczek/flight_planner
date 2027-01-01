@@ -23706,8 +23706,8 @@ def _st_said(c, text):
             timeout=8000, what=f'the note « {text} »')
 
 
-@case('N430', 'Coordination › Mes disponibilités with a mouse: a slot pulled in the empty strip (the category of the palette), across four days, moved to another day, stretched past midnight, '
-      'merged with one of the same category; each time the note says what was done and what it replaces, and « Annuler » gives the week back; nothing is written while the mouse is down', 'N',
+@case('N433', 'Coordination › Mes disponibilités with a mouse: a slot pulled in the empty strip (the category of the palette), across four days, moved to another day, stretched past midnight, '
+      'merged with one of the same category; each time the note says what was done and what it replaces, and « Annuler » gives the week back; nothing is written while the mouse is down; the note leaves by itself after 12 s', 'N',
       tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=False,
       rule='SOG-1017 (the ergonomist, 1 Jan 2027): one gesture, one write, one « Annuler »; two slots of the same category that overlap or touch are one; a slot replaced is said, with its day when '
            'the gesture touches several, and counted past two')
@@ -23719,43 +23719,48 @@ def n430(c):
         c.tap('#fNotes .f-note [data-act]')
         week(_ST_BEFORE, '« Annuler »: the week of before')
         c.until(_dispos_slots(3), what='the three slots on the screen')
-    c.shot(f'N430_{c.design}_1440_fr_frise.png')
+    c.shot(f'N433_{c.design}_1440_fr_frise.png')
+    c.tap(f'{CP} [data-do=next]')
+    c.until(f"!!document.querySelector('{CP} [data-week=\"2026-W53\"]') && {_dispos_slots(0)}", what='the week after, empty')
+    c.shot(f'N433_{c.design}_1440_fr_vide.png')
+    c.tap(f'{CP} [data-do=prev]')
+    c.until(_dispos_slots(3), what='my week again')
     # pulled in the empty strip: seen before it is released, written only then
     _st_drag(c, (26, 18.1), (26, 21.5), drop=False)
     c.until(f"document.querySelector('{CP} .cs-b[data-live]')?.textContent.includes('18:00–21:30Z')", what='the slot under the mouse')
     c.eq(_st_week(c.doc(_ST_W52)), _ST_BEFORE, 'nothing is written while the mouse is down', what='not written')
-    c.shot(f'N430_{c.design}_1440_fr_tirer.png')
+    c.shot(f'N433_{c.design}_1440_fr_tirer.png')
     c.page.mouse.up()
     week([*_ST_BEFORE, '26 18:00-21:30 tout'], 'the slot of Saturday')
     _st_said(c, 'Plage ajoutée : sam. 26, 18:00–21:30Z, Disponible pour tout.')
-    c.shot(f'N430_{c.design}_1440_fr_ajoutee.png')
+    c.shot(f'N433_{c.design}_1440_fr_ajoutee.png')
     undo()
     # across four days: the slots it merges, the one it replaces with its day
     _st_drag(c, (22, 20.1), (25, 22), drop=False)
     c.until(f"document.querySelectorAll('{CP} .cs-b[data-live]').length === 4", what='four slots under the mouse')
-    c.shot(f'N430_{c.design}_1440_fr_en_travers.png')
+    c.shot(f'N433_{c.design}_1440_fr_en_travers.png')
     c.page.mouse.up()
     week(['22 18:00-19:30 tout', '22 20:00-22:00 tout', '23 18:00-22:00 tout', '24 19:30-20:00 defense', '24 20:00-22:00 tout', '25 20:00-22:00 tout'], 'the same slot on four days')
     _st_said(c, 'Plage ajoutée sur 4 jours : 20:00–22:00Z, Disponible pour tout. Remplace jeu. 24, 20:00–22:00Z de « Disponible défense ».')
-    c.shot(f'N430_{c.design}_1440_fr_quatre_jours.png')
+    c.shot(f'N433_{c.design}_1440_fr_quatre_jours.png')
     undo()
     # moved to Thursday, over a part of another category
     _st_drag(c, (23, 20), (24, 19))
     week(['22 18:00-19:30 tout', '24 17:00-21:00 tout', '24 21:00-22:00 defense'], 'the slot of Wednesday on Thursday')
     _st_said(c, 'Plage modifiée : jeu. 24, 17:00–21:00Z, Disponible pour tout. Remplace 19:30–21:00Z de « Disponible défense ».')
-    c.shot(f'N430_{c.design}_1440_fr_deplacee.png')
+    c.shot(f'N433_{c.design}_1440_fr_deplacee.png')
     undo()
     # its end pulled to the next day
     _st_drag(c, (23, 21.95), (24, 1))
     week(['22 18:00-19:30 tout', '23 18:00-01:00 tout', '24 19:30-22:00 defense'], 'the slot passes midnight')
     _st_said(c, 'Plage modifiée : mer. 23, 18:00Z → jeu. 01:00Z, Disponible pour tout.')
-    c.shot(f'N430_{c.design}_1440_fr_apres_minuit.png')
+    c.shot(f'N433_{c.design}_1440_fr_apres_minuit.png')
     undo()
     # the same category that touches: one slot
     _st_drag(c, (23, 16.1), (23, 18))
     week(['22 18:00-19:30 tout', '23 16:00-22:00 tout', '24 19:30-22:00 defense'], 'one slot of the two')
     _st_said(c, 'Plages réunies : mer. 23, 16:00–22:00Z, Disponible pour tout.')
-    c.shot(f'N430_{c.design}_1440_fr_reunies.png')
+    c.shot(f'N433_{c.design}_1440_fr_reunies.png')
     undo()
     # the palette: another group, its first category
     c.tap(f'{CP} [data-pen-group=exercice]')
@@ -23763,17 +23768,33 @@ def n430(c):
     _st_drag(c, (25, 18.1), (22, 22))  # from an empty place: a pull that starts on a slot moves it
     week([f'{d} 18:00-22:00 {first}' for d in (22, 23, 24, 25)], 'four slots of the category chosen')
     _st_said(c, 'Remplace 3 plages.')
+    c.shot(f'N433_{c.design}_1440_fr_remplace_3.png')
     undo()
     # a narrower window: the sentence and the groups, then the categories together on the next line
     c.page.set_viewport_size({'width': 1024, 'height': 900})
     c.settle()
     rows = c.js(f"[...document.querySelectorAll('{CP} [data-pen-cat]')].map(b => Math.round(b.getBoundingClientRect().top))")
     c.eq(len(set(rows)), 1, 'the categories stay on one line, none left alone', what='palette at 1024')
-    c.shot(f'N430_{c.design}_1024_fr_frise.png')
+    c.shot(f'N433_{c.design}_1024_fr_frise.png')
+    c.tap(f'{CP} [data-pen-group=dispo]')
+    for name, a, b, said in (('ajoutee', (26, 18.1), (26, 21.5), 'Plage ajoutée : sam. 26, 18:00–21:30Z, Disponible pour tout.'),
+                             ('reunies', (23, 16.1), (23, 18), 'Plages réunies : mer. 23, 16:00–22:00Z, Disponible pour tout.'),
+                             ('remplace', (23, 20), (24, 19), 'Remplace 19:30–21:00Z de « Disponible défense ».')):
+        _st_drag(c, a, b)
+        _st_said(c, said)
+        c.shot(f'N433_{c.design}_1024_fr_{name}.png')
+        undo()
+    # the note of the strip leaves by itself (12 s): it covers the evening of Saturday and Sunday; what was laid stays
+    _st_drag(c, (26, 18.1), (26, 21.5))
+    _st_said(c, 'Plage ajoutée : sam. 26')
+    c.wait(8000)
+    c.ok(c.count('#fNotes .f-note [data-act]') == 1, c.notes(), '« Annuler » is still there after 8 s', what='the note stays long enough')
+    c.until("!document.querySelector('#fNotes .f-note [data-act]')", timeout=8000, what='the note gone by itself')
+    c.eq(_st_week(c.doc(_ST_W52)), [*_ST_BEFORE, '26 18:00-21:30 tout'], 'the slot stays', what='the note gone, the slot stays')
     c.check_errors()
 
 
-@case('N431', 'Coordination › Mes disponibilités, the strip: Escape, or the mouse back where it started, gives the gesture up (nothing written, no sheet opens); a click on a slot opens its sheet, '
+@case('N434', 'Coordination › Mes disponibilités, the strip: Escape, or the mouse back where it started, gives the gesture up (nothing written, no sheet opens); a click on a slot opens its sheet, '
       'a click in the empty strip the sheet of that day and hour; the days and the palette stay in sight when the page scrolls; the sheet says « Réunie avec … »; '
       'on a phone the list of today, « + plage » included', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False, screens4=True,
       rule='SOG-1017 (the ergonomist, 1 Jan 2027): a few pixels between a click and a pull; a gesture given up opens nothing; the sheet and the strip follow one rule; nothing changes on a phone')
@@ -23785,6 +23806,7 @@ def n431(c):
     if c.width < 760:
         _dispos_open(c, [[_ST_W52, _cw_week('ABC', _ST_SLOTS), 'document']])
         c.eq([c.count(f'{CP} [data-strip]'), c.count(f'{CP} .cp-day'), c.count(f'{CP} .cp-rg'), c.count(f'{CP} .cp-day [data-do=add]')], [0, 7, 3, 7], 'the list of a phone, as it was', what='phone')
+        c.shot(f'N434_{c.design}_{c.width}_{c.lang}_liste.png')
         c.tap(f'{CP} .cp-acts [data-do=add]')
     else:
         _st_open(c)
@@ -23806,7 +23828,7 @@ def n431(c):
         c.wait(200)
         top, head = c.js(f"[document.querySelector('{CP} .cs-top').getBoundingClientRect().top, document.querySelector('.f-head, header')?.getBoundingClientRect().bottom ?? 0]")
         c.ok(abs(top - head) <= 2, [top, head], 'the days and the palette stop under the header when the page scrolls', what='in sight')
-        c.shot(f'N431_{c.design}_{c.width}_{c.lang}_defile.png')
+        c.shot(f'N434_{c.design}_{c.width}_{c.lang}_defile.png')
         c.js('window.scrollTo(0, 0)')
         c.page.set_viewport_size(size)
         c.page.mouse.click(*_st_point(c, 24, 20.5))
@@ -23820,14 +23842,14 @@ def n431(c):
     c.page.select_option(f'{sheet} [data-k=from]', '1200')
     c.page.select_option(f'{sheet} [data-k=to]', '1380')
     c.eq(norm(c.text(f'{sheet} [data-over]')), norm(c.pick(joined)), 'the sheet says the two slots will be one', what='sheet, merged')
-    c.shot(f'N431_{c.design}_{c.width}_{c.lang}_feuille.png')
+    c.shot(f'N434_{c.design}_{c.width}_{c.lang}_feuille.png')
     c.tap(f'{sheet} [data-do=save]')
     c.until_doc(_ST_W52, lambda v: _st_week(v) == ['22 18:00-19:30 tout', '23 18:00-23:00 tout', '24 19:30-22:00 defense'], what='one slot in the file', timeout=10000)
-    c.shot(f'N431_{c.design}_{c.width}_{c.lang}.png')
+    c.shot(f'N434_{c.design}_{c.width}_{c.lang}.png')
     c.check_errors()
 
 
-@case('N432', 'Coordination › Mes disponibilités, the strip: the bench of modules/cpco/strip.js (from the mouse to the slots: pulled, across days, moved, stretched past midnight, held in the week, a day '
+@case('N435', 'Coordination › Mes disponibilités, the strip: the bench of modules/cpco/strip.js (from the mouse to the slots: pulled, across days, moved, stretched past midnight, held in the week, a day '
       'at the most) passes', 'N', tags=('missions',), designs=('standard',), screens=True, phone=False, langs4=False,
       rule='SOG-1017: the geometry of a gesture is pure and has one place; what the slots become in the week is the rule of the sheet (dispos.js layRanges)')
 def n432(c):

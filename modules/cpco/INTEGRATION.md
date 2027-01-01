@@ -29,7 +29,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `journal_view.js` | the view « Journal » (read only); its list (`STYLE`) and the words of a date (`dateWords`) serve « À affecter » too |
 | `help/<lang>.md` | the help chapter in fr, en, de and es, one paragraph per tab; the « ? » leads to `cpco-<view>` (`ctx.helpAnchor`, case N363). `frame/help/company.<lang>.md` carries it as soon as the frame has the entry (§ 3) and `build_help.py` is run |
 | `test/dispos.html` | the bench of `dispos.js` (case N316) |
-| `test/strip.html` | the bench of `strip.js` (case N432); the gestures on the screen are cases N430 (each gesture, its note, « Annuler ») and N431 (given up, clicks, sheet, phone) |
+| `test/strip.html` | the bench of `strip.js` (case N435); the gestures on the screen are cases N433 (each gesture, its note, « Annuler ») and N434 (given up, clicks, sheet, phone) |
 | `test/gesture.html` | the bench of `gesture.js` (case N368); the screen is cases N365 to N367 |
 | `test/free.html` | the bench of `free.js`, the contract (case N320) |
 | `test/week.html` | the bench of `week.js` (case N318); the screen is case N319 |

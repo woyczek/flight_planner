@@ -159,3 +159,5 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   reading that merged them would lose one); a day long at most, since the sheet can only say a day, from and to: editing a longer one would shorten it.
   `free.js` already counted two such slots as one stretch of time: nothing changes for « libre ».
 - **1 Jan 2027 — the strip needs a mouse, not only the width** (SOG-1017): under a finger a pull is a scroll, and a slot would be drawn by mistake.
+- **1 Jan 2027 — the note of a gesture of the strip leaves by itself after 12 s** (the ergonomist), by the `ms` the frame already has: it covers the evening of
+  Saturday and Sunday, where the next gesture falls. « Annuler » leaves with it; the sheet stays to correct. The other notes of the view wait for a click.

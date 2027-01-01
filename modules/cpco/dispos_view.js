@@ -41,7 +41,9 @@ const esc = globalThis.FrameEsc;
 
 const DAY = 864e5,
   CONFIG = 'config/disponibilites.json',
-  NOTE = 'cpco-dispos'; // la clé des notes de cet écran : une note chasse la précédente
+  NOTE = 'cpco-dispos', // la clé des notes de cet écran : une note chasse la précédente
+  // la note d'un geste de la frise s'efface seule : elle couvre le soir du samedi et du dimanche, où tombe le geste suivant
+  STRIP_NOTE_MS = 12e3;
 
 /** Les textes de l'écran, [fr, en, de, es]. */
 export const TX = {
@@ -626,11 +628,12 @@ export function createDisposView(el, ctx, {
     return r;
   }
 
-  /** Une note de geste avec « Annuler » (le mécanisme commun des notes du cadre : at 'gesture'). */
-  function undoNote(text, run) {
+  /** Une note de geste avec « Annuler » (le mécanisme commun des notes du cadre : at 'gesture') ; ms : elle s'efface seule après ce délai. */
+  function undoNote(text, run, ms) {
     ctx.notify(text, 'ok', {
       key: NOTE,
       at: 'gesture',
+      ms,
       action: {
         label: t(TX.undo),
         run: () => s.alive && run()
@@ -701,7 +704,7 @@ export function createDisposView(el, ctx, {
         was: held ? [held, ...lay.was] : lay.was
       }));
       draw();
-    });
+    }, STRIP_NOTE_MS);
   }
 
   /** « Supprimer cette plage » : aussitôt, puis la note nommée avec « Annuler », qui la remet. */
