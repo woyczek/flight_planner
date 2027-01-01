@@ -862,6 +862,10 @@ written once, `frame/lib/chart_notes.js` (`chartNote`), read by Fuel's source li
   word per segment (`control`, one entry per `points[k] → points[k + 1]`, kept only when no point was dropped) is drawn on top: `controlled` solid, `incomplete` dashed, `fallback` dotted, `error` red like a faulty segment, `null` as normal, with a key line on the card when any is said; on the screens layer (`drawAlts`, after the map, before the labels' own screens),
   hits in `S.altHits`. Only for the flight's own pair: `dep` / `arr` of the publication equal the flight's, else nothing; never on a
   mission map nor while choosing on the map. `alternatives: []` clears.
+- **Under the procedures chosen** (SOG-1027, 1 Jan 2027, the user: « tracé double. denu3A n'annule pas le trajet via T604 »): the chosen
+  route, and the route checked, are drawn only between the point where the flight's path resumes the route after the SID and the point where it
+  leaves it before the STAR or the approach (`S.route.path`, `procCut`: a point known by its identifier or its place; absent from the route, that
+  side is not cut); their touch targets are that part. The other proposals stay whole. K3721.
 - **What it hands back**: a tap within 9 px of a drawn route (or on its row of the list) is « Take » (`altsPick`): in the double view
   (`ctx.query.pane === '1'` or `with`) the window event `maps-route-alt` with `{ index }`; a Map alone goes to `#fuel?ralt=<index>`. Only
   an integer of the list, and only for a computation (`mode: 'compute'`; a check has nothing to choose).

@@ -29042,3 +29042,27 @@ def k2504(c):
     c.ok(m and m['n'] > 20 and len(m['edges']) > 0, str(m), 'the contour is drawn (the 5 000 ft line of the plane) and the view holds a horizontal tile edge')
     # expectation written by hand: touching segments leave no hole; one cell is median-segment long, so 0.5 of it is generous
     c.ok(m['gap'] < 0.5 * m['median'], str(m), 'the 5 000 ft contour is one piece: no hole between its segments (a missing row of cells is one cell wide)')
+
+
+@case('K3721', 'Proposed routes with a SID and a STAR chosen: the chosen route is NOT drawn again where the procedures replace it (departure → the point '
+      'where the route resumes after the SID, the point where it stops before the STAR → arrival); the other proposals stay whole', 'D',
+      tags=('maps',), screens=False, designs=('standard',), night=False,
+      rule='SOG-1027 (the user: « tracé double. denu3A n’annule pas le trajet via T604 »): the chosen itinerary went on drawing its own way out of '
+      'the departure under the SID and its end under the STAR (LFML–EHAM, DENU3A, T604); invented procedures (LFRS XX1A joining at LUGEN, LFML XX2B); red before: the chosen route drawn end to end')
+def k3721(c):
+    _open_proc(c, _proc_flight())
+    hook_map(c)
+    c.js("(d) => { window.dispatchEvent(new CustomEvent('fuel-route-alts', { detail: d })); return true }", _alts_doc())
+    c.until("() => (window.__mp.S.altHits || []).length === 2", timeout=8000, what='the two proposed routes are drawn')
+    got = c.js("""() => { const S = window.__mp.S, at = (lat, lon) => S.toC(lat, lon), near = (q, p) => Math.hypot(q.x - p.x, q.y - p.y) < 2;
+      return S.altHits.map(h => ({ index: h.index, n: h.q.length, from: near(h.q[0], at(46.5833, -1.2)) ? 'LUGEN' : near(h.q[0], at(47.1569, -1.6078)) ? 'LFRS' : '?',
+        to: near(h.q.at(-1), at(44.9, 2.4)) ? 'NEPIX' : near(h.q.at(-1), at(43.4367, 5.215)) ? 'LFML' : '?' })) }""")
+    c.eq(sorted((g['index'], g['n'], g['from'], g['to']) for g in got), [(0, 2, 'LUGEN', 'NEPIX'), (1, 4, 'LFRS', 'LFML')],
+         'the chosen route from LUGEN (where the SID joins) to NEPIX (where the STAR takes over); the other one whole', what='drawn parts')
+    # the route checked (mode « check », the flight's own route, one itinerary): the same cut
+    one = _alts_doc(mode='check')
+    one['alternatives'] = one['alternatives'][:1]
+    c.js("(d) => { window.dispatchEvent(new CustomEvent('fuel-route-alts', { detail: d })); return true }", one)
+    c.until("() => (window.__mp.S.altHits || []).length === 1 && window.__mp.S.alts?.mode === 'check'", timeout=8000, what='the checked route is drawn')
+    c.eq(c.js("() => window.__mp.S.altHits[0].q.length"), 2, 'the checked route drawn only between LUGEN and NEPIX', what='checked route')
+    c.check_errors()

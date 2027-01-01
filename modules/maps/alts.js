@@ -177,6 +177,49 @@ const dual = () => S?.ctx?.query?.pane === '1' || !!S?.ctx?.query?.with;
  *  en dit (via, layer), ou plain (non dite : plein). Un écart ne change pas la nature : le trait garde son motif, la teinte rouge dit l'écart (fault). */
 const natureOf = (a, k) => RL.natureOf(a.via[k], a.layer[k]) || 'plain';
 const faultAt = (a, k) => a.faulty.has(k) || a.control[k] === 'error';
+/** SOG-1027 (l'utilisateur : « tracé double. denu3A n'annule pas le trajet via T604 ») : la part d'un itinéraire que les procédures choisies du vol
+ *  remplacent. Le chemin du vol (S.route.path, flight_path.js expandedPath) reprend la route au point qui suit la SID et la quitte au point qui
+ *  précède la STAR (ou l'approche) ; d'un itinéraire, seul ce qui est entre ces deux points se dessine. Un point se reconnaît à son identifiant ou à
+ *  sa place ; absent de l'itinéraire, ce côté n'est pas coupé. Rend { lo, hi }, les indices des points gardés. */
+function procCut(a) {
+  const path = S.route?.path || [],
+    n = a.points.length,
+    same = (i, p) => !!p && ((a.ids[i] && a.ids[i] === String(p.id || '').toUpperCase()) || Math.abs(a.points[i].lat - p.lat) < 1e-3 && Math
+      .abs(
+        ((a.points[i].lon - p.lon + 540) % 360) - 180) < 1e-3), // the path's longitudes are unrolled
+    lastSid = path.findLastIndex(p => p.origin === 'sid'),
+    firstArr = path.findIndex(p => p.origin === 'star' || p.origin === 'app'),
+    join = lastSid >= 0 ? path.slice(lastSid + 1).find(p => p.origin === 'route') : null,
+    leave = firstArr >= 0 ? path.slice(0, firstArr).findLast(p => p.origin === 'route') : null;
+  let lo = 0,
+    hi = n - 1;
+  if (join)
+    for (let i = 0; i < n - 1; i++)
+      if (same(i, join)) {
+        lo = i;
+        break;
+      }
+  if (leave)
+    for (let i = n - 1; i > lo; i--)
+      if (same(i, leave)) {
+        hi = i;
+        break;
+      }
+  return {
+    lo,
+    hi
+  };
+}
+/** L'itinéraire réduit à ses points lo..hi, ses tronçons avec eux (mêmes champs qu'altsSanitize). */
+const sliceAlt = (a, lo, hi) => lo === 0 && hi === a.points.length - 1 ? a : {
+  ...a,
+  points: a.points.slice(lo, hi + 1),
+  ids: a.ids.slice(lo, hi + 1),
+  via: a.via.slice(lo, hi),
+  layer: a.layer.slice(lo, hi),
+  control: a.control.slice(lo, hi),
+  faulty: new Set([...a.faulty].filter(k => k >= lo && k < hi).map(k => k - lo))
+};
 /** Un itinéraire dit-il la nature de ses tronçons ? Sinon, le dessin de SOG-0161 (contrôlé plein, incomplet tireté, repli pointillé). */
 const natureKnown = a => a.via.some(Boolean) || a.layer.some(Boolean);
 /** Les itinéraires, sur la couche des écrans (après la carte) ; rend les tracés touchables : [{ index, q }] en coordonnées de la vue. Le trait a
@@ -216,7 +259,12 @@ export function drawAlts(ctx, toC, avoid = []) {
   ctx.lineJoin = 'round';
   ctx.font = '700 11px sans-serif';
   ctx.textBaseline = 'middle';
-  for (const a of [...A.list].sort((x, y) => rank(x) - rank(y))) {
+  for (const whole of [...A.list].sort((x, y) => rank(x) - rank(y))) {
+    // le choisi, ou la route contrôlée (une seule, celle du vol) : ce que la SID et la STAR choisies remplacent n'est pas tracé deux fois ; les autres
+    // propositions restent entières (SOG-1027)
+    const cut = whole.index === A.chosen || A.mode === 'check' ? procCut(whole) : null,
+      a = cut ? sliceAlt(whole, cut.lo, cut.hi) : whole;
+    if (a.points.length < 2) continue;
     const q = a.points.map(p => toC(p.lat, p
         .lon)), // les indices des tronçons restent ceux de la route ; un point à moins d'un pixel du dernier tracé est sauté (SOG-0156)
       on = rank(a) > 0,
