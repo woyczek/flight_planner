@@ -623,7 +623,7 @@ def main():
             print(f'{c.id:5} {c.title}  [{n_runs} runs]')
         print(f'{len(cases)} case(s); selection: {header}')
         return 0
-    problems = lib.preflight()
+    problems = lib.preflight(browser=any(not registry[j[0]].static for j in jobs))      # a pass with no browser case needs neither Playwright nor Chromium
     if problems:
         for pb in problems:
             print('PREFLIGHT', pb)

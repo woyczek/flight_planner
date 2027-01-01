@@ -69,10 +69,12 @@ def playwright_chromium():
 CHROME = find_chrome()
 
 
-def preflight():
+def preflight(browser=True):
     """Checked once in the main process before any worker starts: a worker that dies in its initializer is recreated by
     multiprocessing.Pool for ever, and the run never ends (seen on 24 Oct 2026). Returns a list of problems (empty = fine)."""
     problems = []
+    if not browser:      # a pass of static cases only (the repository rules, no page): no Playwright and no Chromium are needed (the farm plays K2653 and K2654 without installing either)
+        return problems
     try:
         import playwright  # noqa: F401
     except Exception:
