@@ -1120,7 +1120,10 @@ def l1416(c):
     c.ok(len(want) == 2, str(rows), 'two replacements: the boolean and the verdict named')
     c.ok(any(r.endswith(word[1]) for r in want), str(want), '`true`: « remplace le verdict livré », no bracket')
     c.ok(any(r.endswith(f'{word[1]} ({word[2]})') for r in want), str(want), 'a verdict named: the bracket is added')
-    c.ok(rows['Plan non reçu'].endswith(word[0]) and word[1] not in rows['Plan non reçu'], str(rows), 'a card that was not received: the verdict only')
+    page = {'fr': 'page', 'en': 'page', 'de': 'Seite', 'es': 'página'}[c.lang]
+    absent = f'Plan non reçu · {page} 1'  # its document is not in the queue: the line says its page, whether the PDF has other pages is not known (severalOf, `unknown`)
+    c.ok(absent in rows, str(rows), 'a card that was not received is named by its title and its page')
+    c.ok(rows[absent].endswith(word[0]) and word[1] not in rows[absent], str(rows), 'a card that was not received: the verdict only')
 
 
 @case('L1418', 'Cartes: the cause « pas de calage automatique » is ONE sentence of ONE table (frame/lib/kept_charts.js), in the four languages — the page reads it there and the Map reads it there too, neither keeps a text of its own',
@@ -3775,7 +3778,7 @@ console.log(JSON.stringify(out));
              f'{lang}: the title: « <name> · encart », the point of the Map (23 Dec 2026), without a name the nature first; the sheet of an aerodrome keeps its plan word', what=f'title {lang}')
 
 
-@case('K3671', 'Cartes: the line of a heliport sheet that no runway calibrates — « <name>, encart » with the word « pas de piste pour la caler », and its detail says there is no runway to calibrate it on; the sheet of an aerodrome beside it keeps « plan du terrain » and « extrémités de piste introuvables » (SOG-1000, the picture for the ergonomist)',
+@case('K3671', 'Cartes: the line of a heliport sheet that no runway calibrates — « <name> · encart » with the word « pas de piste pour la caler », and its detail says there is no runway to calibrate it on; the sheet of an aerodrome beside it keeps « plan du terrain » and « extrémités de piste introuvables » (SOG-1000, the picture for the ergonomist)',
       'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, phone=True, night=False,
       rule='SOG-1000, the ergonomist 31 Dec 2026: the second sheet of a heliport is an « encart »; without runway ends it says so; K3662 holds the words, this case shows them on the screen at 390')
 def k3671(c):
@@ -3798,8 +3801,9 @@ def k3671(c):
     back()
     c.tap('[data-planches] [data-chip=uncalibrated]')
     got = c.js(_LIST)
-    c.eq(sorted(got['rows']), sorted([f'Hélistation inventée, {inset}', f'Vue du terrain, {plan_word}']), 'the heliport sheet is named « encart », the aerodrome sheet keeps its plan word', what='titles')
-    c.eq(sorted(got['words']), sorted(short), 'the short word of each line: no runway for the heliport, runway ends not found for the aerodrome', what='words')
+    c.eq(sorted(got['rows']), sorted([f'Hélistation inventée · {inset}', f'Vue du terrain · {plan_word}']), 'the heliport sheet is named « encart », the aerodrome sheet keeps its plan word, each after the point of the Map', what='titles')
+    c.eq(sorted(got['words']), sorted(w + ' · ' for w in short), 'the short word of each line: no runway for the heliport, runway ends not found for the aerodrome; then the separator of the link '
+         '« Caler à la main » that every page with no calibration has (K2380)', what='words')
     c.eq(got['over'] <= 0, True, 'nothing pushes the screen wider than itself', what='width')
     _shot(c, 'K3671_liste')
     back()
