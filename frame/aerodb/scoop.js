@@ -10,6 +10,9 @@
   if (window.AeroDBScoop) return;
   const SCOOP = Object.freeze({
     MAX_SITES: 400,
+    MAX_UNREAD: 40,
+    MAX_RANK: 10000,
+    MAX_PAGE: 12,
     TEXT: 60,
     ZONES: Object.freeze(['NORD', 'OUEST', 'PARIS', 'EST', 'SUD-EST', 'SUD-OUEST', 'SUD']),
     SOURCE: Object.freeze({
@@ -25,6 +28,7 @@
     v.replace(/[؜​‎‏‪-‮⁠-⁤⁦-⁯￹-￻﻿]/g, '').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, ' ').replace(/\s+/g, ' ')
     .trim().slice(0, n) : '';
   /** Le fichier compilé, nettoyé : { ok: true, edition, readAt, counts: { read, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict }, rejected, source,
+   *  unread: [{ rank, page, dept, deptName, why }] (SOG-1031 : les lignes non lues NOMMÉES PAR LEUR PLACE dans l'annexe, jamais par un mot du PDF ; 40 au plus),
    *  sites: [{ zone, dept, listedDept, deptName, name, lat, lon, toTest }] } ou { ok: false, reason: 'invalid' }. Un site dont le nom, la zone ou la position manque ou sort des bornes est écarté
    *  et compté (`rejected`) ; `sites` ne compte que ce qui est gardé ici, jamais le mot du fichier. Aucun axe : « de préférence face au vent » est le mot de l'écran. */
   function clean(doc) {
@@ -57,6 +61,22 @@
         toTest: ownKey(s, 'toTest') === true
       }));
     }
+    const unread = [];
+    for (const u of (Array.isArray(ownKey(doc, 'unread')) ? doc.unread : []).slice(0, SCOOP.MAX_UNREAD)) {
+      const rank = ownKey(u, 'rank'),
+        page = ownKey(u, 'page'),
+        why = ownKey(u, 'why'),
+        dept = text(ownKey(u, 'dept'), 3).toUpperCase();
+      if (!Number.isInteger(rank) || rank < 1 || rank > SCOOP.MAX_RANK || !Number.isInteger(page) || page < 1 || page > SCOOP.MAX_PAGE ||
+        !['unreadable', 'invalid'].includes(why)) continue;
+      unread.push(Object.freeze({
+        rank,
+        page,
+        dept: /^(\d{2,3}|2[AB])$/.test(dept) ? dept : '',
+        deptName: text(ownKey(u, 'deptName'), 40),
+        why
+      }));
+    }
     const year = ownKey(doc, 'edition'),
       day = ownKey(doc, 'readAt'),
       keys = ['read', 'unavailable', 'other', 'unreadable', 'invalid', 'unsplit', 'duplicate', 'conflict'];
@@ -66,6 +86,7 @@
       readAt: typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null,
       counts: Object.freeze(Object.fromEntries(keys.map(k => [k, count(ownKey(doc, k))]))),
       rejected: rejected + Math.max(0, doc.sites.length - SCOOP.MAX_SITES),
+      unread: Object.freeze(unread),
       source: SCOOP.SOURCE, // fixé ici, jamais le texte du fichier
       sites: Object.freeze(sites)
     });

@@ -12,9 +12,10 @@ Two verbs:
 A row: `ZONE NN - Département NAME N dd°mm' E ddd°mm'` (dash or en dash, the apostrophe straight or curly, sometimes missing). The WHITE LIST of the fields: zone (a closed list), département (its number; its
 name comes from OUR table, never from the file), the name of the site, a position to the minute, the mark. Marks: « INDISPONIBLE »: not drawn, counted (`unavailable`); « (à tester) »: drawn, `toTest`;
 any other mark: not drawn, counted (`other`). A row-looking line that does not read: counted (`unreadable`); a position out of its bounds: counted (`invalid`).
-Result { ok, dry, file: { name, size, sha256 } | null, read, sites, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict, edition, written, published?, commit?, reason?, message? }; reason: 'no-file', 'too-large' (size, cap),
+Result { ok, dry, file: { name, size, sha256 } | null, read, sites, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict, unread, edition, written, published?, commit?, reason?, message? }; reason: 'no-file', 'too-large' (size, cap),
 'pdf' (the reader of PDF is missing, too old or stopped: the message is the FIXED phrase of pdf_guard), 'no-annex', 'too-many' (n, cap), 'not-shown', 'changed', 'failed'.
-The file: { schema: 'scoop-ono', version: 1, source: { name, short }, edition, readAt, file, read, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict, sites: [{ zone, dept, listedDept, deptName, name, lat, lon, toTest }] }.
+`unread` (SOG-1031): the rows counted as `unreadable` or `invalid`, each NAMED BY ITS PLACE, never by a word of the PDF: [{ rank (among the lines of the annex that look like a row, 1…), page (1… of the annex), dept (a number of OUR table, or ''), deptName (OUR table), why: 'unreadable' | 'invalid' }], 40 at most (the counts stay complete).
+The file: { schema: 'scoop-ono', version: 1, source: { name, short }, edition, readAt, file, read, unavailable, other, unreadable, invalid, unsplit, duplicate, conflict, unread, sites: [{ zone, dept, listedDept, deptName, name, lat, lon, toTest }] }.
 Standard library only (the PDF is read by the child of pdf_guard)."""
 import datetime
 import hashlib
@@ -37,6 +38,8 @@ PATTERN = re.compile(r'^ONO[A-Za-z0-9._ -]{0,100}\.pdf\Z', re.I | re.A)
 MAX_BYTES = 30 * 1024 * 1024        # the order is about 5 MB; beyond this the file is not read
 MAX_ROWS = 400                      # a few hundred lines at most
 MAX_RUN = 12                        # the pages of the annex that are read at most
+MAX_UNREAD = 40                     # the rows not read that are NAMED by their place (the counts stay complete beyond it)
+DEPT_HEAD = re.compile(r'^[A-Z]+(?:-[A-Z]+)?\s+(\d{2,3}|2[AB])(?!\w)')      # the department that a line which does not read begins with (a number of OUR table or nothing)
 OUT_REL = ('local', 'scoop')
 DATA_REL = 'scoop'                  # the published copy, data/scoop/ono.json (Q-0348): in the data repository, so a device without the launcher reads the zones
 OUT_NAME = 'ono.json'
@@ -136,13 +139,22 @@ def parse(texts):
     out = {'sites': [], 'read': 0, 'unavailable': 0, 'other': 0, 'unreadable': 0, 'invalid': 0, 'unsplit': 0, 'duplicate': 0, 'conflict': 0,
            'edition': int(max(years, key=lambda y: (years[y], y))) if years else None}
     seen = set()
-    for p in run:
+    out['unread'] = []
+    rank = 0      # the place of the line in the annex, among the lines that look like a row (1, 2, 3…): what lets the pilot find it, never a word of the file
+
+    def miss(why, page, dept):
+        if len(out['unread']) < MAX_UNREAD:
+            out['unread'].append({'rank': rank, 'page': page, 'dept': dept if dept in DEPT else '', 'deptName': DEPT.get(dept, ''), 'why': why})
+    for page, p in enumerate(run, 1):
         for ln in p:
             if not ROWISH.search(ln):
                 continue
+            rank += 1
             m = ROW.match(ln)
             if not m or m.group('zone') not in ZONES:
                 out['unreadable'] += 1
+                head = DEPT_HEAD.match(ln)
+                miss('unreadable', page, m.group('dept') if m else head.group(1) if head else '')
                 continue
             out['read'] += 1
             if out['read'] > MAX_ROWS:
@@ -151,6 +163,7 @@ def parse(texts):
             lon = _degrees(1 if m.group('ew') == 'E' else -1, m.group('lo'), m.group('om'), 180)
             if lat is None or lon is None or not -25 <= lat <= 52 or not -65 <= lon <= 60:
                 out['invalid'] += 1
+                miss('invalid', page, m.group('dept'))
                 continue
             code, deptName, name, conflict = _split(m.group('rest'), m.group('dept'))
             if code is None:
@@ -162,6 +175,7 @@ def parse(texts):
             name = clean(name)
             if not name:
                 out['unreadable'] += 1
+                miss('unreadable', page, code)
                 continue
             if mark in ('unavailable', 'other'):
                 out[mark] += 1
@@ -282,7 +296,7 @@ def read_pdf(data, path):
 
 def run(job, args, ctx):
     data, dry = ctx['data'], args['dry']
-    empty = {'dry': dry, 'file': None, 'read': 0, 'sites': 0, 'unavailable': 0, 'other': 0, 'unreadable': 0, 'invalid': 0, 'unsplit': 0, 'duplicate': 0, 'conflict': 0, 'edition': None, 'written': False}
+    empty = {'dry': dry, 'file': None, 'read': 0, 'sites': 0, 'unavailable': 0, 'other': 0, 'unreadable': 0, 'invalid': 0, 'unsplit': 0, 'duplicate': 0, 'conflict': 0, 'unread': [], 'edition': None, 'written': False}
     if not dry and regen_jobs.merge_pending(ctx):
         return {**empty, 'ok': False, 'reason': 'failed', 'message': 'a merge is pending in data/ (interrupted synchronisation): nothing written; "Synchronise" settles it'}
     folder = os.path.join(data, *FOLDER)
@@ -311,7 +325,7 @@ def run(job, args, ctx):
         return {**empty, 'ok': False, 'reason': e.reason, 'file': shown, **e.extra}
     except OSError:
         return {**empty, 'ok': False, 'reason': 'failed', 'file': shown}
-    res = {**empty, 'ok': True, 'file': meta, 'read': got['read'], 'sites': len(got['sites']), **{k: got[k] for k in ('unavailable', 'other', 'unreadable', 'invalid', 'unsplit', 'duplicate', 'conflict', 'edition')}}
+    res = {**empty, 'ok': True, 'file': meta, 'read': got['read'], 'sites': len(got['sites']), **{k: got[k] for k in ('unavailable', 'other', 'unreadable', 'invalid', 'unsplit', 'duplicate', 'conflict', 'edition', 'unread')}}
     if dry:
         return res
     want = args.get('file')
@@ -330,7 +344,7 @@ def run(job, args, ctx):
         return {**res, 'ok': False, 'reason': 'failed', 'message': 'unsafe path'}
     today = (ctx.get('today') or datetime.date.today()).isoformat()      # ctx['today']: a date, fixed by the test benches
     doc = {'schema': 'scoop-ono', 'version': 1, 'source': SOURCE, 'edition': got['edition'], 'readAt': today, 'file': meta,
-           **{k: got[k] for k in ('read', 'unavailable', 'other', 'unreadable', 'invalid', 'unsplit', 'duplicate', 'conflict')}, 'sites': got['sites']}
+           **{k: got[k] for k in ('read', 'unavailable', 'other', 'unreadable', 'invalid', 'unsplit', 'duplicate', 'conflict')}, 'unread': got['unread'], 'sites': got['sites']}
     if not _put(out, _body(doc)):
         return {**res, 'ok': False, 'reason': 'failed', 'message': 'the file could not be written'}
     return {**res, 'written': True, **publish(job, ctx, doc)}

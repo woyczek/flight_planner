@@ -873,6 +873,8 @@ RULES = [
     ('tools/base_upload.py', ['K3562', 'K146'], 'the compiled module of the route engine: the shape of its zip, its ceiling before reading (31 Dec 2026)'),
     ('tools/base_upload.py', ['K3112'], 'the YAML of the pelican sites and the order of operations of the scooping zones, recognised by their content'),
     ('tools/regen/pelican.py', ['K3112', 'K1721'], 'pelican/import reads the folder of the files chosen as well as Downloads'),
+    ('tools/regen/scoop.py', ['K3746'], 'SOG-1031: the rows not read are named by their place in the annex (rank, page, department of our table, why), never by a word of the PDF; bounded at forty'),
+    ('frame/aerodb/scoop.js', ['K3746'], 'SOG-1031: the cleaner keeps the list of the rows not read (five closed fields, bounded)'),
     ('tools/regen/scoop.py', ['K3112'], 'scoop/import reads Downloads too: a PDF is copied into the folder of the files chosen'),
     ('tools/regen/vfr.py', ['K3407', 'K1907'], 'arrivals: a card already read stays; only changed originals or a terrain not built at the cycle arrive (29 Dec 2026)'),
     ('tools/regen/base_sources.py', ['K1473', 'K1471'], 'SOG-0841 lot 2: the NAT source read by a resumed job (helper thread, shield)'),

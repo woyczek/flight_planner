@@ -31799,6 +31799,73 @@ def k1600(c):
         c.eq((r4.get('written'), r4.get('published'), os.listdir(outside4)), (True, False, []), 'a link at data/scoop: the workstation file is written, nothing is published behind the link', what='published link')
 
 
+@case('K3746', "SOG-1031: scoop/import says WHICH rows of the order it did not read, by their PLACE in the annex and never by a word of the PDF: `unread` [{ rank, page, dept, deptName, why }] (rank: among the lines of the annex that look like a row; page: of the annex; dept: a number of OUR table or nothing; why: unreadable | invalid), 40 at most with the counts complete; it is in the take's result and in the file, and the cleaner of the page (frame/aerodb/scoop.js) keeps only those closed fields", 'K', static=True,
+      rule="the ergonomist, 1 Jan 2027 (SOG-1031, K3730): « la note dit « 1 n'a pas pu être lu : vérifiez-le dans l'ordre d'opérations » : le pilote ne sait pas lequel » ; « le lanceur rend, pour chaque ligne non lue, ce qui la désigne dans le document (département, rang dans l'annexe), jamais un texte libre du PDF ; l'écran le dit, avec un nombre borné ». Fabricated pages only (the fixture of K1600 and invented lines); no real position, no station count.")
+def k3746(c):
+    import datetime
+    import json
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+    RJ = _regen()
+    from regen import scoop as S
+    got = S.parse([chr(10).join(p) for p in _SCOOP_PAGES])
+    c.eq(got['unread'], [{'rank': 10, 'page': 2, 'dept': '83', 'deptName': 'Var', 'why': 'invalid'}, {'rank': 12, 'page': 2, 'dept': '59', 'deptName': 'Nord', 'why': 'unreadable'}],
+         'the fixture of K1600: the row with minutes 75 is the 10th line of the annex (page 2, Var, invalid), the row of an unknown zone the 12th (page 2, Nord, unreadable); nothing else is named (the counts said one of each)', what='fixture')
+    c.eq((got['unreadable'], got['invalid']), (1, 1), 'the counts are unchanged', what='counts')
+    odd = [['Zone Département Nom Latitude Longitude', "Var LAC A  N 43°00'   E 006°00' ", "SUD 83 Var LAC B  N 43°00'   E 006°00' ", "SUD 99 LAC C  N 43°00'   E 006°00' ", "SUD 2B - Haute-Corse  N 42°00'   E 009°00' ", "SUD 13 - Bouches-du-Rhône LAC D  N 43°00'   E 005°00' "]]
+    one = S.parse([chr(10).join(p) for p in odd])
+    c.eq(one['unread'], [{'rank': 1, 'page': 1, 'dept': '', 'deptName': '', 'why': 'unreadable'}, {'rank': 2, 'page': 1, 'dept': '83', 'deptName': 'Var', 'why': 'unreadable'},
+                         {'rank': 3, 'page': 1, 'dept': '', 'deptName': '', 'why': 'unreadable'}, {'rank': 4, 'page': 1, 'dept': '2B', 'deptName': 'Haute-Corse', 'why': 'unreadable'}],
+         'a line that does not read is named by its rank and by the department it BEGINS with when that is a number of our table (nothing otherwise); a row without a name is unreadable too; the 5th line reads and is not named', what='lines')
+    words = json.dumps(got['unread'] + one['unread'])
+    c.ok(not any(w in words for w in ('LAC', 'ANSE', 'BAIE', 'Savoie', 'MARS')), words, 'no word of the PDF is carried: the values are numbers, a department of OUR table and a closed word')
+    many = [['Zone Département Nom Latitude Longitude'] + ["EST 52 - Haute Marne X%d  N 48°99'   E 005°00'" % i for i in range(60)]]
+    big = S.parse([chr(10).join(p) for p in many])
+    c.eq((big['invalid'], len(big['unread']), big['unread'][0]['rank'], big['unread'][-1]['rank']), (60, 40, 1, 40), 'sixty rows out: the counts say sixty, the list names the first forty (bounded)', what='bound')
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        data = os.path.join(td, 'data')
+        up = os.path.join(data, 'local', 'upload')
+        os.makedirs(up)
+        import data_sync as DS
+        git = lambda *a: subprocess.run(DS.git_cmd('-C', data, *a), capture_output=True, text=True, encoding='utf-8', errors='replace', env=DS.git_env()).stdout
+        open(os.path.join(data, '.gitignore'), 'w').write('local/\n')
+        git('init', '-q')
+        git('add', '-A')
+        git('-c', 'user.name=T', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'initial')
+        fn, check = RJ.REGISTRY[('scoop', 'import')]
+        ctx = {'data': data, 'today': datetime.date(2027, 1, 1), 'git_cmd': DS.git_cmd, 'git_env': DS.git_env}
+        run = lambda **a: fn(RJ.Job('scoop', 'import', {}, author='TST'), check(a), ctx)
+        open(os.path.join(up, 'ONO test.pdf'), 'wb').write(b'%PDF-1.4 fabricated')
+        was = S.read_pdf
+        S.read_pdf = lambda d, path: [chr(10).join(p) for p in _SCOOP_PAGES]      # the reader of PDF is not the subject here: the pages are the fabricated ones
+        try:
+            plan = run()
+            r = run(dry=False, file={'name': plan['file']['name'], 'size': plan['file']['size'], 'sha256': plan['file']['sha256']})
+        finally:
+            S.read_pdf = was
+        want = [{'rank': 10, 'page': 2, 'dept': '83', 'deptName': 'Var', 'why': 'invalid'}, {'rank': 12, 'page': 2, 'dept': '59', 'deptName': 'Nord', 'why': 'unreadable'}]
+        doc = json.load(open(os.path.join(data, 'local', 'scoop', 'ono.json'), encoding='utf-8'))
+        pub = json.load(open(os.path.join(data, 'scoop', 'ono.json'), encoding='utf-8'))
+        c.eq((plan['unread'], r['ok'], r['unread'], doc['unread'], pub['unread']), (want, True, want, want, want), 'the plan, the result of the take, the file of the workstation and the published copy all carry the list', what='carried')
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here: the cleaner of the page is not run')
+        return
+    hostile = {'schema': 'scoop-ono', 'version': 1, 'sites': [], 'unread': [{'rank': 10, 'page': 2, 'dept': '83', 'deptName': 'Var', 'why': 'invalid', 'name': 'LAC'}, {'rank': 10 ** 9, 'page': 2, 'why': 'invalid'}, {'rank': 3, 'page': 2, 'why': '<b>x</b>'},
+                                                                  {'rank': 4, 'page': 99, 'why': 'invalid'}, {'rank': 5, 'page': 1, 'dept': '<b>', 'deptName': 'A\x00B<i>', 'why': 'unreadable'}, {'rank': 0, 'page': 1, 'why': 'invalid'}, {'rank': 1.5, 'page': 1, 'why': 'invalid'}, 'x', None]
+               + [{'rank': 7, 'page': 1, 'why': 'invalid'}] * 60}
+    script = ("global.window={};require(process.argv[1]);const o=window.AeroDBScoop.clean(JSON.parse(process.argv[2]));"
+              "process.stdout.write(JSON.stringify({unread:o.unread,ok:o.ok,keys:Object.keys(o.unread[0]||{}),none:window.AeroDBScoop.clean({schema:'scoop-ono',version:1,sites:[]}).unread,str:window.AeroDBScoop.clean({schema:'scoop-ono',version:1,sites:[],unread:'x'}).unread}));")
+    run = subprocess.run([node, '-e', script, str((c.root / 'frame' / 'aerodb' / 'scoop.js').resolve()), json.dumps(hostile)], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.eq(run.returncode, 0, run.stderr[-500:], what='node')
+    out = json.loads(run.stdout)
+    c.eq((out['ok'], out['keys'], out['unread'][0], out['unread'][1], len(out['unread']), out['none'], out['str']),
+         (True, ['rank', 'page', 'dept', 'deptName', 'why'], {'rank': 10, 'page': 2, 'dept': '83', 'deptName': 'Var', 'why': 'invalid'}, {'rank': 5, 'page': 1, 'dept': '', 'deptName': 'A B i', 'why': 'unreadable'}, 33, [], []),
+         'the cleaner keeps the five closed fields and nothing else (the name the file adds is dropped); an entry whose rank is out of bounds or not whole, whose page is out of the annex, or whose word is not the closed one is dropped; no control character; only the first forty entries of the file are looked at (nine hostile ones, then thirty-one good: 2 + 31 kept); a file without the list or with a text for it gives an empty list', what='clean')
+
+
 @case('K1601', "SOG-0849 lot 1: aerodb.scoopZones() — the scooping zones of the national order, the published list of the data repository (scoop/ono.json) first, else the workstation file through the launcher's read-only job scoop/zones, cleaned again (neither file is trusted): known fields only, the zone from the closed list, bounded position, "
       "texts without control characters nor < >, at most 400 sites, the rejected counted; no launcher, no file, a damaged or too big file say so; the answer is kept until a fresh read is asked", 'K', tags=('aerodb',), phone=False,
       rule='SOG-0849 (the ergonomist, 9 Dec 2026): « Les champs sont en liste blanche. Bornes sur le nombre de lignes, les latitudes, les longitudes et la longueur des noms. Le résultat reste AU POSTE (data/local) et n\'est pas publié. » Superseded for the publication by Q-0348 (the user, 9 Dec 2026): « Dans le dépôt de données, source citée : visible aussi au téléphone ». Invented sites only.')
@@ -41114,7 +41181,7 @@ const run = async (published, shipped, own, o = {}) => {
     c.eq((o['bigPub'][0][0], o['bigPub'][1][0], o['neither'][0][0], o['neither'][1][0], o['neither'][2][0]), (['delivered', ['LAC LIVRE']], ['too-large'], ['no-launcher'], ['absent'], ['invalid']), 'the reasons when nothing is left: the published refusal first, else the one of the workstation', what='reasons')
     c.eq([b[0] for b in o['bad']], [['no-launcher']] * 3, 'a delivered file not JSON, too big or of another schema counts for nothing', what='bad delivered')
     c.eq(o['noBase'], [['no-launcher'], [], ['scoop/ono.json'], []], 'without the address of the module nothing is requested', what='no base')
-    c.eq(o['hostile'], ['delivered', {'name': 'Ordre d’opérations national feux de forêt et d’espaces naturels', 'short': 'ONO FDF'}, ['counts', 'edition', 'ok', 'origin', 'readAt', 'rejected', 'sites', 'source'], False, True], 'the source is the one fixed in the code, no key nor document name, digest or address of the file comes out, the answer is frozen', what='hostile')
+    c.eq(o['hostile'], ['delivered', {'name': 'Ordre d’opérations national feux de forêt et d’espaces naturels', 'short': 'ONO FDF'}, ['counts', 'edition', 'ok', 'origin', 'readAt', 'rejected', 'sites', 'source', 'unread'], False, True], 'the source is the one fixed in the code, no key nor document name, digest or address of the file comes out, the answer is frozen', what='hostile')
     c.eq(o['once'], 1, 'the delivered file is read once per address', what='once')
 
 
