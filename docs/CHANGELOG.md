@@ -11,14 +11,13 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 
 ### V3
 
-- Map, flight follow-up: back from Fuel, the line no longer says « La Carte affiche une autre route » for up to 15 seconds, without its button, when the Map shows the same flight.
-
 ## [6.0.0-beta.1] — 2027-01-01
 
 First beta of the **Pilot** and **Company** applications (V3), after the alpha.8 of 25 December: installers for Windows and
 Linux with the fast route engine inside, the writing help of the route field in Fuel, the flight brief, the aircraft and
 their costs, the FRA points and the SIGMET read by themselves. The known gaps are in [VERSION.md](VERSION.md).
 
+- Map, flight follow-up: back from Fuel, the line no longer says « La Carte affiche une autre route » for up to 15 seconds, without its button, when the Map shows the same flight.
 - Fuel, route step: the routes proposed level by level are laid out again with the level, the verdict and the reasons each on its line (the style of the « Route » title line applied to them).
 - Release page (French, English): the automatic reading of the SIGMETs, never run against the real site, with the weather button that still reads them.
 - Release page (French, English): the FRA points taken by the suite itself once per cycle, never run against the real site, with the import by hand that always remains; Windows may ask for a confirmation on opening the unsigned installer, to open only if taken from the page; no installation package on macOS yet; the Map chapter of the manual not yet up to date in English, German and Spanish.
