@@ -9,7 +9,7 @@
 try {
   const d = JSON.parse(localStorage.getItem('sogFrame:design') || '{}'),
     h = document.documentElement;
-  if (/^(standard|cabinet|field|metro|swiss|cupertino|material|aqua|flightlog)$/.test(d.design)) h.dataset.design = d.design;
+  if (/^(standard|cabinet|field|metro|swiss|cupertino|material|aqua|flightlog|black)$/.test(d.design)) h.dataset.design = d.design;
   if (/^(day|night)$/.test(d.tone)) h.dataset.tone = d.tone
   if (d.density === 'compact') h.dataset.density = 'compact' // SOG-0924 : sous 760 px les jetons n'y changent rien (tokens.css)
 } catch (e) {}
@@ -22,8 +22,8 @@ try {
   // ordinateur (frame/lib/form_factor.js, paintDesk) : la mise en page de l'ordinateur (rail à libellés), et son design (Aqua), dès le premier
   // affichage
   else if (innerWidth > 760) document.documentElement.classList.add('f-desk')
-  // design réservé à l'ordinateur (Aqua, Carnet de vol) ailleurs : standard (frame/app.js, applyDesign)
-  if (/^(aqua|flightlog)$/.test(document.documentElement.dataset.design) && !document.documentElement.classList.contains('f-desk'))
+  // design réservé à l'ordinateur (Aqua, Carnet de vol, Noir) ailleurs : standard (frame/app.js, applyDesign)
+  if (/^(aqua|flightlog|black)$/.test(document.documentElement.dataset.design) && !document.documentElement.classList.contains('f-desk'))
     delete document
     .documentElement.dataset.design
 } catch (e) {}

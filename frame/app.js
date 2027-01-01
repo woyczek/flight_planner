@@ -2074,6 +2074,12 @@
       label: ['Carnet de vol', 'Flight log', 'Flugbuch', 'Cuaderno de vuelo'],
       textured: true,
       desktop: true
+    }, {
+      // ordinateur seulement : la palette « outil sombre » de la V2 (Ordres de vols), noire par nature (DARK_DESIGNS de frame/lib/theme.js : sombre même de jour), sa nuit à part ; jetons seulement, sans image (frame/design/tokens.css)
+      id: 'black',
+      label: ['Noir', 'Black', 'Schwarz', 'Negro'],
+      textured: false,
+      desktop: true
     }],
     TONES = ['auto', 'day', 'night'],
     DESIGN_MIRROR = 'sogFrame:design';

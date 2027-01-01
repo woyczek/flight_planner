@@ -4,7 +4,8 @@
 //
 // API (aucun état : tout est lu sur <html>) :
 //   resolveTone(tone, prefersDark?) → 'night' | 'day' : un ton RÉGLÉ ('day', 'night', 'auto' ou rien) résolu ; `prefersDark` (défaut : le réglage de l'appareil) ne sert qu'à « auto ».
-//   themeOf(root?, prefersDark?) → { design, tone: 'night' | 'day', dark: bool, auto: bool } : le thème POSÉ sur la page (root : <html> par défaut) ; `design` est celui qui s'applique (data-design).
+//   themeOf(root?, prefersDark?) → { design, tone: 'night' | 'day', dark: bool, auto: bool } : le thème POSÉ sur la page (root : <html> par défaut) ; `design` est celui qui s'applique (data-design) ;
+//     `dark` est vrai de nuit, et aussi de jour pour un design sombre par nature (DARK_DESIGNS) : `tone` dit l'état (jour / nuit) du design, `dark` dit si l'encre doit être claire.
 //   onTheme(fn, signal?) → fn(theme) à chaque changement du design ou du ton RÉSOLU (un réglage du cadre, ou le réglage de l'appareil quand le ton est « auto ») ; rend la fonction qui l'arrête ;
 //     `signal` (AbortSignal) l'arrête aussi (le démontage d'un écran). L'événement de window `frame-theme` { detail: theme } dit la même chose à qui préfère l'écouter.
 //   Le cadre le donne aux écrans classiques en synchrone : window.SogFrame.theme (themeOf, resolveTone, onTheme).
@@ -19,15 +20,19 @@ const prefersDarkNow = () => {
   }
 };
 
+/** Les designs sombres par nature, même de jour (« Noir », frame/design/tokens.css : color-scheme dark) : déclarés ICI, une fois ; le cadre (frame/app.js, DESIGNS) n'en garde pas de copie, le cas K2742 les compare à sa liste.
+ *  Le ton d'un tel design reste « day » ou « night » (son état de jour et son état de nuit diffèrent) ; seul `dark` change. */
+export const DARK_DESIGNS = Object.freeze(['black']);
 export const resolveTone = (tone, prefersDark = prefersDarkNow()) => tone === 'night' || tone !== 'day' && prefersDark ? 'night' : 'day';
 
 export function themeOf(root = document.documentElement, prefersDark = prefersDarkNow()) {
   const set = root.dataset.tone === 'day' || root.dataset.tone === 'night' ? root.dataset.tone : '',
-    tone = resolveTone(set, prefersDark);
+    tone = resolveTone(set, prefersDark),
+    design = root.dataset.design || 'standard';
   return {
-    design: root.dataset.design || 'standard',
+    design,
     tone,
-    dark: tone === 'night',
+    dark: tone === 'night' || DARK_DESIGNS.includes(design),
     auto: !set
   };
 }
