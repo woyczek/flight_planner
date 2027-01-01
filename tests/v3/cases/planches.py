@@ -3264,7 +3264,7 @@ def l1448(c):
             c.ok(any('Livrer mes verdicts' in x for x in waiting), str(waiting), 'the banner is not mute: the export has to be saved again')
             c.eq(waiting[0], '1 retrait attend d’être livré.', 'and names what waits')
             c.eq((lit, listed), ('pending', 1), 'the chip follows the card: its count and the list say the same thing')
-            c.eq(rows, ['LFXA · VAC calée inventée | page 1 · retrait du verdict (calage faux)'], 'what the export writes')
+            c.eq(rows, ['LFXA · VAC calée inventée | retrait du verdict (calage faux)'], 'what the export writes')
         finally:
             proc.terminate()
             try:
