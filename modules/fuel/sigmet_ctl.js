@@ -102,7 +102,10 @@ export function createSigmetCtl(api) {
         at: +r.at,
         cached: !!r?.cacheOnly,
         us, // la famille américaine était demandée (sigmetOf : une route qui touche ensuite les États-Unis la dit manquante)
-        missing
+        missing,
+        // les éléments que le lecteur du cadre a écartés (une heure non représentable…) : comptés dans le total lu, jamais montrés ; la tête perd alors
+        // son total par la règle existante (SR.cardHtml « whole ») — un SIGMET écarté ne disparaît pas en silence (ergonome, 1er janv. 2027 ; K3713)
+        skipped: Number.isSafeInteger(+r?.skipped) && +r.skipped > 0 ? +r.skipped : 0
       } : null;
       // une lecture partielle ne compte pas pour la garde de 30 min : le geste suivant relit, l'automatique attend une minute
       if (missing.length) s.wxFailAt = Date.now();
@@ -312,7 +315,7 @@ export function createSigmetCtl(api) {
     return {
       state: 'ok',
       res: S().sigRes.res,
-      n: A.items.length,
+      n: A.items.length + (A.skipped || 0),
       at: A.at,
       cached: A.cached,
       missing: A.missing || [],

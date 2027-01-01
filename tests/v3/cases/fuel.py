@@ -21419,6 +21419,28 @@ def k3714(c):
     c.eq(got['one'], ['on'], 'one good entry only: not a path, the same verdict', what='one entry')
 
 
+@case('K3713', 'A SIGMET the frame\'s reader set aside (`skipped`: an hour it cannot represent) never disappears in silence: among two good ones, the card shows the '
+      'two and its source line says « lus à hh:mmZ » WITHOUT the total, since what is shown no longer makes the total read (the existing rule of the card, no new word)',
+      'K', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='The ergonomist and the relay, 1 Jan 2027 (Sécurisation\'s condition on the hours the reader cannot represent; Frame counts `skipped` in the reader and the store): '
+           'n = items + skipped. Invented SIGMET, stubbed read of F464')
+def k3713(c):
+    _sig_stub(c, 'ok')
+    c.page.add_init_script("""(() => { const o0 = window.__sigmetStub; window.__sigmetStub = async o => { const r = await o0(o);
+      if (!r.items?.length) return r;
+      r.items = [...r.items, { ...r.items[0], id: r.items[0].id + ':2', series: '2', raw: 'WSZZ32 ZZZF ESSAI' }];
+      return { ...r, skipped: 1 }; }; })()""")
+    _wx_hours_open(c)
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"document.querySelectorAll('{FUEL} [data-sigmet] [data-sigitem]').length === 2", timeout=25000, what='the two good SIGMET in the card')
+    got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]'), s = b.querySelector('[data-sigsource]').cloneNode(true);
+      s.querySelectorAll('*').forEach(e => e.remove());
+      return [b.querySelectorAll('[data-sigitem]').length, s.textContent.replace(/[\\s\\u202f]+/g, ' ').trim()] }})()""")
+    c.eq(got[0], 2, 'the two good SIGMET shown', what='shown')
+    c.ok(re.fullmatch(r'aviationweather\.gov · lus à \d\d:\d\dZ', got[1]), got[1], 'the source line without the total: one SIGMET read is not shown (red before: « (2 SIGMET) », as if all were there)',
+         what='no total')
+
+
 @case('F468', 'SIGMET without a drawn area are sorted by the FIRs the route crosses when the caller gives them; an unknown or EMPTY list sorts nothing, so no '
       'SIGMET disappears silently', 'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
       rule='modules/fuel SPEC 11 bis: classify(..., { firs }) keeps of the SIGMET without a drawn area those whose FIR is one of the route\'s (aerodb.firsAlong), whatever the '
