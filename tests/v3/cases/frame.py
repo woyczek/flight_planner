@@ -31492,7 +31492,7 @@ def k3780(c):
         raise Fail('the bench never reported done (window.__weatherBench.done)', 'a finished bench', 'frame/lib/test/weather_store.html') from None
     rows = [str(x) for x in (c.js('window.__weatherBench.rows') or []) if 'K3780' in str(x)]
     bad = [x for x in rows if x.startswith('FAIL')]
-    c.ok(len(rows) == 8 and not bad, f'{len(rows)} rows of 8; first failures: {bad[:3]}', 'the eight rows of K3780 in the bench of the weather layer pass')
+    c.ok(len(rows) == 9 and not bad, f'{len(rows)} rows of 9; first failures: {bad[:3]}', 'the nine rows of K3780 in the bench of the weather layer pass')
     src = (ROOT / 'frame' / 'lib' / 'weather_store.js').read_text(encoding='utf-8')
     body = re.sub(r"/\*.*?\*/|//[^\n]*", '', src, flags=re.S)
     block = body[body.index('export const levelsFor'):body.index('export function profilesAt')] if 'export const levelsFor' in body else ''

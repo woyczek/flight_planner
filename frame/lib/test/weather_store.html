@@ -1647,6 +1647,27 @@
       ck(K + 'cases gardées plus bas : le vol haut ne demande QUE les six variables neuves (poids 5), le vol bas suivant ne demande rien',
         S.net.forecasts().length === n1 + 1 && ask2.length === 6 && six.every(v => ask2.includes(v)) && near(up.weight, 5), JSON
         .stringify([n1, S.net.forecasts().length, ask2.length, up.weight]));
+      // hors ligne (ou le réseau qui tombe en route : le rappel en cacheOnly) : il ne manque QUE les six variables hautes, la réserve est servie, le vent d'hier ne se perd pas (Pré-vol, 2 janv. 2027)
+      S = mk();
+      await S.w.aloft(rt, when, {
+        topFt: 30000
+      });
+      S.net.opts.offline = true;
+      const nOff = S.net.calls.length,
+        off = await S.w.aloft(rt, when, {
+          topFt: 41000,
+          cacheOnly: true
+        }),
+        nAfter = S.net.calls.length,
+        noBase = await mk().w.aloft(rt, when, {
+          topFt: 41000,
+          cacheOnly: true
+        });
+      ck(K +
+        'hors ligne, un vol haut sur des cases gardées sans 150 ni 100 hPa : la réserve est servie (cacheOnly), les 14 niveaux de la prévision, aucun appel ; et une base qui manque refuse toujours',
+        !!off && levelsOf(off).length === 14 && nAfter === nOff && noBase === null, JSON.stringify([off && levelsOf(off).length, nAfter -
+          nOff, noBase
+        ]));
       // un modèle qui refuse : le vent d'aujourd'hui ne se perd jamais, les variables sont notées refusées et jamais redemandées
       S = mk({
         refuse: ['temperature_150hPa']
