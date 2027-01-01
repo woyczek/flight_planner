@@ -83,7 +83,7 @@ export const SHIP_STYLE = `
 [data-planches] .pl-ship[data-tone=ok]{border-left-color:var(--sog-ok)}
 [data-planches] .pl-ship p{margin:0}
 [data-planches] .pl-ship ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:var(--sog-size-s);max-height:min(26vh,260px);overflow:auto}
-[data-planches] .pl-ship li{display:grid;border-top:1px solid var(--sog-line,#d8dde3);padding-top:4px}
+[data-planches] .pl-ship li{display:grid;border-top:1px solid var(--sog-border);padding-top:4px}
 [data-planches] .pl-ship li span,[data-planches] .pl-ship small{color:var(--sog-muted)}
 [data-planches] .pl-ship small{font-size:var(--sog-size-s)}
 /* les deux boutons de la confirmation tiennent sur UNE ligne, à toute largeur */

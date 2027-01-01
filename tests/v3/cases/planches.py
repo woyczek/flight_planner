@@ -3875,6 +3875,53 @@ def k2391(c):
                                         'Calibración del editor, leída en el PDF; la calibración automática sitúa la carta en otro lugar'], 'K2391')
 
 
+@case('K3786', 'Cartes: the thin lines of the queue, the chart, its opacity box and the delivery list follow the tone — by night they have the colour of the borders of the frame (--sog-border), not a grey made for the '
+      'day; no file of « Cartes » reads --sog-line, a token no design defines', 'K', tags=('data', 'planches'), langs4=False, designs=('standard',), screens=True, night=False, tone='night',
+      rule='the ergonomist, 1 Jan 2027 (SOG-1041): `var(--sog-line,#d8dde3)` drew its fallback in every design; the same defect as N461')
+def k3786(c):
+    from lib import ROOT
+    cs = ship_cards()
+    next(x for x in cs if x['sha256'] == SHA['reis']).update(status='uncalibrated', georef=None, cause='no-points')  # two lines without calibration: at least one is not the open one
+    _open(c, cards=cs, ship=True)
+    c.eq(c.js("document.documentElement.dataset.tone || ''"), 'night', 'the page is in the night tone', what='tone')
+    seen, wide = {}, c.width > 760
+
+    def back():      # at 390 the screen shows ONE pane: the list is behind « ‹ Cartes »
+        if not wide and c.shown('[data-planches] [data-back]'):
+            c.tap('[data-planches] [data-back]')
+            c.settle()
+
+    def lines():     # the colour of each kind of line now in the page (a selected line wears the accent: left out)
+        got = c.js("""() => {
+          const p = document.createElement('i'); p.style.cssText = 'border-top:1px solid var(--sog-border)'; document.querySelector('[data-planches]').append(p);
+          const want = getComputedStyle(p).borderTopColor; p.remove();
+          const of = (sel, side) => [...document.querySelectorAll('[data-planches] ' + sel)].filter(x => parseFloat(getComputedStyle(x)['border' + side + 'Width'])).map(x => getComputedStyle(x)['border' + side + 'Color']);
+          return { want, list: of('.pl-list', 'Right'), fold: of('.pl-fold', 'Top'), row: of('.pl-rowwrap:not(:has([aria-current=true]))', 'Top'), map: of('.pl-map', 'Top'), opacity: of('.pl-opacity', 'Top'),
+            ship: of('.pl-ship li', 'Top') } }""")
+        for k, v in got.items():
+            seen.setdefault(k, set()).update([v] if k == 'want' else v)
+
+    _plate_shown(c) if wide else back()
+    c.shot(f'K3786_{c.width}.png')
+    lines()
+    back()
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.settle()
+    lines()
+    back()
+    c.tap('[data-planches] [data-ship-open]')
+    c.until("!!document.querySelector('[data-planches] .pl-ship li')", timeout=20000, what='the list of what will be delivered')
+    lines()
+    want = sorted(seen.pop('want'))
+    c.ok(want != ['rgb(216, 221, 227)'], str(want), 'the border of the night is not the grey of the day', what='want')
+    if not wide:
+        seen.pop('list')      # one column at 390: the list has no side line
+    c.eq({k: sorted(v) for k, v in seen.items()}, {k: want for k in seen}, 'every thin line has the border of the night', what='lines')
+    left = sorted(f.name for f in (ROOT / 'modules/data').glob('*.js') if (f.name.startswith('planches') or f.name == 'plate_adjust.js') and '--sog-line' in f.read_text(encoding='utf-8'))
+    c.eq(left, [], 'no file of « Cartes » reads --sog-line', what='--sog-line readers')
+    c.check_errors()
+
+
 @case('K2063', 'Cartes: a page that the grid does not calibrate says what the named points gave — ONE sentence for both tries (« …, et 2 points nommés reconnus sur la carte (il en faut 3). », the singular, « trop rapprochés »), the cause `no-points` with its way out (« Importez la zone du pays dans Données »), a malformed `tried` ignored; a calibration on points that left some out says nothing more than its head and the names left out',
       'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=False, night=False,
       rule='the ergonomist of 19 Dec 2026 (LFLX): the points were tried beside the grid, the count is said; a base with no point of the aerodrome is its own cause with its own exit; AeroDB `card.tried` { n, need, close } and the cause `no-points`')
