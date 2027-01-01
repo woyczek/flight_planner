@@ -4013,6 +4013,7 @@ def k2066(c):
     from lib import ROOT
     import tempfile
     import json
+    import time
     sys.path.insert(0, str(ROOT / 'tests' / 'v3'))
     from cases.chart_pages import Data, document, entry, raw, _mod
     A = _mod()
@@ -4022,6 +4023,16 @@ def k2066(c):
     vac = _pdf_pages(3, 'LFXA VAC')
     sha = hashlib.sha256(vac).hexdigest()
     titles = {1: 'Approche à vue', 2: 'Approche à vue (hélistation)', 3: 'Approche à vue, page 3'}
+    gone = "!document.querySelector('[data-planches] [data-msg]:not([hidden])')"      # the drawing zone says nothing more: the page is read and drawn
+
+    def waited(expr, least):
+        """`least` ms, then as long as the screen is not there yet (30 s at most): a read is slower on a loaded bench than any fixed wait. Never fails: the check that
+        follows says what the screen shows."""
+        c.page.wait_for_timeout(least)
+        end = time.monotonic() + 30
+        while not c.js(f'() => !!({expr})') and time.monotonic() < end:
+            c.page.wait_for_timeout(100)
+
     keyof = lambda pg: f'[data-planches] [data-key="{sha}:{pg}:LFXA"]'
     log, wrong = [], []
 
@@ -4082,24 +4093,24 @@ def k2066(c):
                     c.page.wait_for_timeout(5000)
                     snap(f'{tag} before:{pg}')
                 c.tap(keyof(2))
-                c.page.wait_for_timeout(3000)
+                waited("document.querySelector('[data-planches] [data-gesture=notAMap]:not([disabled])')", 3000)
                 lit = c.js("!!document.querySelector('[data-planches] [data-gesture=notAMap]:not([disabled])')")
                 check(lit, f'{tag}: the page is seen, « Ce n’est pas un plan » is lit')
                 if not lit:
                     continue      # no verdict can be given on a page that is not seen: the rest of the steps has nothing to say
                 c.tap('[data-planches] [data-gesture=notAMap]')
-                c.page.wait_for_timeout(5000)
+                waited("document.querySelectorAll('[data-planches] [data-key]').length === 2", 5000)
                 v = snap(f'{tag} after-verdict')
                 check(len(v['rows']) == 2, f'{tag}: the judged page leaves the list, the two others stay')
                 for pg in (1, 3):
                     c.tap(keyof(pg))
-                    c.page.wait_for_timeout(4000)
+                    waited(gone, 4000)
                     v = snap(f'{tag} after:{pg}')
                     check(v['zone'] is None, f'{tag}: page {pg} of the same file is still drawn, nothing failed')
                 c.tap('[data-planches] [data-chip=verified]')
                 c.settle()
                 c.tap(keyof(2))
-                c.page.wait_for_timeout(4000)
+                waited(gone, 4000)
                 v = snap(f'{tag} judged')
                 check(v['zone'] is None, f'{tag}: the page judged is shown with its drawing, as before its verdict')
                 check(c.js("!!document.querySelector('[data-planches] [data-gesture=withdraw]:not([disabled])')"), f'{tag}: « Retirer ce verdict » is offered')
@@ -4108,7 +4119,7 @@ def k2066(c):
                 c.settle()
                 for pg in (1, 3):
                     c.tap(keyof(pg))
-                    c.page.wait_for_timeout(4000)
+                    waited(gone, 4000)
                     v = snap(f'{tag} after-judged:{pg}')
                     check(v['zone'] is None, f'{tag}: page {pg} of the same file is still drawn after the judged page was opened')
                 _shot(c, f'K2066_{tag}')
