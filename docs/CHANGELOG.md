@@ -10,8 +10,9 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Pages workflow (`.github/workflows/pages.yml`): the two checkouts no longer keep their token (`persist-credentials: false`, `actions/checkout` v7.0.1); the token is given to the `git lfs pull` command alone, through its environment, and a step stops the run before the build if the git configuration still holds anything to authenticate with (before: a removal by key name, silent when it found nothing). Not run on GitHub yet.
 - Build farm: the compiled-module workflow the release workflow calls (`farm_route_core.yml`) and the job « release form » of `route_core.yml` follow it to `actions/setup-python` v7.1.0; the copy of `release.yml` and the generated `release_trial.yml` are written again from its new text. `actions/checkout` stays at v4.4.0 in the release workflow and in the workflows it calls, on purpose (the only form a real tag has proved with its Git LFS images); `actions/cache/restore` v4.3.0 stays in `farm_lfs.yml`.
-- Publication workflows: `actions/setup-python` v7.1.0 (the commit the build farm already runs under Node.js 24) in `release.yml`, `site.yml` and `pages.yml`, and `actions/checkout` v7.0.1 in `site.yml`; GitHub forced the former lines, written for Node.js 20, under Node.js 24. `release.yml` keeps `checkout` v4.4.0 on purpose: with `lfs: true` it is the only form a real tag has proven (beta 1). `pages.yml` keeps it too: it removes the checkout token from the git configuration by name, and v7 keeps that token elsewhere.
+- Publication workflows: `actions/setup-python` v7.1.0 (the commit the build farm already runs under Node.js 24) in `release.yml`, `site.yml` and `pages.yml`, and `actions/checkout` v7.0.1 in `site.yml`; GitHub forced the former lines, written for Node.js 20, under Node.js 24. `release.yml` keeps `checkout` v4.4.0 on purpose: with `lfs: true` it is the only form a real tag has proven (beta 1).
 
 ## [6.0.0-beta.1] — 2027-01-01
 

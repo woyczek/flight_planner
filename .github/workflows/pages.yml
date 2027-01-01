@@ -26,14 +26,14 @@
 # apporte une image neuve la télécharge donc pour sa branche, et la planification (branche par défaut) une fois encore
 # pour la sienne : l'économie est « plus jamais tout », pas « une seule fois ». Tant que le quota LFS du mois est
 # épuisé et que les caches sont vides, TOUT déploiement échoue (avant de publier) : la première exécution doit tout
-# prendre une fois. Le jeton de l'extraction est retiré de la configuration git dès que les images sont là.
+# prendre une fois. Jeton (1er janv. 2027) : les extractions ne le gardent plus (`persist-credentials: false`) ; il n'est
+# donné qu'à la commande `git lfs pull`, par son environnement, et une étape ARRÊTE l'exécution avant la construction si la
+# configuration git porte encore de quoi s'authentifier (avant : un retrait par nom de clé, muet s'il ne trouvait rien).
 # Actions épinglées par SHA (23 déc. 2026) : les SHA lus chez l'éditeur par la ferme de builds (la dernière release de
 # la ligne majeure que ce fichier exécutait déjà, puis le commit de son étiquette : étiquettes légères) ; AUCUN
-# changement de version majeure : checkout v4.4.0, setup-python v5.6.0, upload-pages-artifact v3.0.1, deploy-pages
-# v4.0.5 ; actions/cache v4.3.0 est la seule action neuve. Depuis le 1er janv. 2027 : setup-python v7.1.0 (le SHA que la
-# ferme exécute sous Node.js 24). checkout RESTE en v4.4.0 ici, exprès : ce fichier garde le jeton de l'extraction pour
-# `git lfs pull`, puis le retire par `git config --unset-all http.https://github.com/.extraheader` ; tant qu'il n'est pas
-# prouvé que checkout v7 range encore le jeton à cet endroit, l'avancer laisserait peut-être le jeton à la construction. Un SHA non prouvé n'est jamais écrit ici (Sécurisation).
+# changement de version majeure : upload-pages-artifact v3.0.1, deploy-pages v4.0.5 ; actions/cache v4.3.0 est la seule
+# action neuve. Depuis le 1er janv. 2027 : checkout v7.0.1 et setup-python v7.1.0 (les SHA que la ferme exécute sous
+# Node.js 24). Un SHA non prouvé n'est jamais écrit ici (Sécurisation).
 # Réglage à faire une fois : Settings › Pages › Source : « GitHub Actions » ; Settings › Environments › github-pages :
 # branches autorisées : develop et v3.
 name: Pages (appli)
@@ -53,19 +53,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: V2 (develop), sans ses images
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env:
           GIT_LFS_SKIP_SMUDGE: '1'
         with:
           ref: develop
           path: v2
+          persist-credentials: false
       - name: V3 (v3), sans ses images
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env:
           GIT_LFS_SKIP_SMUDGE: '1'
         with:
           ref: v3
           path: v3
+          persist-credentials: false
       - name: Liste des objets LFS de chaque branche (la clé des caches)
         run: |
           set -euo pipefail
@@ -91,6 +93,7 @@ jobs:
         env:
           HIT_V2: ${{ steps.lfs_v2.outputs.cache-hit }}
           HIT_V3: ${{ steps.lfs_v3.outputs.cache-hit }}
+          LFS_TOKEN: ${{ github.token }}      # le jeton de l'exécution, pour CETTE étape seule ; jamais écrit dans la configuration git
         run: |
           set -euo pipefail
           pointers() {      # les fichiers de $1 (hors .git) qui sont encore un pointeur LFS : au plus 512 octets, première ligne = la signature
@@ -102,7 +105,11 @@ jobs:
               git -C "$1" lfs checkout
             else
               echo "$1 : objets neufs, seuls ceux qui manquent sont pris"
-              git -C "$1" lfs pull
+              # le jeton n'existe que pour cette commande, par son environnement (ni ligne de commande, ni fichier) : la même
+              # clé et la même forme que celles qu'une extraction qui garde son jeton écrit
+              GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0='http.https://github.com/.extraheader' \
+                GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $BASIC" \
+                git -C "$1" lfs pull
             fi
             git -C "$1" lfs fsck --objects      # chaque objet présent et entier (un cache abîmé ou incomplet arrête ici)
             left=$(pointers "$1")
@@ -112,11 +119,36 @@ jobs:
               exit 1
             fi
           }
+          # la forme encodée du jeton n'est pas masquée d'office dans le journal : elle l'est ici (Sécurisation)
+          BASIC=$(printf 'x-access-token:%s' "$LFS_TOKEN" | base64 -w 0)
+          echo "::add-mask::$BASIC"
           take v2 "$HIT_V2"
           take v3 "$HIT_V3"
-          for d in v2 v3; do      # le jeton de l'extraction ne sert plus : la construction qui suit ne l'a pas
-            git -C "$d" config --local --unset-all http.https://github.com/.extraheader || true
+      - name: Aucun jeton dans la configuration git avant la construction (sinon rien n'est construit)
+        run: |
+          set -euo pipefail
+          # toutes les portées (système, compte, dépôt, fichiers inclus) : aucune clé d'en-tête HTTP, d'identifiant ou de
+          # réécriture d'adresse, aucune inclusion de fichier ; les NOMS des clés seulement, jamais leur valeur
+          for d in v2 v3; do
+            if [ ! -f "$d/.git/config" ]; then
+              echo "::error::$d : .git/config absent : rien n'est construit"
+              exit 1
+            fi
+            all=$(git -C "$d" config --list --name-only --show-scope)      # lue à part : si git échoue ici, l'étape échoue (Sécurisation)
+            keys=$(printf '%s\n' "$all" | tr 'A-Z' 'a-z' \
+              | grep -E '(extraheader|^[a-z]+[[:space:]]+credential\.|^[a-z]+[[:space:]]+include(if)?\.|insteadof|proxyauth|cookiefile)' || true)
+            if [ -n "$keys" ]; then
+              echo "::error::$d : la configuration git porte encore de quoi s'authentifier : rien n'est construit"
+              # une adresse réécrite peut porter un jeton dans le NOM de sa clé : il ne s'affiche pas
+              echo "$keys" | sed -E 's/(url\.).*(\.(push)?insteadof)/\1<adresse>\2/' | sort -u | head -n 20
+              exit 1
+            fi
+            if grep -q -i -E 'authorization|x-access-token' "$d/.git/config"; then
+              echo "::error::$d : .git/config porte encore un jeton : rien n'est construit"
+              exit 1
+            fi
           done
+          echo "aucun jeton dans la configuration git de v2 ni de v3"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
