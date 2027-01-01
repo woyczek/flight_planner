@@ -21248,8 +21248,8 @@ def n360(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/journal.html') from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 55, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
-         'every check of the bench passes (55 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 59, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (59 at least)')
 
 
 @case('N361', 'Coordination › Journal: the third tab; the last action of each assignment, the most recent first, under the title of its day '
@@ -23487,7 +23487,7 @@ def _cq_open(c, drafts, target='cpco?view=todo', broken=False, unread=()):
          [[f'disponibilites/{t}/2026-W52.json', _broken(_cw_week(t, _CE_WEEKS[t]))] for t in unread])
     c.open(target, wait=False, app='company', docs=[[f'disponibilites/{t}/2026-W52.json', _cw_week(t, r), 'document'] for t, r in _CE_WEEKS.items() if t not in unread] +
            [['device/level.json', {'level': 2}, 'cache']] + ([] if broken else [[_CT_INDEX, _ce_index(), 'document']]) +
-           ([[_CQ_DRAFTS, {'drafts': drafts}, 'cache']] if drafts else []))
+           [[_CQ_DRAFTS, {'drafts': drafts}, 'cache']])  # written even empty: _DW_CLEAR leaves device/missions/ alone
     view = 'todo' if 'todo' in target else 'week'
     c.until(f"!!document.querySelector('{CP} [data-view={view}][data-loaded]')", timeout=30000, what=f'the view {view} read')
     c.settle()

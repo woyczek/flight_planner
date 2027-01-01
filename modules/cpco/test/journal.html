@@ -26,6 +26,13 @@
 <pre id="out"></pre>
 <script type="module">
   import * as J from '../journal.js?v=0';
+  import {
+    check,
+    affected
+  } from '../../missions/assign.js';
+  import {
+    linesOf
+  } from '../../missions/assign_drafts.js';
   const out = document.getElementById('out'),
     rows = [];
   /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
@@ -213,6 +220,61 @@
         changed_at: undefined
       }, 'ABC assigned false  14:05']
     ]) ck(`modifiée — ${name}`, tell(edited(more)) === want, tell(edited(more)));
+
+  // ---- le même journal, sur ce que Missions ÉCRIT : donner un convoyeur à un convoyage se dit par sa ligne seule, jamais aussi « a modifié »
+  const M = {
+      id: 'X-901A',
+      title: 'Essai',
+      departure: 'LFXC',
+      types: ['ZZZC'],
+      teams: 0
+    },
+    put = (doc, by, hour, ferryPilot, more = {}) => {
+      const now = T(`2026-12-23T${hour}:00:00Z`),
+        {
+          value
+        } = check({
+          pilot: 'GHI',
+          callsign: 'TEST31',
+          date: '2026-12-24',
+          time: '19:00',
+          type: 'ZZZC',
+          registration: 'F-ZXCA',
+          ferry: 'on',
+          ferryFrom: 'LFXD',
+          ferryTime: '15:00',
+          ferryPilot,
+          ...more
+        }, M);
+      return affected(doc, linesOf({
+        mission: M,
+        value
+      }, {
+        by,
+        now
+      }), {
+        by,
+        now
+      }).doc;
+    },
+    lines = doc => J.journalOf(doc).map(e => [new Date(e.at).toISOString().slice(11, 13), e.by, e.changed ? 'changed' : e.action, e.role, e
+        .pilot
+      ]
+      .join(' ')).join(' | '),
+    open = put(null, 'ABC', 14, ''),
+    given = put(open, 'QRS', 16, 'DEF');
+  for (const [name, doc, want] of [
+      ['un convoyeur donné : « QRS a confié le convoyage » seul', given, '16 QRS assigned convoyage DEF | 14 ABC assigned mission GHI'],
+      ['un convoyeur remplacé : retiré, confié, et rien de plus', put(given, 'STU', 17, 'JKL'),
+        '17 STU withdrawn convoyage DEF | 17 STU assigned convoyage JKL | 14 ABC assigned mission GHI'
+      ],
+      ['un convoyeur donné et l\'heure changée : les deux se disent', put(open, 'QRS', 16, 'DEF', {
+        time: '20:00'
+      }), '16 QRS changed mission GHI | 16 QRS assigned convoyage DEF'],
+      ['le pilote convoie son appareil : aucune ligne de convoyage, « a modifié » le dit', put(open, 'QRS', 16, 'GHI'),
+        '16 QRS changed mission GHI'
+      ]
+    ]) ck(`écrit par Missions — ${name}`, lines(doc) === want, lines(doc));
 
   // ---- les entrées hostiles
   for (const [name, v] of [

@@ -129,7 +129,8 @@ The mock-up E4 validated by the ergonomist on 23 Dec 2026, with its eight answer
   never the hour of the withdrawal, and its text is never on the screen. A withdrawn line keeps `updated_at`.
 - An assignment opened again and CHANGED (SOG-1016) keeps `by` and `assigned_at`, and carries `changed_by` and `changed_at`: « QRS a modifié
   l’affectation de GHI à X-901A (affecté par ABC) », at the hour of the change; a ferry: « QRS a modifié le convoyage de X-901A confié à DEF ».
-  Never « QRS a affecté GHI ». An author or an hour that cannot be read: « ? », « Sans date ». Withdrawn later: the withdrawal alone.
+  Never « QRS a affecté GHI ». A ferry pilot given or replaced is said by the line of the ferry alone (« QRS a confié le convoyage de X-901A à DEF »),
+  not by the mission line too; a pilot who ferries his own aircraft has no such line, so « a modifié l’affectation » stays. An author or an hour that cannot be read: « ? », « Sans date ». Withdrawn later: the withdrawal alone.
 
 ## 3. The file
 
