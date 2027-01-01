@@ -29646,3 +29646,20 @@ def k3790(c):
     c.settle()
     c.shot(f'K3790_{c.lang}_{w}_legende.png')
     c.check_errors()
+
+
+@case('K3791', 'The sign of a track\'s type reads only an own key of its closed table from a string: « constructor », « __proto__ » or an object in aircraftTypes give no sign '
+      'and never throw (foundSanitize keeps the track, without a sign)', 'K', tags=('maps',), designs=('standard',), night=False, screens=False, langs4=False,
+      rule='Sécurisation, 1 Jan 2027 (the review of SOG-1030): TYPE_SIGN[x] without hasOwn — « constructor » gave a function, { toString: 1 } threw in foundSanitize; '
+           'an untrusted input (AeroDB aircraftTypes)')
+def k3791(c):
+    c.open('maps')
+    r = c.js("""async () => { const C = await import('/modules/maps/circuits.js'), out = {};
+      for (const [k, v] of Object.entries({ ctor: ['constructor'], proto: ['__proto__'], obj: [{ toString: 1 }], plane: ['powered-aircraft'] }))
+        try { out[k] = C.typeSign(v) } catch (e) { out[k] = 'threw' }
+      try { const f = C.foundSanitize({ state: 'ok', traces: [{ id: 'T', nature: 'circuit', segments: [[[-0.7, 46.4], [-0.69, 46.4]]], aircraftTypes: [{ toString: 1 }] }] });
+        out.kept = f.items.length; out.sign = f.items[0]?.sign ?? null } catch (e) { out.kept = 'threw' }
+      return out }""")
+    c.eq(r, {'ctor': None, 'proto': None, 'obj': None, 'plane': 'ac-plane', 'kept': 1, 'sign': None},
+         'no sign from an inherited key or a non-string; the track kept (red before: a function, a throw)', what='typeSign')
+    c.check_errors()

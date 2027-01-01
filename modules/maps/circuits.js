@@ -303,7 +303,9 @@ const TYPE_SIGN = {
   ultralight: 'ac-microlight'
 };
 export const typeSign = types => {
-  const signs = new Set((Array.isArray(types) ? types : []).map(x => TYPE_SIGN[x] ?? null));
+  // an untrusted list: a string only, an own key only (Sécurisation, 1 Jan 2027: « constructor » gave a function, { toString: 1 } threw in foundSanitize)
+  const signs = new Set((Array.isArray(types) ? types : []).map(x => typeof x === 'string' && Object.hasOwn(TYPE_SIGN, x) ? TYPE_SIGN[x] :
+    null));
   return signs.size === 1 ? [...signs][0] : null;
 };
 /** The HTML of a sign for the legend and the sheet (frame/lib/icons.js svg(), 28 px: the tug, 1 × 1.5, 42), inked by the text it stands in; `turn` degrees clockwise (the legend lays the nose to the right: 90). */
