@@ -21251,6 +21251,21 @@ def k3513(c):
     c.until(f"() => {{ const t = {src}; return t.includes({json.dumps(head)}) && !!document.querySelector('{FUEL} [data-aloft] [data-passhour]') }}", timeout=25000,
             what='the source line of the forecast aloft, the flight at FL430')
     c.ok(want in norm(c.js(f"() => {src}")), c.js(f"() => {src}"), 'FL430: the source line says the wind and the temperature were read at FL386 (red before: it did not say it)')
+    if c.lang == 'fr':
+        c.js(f"() => document.querySelector('{FUEL} [data-lines-box=meteo] [data-windsrc]').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'K3513_vent_{c.width}_fr.png')   # for the ergonomist: the line under the wind fields
+    # the brief of that flight: « En route » carries the same sentence, a line of its own after the source
+    to_step(c, 4)
+    c.until(f"!!document.querySelector('{_BR_BTN}')", timeout=10000, what='the button « Brief » of step 5')
+    c.tap(_BR_BTN)
+    c.until(f"!!document.querySelector('{_BR_PANEL} [data-brwx=\"enroute\"]')", timeout=15000, what='« En route » of the brief')
+    said = c.js(f"() => [...document.querySelectorAll('{_BR_PANEL} [data-brwx=\"enroute\"] .fu-brsay')].map(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())")
+    c.ok(want in [norm(x) for x in said], said, 'the brief, « En route »: the sentence is one of its lines (red before: absent)')
+    if c.lang == 'fr':
+        c.js(f"() => document.querySelector('{_BR_PANEL} [data-brwx=\"enroute\"]').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'K3513_brief_enroute_{c.width}_fr.png')   # for the ergonomist: « En route » of the brief
+    c.tap(f'{FUEL} [data-brief] [data-do="brclose"]')
+    to_step(c, 2)
     k8_type(c, 'fl', '350')
     c.until(f"() => {{ const t = {src}; return t.includes({json.dumps(head)}) }}", timeout=25000, what='the source line of the forecast aloft, the flight at FL350')
     c.wait(800)
