@@ -22,12 +22,12 @@ export const TX = {
   descentNoCons: ['descente comptée sans les contraintes de l’arrivée', 'descent counted without the arrival constraints',
     'Sinkflug ohne die Beschränkungen der Ankunft gerechnet', 'descenso calculado sin las restricciones de la llegada'
   ],
-  // SOG-1036 : un palier compté (l'ergonome, ses mots ; de et es écrits par Features, qu'il relit)
+  // SOG-1036 : un palier compté (l'ergonome, ses mots, de et es compris ; « Reiseverbrauch », le mot en place du débit de croisière, module.js)
   depClimbFlow: ['palier du départ compté au débit de montée', 'departure level-off counted at climb fuel flow',
-    'Zwischenhöhe des Abflugs mit dem Steigflugverbrauch gerechnet', 'nivelación de la salida calculada con el consumo de ascenso'
+    'Horizontalflug im Abflug mit Steigflugverbrauch gerechnet', 'tramo nivelado de la salida calculado con el consumo de ascenso'
   ],
   arrCruiseFlow: ['palier de l’arrivée compté au débit de croisière', 'arrival level-off counted at cruise fuel flow',
-    'Zwischenhöhe der Ankunft mit dem Reiseverbrauch gerechnet', 'nivelación de la llegada calculada con el consumo de crucero'
+    'Horizontalflug im Anflug mit Reiseverbrauch gerechnet', 'tramo nivelado de la llegada calculado con el consumo de crucero'
   ]
 };
 
