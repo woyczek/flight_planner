@@ -48,8 +48,13 @@ export function plan({
     taxi = Math.max(0, +taxiMin || 0),
     climbNm = Math.min(D, q.climb?.nm || 0),
     descNm = Math.min(D - climbNm, q.descent?.nm || 0),
-    c0 = climbNm,
-    c1 = D - descNm,
+    // SOG-1036 : les paliers des contraintes que le devis compte (q.levelOffs, jamais avec offShort), pris sur la croisière : celui du départ
+    // après la montée, celui de l'arrivée avant la descente — l'horaire suit le chemin contraint, le carburant du devis au kilo
+    lo = q.offShort ? null : q.levelOffs,
+    depOff = Math.max(0, Math.min(+lo?.dep?.nm || 0, D - climbNm - descNm)),
+    arrOff = Math.max(0, Math.min(+lo?.arr?.nm || 0, D - climbNm - descNm - depOff)),
+    c0 = climbNm + depOff,
+    c1 = D - descNm - arrOff,
     segs = [];
   let t = 0,
     f = 0;
@@ -67,7 +72,8 @@ export function plan({
     f += df;
   };
   push(0, 0, taxi, +q.taxi || 0, 'taxi');
-  push(0, c0, q.climb?.min || 0, q.climb?.fuel || 0, 'climb');
+  push(0, climbNm, q.climb?.min || 0, q.climb?.fuel || 0, 'climb');
+  if (depOff > 0) push(climbNm, c0, +lo.dep.min || 0, +lo.dep.fuel || 0, 'climb'); // le palier sous le plafond d'une SID : encore la montée
   // croisière : morceaux de tronçons entre c0 et c1, vitesse sol par tronçon, durées ramenées au temps du devis
   const tas = +q.cruise?.tas || 0,
     cruiseMin = (q.cruise?.min || 0) + (q.steps?.min || 0),
@@ -101,7 +107,8 @@ export function plan({
     const h = p.b === cum[p.i] ? holdAt.get(String(pts[p.i]?.id || '').toUpperCase()) : null;
     if (h) push(p.b, p.b, +h.count, +h.fuel || 0, 'hold');
   }
-  push(c1, D, q.descent?.min || 0, q.descent?.fuel || 0, 'descent');
+  if (arrOff > 0) push(c1, c1 + arrOff, +lo.arr.min || 0, +lo.arr.fuel || 0, 'descent'); // le palier d'une STAR : déjà l'arrivée
+  push(c1 + arrOff, D, q.descent?.min || 0, q.descent?.fuel || 0, 'descent');
   return {
     segs,
     total: t,

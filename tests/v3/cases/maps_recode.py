@@ -29578,10 +29578,40 @@ def k3737(c):
     c.ok(fu['tod'] is not None and abs(fu['tod'] - mp['todBefore']) <= 1, {'tile': fu['tod'], 'map': mp},
          'the tile and the Map give the same number of NM before the arrival', what='the same TOD')
     c.ok(abs(fu['tod'] - mp['leave']) <= 2, {'tile': fu['tod'], 'map': mp}, 'and it is where the line of the profile leaves the cruise', what='on the line')
-    c.eq(len(fu['say']), 2, 'the source line says what the quote counts without the constraints: the climb and the descent', what='two sentences')
-    c.eq(fu['say'], [tx(T, 'climbNoCons', c.lang), tx(T, 'descentNoCons', c.lang)], 'their words', what='the sentences')
+    # SOG-1036 : the quote now counts the level-offs of the SID and the STAR; the line says how (the ergonomist's words), never « sans les contraintes »
+    c.eq(len(fu['say']), 2, 'the source line says how the quote counts the two level-offs (SOG-1036; before: « comptée sans les contraintes »)', what='two sentences')
+    c.eq(fu['say'], [tx(T, 'depClimbFlow', c.lang), tx(T, 'arrCruiseFlow', c.lang)], 'their words (red before SOG-1036: the two lines of SOG-1033)',
+         what='the sentences')
     c.wait(400)
     c.shot(f'K3737_{c.lang}_1440_carte.png')
+
+
+@case('K3810', 'SOG-1036: the quote of a flight whose SID caps the climb and whose STAR caps the descent counts their level-offs — the profile written in the flight '
+      'gives the TOC and the TOD of the line (not the climb and descent of the quote), and the planned times of the points reach the minutes of the quote', 'D',
+      tags=('fuel', 'maps', 'profile'), screens=False, designs=('standard',), night=False,
+      rule='The relay with the ergonomist, 2 Jan 2027: « le carburant, le temps et la distance suivent le profil contraint par la SID et la STAR ; sans contrainte, '
+           'aucun chiffre ne change » (the calculation: Pré-vol 8493a37f9e, levelOffsOf and FuelModel.quote levelOffs; the call and the screen: Features); red before: '
+           'profile.tocNm and todNm the quote\'s climb and descent (76.6 and 75 NM against 89.5 and 120.9), the arrival planned 14.5 min before the quote\'s time')
+def k3810(c):
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=fdocs(_proc_flight()) + [list(d) for d in _PROC_DOCS], flight=False, airfields=True, wait=False)
+    c.ready('fuel')
+    c.until("() => /XX2B/.test((document.querySelector('[data-module=fuel] [data-proc=arr]') || {}).textContent || '') && "
+            "!!document.querySelector('[data-module=fuel] .f-tiles > span:last-child b')", timeout=20000, what='the STAR read and the quote made')
+    c.until(_K3737_FLIGHT, timeout=10000, what='the profile written in the flight')
+    c.wait(600)
+    f = c.js("() => FrameData.adapter({ id: 'maps', writes: ['pilot/'] }).get('pilot/ABC/current_flight.json')")
+    p, q = f['profile'], f['quote']
+    toc = next(m for m in p['marks'] if m['kind'] == 'toc')
+    tod = next(m for m in p['marks'] if m['kind'] == 'tod')
+    D = p['path'][-1]['nm']
+    c.ok(toc.get('moved') and tod.get('moved'), [toc, tod], 'the bench: both marks moved by the constraints', what='the bench')
+    c.eq([round(p['tocNm'], 1), round(p['todNm'], 1)], [round(toc['nm'], 1), round(D - tod['nm'], 1)],
+         'the TOC from the departure and the TOD before the arrival are those of the line (red before: the climb and descent of the quote)', what='TOC and TOD')
+    last = max(l['min'] for l in q['legs'])
+    c.ok(abs(last - q['minutes']) <= 1, {'last leg': last, 'minutes': q['minutes']},
+         'the planned time at the arrival (from the brakes off) is the time of the quote, level-offs included (progress.js follows the constrained path)', what='the times')
+    c.check_errors()
 
 
 # SOG-1030 (b): the aircraft symbols of a VAC page (AeroDB 7ee17c3ad4, `aircraft` beside the found tracks), on the bench of K3649 (invented LFXC, six runways): three read

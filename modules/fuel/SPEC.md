@@ -126,8 +126,13 @@ All checked by the quote and levels benches (F80) unless said.
   the source of the result says so: « montée comptée sans les contraintes du départ », « descente comptée sans les contraintes de l'arrivée »
   (none without a constraint). The fuel that follows the constrained path is SOG-1036.
   **The fuel on the constrained path** (SOG-1036, the ergonomist, 1 Jan 2027: « là où une valeur manque, le devis prend le côté qui consomme le plus ET le
-  dit ; jamais une valeur inventée » ; « je ne veux pas d'un devis et d'un trait qui racontent deux vols »). The calculation is ready; the call and the
-  screen are Features' (module.js), and until then the two lines above stay. One vertical path, `verticalPlan`: under a SID ceiling it climbs gently to the
+  dit ; jamais une valeur inventée » ; « je ne veux pas d'un devis et d'un trait qui racontent deux vols »). The call (Features, K3810): `quoteCalc`
+  (quote_calc.js) takes the points of the line (those of `vPlanOf`), makes the quote q0, reads `levelOffsOf(verticalPlan(points, q0), q0, distance)`
+  and, when it is not null, makes the quote of the plan again with `levelOffs` (the series of levels, the alternate and the proposed routes never
+  take it); the constraints of the points are in the signature (`consKey`). `profile.tocNm` / `todNm` are then `levelOffs.tocNm` / `todNm`, those of the
+  line; the planned times (progress.js) fly the departure level-off after the climb and the arrival one before the descent. The source line of the
+  result says « palier du départ compté au débit de montée » (a departure row `by: 'climbFlow'`) and « palier de l'arrivée compté au débit de
+  croisière » (an arrival row), joined by « · », in place of the two lines above, which stay only for a moved side that counts nothing (`offShort`). One vertical path, `verticalPlan`: under a SID ceiling it climbs gently to the
   point of the ceiling then at the slope of the model, under a STAR constraint it leaves the cruise earlier — it draws no level-off, it moves the TOC and
   the TOD. What it adds to the flight of the quote is therefore a LEVEL-OFF: `levelOffsOf(plan, quote, distance)` (level_offs.js, pure) reads its length on
   the mark of the path (what the TOC, or the TOD, is moved by) and its altitude on the gentle leg (the ceiling; the constraint of the arrival), and gives

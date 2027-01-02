@@ -1505,6 +1505,8 @@ function compute() {
     // (le vent prévu par niveau : aloftMeanAt) et climbGuide ; les fonctions des objets (lois) viennent de ces données.
     A0 = S.aloft,
     r0 = f.route || {},
+    vPts = fp || r0
+    .points, // SOG-1036 : les points du trait (ceux de vPlanOf), dont les contraintes font les paliers du devis (signés : QC.consKey)
     sig = (() => {
       try {
         // hors de qIn, lus par la suite : la langue (textes du modèle de performances), le catalogue des aéronefs une fois chargé
@@ -1513,7 +1515,7 @@ function compute() {
         return JSON.stringify([qIn, goal, o, +f.isaDev || 0, r0.arr || '', r0.altn || '', S.altnGeo?.key || '', S.altnGeo?.state || '',
           f.weather?.real || false, f.windSource?.kind || '', A0?.key || '', A0?.profiles?.length || 0, A0?.at || '', aloftKey(), S
           .ctx.lang(),
-          !!window.AircraftCatalog?.classify, A?.record?.(code)?.description || ''
+          !!window.AircraftCatalog?.classify, A?.record?.(code)?.description || '', QC.consKey(vPts)
         ]);
       } catch {
         return null; // une entrée non sérialisable : pas de signature, le calcul est refait (jamais un devis gardé à tort)
@@ -1542,6 +1544,7 @@ function compute() {
     distanceNm,
     sig,
     altn: q0 => altnAdd(q0, qIn, sheet, levelFt),
+    points: vPts, // SOG-1036 : le devis compte les paliers des contraintes de ces points, lus sur le trait (quote_calc.js)
     windAt: aloftMeanAt
   }, S.computeMemo);
   S.computeMemo = r.memo;
@@ -8316,8 +8319,9 @@ function verticalProfile(q) {
     climbKt: speed(q.climb),
     descentFpm: rate(q.descent, q.endFt ?? q.levelFt),
     descentKt: speed(q.descent),
-    tocNm: r(q.climb?.nm, .1),
-    todNm: r(q.descent?.nm, .1)
+    // SOG-1036 : avec les paliers des contraintes comptés, le TOC et le TOD du devis sont ceux du trait (climb et descent restent la base)
+    tocNm: r(q.levelOffs?.tocNm ?? q.climb?.nm, .1),
+    todNm: r(q.levelOffs?.todNm ?? q.descent?.nm, .1)
   };
 }
 /** Le chemin vertical du devis C (verticalPlan), calculé une fois par devis : le profil écrit dans le vol, la tuile « TOD avant
@@ -8564,7 +8568,7 @@ function refresh(now = false) {
     const range = !q.windKnown && Number.isFinite(q.blockLow) && Number.isFinite(q.blockHigh) && Math.round(q.blockLow) !== Math.round(q
       .blockHigh);
     const todNm = PPV.todBeforeNm(vPlanOf(C), q); // SOG-1033 : le TOD du trait, celui de la Carte
-    res.innerHTML = `${flightState() ? `<div class="fu-flightstate">${esc(flightState())}</div>` : ''}<div class="f-muted fu-ctx" title="${esc(resultContext(q, range, false))}">${acLineHtml()}<span data-ctxunit>${esc(`${fuelUnitOf(unit)} · ${fuelUnitOf(unit)}/h`)}</span><span aria-hidden="true"> · </span>${esc(resultContext(q, range, true))}${S.rcheck?.faults && S.rcheck.text === String(S.flight.route?.text || '') ? ` · <span class="f-warn" data-ctxfaults>${esc(tt(TX.rCheckN, { n: S.rcheck.faults }))}</span>` : ''}</div>${PPV.noConsHtml(vPlanOf(C), tt, esc)}
+    res.innerHTML = `${flightState() ? `<div class="fu-flightstate">${esc(flightState())}</div>` : ''}<div class="f-muted fu-ctx" title="${esc(resultContext(q, range, false))}">${acLineHtml()}<span data-ctxunit>${esc(`${fuelUnitOf(unit)} · ${fuelUnitOf(unit)}/h`)}</span><span aria-hidden="true"> · </span>${esc(resultContext(q, range, true))}${S.rcheck?.faults && S.rcheck.text === String(S.flight.route?.text || '') ? ` · <span class="f-warn" data-ctxfaults>${esc(tt(TX.rCheckN, { n: S.rcheck.faults }))}</span>` : ''}</div>${PPV.noConsHtml(vPlanOf(C), tt, esc, q)}
       <div class="fu-big">${range ? `${esc(fuelTxt(q.blockLow, unit))} – ${esc(fuelTxt(q.blockHigh, unit))}` : esc(fuelTxt(q.block, unit))}</div>${LOAD.line(LD) ? `<div class="f-err fu-capline" data-capline>${esc(LOAD.line(LD))}</div>` : ''}
       <div class="f-tiles"><span class="f-muted">${esc(tt(TX.trip))}<b${tripTile(q, unit).includes('–') ? ' class="fu-span"' : ''}>${esc(tripTile(q, unit))}</b></span><span class="f-muted" title="${esc(tt(TX.time))}">${esc(tt(TX.time))}<b>${hmm(q.minutes)}</b></span><span class="f-muted" title="${esc(`${tt(TX.tod)} : ${tt(TX.todVal, { d: distTxt(todNm) })}`)}">${(t => `${esc(t.label)}<b data-short="${esc(t.low)}">`)(PPV.todTile(S.flight.route?.arr, q, tt(TX.todS), tt(TX.todXs)))}${esc(distTxt(todNm))}</b></span></div>
       ${MV.warnHtml(mvH(sheet), q)}${past ? `<div class="f-warn fu-pastdate">${esc(past)}</div>` : ''}`;

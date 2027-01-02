@@ -5,13 +5,28 @@
 // API :
 //   quoteCalc(a, memo) → { out, memo } : a = { M (FuelModel), L (FuelLevels), qIn, goal, o, perf, sheet, source, levelFt, distanceNm,
 //     sig (la signature des entrées, null si elles ne se sérialisent pas : le calcul est alors refait), altn(q) (le dégagement ajouté au
-//     devis, fonction de l'appelant : altnAdd), windAt(h) (le vent prévu au niveau h, ou null) } ; memo : la mémoire précédente
+//     devis, fonction de l'appelant : altnAdd), windAt(h) (le vent prévu au niveau h, ou null), points (SOG-1036 : ceux du trait de
+//     vPlanOf ; le contrat de Pré-vol : les paliers de leurs contraintes, levelOffsOf lu sur le trait du devis sans palier q0, refont le devis
+//     du plan avec eux ; null sans contrainte, le devis reste q0 ; la série des niveaux et qIn n'en ont jamais) } ; memo : la mémoire précédente
 //     ({ sig, out }) ou null. out = { sheet, source, perf, q, D, G, goal, levelFt, nm, qIn, overCeil } ; memo : la mémoire à garder.
+//   consKey(points) → la part des points qui fait les paliers des contraintes (leurs contraintes d'altitude, les seuils), pour la signature :
+//     une contrainte changée seule refait le devis (les paliers de la route sont déjà dans qIn.steps).
 //   L'ergonome (23 déc. 2026, point c) : un niveau au-dessus du plafond DÉCLARÉ de l'aéronef (ceiling.js ceilingsOf : la fiche, sinon le plafond
 //   EUROCONTROL du type ; jamais la seule limite de montée calculée, SOG-0674) n'est JAMAIS chiffré : q et G sont null, overCeil vaut le plafond (pieds) ; la décision reste tracée (vent du devis au plafond), sans le plan.
 import {
   ceilingsOf
 } from './ceiling.js';
+import {
+  verticalPlan
+} from '../../frame/lib/vertical_path.js';
+import {
+  levelOffsOf
+} from './level_offs.js'; // SOG-1036 : les paliers que les contraintes des procédures imposent, lus sur le trait (Pré-vol)
+
+/** Les contraintes des points, pour la signature (voir l'en-tête). */
+export const consKey = points => (Array.isArray(points) ? points : []).map(p => [p?.alt?.type || '', +p?.alt?.ft || 0, +p?.alt?.ft2 || 0, p
+  ?.rwy ? +p.elev || 0 : '', p?.origin || ''
+]);
 
 /** Le devis, la décision du niveau et le guide de montée (voir l'en-tête). */
 export function quoteCalc(a, memo) {
@@ -28,7 +43,8 @@ export function quoteCalc(a, memo) {
     distanceNm,
     sig,
     altn,
-    windAt
+    windAt,
+    points
   } = a;
   if (sig && memo?.sig === sig) return {
     out: memo.out,
@@ -39,7 +55,14 @@ export function quoteCalc(a, memo) {
       perf
     }).declared,
     overCeil = cap > 0 && levelFt > cap ? cap : 0,
-    q = distanceNm > 0 && !overCeil ? altn(M.quote(qIn)) : null,
+    q0 = distanceNm > 0 && !overCeil ? M.quote(qIn) : null,
+    lo = q0 && points ? levelOffsOf(verticalPlan(points, q0, {
+      distanceNm
+    }), q0, distanceNm) : null, // sans contrainte : null, le devis est q0 au kilo près
+    q = q0 ? altn(lo ? M.quote({
+      ...qIn,
+      levelOffs: lo
+    }) : q0) : null,
     // au-dessus du plafond, la composante de vent de la décision vient d'un devis au plafond, jamais montré
     qw = overCeil && distanceNm > 0 ? M.quote({
       ...qIn,
