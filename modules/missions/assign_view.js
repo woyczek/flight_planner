@@ -509,7 +509,10 @@ function pickAircraft(w, reg) {
   if (!f) return;
   f.value = FL.same(f.value, reg) ? '' : reg.toUpperCase();
   f.removeAttribute('aria-invalid');
-  if (f.value && [...(sel?.options || [])].some(o => o.value === type)) sel.value = type;
+  // le type de la mission qui est le sien, sous le nom que la mission lui donne (un EC25 pour « H225M », SOG-1046)
+  const opts = [...(sel?.options || [])].map(o => o.value),
+    named = opts.includes(type) ? type : opts.find(o => w.fleet?.sameType(o, type));
+  if (f.value && named !== undefined) sel.value = named;
   updateTaken(w);
   syncFleet(w);
 }

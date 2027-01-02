@@ -9,15 +9,19 @@
 // La flotte est une entrée non fiable (n'importe quel pilote écrit le dépôt) : une immatriculation que « Affecter » refuserait n'est pas proposée.
 //
 // API :
-//   load(ctx, alive) → { known, why, rows, mods } ou null (aucune flotte, écran quitté) ; les fichiers de l'état ne se chargent qu'ici, à
+//   load(ctx, alive) → { known, why, rows, mods, sameType } ou null (aucune flotte, écran quitté) ; les fichiers de l'état ne se chargent qu'ici, à
 //     l'ouverture du formulaire. rows : les lignes de fleetState dont l'immatriculation est acceptée.
 //   listOf(fleet, types, departure) → { here, away } : au terrain de départ, puis les autres ; sans état ou sans départ : tout dans `away`.
+//     Les types se comparent par fleet.sameType (celui de load) : une mission H225M propose les EC25 (SOG-1046) ; sans lui, à l'identique.
+//   sameTypeBy(A) → (a, b) : le même type d'aéronef d'après le catalogue d'AeroDB (aerodb.aircraft().codeOf : noms d'usage, alias suivis jusqu'au
+//     bout) ; un code qu'il ne connaît pas, ou sans catalogue : à l'identique.
 //   html(w, reg) → le bloc sous Aéronef (toujours posé, caché quand il n'y a rien) ; w : le formulaire (fleet, mission, ctx, tt)
 //   sayAway(w, reg) → la phrase « F-XQ12 est à LFXD, pas à LFXC, le départ du vol. » ou ''
 //   placeOf(w, reg) → le terrain où est l'aéronef quand ce n'est pas le départ (le départ du convoyage proposé), sinon ''
 //   same(a, b) → la même immatriculation (tirets et espaces à part). STYLE : le style du bloc.
 import {
   REG,
+  TYPE,
   sameReg as same
 } from './assigned.js';
 import {
@@ -58,6 +62,18 @@ export {
   same
 };
 
+/** Deux codes de type pour le même aéronef (voir l'en-tête) ; chaque code n'est cherché qu'une fois dans le catalogue. */
+export function sameTypeBy(A) {
+  const known = new Map(),
+    key = t => {
+      // la flotte est une entrée non fiable : un code seulement, pas un texte
+      if (typeof A?.codeOf !== 'function' || !TYPE.test(t)) return t;
+      if (!known.has(t)) known.set(t, A.codeOf(t) || t);
+      return known.get(t);
+    };
+  return (a, b) => a === b || key(a) === key(b);
+}
+
 /** La flotte et son état (voir l'en-tête). Jamais d'exception : ce qui ne se lit pas ne propose rien. */
 export async function load(ctx, alive = () => true) {
   try {
@@ -68,11 +84,11 @@ export async function load(ctx, alive = () => true) {
     // les comptes rendus : tous, ou aucun
     const cr = held && alive() ? await R.crFlights(held, alive).catch(() => null) : null;
     if (!alive()) return null;
-    const st = await S.loadFleetState(held || ctx, {
+    const [st, A] = await Promise.all([S.loadFleetState(held || ctx, {
       flights: cr ? [...cr.v3, ...cr.v2] : [],
       bad: cr?.bad || [],
       alive
-    });
+    }), Promise.resolve().then(() => ctx.aerodb?.aircraft?.()).catch(() => null)]);
     if (!st || !alive()) return null;
     return {
       known: !!cr && !st.staleUnknown,
@@ -81,7 +97,8 @@ export async function load(ctx, alive = () => true) {
       mods: {
         S,
         FA
-      }
+      },
+      sameType: sameTypeBy(A)
     };
   } catch {
     return null;
@@ -90,7 +107,9 @@ export async function load(ctx, alive = () => true) {
 
 /** Les aéronefs du type de la mission (tous quand elle n'en nomme aucun), un hors service en dernier. */
 export function listOf(fleet, types, departure) {
-  const mine = (fleet?.rows || []).filter(r => !types?.length || types.includes(r.type)).sort((a, b) => Number(!!a.out) - Number(!!b.out)),
+  const sameType = fleet?.sameType || ((a, b) => a === b),
+    fits = r => !types?.length || types.some(t => sameType(t, r.type)),
+    mine = (fleet?.rows || []).filter(fits).sort((a, b) => Number(!!a.out) - Number(!!b.out)),
     here = r => !!fleet.known && !!departure && r.at?.ad === up(departure);
   return {
     here: mine.filter(here),

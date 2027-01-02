@@ -22982,11 +22982,11 @@ def _af_docs(aircraft=None):
     return docs
 
 
-def _af_open(c, docs):
-    """« Affecter cette mission » of X-905A (departure XTST, type EC25) on a device that holds `docs`."""
+def _af_open(c, docs, mission=_AS_MISSION):
+    """« Affecter cette mission » of X-905A (departure XTST, type EC25 unless `mission` says otherwise) on a device that holds `docs`."""
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     c.js(_DW_CLEAR)
-    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', _AS_MISSION],
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', _AS_REGISTRY], ['missions/X_TIR/X-905A/missionX-905A.yaml', mission],
                      ['missions/affectations.json', json.dumps({'updatedAt': '2026-01-01T00:00:00.000Z', 'assignments': []})]])
     c.open('missions?open=X-905A', wait=False, app='company', trigram='QRS', docs=[['device/level.json', {'level': 2}, 'cache'], *docs])
     c.until(f"!!document.querySelector('{_AS_OPEN}')", timeout=20000, what='« Affecter… »')
@@ -25334,3 +25334,44 @@ def n461(c):
     ed_leave(c)
     c.js(_REG_CLEAR)
     c.check_errors()
+
+@case('N468', 'Missions › « Affecter cette mission », the fleet: a mission that names its aircraft H225M or A400M offers the EC25 and the A400 of the fleet (names of use and aliases of the catalogue of '
+      'types); a code the catalogue does not know is offered for itself alone; the touched aircraft chooses the type under the name the mission gives it, and the line is written', 'N',
+      tags=('missions', 'data'), designs=('standard',), screens=True, langs4=False,
+      rule='SOG-1046 (the ergonomist, 2 Jan 2027): one comparison, that of frame/aerodb/aircraft.js (codeOf); assign_fleet.js sameTypeBy, listOf')
+def n468(c):
+    P = 'missions/affectations.json'
+    docs = _af_docs([{'registration': r, 'type': t} for r, t in (('F-XQ12', 'EC25'), ('F-XQ34', 'EC25'), ('F-XQ40', 'A400'), ('F-XQ50', 'C30J'), ('F-XQ60', 'TESTX1'), ('F-XQ61', 'TESTX2'))])
+    flown = lambda *types: _AS_MISSION.replace('{ type: EC25,', ', '.join('{ type: %s }' % t for t in types[:-1]) + (', ' if types[1:] else '') + '{ type: %s,' % types[-1])
+    regs = lambda: sorted(r[0] for _, rows in c.js(_AF_READ, _AF) or [] for r in rows)
+    try:
+        c.page.add_init_script(_AF_TRAP)
+        _af_open(c, docs, flown('H225M'))
+        c.until(f"!document.querySelector('{_AF}').hidden", timeout=10000, what='the fleet under Aéronef: H225M finds EC25')
+        c.settle()
+        c.eq(regs(), ['F-XQ12', 'F-XQ34'], 'the EC25 of the fleet, no other aircraft', what='H225M')
+        c.js(f"document.querySelector('{_AF}').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'N468_{c.design}_{c.width}_{c.lang}_h225m.png')
+        # a mission of several types, one unknown to the catalogue
+        _af_open(c, docs, flown('A400M', 'H225M', 'TESTX1'))
+        c.until(f"!document.querySelector('{_AF}').hidden", timeout=10000, what='the fleet under Aéronef')
+        c.eq(regs(), ['F-XQ12', 'F-XQ34', 'F-XQ40', 'F-XQ60'], 'A400M finds A400, H225M finds EC25; TESTX1 is offered for itself, never TESTX2', what='three types')
+        c.js(f"document.querySelector('{_AF} [data-as-else]').open = true")
+        for reg, named in (('F-XQ60', 'TESTX1'), ('F-XQ40', 'A400M'), ('F-XQ34', 'H225M')):
+            c.tap(f'{_AF} [data-as-ac="{reg}"]')
+            c.eq([c.js(_AF_VAL, 'registration'), c.js(_AF_VAL, 'type')], [reg, named], 'the type of the mission that is its own', what=reg)
+        for k, v in (('pilot', 'ABC'), ('callsign', 'TEST31')):
+            _as_fill(c, k, v)
+        c.tap(f'{_AS_BOX} [data-as-go]')
+        doc = c.until_doc(P, lambda d: d and len(d['assignments']) == 1, what='the line written')
+        c.eq(doc['assignments'][0]['aircraft'], {'type': 'H225M', 'registration': 'F-XQ34'}, 'the name the mission gives, as before', what='the line')
+        # the comparison alone, with a base of types: the aliases followed to the end; without a catalogue, or for a text that is not a code: as it stands
+        got = c.js("""async () => { const { sameTypeBy, listOf } = await import('/modules/missions/assign_fleet.js'),
+          A = window.AeroDBAircraft.create({ db: { A400: { tdesig: 'A400' }, EC25: { tdesig: 'EC25' }, __aliases: { A4M: 'A400M', A400M: 'A400' } } }), same = sameTypeBy(A), bare = sameTypeBy(null);
+          return [[same('A4M', 'A400'), same('A400M', 'A4M'), same('CARACAL', 'EC25'), same('EC25', 'A400'), same('TESTX1', 'TESTX2'), same('', 'EC25'), same('H225M X', 'EC25')],
+            [bare('H225M', 'EC25'), bare('EC25', 'EC25')],
+            listOf({ rows: [{ reg: 'F-XQ12', type: 'EC25' }, { reg: 'F-XQ13', type: 'H225M' }] }, ['H225M'], 'XTST').away.map(r => r.reg)] }""")
+        c.eq(got, [[True, True, True, False, False, False, False], [False, True], ['F-XQ13']], 'aliases to the end; an unknown code, or no catalogue: as it stands', what='sameTypeBy')
+        c.check_errors()
+    finally:
+        c.js(_DW_CLEAR)

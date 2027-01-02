@@ -517,6 +517,9 @@
   - « Affecter »: offline, a limit and the queue still write (merge by line); a file too big or a failed read refuse (Sécurisation).
   - A new mission whose place is taken meanwhile: « existe déjà : remplacer ? », never a silent write. The question names the mission that would be lost, its button says
     « Remplacer » and it starts on « Annuler » (`danger` of the frame's question; the ergonomist, 30 Dec 2026, N412); the same for « Remplacer le modèle » (N142).
+- **2 Jan 2027 — « Affecter »: a type is compared through the catalogue** (SOG-1046, the ergonomist; case N468; `assign_fleet.js` `sameTypeBy`). A mission H225M offers the EC25
+  of the fleet, A400M the A400: one comparison, `aerodb.aircraft().codeOf` (names of use, aliases followed to the end), never a list written here. A code it does not know is compared
+  as it stands. The line keeps the name the mission gives; the touched aircraft chooses that name in the field. `listOf` keeps its signature (Coordination calls it).
 - **30 Dec 2026 — the fleet in « Affecter cette mission »** (the ergonomist; mock-up accepted by the user the same day; cases N414, N415; `assign_fleet.js`).
   - The aircraft of the fleet of the mission's type, those at the departure first, each with the line of state of « État des aéronefs »: read there, never computed here.
   - All or nothing, the rule of Fuel (`heldCtx`): when the device does not hold every report, or when one cannot be read and names no aircraft, the registrations alone.
