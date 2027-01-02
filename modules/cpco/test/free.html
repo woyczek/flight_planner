@@ -240,6 +240,25 @@
     !F.sharesTheme({
       open: 42
     }, C('tout')), [F.sharesTheme(custom, C('secu')), F.sharesTheme(custom, C('defense'))]);
+  // SOG-1025 : la famille d'une mission et les catégories, comme la V2 (themeOfFamily, opens de shared/dispos.js)
+  const FAM = ['SAR', 'HADR', 'LE', 'FIRE', 'HEMS', 'MEDEVAC', 'COMBAT', 'ISR', 'COMMAND', 'AAR', 'AIRLIFT', 'AIRBORNE', 'MARITIME',
+      'SPECIAL', 'SOF',
+      'SURVEY', 'FLIGHT INSPECTION', 'FI', 'COMMERCIAL', 'TRAINING', ''
+    ],
+    fams = id => FAM.filter(f => F.opensFamily(C(id), f)).join(' '),
+    secu = 'SAR HADR LE FIRE HEMS MEDEVAC TRAINING ',
+    def = 'COMBAT ISR COMMAND AAR AIRLIFT AIRBORNE MARITIME SPECIAL SOF SURVEY FLIGHT INSPECTION TRAINING ';
+  ck('opensFamily : « Pour tout » accepte toute famille ; « Sécu. civile » et « Défense » les leurs, alias de la V2 compris (MEDEVAC, SOF, SURVEY) ; FI et COMMERCIAL à « Pour tout » seul ; « Vol exercice » : TRAINING, ou une mission sans famille ; « Ctrl exercice », « DCS » : rien',
+    fams('tout') === FAM.join(' ') && fams('secu') === secu && fams('secu_perso') === secu && fams('defense') === def && fams(
+      'defense_perso') === def && fams('exercice_vol') === 'TRAINING ' && fams('exercice_ctrl') === '' && fams('dcs') === '',
+    ['tout', 'secu', 'defense', 'exercice_vol', 'exercice_ctrl', 'dcs'].map(fams));
+  ck('themeOfFamily : la famille, son alias, « * » pour TRAINING, rien pour FI, une famille inventée, « __proto__ », « constructor », un objet ou un nombre ; la casse et les signes ne comptent pas',
+    ['sar', 'Survey', 'TRAINING', 'FI', 'TESTCOORD', '__proto__', 'constructor', {}, 7, null].map(F.themeOfFamily).join() ===
+    'SAR,SPECIAL,*,,,,,,,' && !F.opensFamily(null, 'SAR') && !F.opensFamily(C('secu'), {}), ['sar', 'Survey', 'TRAINING', 'FI',
+      'TESTCOORD',
+      '__proto__', 'constructor', {},
+      7, null
+    ].map(F.themeOfFamily));
   const apart = [
     ['exercice_vol', 'exercice_ctrl'],
     ['secu', 'defense']

@@ -80,6 +80,11 @@
 //   sharesTheme(catA, catB, domains) → deux catégories (dispos.js catById) ouvrent-elles au moins UN thème commun ? D'après leur champ
 //       `open` : « all » recoupe tout ce qui ouvre quelque chose ; « domain:d » et « prefs:d » recoupent le domaine d et ses thèmes ; une
 //       liste de thèmes recoupe ses thèmes ; « none » (ou illisible) ne recoupe rien. domains : { d: [thèmes] }, DOMAINS de la V2 sinon.
+//   themeOfFamily(family) → le thème d'une famille de mission (SOG-1025) : elle-même quand un domaine l'a ; celui des alias de la V2 (SOF et SURVEY
+//       → SPECIAL, MEDEVAC → HEMS…) ; '*' pour TRAINING, que toute catégorie de vol ouvre ; '' pour une famille que la V2 ne rattachait à rien
+//       (FI, COMMERCIAL) : seul « Pour tout » l'accepte. Lue d'un fichier écrit par n'importe quel pilote : seules ses lettres comptent.
+//   opensFamily(cat, family, domains) → un pilote qui a déclaré cette catégorie accepte-t-il cette famille ? La règle de sharesTheme, sur son
+//       thème. Une mission sans famille : toute catégorie de vol qui ouvre un thème.
 //   OCCUPY_MS : deux heures (2 × 3 600 000 ms), celui de modules/missions/assigned.js (LE nombre de la suite), ré-exporté ici — la
 //       durée d'une mission et la mesure de « libre ».
 //
@@ -148,6 +153,33 @@ function common(a, b) {
 /** Deux catégories ouvrent-elles au moins UN thème commun (voir le contrat) ? Pur. */
 export function sharesTheme(catA, catB, domains = DOMAINS) {
   return common(themesOf(catA, domains), themesOf(catB, domains)).size > 0;
+}
+
+/** Les familles sans thème propre → leur thème : les alias de la V2, tels qu'ils étaient (shared/dispos.js, lignes 100 à 106, lus par themeOfFamily,
+ *  ligne 329, et opens, ligne 359). FI et COMMERCIAL n'y étaient rangées nulle part : elles ne le sont pas ici non plus. */
+const FAMILY_ALIAS = Object.freeze({
+  MEDEVAC: 'HEMS',
+  SOF: 'SPECIAL',
+  FLIGHTINSPECTION: 'SPECIAL',
+  SURVEY: 'SPECIAL',
+  TRAINING: ALL
+});
+
+/** Le thème d'une famille de mission (voir le contrat). Pur. */
+export function themeOfFamily(family) {
+  const f = typeof family === 'string' ? family.slice(0, 40).toUpperCase().replace(/[^A-Z]/g, '') : '';
+  return ownOf(FAMILY_ALIAS, f) ?? (Object.values(DOMAINS).some(list => list.includes(f)) ? f : '');
+}
+
+/** Cette catégorie accepte-t-elle cette famille (voir le contrat) ? Pur. */
+export function opensFamily(cat, family, domains = DOMAINS) {
+  const own = themesOf(cat, domains),
+    theme = themeOfFamily(family);
+  if (own.has(ALL)) return true;
+  if (theme === ALL || !family) return [...own].some(x => x !== 'CONTROLE');
+  return !!theme && sharesTheme(cat, {
+    open: [theme]
+  }, domains);
 }
 
 /** Les mots de l'écran que porte ce contrat, [fr, en, de, es] : la journée entière (celui de « Mes disponibilités »). */

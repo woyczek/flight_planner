@@ -20058,8 +20058,8 @@ def n320(c):
     except Exception:
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/free.html') from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
-    c.ok(r['fail'] == 0 and r['pass'] >= 57, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
-         'every check of the bench passes (57 at least)')
+    c.ok(r['fail'] == 0 and r['pass'] >= 59, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}",
+         'every check of the bench passes (59 at least)')
 
 
 # ---- Couloir E (23/12) : « Affecter » après L4, la session Création.
@@ -25375,3 +25375,19 @@ def n468(c):
         c.check_errors()
     finally:
         c.js(_DW_CLEAR)
+
+
+@case('N469', 'Coordination, free.js: what a declared category accepts, family by family — with the aliases of the V2 (SOF, SURVEY and FLIGHT INSPECTION are SPECIAL, MEDEVAC is HEMS, TRAINING opens to '
+      'every flying category): « Défense » accepts SOF and SURVEY, « Sécu. civile » accepts MEDEVAC; FI and COMMERCIAL, which the V2 placed nowhere, « Pour tout » only', 'N', tags=('missions',),
+      designs=('standard',), screens=False, langs4=False,
+      rule='SOG-1047: the correspondences of shared/dispos.js (DEFAULT.alias, themeOfFamily, opens) had been left out of the V3; none is invented')
+def n469(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    fams = ['SOF', 'SURVEY', 'FLIGHT INSPECTION', 'MEDEVAC', 'TRAINING', 'MARITIME', 'SAR', 'FI', 'COMMERCIAL']
+    got = c.js("""async fams => {
+      const F = await import('/modules/cpco/free.js'), D = await import('/modules/cpco/dispos.js');
+      if (!F.opensFamily) return 'no rule for a family';
+      return Object.fromEntries(['tout', 'defense', 'secu', 'exercice_vol', 'exercice_ctrl'].map(id => [id, fams.filter(f => F.opensFamily(D.catById(D.DEFAULT_CATEGORIES, id), f))])) }""", fams)
+    c.eq(got, {'tout': fams, 'defense': ['SOF', 'SURVEY', 'FLIGHT INSPECTION', 'TRAINING', 'MARITIME'], 'secu': ['MEDEVAC', 'TRAINING', 'SAR'], 'exercice_vol': ['TRAINING'], 'exercice_ctrl': []},
+         'the families each category accepts', what='families')
+    c.check_errors()
