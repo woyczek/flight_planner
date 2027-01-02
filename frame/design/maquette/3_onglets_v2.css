@@ -1,0 +1,138 @@
+/* Proposition 3, « Les onglets de la V2 » : ses images et ses mesures (shared/designs_skeuo.css sur develop), posées sur les onglets ET sur le
+   rail, qui a pris la place des onglets de page de la V2. Les images sont celles du dépôt, lues à leur place (shared/deco). */
+
+/* ---- Carnet de vol : étiquettes de papier dans leur cadre, éclairées quand elles sont choisies ; barre nue dessous */
+html.f-desk[data-design="flightlog"] .f-tabs {
+  gap: 0;
+  padding: 4px 12px;
+  border: 0;
+  box-shadow: none;
+  background: url("../../../shared/deco/flightlog/tabs/rail.vierge.webp") left center / auto 13px repeat-x
+}
+html.f-desk[data-design="flightlog"] :is(.f-tabs > button, .f-nav a) {
+  min-height: 44px;
+  height: 44px;
+  padding: 0 28px;
+  border: 0;
+  border-image: url("../../../shared/deco/flightlog/tabs/tab.webp") 64 138 58 132 fill / 10.5px 22.6px 9.5px 21.6px stretch;
+  background: none;
+  box-shadow: none;
+  color: #1c160d;
+  text-shadow: 0 1px 0 #fff8e199
+}
+html.f-desk[data-design="flightlog"] .f-tabs > button + button {
+  margin-left: -1px
+}
+html.f-desk[data-design="flightlog"] :is(.f-tabs > [aria-pressed="true"], .f-nav a[aria-current="page"]) {
+  border-image-source: url("../../../shared/deco/flightlog/tabs/tab-on.webp");
+  background: none;
+  color: #241803;
+  text-shadow: 0 1px 0 #fff4c8cc;
+  filter: drop-shadow(0 0 7px #ffb020cc)
+}
+html.f-desk[data-design="flightlog"] :is(.f-tabs > button, .f-nav a):hover {
+  filter: brightness(1.08)
+}
+html.f-desk[data-design="flightlog"] .f-steps > [aria-pressed="true"],
+html.f-desk[data-design="flightlog"] .f-pill[aria-pressed="true"] {
+  border-color: #8a6526;
+  background: linear-gradient(#fff8e0, #ffe6a8);
+  color: #241803;
+  text-shadow: none;
+  box-shadow: inset 0 0 0 1px #fff3c4, 0 0 10px #ffb020b3
+}
+
+/* ---- Aqua : gélules de gel dans une gorge creusée, halo autour de la choisie */
+html.f-desk[data-design="aqua"] .f-tabs {
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid #8e99a4;
+  border-radius: 28px;
+  background: linear-gradient(#b4bec8, #dfe5ea);
+  box-shadow: inset 0 2px 5px #28323c73, 0 1px 0 #fff
+}
+html.f-desk[data-design="aqua"][data-tone="night"] .f-tabs {
+  border-color: #11161c;
+  background: linear-gradient(#141a21, #2a333d);
+  box-shadow: inset 0 2px 5px #000000a6, 0 1px 0 #ffffff1a
+}
+html.f-desk[data-design="aqua"] .f-tabs > button {
+  padding: 0 24px;
+  border-radius: 22px
+}
+html.f-desk[data-design="aqua"] .f-nav a {
+  border-radius: 22px
+}
+html.f-desk[data-design="aqua"] .f-nav a:not([aria-current="page"]) {
+  background: var(--sog-btn-bg);
+  box-shadow: var(--sog-btn-shadow), 0 0 0 1px #9aa6b2
+}
+html.f-desk[data-design="aqua"] .f-nav ul {
+  gap: 8px
+}
+html.f-desk[data-design="aqua"] :is(.f-tabs > [aria-pressed="true"], .f-steps > [aria-pressed="true"], .f-nav a[aria-current="page"]) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sog-accent) 72%, #fff) 0%, var(--sog-accent) 26%, color-mix(in srgb, var(--sog-accent) 86%, #000) 52%, var(--sog-accent) 80%, color-mix(in srgb, var(--sog-accent) 72%, #7fd4ff) 100%);
+  box-shadow: inset 0 1px 0 #ffffffa6, 0 0 0 1px color-mix(in srgb, var(--sog-accent) 70%, #000), 0 0 14px 2px color-mix(in srgb, var(--sog-accent) 60%, transparent)
+}
+
+/* ---- Tactique : touches noires, un voyant ambre au-dessus du libellé (un dégradé), allumé sur la choisie */
+html.f-desk[data-design="tactique"] .f-tabs {
+  gap: 2px;
+  padding: 3px
+}
+html.f-desk[data-design="tactique"] .f-tabs > button {
+  height: 56px;
+  padding: 18px 26px 0;
+  border-color: #05080d;
+  background: radial-gradient(circle, #5a4630 0 3px, #2a2118 4px, #000 5px, #0000 6px) center 0 / 30px 24px no-repeat, linear-gradient(#1e2937, #0e1622 60%, #0a111b);
+  box-shadow: inset 0 1px 0 #ffffff26, inset 0 -3px 0 #00000080
+}
+html.f-desk[data-design="tactique"] .f-tabs > [aria-pressed="true"] {
+  color: #ffd79a;
+  text-shadow: none;
+  background: radial-gradient(circle, #fff3cf 0 2px, #ffb020 4px, #b86a00 5px, #ffa02880 6px, #0000 12px) center 0 / 30px 24px no-repeat, radial-gradient(ellipse at 50% 15%, #6b4512, #1a1c20 65%);
+  box-shadow: inset 0 2px 5px #000000b3, 0 0 12px #ffa02859
+}
+html.f-desk[data-design="tactique"] .f-nav a {
+  padding-right: 34px;
+  background: radial-gradient(circle, #5a4630 0 3px, #2a2118 4px, #000 5px, #0000 6px) right 4px center / 30px 24px no-repeat, linear-gradient(#1e2937, #0e1622);
+  box-shadow: inset 0 1px 0 #ffffff1f, 0 0 0 1px #05080d
+}
+html.f-desk[data-design="tactique"] .f-nav a[aria-current="page"] {
+  color: #ffd79a;
+  background: radial-gradient(circle, #fff3cf 0 2px, #ffb020 4px, #b86a00 5px, #ffa02880 6px, #0000 12px) right 4px center / 30px 24px no-repeat, linear-gradient(90deg, #1a1c20, #5a3b12);
+  box-shadow: inset 0 2px 5px #00000099, 0 0 12px #ffa02859
+}
+html.f-desk[data-design="tactique"] .f-nav ul {
+  gap: 6px
+}
+html.f-desk[data-design="tactique"] .f-steps > [aria-pressed="true"],
+html.f-desk[data-design="tactique"] .f-pill[aria-pressed="true"] {
+  border-color: #c98a2b;
+  background: radial-gradient(ellipse at 50% 0, #6b4512, #1a1c20 75%);
+  color: #ffd79a;
+  box-shadow: 0 0 10px #ffa02859
+}
+
+/* ---- rail réduit aux icônes (moins de 1 100 px) : ni étiquette ni voyant, l'entrée choisie garde seulement sa lumière */
+@media (max-width: 1099px) {
+  html.f-desk[data-design="flightlog"] .f-nav a {
+    padding: 0;
+    border-image: none;
+    color: #efe6cf;
+    text-shadow: none
+  }
+  html.f-desk[data-design="flightlog"] .f-nav a[aria-current="page"] {
+    background: radial-gradient(#fff8e0, #ffe6a8 55%, #f0c160);
+    color: #241803
+  }
+  html.f-desk[data-design="tactique"] .f-nav a {
+    padding: 0;
+    background: linear-gradient(#1e2937, #0e1622)
+  }
+  html.f-desk[data-design="tactique"] .f-nav a[aria-current="page"] {
+    background: radial-gradient(#8a5a1a, #1a1c20)
+  }
+}

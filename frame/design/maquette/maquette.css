@@ -1,0 +1,49 @@
+/* Mise en place des maquettes d'habillage : deux colonnes, rangée de boutons, barre de choix. Rien d'un design ici. */
+.mq-cols {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 12px;
+  align-items: start
+}
+.mq-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px
+}
+.f-module > .f-card {
+  margin-top: 12px
+}
+.mq-bar {
+  position: fixed;
+  z-index: 50;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 8px 14px;
+  background: #fff;
+  color: #1b1f24;
+  border-top: 2px solid #1b1f24;
+  font: 14px/1.4 system-ui, "Segoe UI", sans-serif
+}
+.mq-bar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px
+}
+.mq-bar a {
+  padding: 8px 12px;
+  border: 1px solid #59636e;
+  color: #1b1f24;
+  text-decoration: none
+}
+.mq-bar a[aria-current] {
+  background: #0b5cad;
+  color: #fff
+}
+.mq-bar p {
+  margin: 2px 0
+}
+body:has(.mq-bar) {
+  padding-bottom: 190px
+}

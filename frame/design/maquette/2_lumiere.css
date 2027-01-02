@@ -1,0 +1,41 @@
+/* Proposition 2, « La lumière seule » : l'élément choisi s'allume (onglet, pas, entrée du rail, pastille) ; aucune image, aucune forme changée. */
+html.f-desk {
+  --on-bg: none;
+  --on-ink: inherit;
+  --on-edge: currentColor;
+  --on-glow: none;
+  --on-text: none
+}
+html.f-desk[data-design="flightlog"] {
+  --on-bg: radial-gradient(ellipse at 50% 55%, #fff8e0, #ffe6a8 55%, #f0c160);
+  --on-ink: #241803;
+  --on-edge: #8a6526;
+  --on-glow: inset 0 0 0 1px #fff3c4, 0 0 6px #ffb020, 0 0 18px 3px #ffb020b3;
+  --on-text: 0 1px 0 #fff4c8cc
+}
+html.f-desk[data-design="aqua"] {
+  --on-bg: linear-gradient(180deg, color-mix(in srgb, var(--sog-accent) 72%, #fff) 0%, var(--sog-accent) 26%, color-mix(in srgb, var(--sog-accent) 86%, #000) 52%, var(--sog-accent) 80%, color-mix(in srgb, var(--sog-accent) 72%, #7fd4ff) 100%);
+  --on-ink: var(--sog-accent-ink);
+  --on-edge: color-mix(in srgb, var(--sog-accent) 70%, #000);
+  --on-glow: inset 0 1px 0 #ffffffa6, 0 0 5px var(--sog-accent), 0 0 18px 3px color-mix(in srgb, var(--sog-accent) 60%, transparent);
+  --on-text: 0 -1px 0 #0000004d
+}
+html.f-desk[data-design="tactique"] {
+  --on-bg: linear-gradient(#0d3047, #0a2233 70%, #155a80);
+  --on-ink: #c8f0ff;
+  --on-edge: #38bdf8;
+  --on-glow: inset 0 -3px 0 #7fdcff, inset 0 0 14px #38bdf866, 0 0 16px 1px #38bdf8a6;
+  --on-text: 0 0 8px #38bdf8
+}
+html.f-desk[data-design="aqua"][data-tone="night"] {
+  --on-text: none
+}
+html.f-desk[data-design] :is(.f-tabs > [aria-pressed="true"], .f-steps > [aria-pressed="true"], .f-pill[aria-pressed="true"], .f-nav a[aria-current="page"]) {
+  position: relative;
+  z-index: 1;
+  background: var(--on-bg);
+  color: var(--on-ink);
+  border-color: var(--on-edge);
+  box-shadow: var(--on-glow);
+  text-shadow: var(--on-text)
+}

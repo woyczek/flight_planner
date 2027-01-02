@@ -292,7 +292,7 @@
     text-shadow: 0 1px 0 #fff0c88c;
     text-transform: uppercase;
     letter-spacing: .06em;
-    background: url("flightlog/plane-plaque.webp") right 10px center / 34px auto no-repeat, linear-gradient(#fff0c866, #fff0c81a),
+    background: url("flightlog/plane-plaque.webp") right 10px center / 34px auto no-repeat, linear-gradient(#fff0c880, #fff0c84d),
       url("flightlog/brass.webp") center/256px, #c9a24a;
     box-shadow: 0 0 0 1px #4a3410, inset 0 1px 0 #fff3c4, inset 0 -2px 0 #3c280a59, 0 2px 4px #00000059
   }
