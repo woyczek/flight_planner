@@ -80,8 +80,26 @@ export const idOf = c => ({
   } : {})
 });
 
-/** La puce sous laquelle une carte se range : une page sans grille attend sous « À vérifier », une page écartée (« pas un plan ») est jugée. */
-export const chipOf = c => c.status === 'nogrid' ? 'pending' : c.status === 'not-a-map' ? 'verified' : c.status;
+/** La base nomme-t-elle la page comme une carte ? `sight` (AeroDB, SOG-1030 : « approche à vue », « atterrissage à vue », l'en-tête imprimé d'une VAC ou VACH). */
+const namedChart = c => c.sight === 'approach' || c.sight === 'landing';
+
+/** La page attend-elle sous le pli « n pages sans grille », hors de tout compte (SOG-1051, l'ergonome, 2 janv. 2027) ? Une page d'un fichier VAC ou VACH que rien ne
+ *  cale (sans grille, ou non calée sans aucune cause) et que la base ne nomme pas comme une carte : du texte, un dessin. Nommée, elle reste « à caler ». Une page
+ *  sans grille d'une autre sorte y attend comme avant ; une feuille « plan du terrain » est nommée par son dessin. Jamais un tri par numéro de page. */
+export const folded = c => {
+  const sheetFile = (c.kind === 'VAC' || c.kind === 'VACH') && !c.drawing;
+  if (c.status === 'nogrid') return !(sheetFile && namedChart(c));
+  return c.status === 'uncalibrated' && sheetFile && c.sightRead === true && !c.cause && !c.readFailed && !namedChart(
+    c); // `sightRead` : jamais une page pas encore lue par le lecteur qui pose `sight`
+};
+
+/** La page sous le pli a-t-elle été lue sans qu'un titre de carte y soit reconnu ? Elle n'est pas dite « sans grille » : rien n'a lu cela (l'ergonome, 2 janv. 2027). */
+export const untitled = c => folded(c) && c.status === 'uncalibrated';
+
+/** La puce sous laquelle une carte se range : une page sous le pli attend sous « À vérifier », une page sans grille nommée comme une carte est « non calée », une page
+ *  écartée (« pas un plan ») est jugée. */
+export const chipOf = c => folded(c) ? 'pending' : c.status === 'nogrid' ? 'uncalibrated' : c.status === 'not-a-map' ? 'verified' : c
+  .status;
 
 /** La puce de l'état des tracés sous laquelle une carte se range, ou rien : le verdict sur ses tracés (`tracks`), sinon « à juger » quand la file dit que le lecteur en a trouvé (`tracksFound`).
  *  Une page sans grille, ou la feuille d'un plan, n'a pas de tracés à juger ici. */
@@ -91,14 +109,14 @@ export const trackChipOf = c => c.status === 'nogrid' || c.drawing ? null : c.tr
 /** Une carte est-elle sous cette puce (de l'un ou de l'autre groupe) ? */
 const inChip = (c, chip) => isTrackChip(chip) ? trackChipOf(c) === chip : chipOf(c) === chip;
 
-/** Le nombre de cartes sous chaque puce, SELON LES FILTRES posés (le type, et le terrain cherché : `type`, `q`, `airfields`, comme `groups`) ; les pages sans
- *  grille ne sont pas « à vérifier » (elles ont leur ligne repliée). Sans filtre : le total de la file. */
+/** Le nombre de cartes sous chaque puce, SELON LES FILTRES posés (le type, et le terrain cherché : `type`, `q`, `airfields`, comme `groups`) ; les pages sous le
+ *  pli (`folded`) ne comptent sous aucune puce de calage (elles ont leur ligne repliée). Sans filtre : le total de la file. */
 export function counts(cards, filters = {}) {
   const n = Object.fromEntries([...CHIPS, ...TRACK_CHIPS].map(k => [k, 0])),
     pass = passes(filters);
   for (const c of cards) {
     if (!pass(c)) continue;
-    if (c.status !== 'nogrid' && Object.hasOwn(n, chipOf(c))) n[chipOf(c)]++;
+    if (!folded(c) && Object.hasOwn(n, chipOf(c))) n[chipOf(c)]++;
     if (trackChipOf(c)) n[trackChipOf(c)]++;
   }
   return n;
@@ -148,7 +166,8 @@ export function groups(cards, {
       cards: [],
       noGrid: []
     });
-    (c.status === 'nogrid' ? g.noGrid : g.cards).push(c);
+    (folded(c) && !isTrackChip(chip) ? g.noGrid : g.cards).push(
+      c); // sous une puce des tracés, une page à tracés est une ligne comme une autre
   }
   const rank = g => g.badge === 'dep' ? 0 : g.badge === 'arr' ? 1 : 2;
   return [...out.values()].sort((a, b) => rank(a) - rank(b) || (a.icao < b.icao ? -1 : a.icao > b.icao ? 1 : 0));
@@ -217,11 +236,12 @@ const causeOf = c => c.cause === 'contradicted' && isPlan(c) ? 'contradicted-pla
 export function wordOf(c, t, T) {
   if (WITHDRAWALS.includes(c.withdrawal)) return t(T.withdrawWord[c.withdrawal]);
   if (shipped(c)) return t(T.delivery[c.delivery]);
+  if (folded(c)) return ''; // le pli dit pourquoi : « n pages sans grille »
+  if (c.status === 'nogrid') return t(T.badges.nogrid); // nommée comme une carte : une ligne « non calée », sa cause
   if (c.status === 'uncalibrated') return c.readFailed ? t(T.readFailedWord) : T.causesShort[causeOf(c)] ? t(T.causesShort[causeOf(c)]) :
     '';
   if (c.status === 'reissued') return t(T.wordReissued);
   if (c.status === 'not-a-map') return t(T.wordNotMap);
-  if (c.status === 'nogrid') return '';
   return METHODS.includes(c.method) ? t(T.methods[c.method]) : '';
 }
 
@@ -312,6 +332,14 @@ export function factOf(c, t, T, lang, was = null, hand = true) {
       sub: []
     };
   }
+  if (untitled(c)) { // avant la cause « pas lue » : cette page l'a été
+    sub.push(t(T.notOverlaid));
+    return {
+      tone: 'mute',
+      text: t(hand ? T.noTitle : T.noTitleBare),
+      sub
+    };
+  }
   if (c.status === 'uncalibrated') {
     // deux états normaux, en gris : « no-auto » (un genre sans calage automatique : ADC, APDC, GMC ; les SID et les STAR en ont un depuis le 16 déc. 2026, leur échec dit sa cause en rouge) et une page sans aucune cause (pas
     // lue sur ce poste) ; une lecture qui a échoué sur une page qui devait se caler (graduations, cadre) reste une erreur, en rouge
@@ -329,7 +357,8 @@ export function factOf(c, t, T, lang, was = null, hand = true) {
       why
     });
     sub.push(t(T.notOverlaid));
-  } else if (c.status === 'nogrid') text = t(hand ? T.nogrid : T.nogridBare);
+  } else if (c.status === 'nogrid') text = t(hand && !namedChart(c) ? T.nogrid : T
+    .nogridBare); // « si c'est un plan » ne se dit pas d'une page nommée
   else if (c.status === 'not-a-map') text = t(T.notMap);
   else if (c.status === 'refused') {
     tone = 'err';

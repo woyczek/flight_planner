@@ -248,6 +248,17 @@ const canWrite = () => typeof V.ctx.aerodb?.chartVerdict === 'function';
 /** La file : les puces et leurs comptes, puis les groupes par terrain. Le champ de recherche et le menu du type ne sont pas redessinés
  *  (la frappe et le focus restent). */
 function drawList() {
+  // le titre du pli ne dit que ce qui a été lu (SOG-1051) : les pages sans grille, puis celles où aucun titre de carte n'est reconnu, chacune avec son nombre
+  const foldTitle = pages => {
+    const other = pages.filter(M.untitled).length,
+      bare = pages.length - other,
+      say = (one, many, n) => M.fill(t(n > 1 ? many : one), {
+        n
+      });
+    if (!other) return say(TXP.noGrid1, TXP.noGridN, bare);
+    if (!bare) return say(TXP.noTitle1, TXP.noTitleN, other);
+    return `${say(TXP.noGrid1, TXP.noGridN, bare)} · ${say(TXP.alsoNoTitle, TXP.alsoNoTitle, other)}`;
+  };
   const n = M.counts(V.cards, filters());
   // tant que le lanceur lit les tracés (`V.pend` : les cartes pas encore lues) les trois puces des tracés sont éteintes et SANS compte : un compte partiel serait faux, une liste qui grossit sous la main
   // aussi ; la ligne dessous est leur cause
@@ -263,13 +274,13 @@ function drawList() {
     cardsShown = list.some(g => g.cards.length),
     row = (c, cls = '') => {
       const k = M.keyOf(c),
-        dot = c.status === 'nogrid' ? '' : `<span class="pl-dot" data-s="${esc(c.status)}" aria-hidden="true"></span>`,
+        dot = M.folded(c) ? '' : `<span class="pl-dot" data-s="${esc(c.status === 'nogrid' ? 'uncalibrated' : c.status)}" aria-hidden="true"></span>`,
         word = M.wordOf(V.reread.view(c), t, TXP);
       const line = (w, tail = '') => `<button type="button" class="pl-row ${cls}" data-key="${esc(k)}" aria-current="${V.key === k}">${dot}<span class="pl-t">${esc(titleOf(c))}</span>${w}</button>${tail}`;
       // une page SANS calage, quelle qu'en soit la cause (pas de calage automatique, pas de cadre, pas de point, graduations trop rares d'une SID ou d'une STAR…) : le lien « Caler à la main »
       // suit la ligne DANS la ligne, sans hauteur de plus (l'ergonome, 22 et 23 déc. 2026 : une seule règle) ; il a sa colonne,
       // à droite, sur TOUTE la hauteur de la ligne : deux cibles côte à côte, le titre (sur deux lignes quand il ne tient pas avant la colonne, jamais coupé : SOG-1043) ouvre la carte, le lien son calage à la main, aucun recouvrement
-      if (c.status === 'uncalibrated' && !c.readFailed && c.box) {
+      if ((c.status === 'uncalibrated' || c.status === 'nogrid' && !M.folded(c)) && !c.readFailed && c.box) {
         const go = esc(t(TXP.byHand));
         return `<div class="pl-rowwrap">${line(`<span class="pl-w pl-w-hand"><span class="pl-cause">${word ? `${esc(word)} · ` : ''}</span></span>`,
           `<button type="button" class="pl-handlink" data-hand="${esc(k)}">${go}</button>`)}</div>`;
@@ -284,7 +295,7 @@ function drawList() {
   put($('[data-groups]'), (cardsShown ? '' : emptyList(n)) + (list.length ? list.map(g => {
     const open = V.open.has(g.icao),
       n = g.noGrid.length;
-    return `<h3 class="pl-ad"><b>${esc(g.icao)}</b> <span>${esc(g.name)}</span>${g.badge ? ` <em>${esc(t(g.badge === 'dep' ? TXP.flightDep : TXP.flightArr))}</em>` : ''}</h3>${g.cards.map(c => row(c)).join('')}${n ? `<button type="button" class="pl-row pl-fold" data-nogrid="${esc(g.icao)}" aria-expanded="${open}"><span aria-hidden="true">${open ? '▾' : '▸'}</span><span class="pl-t">${esc(M.fill(t(n > 1 ? TXP.noGridN : TXP.noGrid1), { n }))}</span></button>${open ? g.noGrid.map(c => row(c, 'pl-nogrid')).join('') : ''}` : ''}`;
+    return `<h3 class="pl-ad"><b>${esc(g.icao)}</b> <span>${esc(g.name)}</span>${g.badge ? ` <em>${esc(t(g.badge === 'dep' ? TXP.flightDep : TXP.flightArr))}</em>` : ''}</h3>${g.cards.map(c => row(c)).join('')}${n ? `<button type="button" class="pl-row pl-fold" data-nogrid="${esc(g.icao)}" aria-expanded="${open}"><span aria-hidden="true">${open ? '▾' : '▸'}</span><span class="pl-t">${esc(foldTitle(g.noGrid))}</span></button>${open ? g.noGrid.map(c => row(c, 'pl-nogrid')).join('') : ''}` : ''}`;
   }).join('') : ''));
   fitHandLines();
 }
@@ -526,7 +537,7 @@ async function withdraw(undo) {
   replace(r.card);
   // la puce suit la carte, comme après « Annuler » : le compte et la liste disent la même chose
   me.chip = M.chipOf(r.card);
-  if (r.card.status === 'nogrid') me.open.add(r.card.icao);
+  if (M.folded(r.card)) me.open.add(r.card.icao);
   me.ship.refresh();
   draw();
   // rien n'est écrit pour l'export (verdict ôté, ou revenu au précédent) : le jeton rendu le fait revenir par « Annuler », comme après un verdict
@@ -1082,7 +1093,7 @@ async function undo(token) {
   replace(r.card);
   me.ship.refresh();
   me.chip = M.chipOf(r.card);
-  if (r.card.status === 'nogrid') me.open.add(r.card.icao);
+  if (M.folded(r.card)) me.open.add(r.card.icao);
   me.key = '';
   me.plate = null;
   await select(M.keyOf(r.card), {
@@ -1510,7 +1521,7 @@ async function load() {
       me.key = M.keyOf(w);
       if (me.hand) handKey = me.key;
       me.detail = true;
-      if (w.status === 'nogrid') me.open.add(w.icao);
+      if (M.folded(w)) me.open.add(w.icao);
     } else {
       const n = M.counts(mine);
       me.chip = M.CHIPS.find(k => n[k] > 0) || 'pending';

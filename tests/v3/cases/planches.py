@@ -5381,3 +5381,81 @@ def k2392(c):
     c.ok(max(got['lines']) <= 2 and not got['cut'], got, 'with its page and « encart » the longest name still fits in two lines', what='longest')
     c.check_errors()
 
+
+def _k3848_cards():
+    """Invented pages of one invented airfield: one per branch of the fold (SOG-1051)."""
+    def page(n, status, kind='VAC', **more):
+        c = card('vac', 'LFXC', kind, status, **more)
+        c['page'] = n
+        return c
+    return {'namedNoGrid': page(1, 'nogrid', sight='landing', sightRead=True), 'text': page(2, 'uncalibrated', sightRead=True),
+            'unread': page(3, 'uncalibrated'), 'named': page(4, 'uncalibrated', sight='approach', sightRead=True),
+            'caused': page(5, 'uncalibrated', sightRead=True, cause='few-graduations'), 'sid': page(6, 'uncalibrated', 'SID', sightRead=True),
+            'bare': page(7, 'nogrid'), 'traced': page(8, 'uncalibrated', 'VACH', sightRead=True, tracksFound=True)}
+
+
+@case('K3848', 'Cartes: a VAC or VACH page that the reader of today has read and where it found no chart title leaves the counts for the fold, never said « sans grille »; a chart '
+      'that the base names is counted under « Non calées », with or without a grid; a page not read yet stays as it is', 'K', tags=('data', 'planches'), static=True,
+      rule='SOG-1051, the ergonomist, 2 Jan 2027: never sorted by page number; no reading, no removal from the count')
+def k3848(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = r"""
+const [base, cards] = [process.argv[1], JSON.parse(process.argv[2])], at = f => new URL(f, base).href;
+const [P, D] = await Promise.all(['modules/data/planches_model.js', 'modules/data/planches_texts.js'].map(f => import(at(f))));
+const t = row => row[0], all = Object.values(cards), name = x => Object.keys(cards).find(k => cards[k] === x);
+const of = chip => P.groups(all, { chip }).map(g => ({ lines: g.cards.map(name), fold: g.noGrid.map(name) }))[0] || { lines: [], fold: [] };
+console.log(JSON.stringify({ counts: P.counts(all), pending: of('pending'), uncalibrated: of('uncalibrated'), traces: of('tracks-todo'),
+  words: Object.fromEntries(Object.entries(cards).map(([k, x]) => [k, P.wordOf(x, t, D.TXP)])),
+  says: Object.fromEntries(Object.entries(cards).map(([k, x]) => [k, P.factOf(x, t, D.TXP, 'fr').text])) }));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script, c.root.as_uri() + '/', json.dumps(_k3848_cards())], capture_output=True, text=True, encoding='utf-8', timeout=60,
+                       cwd=str(c.root))
+    c.ok(r.returncode == 0, r.stderr[-600:], 'the model loads under node', what='node')
+    got = json.loads(r.stdout.strip().splitlines()[-1])
+    c.eq(got['uncalibrated'], {'lines': ['namedNoGrid', 'unread', 'named', 'caused', 'sid'], 'fold': []}, '« Non calées »: the named chart without a grid is a line of it', what='lines')
+    c.eq(got['pending'], {'lines': [], 'fold': ['text', 'bare', 'traced']}, 'the untitled pages and the page without a grid are folded', what='fold')
+    c.eq((got['counts']['pending'], got['counts']['uncalibrated']), (0, 5), 'the count says the lines, nothing of the fold', what='counts')
+    c.eq(got['traces']['lines'], ['traced'], 'under « À juger » a page with tracks is a line, not a fold', what='traces')
+    c.eq(got['says']['text'], 'Titre de carte non reconnu\u202f: à caler à la main si c’est un plan.', 'the untitled page says what was read', what='text')
+    c.eq(got['says']['namedNoGrid'], 'Sans grille.', 'a named chart without a grid: no « si c’est un plan »', what='named')
+    c.eq((got['words']['namedNoGrid'], got['words']['text'], got['words']['unread']), ('sans grille', '', 'pas lue'), 'the short words of the lines', what='words')
+
+
+@case('K3845', 'Cartes at 390: a landing chart without a grid is a counted line of « Non calées » with « Caler à la main »; two untitled pages are folded, outside the count, and the '
+      'fold says only what was read', 'K', tags=('data', 'planches'), designs=('standard',), screens=False, night=False,
+      rule='SOG-1051, the ergonomist, 2 Jan 2027: capture shown to them before the title of the fold is fixed')
+def k3845(c):
+    if c.width > 760 or c.lang != 'fr':
+        return
+    chart = card('vac', 'LFXC', 'VAC', 'nogrid', sight='landing', sightRead=True)
+    texts = [card('park', 'LFXC', 'VAC', 'uncalibrated', sightRead=True) for _ in (2, 3)]
+    for n, x in zip((2, 3), texts):
+        x['page'] = n
+    _open(c, cards=[chart] + texts, pdf=pdf('LFXC ATTERRISSAGE A VUE'))
+    got = c.js(_LIST)
+    c.eq(got['chips'][:2], ['pending:0', 'uncalibrated:1*'], 'the chart is the one counted; the screen opens on it', what='chips')
+    c.eq(got['rows'], ['Atterrissage à vue (VAC) · page 1'], 'one line, its name', what='row')
+    c.ok(got['words'][0].startswith('sans grille'), got['words'], 'its cause in the word already used', what='word')
+    c.eq(c.count('[data-planches] [data-groups] [data-hand]'), 1, '« Caler à la main » is on the line')
+    _shot(c, 'K3845_non_calees')
+    c.tap('[data-planches] [data-chip=pending]')
+    c.eq(c.js(_LIST)['folds'], ['2 pages sans titre de carte'], 'the fold says only what was read', what='fold')
+    c.tap('[data-planches] [data-nogrid]')
+    _shot(c, 'K3845_pli')
+    c.tap('[data-planches] .pl-rowwrap .pl-t, [data-planches] .pl-row.pl-nogrid')
+    c.until("/Titre de carte non reconnu/.test(document.querySelector('[data-planches]').textContent)", timeout=20000, what='the opened page says its title is not recognised')
+    c.ok('Sans grille' not in c.text('[data-planches] .pl-detail'), c.text('[data-planches] .pl-detail')[:300], 'never « Sans grille » for a page that nobody read so', what='never')
+    c.settle()
+    _shot(c, 'K3845_page')
+    bare = card('rnav', 'LFXC', 'VAC', 'nogrid')
+    bare['page'] = 4
+    _open(c, cards=[chart, bare] + texts, pdf=pdf('LFXC ATTERRISSAGE A VUE'), launcher=False)
+    c.tap('[data-planches] [data-chip=pending]')
+    c.eq(c.js(_LIST)['folds'], ['1 page sans grille · 2 sans titre de carte'], 'two numbers when both are in the fold', what='mixed')
+    _shot(c, 'K3845_pli_deux_nombres')
+    c.check_errors()

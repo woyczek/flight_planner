@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Maintenance › Charts: a text page of a visual chart file is no longer counted as a chart to calibrate, and a landing or approach chart without a grid is now counted under “not calibrated” (SOG-1051).
 - **Données, plans d'eau hydravions: the state line no longer says « La Carte ne les affiche pas encore. »** (the relay, 2 Jan 2027: the Map now draws the BASULM sites; `modules/data/hydro.js`, key `hydro.mapNot` removed from `texts.js`, the manual of Données in four languages, case L252 now checks the sentence is gone; SPEC and DECISIONS follow).
 - Map: a water field of the base that is also a BASULM site keeps its own sign and its sheet adds the BASULM rows; a second site near the same field stays drawn (SOG-0846 lot 2, K3843).
 - Map: the seaplane water areas of BASULM are drawn with the « Plan d'eau » sign and box (the base's water field first, one site one sign); a tap opens their sheet with the status, the export date, « unofficial source: check before the flight » and the © BASULM mention (SOG-0846 lot 2, K3843).

@@ -55,6 +55,12 @@ export const TXP = {
   flightArr: ['vol en cours · arrivée', 'current flight · arrival', 'laufender Flug · Ankunft', 'vuelo en curso · llegada'],
   noGrid1: ['1 page sans grille', '1 page without a grid', '1 Seite ohne Gitter', '1 página sin cuadrícula'],
   noGridN: ['{n} pages sans grille', '{n} pages without a grid', '{n} Seiten ohne Gitter', '{n} páginas sin cuadrícula'],
+  // les pages lues dont aucun titre de carte n'est reconnu, dans le même pli (SOG-1051) : seules, ou après le nombre des pages sans grille
+  noTitle1: ['1 page sans titre de carte', '1 page without a chart title', '1 Seite ohne Kartentitel', '1 página sin título de carta'],
+  noTitleN: ['{n} pages sans titre de carte', '{n} pages without a chart title', '{n} Seiten ohne Kartentitel',
+    '{n} páginas sin título de carta'
+  ],
+  alsoNoTitle: ['{n} sans titre de carte', '{n} without a chart title', '{n} ohne Kartentitel', '{n} sin título de carta'],
   // le titre d'une carte : la sorte, le nom, la piste, la page
   kinds: {
     VAC: VISUAL_WORD[''].VAC, // la page ne dit rien ; ce qu'elle dit (`sight`) passe par visualWords (planches_model.titleOf)
@@ -200,6 +206,14 @@ export const TXP = {
   ],
   // la même page quand « Caler à la main » n'est pas dessiné
   nogridBare: ['Sans grille.', 'No grid.', 'Ohne Gitter.', 'Sin cuadrícula.'],
+  noTitle: ['Titre de carte non reconnu\u202f: à caler à la main si c’est un plan.',
+    'Chart title not recognised: calibrate by hand if it is a map.',
+    'Kartentitel nicht erkannt: Von Hand kalibrieren, wenn es ein Plan ist.',
+    'Título de carta no reconocido: calibre a mano si es un plano.'
+  ],
+  noTitleBare: ['Titre de carte non reconnu.', 'Chart title not recognised.', 'Kartentitel nicht erkannt.',
+    'Título de carta no reconocido.'
+  ],
   dated: ['Carte du {d}', 'Chart of {d}', 'Karte vom {d}', 'Carta del {d}'],
   // « Livrer mes verdicts », d'abord « Livrer mes calages » (maquette modules/data/maquette/livrer_v2_*, bon de l'ergonome du 15/12/2026)
   ship: {
