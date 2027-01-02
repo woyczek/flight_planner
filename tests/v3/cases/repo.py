@@ -12996,3 +12996,57 @@ def i153(c):
     for f in ('shared/aero_zones.js', 'tools/proc_local_corpus.py', 'tools/proc_replay.py', 'tools/pdf_guard.py'):
         sel = D.selectors_for(f)[0]
         c.ok('K' not in sel and f not in D.WHOLE_K_ZONE, sel, f'{f}: the cases that exercise it, not the whole zone')
+
+
+# The tokens --sog-… that a file of modules/ or frame/ READS (var(--sog-x…)) and that no file of frame/design/ (nor the file itself) DEFINES: the value of the fallback is what the
+# pilot sees in every design and tone, and nobody chose it.  --sog-line was read by forty strokes and defined nowhere (SOG-1041).  The nine below are the debt found on 2 Jan 2027, each
+# one owed by the module that reads it; a token leaves this list when it is defined or no longer read (the case refuses a token that is in the list and is fine), and a NEW one never enters it.
+SOG_TOKENS_OWED = {'--sog-accent-fg', '--sog-fs-small', '--sog-hover', '--sog-mono', '--sog-radius-pill', '--sog-size-l', '--sog-size-xl', '--sog-soft', '--sog-text'}
+# Read with a fallback written ON PURPOSE by the design (« a design MAY set --sog-float-bg », frame/design/SPEC.md): never defined by default.
+SOG_TOKENS_OPTIONAL = {'--sog-float-bg', '--sog-float-border'}
+
+
+def sog_tokens_undefined(root, only=None):
+    """{token: [files that read it]} of the --sog-… tokens read by modules/ and frame/ (css, js, html; the mock-ups of a `maquette` folder are not the product) that no file of
+    frame/design/ defines (`--sog-x:` or setProperty) and the reading file does not define itself.  A token that ends with a dash is a prefix whose end is computed: not a token."""
+    use = []
+    for top in ('modules', 'frame'):
+        for d, dirs, files in os.walk(Path(root) / top):
+            dirs[:] = [x for x in dirs if x not in ('maquette', 'node_modules', '__pycache__')]
+            use += [Path(d) / f for f in files if f.endswith(('.css', '.js', '.html'))]
+    reads, defs = {}, {}
+    for f in use:
+        rel = f.relative_to(root).as_posix()
+        text = f.read_text(encoding='utf-8', errors='replace')
+        for m in re.finditer(r'var\(\s*(--sog-[a-z0-9-]+)', text):
+            reads.setdefault(m.group(1), set()).add(rel)
+        for m in list(re.finditer(r'(--sog-[a-z0-9-]+)\s*:', text)) + list(re.finditer(r"setProperty\(\s*['\"](--sog-[a-z0-9-]+)", text)):
+            defs.setdefault(m.group(1), set()).add(rel)
+    out = {}
+    for tok, files in reads.items():
+        if tok.endswith('-') or any(x.startswith('frame/design/') for x in defs.get(tok, ())):
+            continue
+        bad = sorted(x for x in files if x not in defs.get(tok, ()))
+        if bad:
+            out[tok] = bad
+    return out
+
+
+@case('I154', 'No file of modules/ or frame/ reads a token --sog-… (var(--sog-x)) that no file of frame/design/ defines and the reading file does not define itself: the fallback is the value nobody chose, in every design '
+      'and every tone; the tokens owed on 2 Jan 2027 are listed (SOG_TOKENS_OWED) and only leave the list; a prefix whose end is computed and the two tokens a design MAY set are not concerned',
+      'I', static=True, tags=('essais', 'design'),
+      rule="SOG-1041, the relay, 2 Jan 2027: --sog-line did not exist anywhere and about forty strokes read it with their fallback in every tone")
+def i154(c):
+    # the function on a small tree: a token of the design, a token of the file, a token nobody defines, a prefix, a mock-up
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        for name, text in {'frame/design/a.css': ':root{--sog-surface:#fff;--sog-border:#ccc}', 'modules/m/x.css': '.a{color:var(--sog-surface);border:1px solid var(--sog-line,#ddd);background:var(--sog-own)}.b{--sog-own:#eee}',
+                           'modules/m/y.js': "el.style.background = 'var(--sog-chart-' + k + ')'", 'modules/m/maquette/z.html': '<i style="color:var(--sog-ghost)">'}.items():
+            (t / name).parent.mkdir(parents=True, exist_ok=True)
+            (t / name).write_text(text, encoding='utf-8')
+        c.eq(sog_tokens_undefined(t), {'--sog-line': ['modules/m/x.css']}, 'a token of the design or of the file itself, a prefix and a mock-up are fine; a token nobody defines is named with its file', what='function')
+    got = sog_tokens_undefined(c.root)
+    new = sorted(set(got) - SOG_TOKENS_OWED - SOG_TOKENS_OPTIONAL)
+    c.ok(not new, new, 'no NEW token is read without being defined: ' + ', '.join(f'{t} ({", ".join(got[t][:3])})' for t in new))
+    fixed = sorted(SOG_TOKENS_OWED - set(got))
+    c.ok(not fixed, fixed, 'a token owed that is now defined or no longer read leaves SOG_TOKENS_OWED: ' + ', '.join(fixed))
