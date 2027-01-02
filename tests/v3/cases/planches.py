@@ -5355,13 +5355,13 @@ def k2392(c):
     c.eq(c.js("() => document.querySelector('[data-planches] [data-type]').selectedOptions[0].textContent"), 'Cartes à vue', 'the filter says the same words')
     c.eq(sorted(c.js(_LIST)['rows']), sorted(['Carte à vue (VAC)', 'Carte à vue hélicoptères (VACH)', 'Approche à vue (VAC)', 'Atterrissage à vue (VAC)',
                                               'Atterrissage à vue hélicoptères (VACH)']), 'one name per chart: what its page says, « Carte à vue » when it says nothing')
+    c.page.locator('[data-planches] [data-groups]').scroll_into_view_if_needed()
+    c.shot(f'K2392_noms_390_{c.lang}.png')  # the capture the ergonomist looks at
     # the title whole (never cut), the link to calibrate by hand on the screen, no horizontal scroll
     got = c.js("""() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
         cut: [...document.querySelectorAll('[data-planches] [data-key] .pl-t')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),
-        links: [...document.querySelectorAll('[data-planches] [data-groups] a')].filter(a => a.textContent.trim() === 'Caler à la main')
+        links: [...document.querySelectorAll('[data-planches] [data-groups] .pl-handlink')].filter(a => a.textContent.trim() === 'Caler à la main')
           .filter(a => { const b = a.getBoundingClientRect(); return b.width > 0 && b.left >= 0 && b.right <= window.innerWidth; }).length })""")
     c.eq((got['over'] <= 0, got['cut'], got['links']), (True, [], 5), 'no horizontal scroll, no title cut, five links on the screen', what='fit')
-    c.page.locator('[data-planches] [data-groups]').scroll_into_view_if_needed()
-    c.shot(f'K2392_noms_390_{c.lang}.png')  # the capture the ergonomist looks at
     c.check_errors()
 
