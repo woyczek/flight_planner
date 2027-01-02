@@ -33,12 +33,14 @@ export const consKey = points => (Array.isArray(points) ? points : []).map(p => 
   ?.rwy ? +p.elev || 0 : '', p?.origin || ''
 ]);
 
+/** Un nombre lu dans une entrée non fiable : un nombre fini tel quel, sinon NaN — jamais de `+` sur un objet (un toString piégé lèverait ; Sécurisation, F16). */
+export const num = v => typeof v === 'number' && Number.isFinite(v) ? v : NaN;
 /** Les paliers gardés par un devis écrit (voir l'en-tête). */
 export function offsOf(quote) {
   const lo = quote?.levelOffs,
     side = l => (Array.isArray(l) ? l : []).slice(0, 6).map(o => ({
-      ft: +o?.ft,
-      nm: +o?.nm
+      ft: num(o?.ft),
+      nm: num(o?.nm)
     })).filter(o => o.ft > 0 && o.ft <= 60000 && o.nm > 0 && o.nm < 5000),
     dep = side(lo?.dep),
     arr = side(lo?.arr);

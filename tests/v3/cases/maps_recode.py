@@ -29792,6 +29792,12 @@ def k3838(c):
          'block, trip, minutes, level and length do not move after the start (red before: the block follows the new line)', what='the figures')
     c.eq(q.get('levelOffs'), _K3838_LO, 'the level-offs stay those of the departure', what='level-offs')
     c.ok(f2['profile']['path'] != path0 and bool(q.get('legsAt')), 'path', 'the line and the legs are rewritten (legsAt dates it)', what='the line')
+    # a trapped record (Sécurisation, 2 Jan 2027): an object whose toString is not callable, in place of a number, in the level-offs and the length — never
+    # an error, the trapped values are not numbers: the quote is made without them (red before the guard: TypeError in the quote)
+    trap = {'toString': 1}
+    bad = opened({'block': 1, 'trip': 1, 'minutes': 1, 'unit': 'kg', 'distanceNm': trap,
+                  'levelOffs': {'dep': [{'ft': trap, 'nm': 8}, {'ft': 6000, 'nm': trap}], 'arr': [{'ft': '7000', 'nm': 12}]}})['quote']
+    c.eq([bad.get('levelOffs'), bad['block']], [None, bare['block']], 'a trapped record: no level-off kept, the quote of the flight without them', what='trapped')
     c.check_errors()
 
 

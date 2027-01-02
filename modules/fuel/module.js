@@ -1302,7 +1302,7 @@ function quoteNm(cur) {
   const sig = routeSig();
   if (S.froze === undefined) S.froze = {
     sig,
-    nm: +f.quote?.distanceNm > 0 ? +f.quote.distanceNm : cur
+    nm: QC.num(f.quote?.distanceNm) > 0 ? f.quote.distanceNm : cur // un nombre seulement (entrée non fiable : QC.num)
   };
   else if (S.froze === false || S.froze.sig !== sig) S.froze = {
     sig,
