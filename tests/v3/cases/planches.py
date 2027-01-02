@@ -3882,6 +3882,7 @@ def k3786(c):
     from lib import ROOT
     cs = ship_cards()
     next(x for x in cs if x['sha256'] == SHA['reis']).update(status='uncalibrated', georef=None, cause='no-points')  # two lines without calibration: at least one is not the open one
+    next(x for x in cs if x['sha256'] == SHA['vac']).update(sight='approach')  # the invented page reads « APPROCHE A VUE »: the open chart is named so
     _open(c, cards=cs, ship=True)
     c.eq(c.js("document.documentElement.dataset.tone || ''"), 'night', 'the page is in the night tone', what='tone')
     seen, wide = {}, c.width > 760
