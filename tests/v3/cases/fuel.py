@@ -21966,13 +21966,15 @@ def k3820(c):
     # the pure rule: a search made on prolonged winds (L.ext), the winds now read, the same key, not already the search made again for that
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     got = c.js("""async () => { const W = await import('/modules/fuel/winds.js'), L = (ext, reread, key = 'k') => ({ key, ext, reread });
-      return [W.autoReread(L(true, false), 'k', false), W.autoReread(L(true, false), 'k', true), W.autoReread(L(false, false), 'k', false), W.autoReread(L(true, true), 'k', false),
-        W.autoReread(L(true, false, 'other'), 'k', false), W.autoReread(null, 'k', false)] }""")
-    c.eq(got, [True, False, False, False, False, False], 'once on prolonged winds now read; never while they stay prolonged, for winds read from the start, twice, for another key, or without a search',
-         what='autoReread')
+      return [!!W.autoReread(L(true, false), 'k', false), W.autoReread({ ...L(true, false), par: 'P' }, 'k', false), !!W.autoReread(L(true, false), 'k', true), !!W.autoReread(L(false, false), 'k', false), !!W.autoReread(L(true, true), 'k', false),
+        !!W.autoReread(L(true, false, 'other'), 'k', false), !!W.autoReread(null, 'k', false)] }""")
+    c.eq(got, [True, {'reread': True, 'blindSet': True, 'par': 'P'}, False, False, False, False, False],
+         'once on prolonged winds now read, `blind` not posed again and the parity of the engine kept (the same route: nothing blinks, the ergonomist, 2 Jan 2027); never while '
+         'they stay prolonged, for winds read from the start, twice, for another key, or without a search', what='autoReread')
     st = _route_launcher(c, ['route/compute', 'route/levels'])
     st['levels_rule'] = lambda lv: {'ok': True, 'levels': [_lv(x, True) for x in lv], 'first_valid': lv[0] if lv else None, 'stopped': 'end', 'asked': len(lv)}
     searches = lambda: len([p for p in st['posts'] if 'levels' in (p.get('args') or {})])
+    parities = lambda: len([p for p in st['posts'] if (p.get('args') or {}).get('action') == 'parity'])
     _sig_stub(c, 'ok')
     route_metar(c, {'LFXC': (270, 10), 'LFXD': (300, 12)})
     docs = _xc_docs({'type': 'ZZJ7', 'sheetId': 'ZZJ7', 'registration': 'F-XZZJ'})
@@ -21996,7 +21998,7 @@ def k3820(c):
             break
         c.wait(200)
     c.wait(800)
-    n1 = searches()
+    n1, p1 = searches(), parities()
     c.ok(n1 >= 1, n1, '« Auto » checked: the route engine verifies the level on the prolonged winds', what='first search')
     to_step(c, 2)
     c.tap(f'{FUEL} [data-do="wx"]')
@@ -22009,6 +22011,8 @@ def k3820(c):
     c.wait(1500)
     n2 = searches()
     c.eq(n2 - n1, 1, 'ONE more search of « Auto » on the winds now read (red before: none)', what='one more')
+    c.ok(p1 >= 1 and parities() == p1, [p1, parities()], 'the search made again keeps the parity of the engine read for the same route: no parity asked again (red before '
+         'the follow-up of 2 Jan 2027: asked again, the sentence of the parity under the curve left for a moment)', what='parity kept')
     c.tap(f'{FUEL} [data-do="wx"]')
     c.wait(3000)
     c.eq(searches() - n2, 0, 'a further reading gives none (SOG-0908 holds: no change by itself)', what='one only')

@@ -6390,7 +6390,8 @@ async function autoRun(s, key, launcher, ctrl, pool, old) {
       high = c => c.h >= CF.UPPER_BAND_FT,
       par = new Map();
   for (const hi of new Set(pool.map(high))) {
-    const p = await RE.parity(launcher, RE.parityArgs(ca, flOf(pool.find(c => high(c) === hi))), {
+    // SOG-1048 (b) : la parité gardée de la recherche de même clé, sinon demandée au moteur
+    const p = s.autoLv?.par?.get?.(hi) ?? await RE.parity(launcher, RE.parityArgs(ca, flOf(pool.find(c => high(c) === hi))), {
       signal: ctrl.signal
     });
     if (!live()) return;
@@ -6486,7 +6487,8 @@ function autoJudge(cands, blind, trackDeg, ext) {
     held: true
   };
   // SOG-1048 (b) : des vents lus à la place de vents prolongés refont la recherche UNE fois (WD.autoReread) ; elle ne repose pas `blind` (blindSet) :
-  // le niveau ne change qu'une fois de plus, au niveau vérifié, dit par la ligne qu'« Auto » a déjà
+  // le niveau ne change qu'une fois de plus, au niveau vérifié, dit par la ligne qu'« Auto » a déjà ; elle garde la parité du moteur de l'ancienne, de même clé
+  // (la même route : rien n'est redemandé, la phrase de la parité sous la courbe ne clignote pas — l'ergonome, 2 janv. 2027)
   const again = WD.autoReread(S.autoLv, key, ext);
   if (S.autoLv?.key !== key || again) {
     autoStop();
@@ -6494,8 +6496,7 @@ function autoJudge(cands, blind, trackDeg, ext) {
     S.autoLv = {
       key,
       ext,
-      reread: again,
-      blindSet: again,
+      ...again,
       busy: true,
       ctrl,
       fls: [flOf(blind)],

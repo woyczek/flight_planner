@@ -473,7 +473,8 @@ checks), whatever their order of writing. Time 2 regroups them under the route (
   the SET of possible levels, so a wind at the new level that reorders the series asks nothing) — except ONCE (SOG-1048 b, the ergonomist,
   2 Jan 2027): a search made while the curve compared levels on PROLONGED winds (above the highest level received, `seriesExt`) is made
   again when those winds are READ (the reading that brings 150 and 100 hPa), one more pose at most, said by the line « Auto » already
-  has; `blind` is not written again (`winds.js autoReread`, K3820). No valid level: the level stays,
+  has; `blind` is not written again, and it keeps the engine's parity of the first search (the same route: nothing is asked again and
+  the parity sentence under the curve never blinks, the ergonomist, 2 Jan 2027) (`winds.js autoReread`, K3820). No valid level: the level stays,
   said. Without a launcher or on a failure: the level written, « route non vérifiée (cause) ». One line under the field says « auto · 1:02 » (the trip time), never on two lines, like an aerodrome's name under its field;
   « Auto » is a toggle stuck to the right of the field, in its row, and Level and Flight date share one row aligned on their top (the
   date's « (heure locale de l'appareil) » is left to its title on a narrow module, so both labels hold on one line; SOG-0056 refused at
