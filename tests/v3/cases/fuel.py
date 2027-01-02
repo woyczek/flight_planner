@@ -21833,12 +21833,21 @@ _K3821_SAID = {'fr': 'Auto garde {p} : {b} est hors de la règle semi-circulaire
 def k3821(c):
     c.page.goto(c.base + '/frame/manifest.webmanifest')
     rule = c.js("""async () => { const W = await import('/modules/fuel/winds.js'); await import('/modules/fuel/levels.js?v=0');
-      const h = (lang, judged) => ({ tt: (a, v) => a[['fr', 'en', 'de', 'es'].indexOf(lang)].replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), flTxt: ft => 'FL' + String(Math.round(ft / 100)).padStart(3, '0'),
+      const RE = await import('/modules/fuel/route_engine.js'), CF = await import('/frame/lib/current_flight.js');
+      const h = (lang, judged) => ({ oddSeries: RE.oddSeries, upperFt: CF.UPPER_BAND_FT, tt: (a, v) => a[['fr', 'en', 'de', 'es'].indexOf(lang)].replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), flTxt: ft => 'FL' + String(Math.round(ft / 100)).padStart(3, '0'),
         esc: x => String(x), fuelTxt: v => Math.round(v).toLocaleString(lang) + ' kg', lang, judged });
       const D = (ph, p, bh, b) => ({ plan: { h: ph, fuel: p }, best: { h: bh, fuel: b } }), f = (trackDeg, auto = true) => ({ level: { auto }, route: { trackDeg } });
       const J = (levels, o = {}) => ({ res: { ok: true, levels }, ...o }), warn = fl => ({ fl, valid: true, semicircular: 'warning' }), fine = fl => ({ fl, valid: true, semicircular: 'ok' });
       const S = (d, fl, j) => W.autoKeepsSaid(d, fl, h('fr', j));
-      return { said: ['fr', 'en', 'de', 'es'].map(l => W.autoKeepsSaid(D(35000, 2402, 38000, 2390), f(125), h(l, J([warn(380), fine(350)])))),
+      const P = (hi, parity, o = {}) => ({ busy: o.busy, res: o.res, par: new Map([[hi, { ok: o.ok ?? true, parity, trackMag: 124 }]]) }), X = D(35000, 2402, 38000, 2390);
+      const par = { out: [S(X, f(125), P(true, 'odd')), S(X, f(125), P(true, 'odd', { busy: true })), S(D(35000, 3400, 38000, 2400), f(125), P(true, 'odd', { res: { ok: true, levels: [fine(350)] } })),
+          S(D(9000, 2402, 8000, 2390), f(125), P(false, 'odd')), S(D(36000, 2402, 39000, 2390), f(125), P(true, 'even')), S(D(41000, 2402, 43000, 2390), f(305), P(true, 'odd'))],
+        inside: [S(D(36000, 2402, 38000, 2371), f(125), P(true, 'even')), S(D(41000, 2402, 45000, 2371), f(125), P(true, 'odd'))],
+        none: [S(X, f(125), P(true, 'undecided')), S(X, f(125), P(true, 'odd', { ok: false })), S(X, f(125), P(false, 'odd')), S(X, f(125), { par: { get: 1 } }), S(X, f(125), { par: new Map() }),
+          S(D(35000, 2402, 38500, 2390), f(125), P(true, 'odd')), S(X, f(125), P(true, 'weird')),
+          W.autoKeepsSaid(X, f(125), { ...h('fr', P(true, 'odd')), oddSeries: undefined })],
+        row: S(X, f(125), { ...P(true, 'odd'), res: { ok: true, levels: [fine(380)] } }) };
+      return { par, said: ['fr', 'en', 'de', 'es'].map(l => W.autoKeepsSaid(D(35000, 2402, 38000, 2390), f(125), h(l, J([warn(380), fine(350)])))),
         any: [S(D(35000, 3400, 38000, 2400), f(125), J([warn(380)])), S(D(35000, 2402, 34000, 2390), f(125), J([warn(340)])), S(D(36000, 2402, 39000, 2390), f(125), J([warn(390)]))],
         unknown: [S(D(35000, 2402, 38000, 2390), f(125), undefined), S(D(35000, 2402, 38000, 2390), f(125), J([warn(380)], { busy: true })),
           S(D(35000, 2402, 38000, 2390), f(125), { res: { ok: false, reason: 'failed', levels: [warn(380)] } }), S(D(35000, 2402, 38000, 2390), f(125), J([warn(370)])),
@@ -21855,6 +21864,17 @@ def k3821(c):
                        'Auto garde FL360 : FL380 brûle 31 kg de moins, soit moins de 2 %.'],
          'the sentence of the 2 %: without a verdict, two levels of the parity of the screen; with a verdict « in the rule », whatever the screen thought', what='the 2 %')
     c.eq(rule['off'], ['', '', ''], 'nothing: « Auto » unchecked; the same level; a level in the rule more than 2 % apart', what='not said')
+    # the parity the engine DECIDED before its search (SOG-0908 b): the level of the other family is hardly ever in the answer, its verdict is the parity of its band
+    sd = _K3821_SAID['fr'].format
+    c.eq(rule['par']['out'], [sd(p='FL350', b='FL380'), sd(p='FL350', b='FL380'), sd(p='FL350', b='FL380'), sd(p='FL090', b='FL080'), sd(p='FL360', b='FL390'), sd(p='FL410', b='FL430')],
+         'the engine decided « odd » above FL195: FL380 is out — also while the search runs, whatever the gap, when the answer holds other levels; « odd » below FL195: FL080 out; '
+         '« even »: FL390 out; above FL410 the series of the engine (410, 450, 490): FL430 is out of « odd »', what='the decided parity: out')
+    c.eq(rule['par']['inside'], ['Auto garde FL360 : FL380 brûle 31 kg de moins, soit moins de 2 %.', 'Auto garde FL410 : FL450 brûle 31 kg de moins, soit moins de 2 %.'],
+         'a level of the decided parity within 2 %: the sentence of the 2 %, whatever the screen thought (FL360 and FL380 on 125°)', what='the decided parity: in')
+    c.eq(rule['par']['none'], [''] * 8, 'nothing: parity « undecided »; a parity request that failed; the parity of the OTHER band only; an unreadable `par`; an empty one; a level that is not '
+         'a round thousand; an unknown word; no series of the engine passed', what='the decided parity: not known')
+    c.eq(rule['par']['row'], 'Auto garde FL350 : FL380 brûle 12 kg de moins, soit moins de 2 %.', 'the row of the answer wins over the decided parity: FL380 judged in the rule by the engine',
+         what='the row first')
     # the screen, no route engine: the jet with a ceiling of FL380 — the legend gives FL380, « Auto » keeps an odd level, and nothing is said about a rule the screen cannot judge
     route_metar(c, {'LFXC': (270, 10), 'LFXD': (300, 12)})
     docs = _xc_docs({'type': 'ZZJ7', 'sheetId': 'ZZJ7', 'registration': 'F-XZZJ'})

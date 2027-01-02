@@ -254,7 +254,13 @@ export const AUTO_PARITY_TX = ['Auto garde {p} : {b} est hors de la règle semi-
  *  levels.js rend `near` pour tout niveau au-dessus du FL195 : « l'écran ne sait pas »).
  *   - le moteur de route a jugé le niveau de « Moins de carburant » (h.judged : la réponse de la recherche d'« Auto », S.autoLv de module.js — finie, ok, avec
  *     ce niveau) : `semicircular: 'warning'` → AUTO_PARITY_TX, quel que soit l'écart, plus haut ou plus bas ; sinon la phrase des 2 % ci-dessous ;
- *   - le moteur ne l'a pas jugé (pas de lanceur, recherche en cours, niveau non cherché) : la parité est celle qu'« Auto » applique alors lui-même, semiTrue
+ *   - ce niveau n'est pas dans la réponse, mais le moteur a DÉCIDÉ la parité de sa tranche avant de chercher (Features, 2 janv. 2027 : depuis SOG-0908 b la
+ *     recherche ne prend que la famille du moteur, l'autre n'est donc presque jamais dans la réponse) : h.judged.par, clé « niveau ≥ FL195 », valeur
+ *     { ok, parity: 'odd' | 'even' | 'undecided', trackMag } — les champs que lit autoJudge pour « parité lue sur la route magnétique ». Décidée, et un millier
+ *     rond : hors règle quand oddSeries du moteur ne vaut pas cette parité → AUTO_PARITY_TX ; dans la règle → la phrase des 2 %. La série et la coupe du
+ *     FL195 sont PASSÉES (h.oddSeries de route_engine.js, h.upperFt de current_flight.js) : ce fichier, que lisent aussi Atmosphère et la Carte, ne les
+ *     importe pas (leurs listes hors ligne, I26) ; sans elles, pas de verdict ;
+ *   - le moteur ne l'a pas jugé (pas de lanceur, recherche en cours sans parité rendue, parité « undecided », niveau non cherché) : la parité est celle qu'« Auto » applique alors lui-même, semiTrue
  *     sur le cap vrai (la seule fonction de l'écran ; h.semi, window.FuelLevels.semiTrue par défaut). Si le niveau du plan ou celui de « Moins de carburant »
  *     n'en est pas, RIEN n'est écrit : ni un fait que l'écran ne sait pas, ni les 2 %, qui ne seraient pas la raison ; sinon la phrase des 2 % ;
  *   - la phrase des 2 % (AUTO_KEEPS_TX) : seulement si ce niveau est PLUS HAUT que le plan et brûle moins, de 2 % au plus (la borne d'autoLevel, sur les
@@ -266,11 +272,15 @@ export function autoKeepsSaid(D, f, h) {
   if (!f?.level?.auto || !(p?.h > 0) || !(b?.h > 0) || b.h === p.h) return '';
   const L = h.judged,
     x = L && !L.busy && L.res?.ok && Array.isArray(L.res.levels) ? L.res.levels.find(v => v && v.fl === Math.round(b.h / 100)) : null;
-  if (x?.semicircular === 'warning') return h.tt(AUTO_PARITY_TX, {
-    p: h.flTxt(p.h),
-    b: h.flTxt(b.h)
-  });
-  if (!x) {
+  const band = !x && b.h % 1000 === 0 && typeof h.oddSeries === 'function' && h.upperFt > 0 && typeof L?.par?.get === 'function' ? L.par
+    .get(b.h >= h.upperFt) : null,
+    decided = !!band && band.ok === true && (band.parity === 'odd' || band.parity === 'even');
+  if (x?.semicircular === 'warning' || decided && h.oddSeries(Math.round(b.h / 100)) !== (band.parity === 'odd')) return h.tt(
+    AUTO_PARITY_TX, {
+      p: h.flTxt(p.h),
+      b: h.flTxt(b.h)
+    });
+  if (!x && !decided) {
     const semi = h.semi || globalThis.FuelLevels?.semiTrue,
       ok = v => !!semi && v % 1000 === 0 && !!semi(v, +f.route?.trackDeg || 0).ok;
     if (!ok(p.h) || !ok(b.h)) return '';

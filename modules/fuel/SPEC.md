@@ -1407,7 +1407,8 @@ moins de 2 %. » (`autoKeepsSaid` of winds.js, `[data-autokeeps]`): only with «
 figure is the difference of the two quantities of the legend. `underCurve` writes it and the sentence of the wind above FL387, each on its line; the title of
 « Auto » and the help say the rule (K3819). When the least-fuel level is of the other parity, the reason is the parity — « Auto garde FL350 : FL380 est hors de la règle
 semi-circulaire sur cette route. » — written ONLY on the verdict of the route engine for that level (`semicircular: 'warning'` in the answer of the search of
-« Auto », `S.autoLv`, passed as `judged`): a fact the screen says only when it knows it (SOG-0529, SOG-0908). A level the engine judged in the rule gets the
+« Auto », `S.autoLv`, passed as `judged`): a fact the screen says only when it knows it (SOG-0529, SOG-0908). When that level is not in the answer (since SOG-0908 b the search takes only the family of the engine), the verdict is the parity the engine DECIDED for its band
+(`S.autoLv.par`; `oddSeries` of route_engine.js and the cut of FL195 of current_flight.js are PASSED by module.js — winds.js, read by Atmosphere and the Map, imports neither); « undecided » is no verdict. A level the engine judged in the rule gets the
 sentence of the 2 %; without a verdict, the screen writes nothing when its own parity (`semiTrue`) rules out that level or the one of the plan (K3821). **« Auto »** (SOG-1045, the ergonomist, way c): with
 `level.auto` the level of the flight is chosen on the level curve, which compares up to the limit of the aircraft — that limit (the lower of
 `profile.declaredCeilingFt` and `profile.climbLimitFt`, bounded like any stored value) enters the top asked (`askTopFt`), so the choice compares winds that were
