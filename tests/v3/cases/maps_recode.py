@@ -28500,7 +28500,7 @@ _K3739_WORDS = {
 
 
 @case('K3739', 'SOG-1030: a VAC (VACH) page whose header is not recognised is named « Carte à vue (VAC) » (« … hélicoptères (VACH) »); a page that AeroDB marks '
-      '`sight: \'approach\'` is « Approche à vue (VAC) »; the « · page n » stays', 'K', tags=('maps',), langs4=True, designs=('standard',), night=False,
+      '`sight: \'approach\'` is « Approche à vue (VAC) »; the « · page n » stays', 'K', tags=('maps',), langs4=True, designs=('standard',), night=False, screens=True,
       rule='The ergonomist through the relay, 1 Jan 2027 (SOG-1030): « Carte à vue (VAC) », « Carte à vue hélicoptères (VACH) » in four languages; « Approche à vue » '
            'only if sight: approach (AeroDB f6cfae4d2d: landing | approach | nothing); red before: every page « Approche à vue »; invented LFXC')
 def k3739(c):
@@ -28528,6 +28528,18 @@ def k3739(c):
     c.until(f"() => document.querySelectorAll('{sel}').length === 4", timeout=10000, what='the four rows, still there')
     c.eq(c.js(_K3635_ROWS, sel), [f'{chart} · {pg} 1', f'{app} · {pg} 2', f'{hchart} · {pg} 1', f'{happ} · {pg} 2'],
          '« Cartes du vol »: page 1 a visual chart, page 2 (sight approach) the approach', what='flight charts')
+    # the three words seen in the sheet, in French, at 390 and 1440 (the ergonomist's approval did not cover them: the relay, 2 Jan 2027)
+    if c.lang == 'fr':
+        w = 1440 if c.width >= 1000 else c.width
+        if w == 1440:
+            c.page.set_viewport_size({'width': 1440, 'height': 900})
+            c.js("() => { window.__mpMap?.resize(); return true }")
+        c.js(f"""() => {{ const d = document.querySelector('.mp-follow [data-follow-charts] details[data-fold=dep]'); d.open = true; d.scrollIntoView({{ block: 'center' }});
+          document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }}""")
+        c.settle()
+        c.ok(c.js(f"""() => [...document.querySelectorAll('{sel}')].every(e => {{ const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight }})"""),
+             'the four rows', 'the four rows in the view for the capture', what='visible')
+        c.shot(f'K3739_fr_{w}_volet.png')
     c.check_errors()
 
 
