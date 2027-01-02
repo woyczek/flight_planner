@@ -1381,6 +1381,28 @@ the wind fields (`isaAloft` of module.js) and « vent : prévision ARPEGE FL387 
 forecast does not reach; a flight under that level keeps its own. A planned level of FL350 with one step at FL410 gets the sentence (the ergonomist: the silence
 on that leg is the very defect). Case K3513.
 
+**The wind above 200 hPa is read, no longer prolonged** (the ergonomist, 1 Jan 2027; « on limite au maximum les impacts sur les serveurs upstream »). winds.js has
+no list of levels of its own: it gives again `BASE_LEVELS` of `frame/lib/weather_store.js` under the name `LEVELS` (the 14 levels every flight asks, up to
+200 hPa), which Atmosphère and the benches read — its section asks exactly what it asked (with the frame's full list of 16 it would have asked 150 hPa for
+every flight from FL290, two of its variables being ones a model may refuse). 150 and 100 hPa (44 647 and 53 083 ft) are added by the weather layer itself. What Fuel asks is `askOpts(flight, o)`: the caller's options plus `topFt`, the highest level at which the quote
+reads the wind (`highestFt`: the planned level and the steps). The weather layer adds the two levels only when `topFt` is above 200 hPa (38 662 ft): a flight
+at FL270 asks exactly what it asked before and reads no kept cell again. The levels the decision compares are NOT in `topFt`: the series goes up to the
+aircraft's ceiling for every flight, which would make every jet ask the two levels; its points above 200 hPa keep the value of 200 hPa, as before, and a level
+chosen there becomes the flight's level, which asks. The forecast kept in the page keeps its key (the places and the hour): a flight whose level changes KEEPS its forecast, as before. A
+flight raised above 200 hPa with a forecast that stops there says « … lus au FL387 … » at once, and `needsHigh(flight, kept)` lets the existing reading ask
+again instead of serving what it has — ONCE per clock hour and per kept forecast: a model that refuses the two levels, or a network that fails, leaves the
+lack in place, and any later reading of the same forecast (an aerodrome changed, a gesture) serves it without asking. The automatic reading (`aloftNeed`, in
+`wxAuto`: online, once in the hour, the forecast alone — the six variables missing from the kept cells, not the METARs) starts it after the level is
+written, never at a keystroke. What comes back decides the sentences, never what was asked:
+`receivedTopFt(profiles)` is, at each place, the highest level that carries values, and along the route the LOWEST of those (a model that does not give 150 hPa
+at one place bounds the whole flight; nothing is prolonged silently). `sourceOf` keeps it in the flight's wind source (`windSource.topFt`), and `topFt(src)`,
+`readFt(ft, src)`, `topSaid` and `windSourceText` read it; a source without it (a flight kept before this date) means 200 hPa. So a flight at FL430 that
+received 150 hPa says nothing and names « FL430 »; the same flight refused the two levels says « … lus au FL387 … » as before; at FL450 with 150 hPa alone,
+« … lus au FL446 … ». Under the decision curve, `seriesSaid(D, flight, tt, flTxt)` says « Au-dessus du FL387 : vent lu au FL387. » (`SERIES_TX`, four
+languages; `[data-seriestop]`) when the wind comes from the forecast aloft and the curve shows a level above the highest level received: the curve compares up
+to the aircraft's ceiling with the wind of that level prolonged, and « Auto » chooses on it — true before this date and said nowhere. It disappears once the
+high levels are received. Case K3781 (answers invented, no network); K3780 is the frame's side.
+
 ## 11 bis. SIGMET on the route (`modules/fuel/sigmet_route.js` pure, `modules/fuel/sigmet_ctl.js` the controller; 23–26 Dec 2026, cases F463–F469, F486–F494)
 
 - **Question answered**: « is there a SIGMET on MY route, at MY level, at the hour I pass? » — not the world's list. A card « SIGMET » under

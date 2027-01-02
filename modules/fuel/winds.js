@@ -16,11 +16,16 @@ import {
 } from '../../frame/lib/vertical_path.js'; // SOG-0928 : l'atmosphère type du cadre, la seule (tropopause comprise)
 import {
   paFt,
-  hPaOf
+  hPaOf,
+  BASE_LEVELS
 } from '../../frame/lib/weather_store.js';
 
-/** Niveaux de pression demandés (hPa), du sol vers le haut. */
-export const LEVELS = [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200];
+// Les niveaux de pression (hPa) que TOUT vol demande, du sol à 200 hPa : la liste de base du cadre (1 janv. 2027 : la copie d'ici est retirée), réexportée sous le
+// nom que lisent Atmosphère (atmo.js, demo.js) et les bancs — sa coupe demande ce qu'elle demandait, rien de plus. 150 et 100 hPa ne sont pas ici : la couche
+// météo les ajoute d'elle-même pour un vol qui monte au-dessus de 200 hPa (levelsFor du cadre, sur le topFt d'askOpts), et ce qui est REÇU se lit dans les profils.
+export {
+  BASE_LEVELS as LEVELS
+};
 
 // Altitude pression (ft) d'une pression (hPa) et pression d'une altitude pression, atmosphère type : la paire du cadre, la seule, en deux couches
 // (1 janv. 2027 : la copie d'ici était la formule de la troposphère seule — au-dessus de la tropopause, 36 089 ft / 226,3 hPa, elle plaçait 200 hPa à
@@ -188,11 +193,22 @@ export function inversions(profile) {
   return out;
 }
 
-/** Le plus haut niveau de la prévision (ft, atmosphère type) : celui du dernier des niveaux demandés. Au-dessus, atLevel rend SA valeur. */
-export const topFt = () => paFt(LEVELS.at(-1));
-/** Le niveau où la prévision est VRAIMENT lue pour un niveau de vol (ft) : ce niveau, borné au plus haut niveau de la prévision. Une phrase
- *  qui nomme le niveau d'une valeur lue (« ISA 0 au FL387 d'après la prévision… », « vent : prévision ARPEGE FL387 ») nomme celui-ci. */
-export const readFt = ft => Math.min(+ft || 0, topFt());
+/** Le plus haut niveau que la prévision donne À TOUT VOL (ft, atmosphère type) : le dernier des niveaux toujours demandés (200 hPa). */
+export const baseTopFt = () => paFt(BASE_LEVELS.at(-1));
+/** Le plus haut niveau REÇU pour une route (ft) : à chaque lieu, le plus haut niveau qui porte des valeurs (profilesAt du cadre écarte les niveaux vides) ; le plus
+ *  bas de ces sommets le long de la route — un lieu qui n'a pas reçu 150 hPa borne tout le vol, rien n'est prolongé. null sans profil lu. */
+export function receivedTopFt(profiles) {
+  const tops = (profiles || []).map(p => Math.min(...(p?.levels || []).map(l => +l.hPa).filter(h => h > 0))).filter(Number.isFinite);
+  return tops.length ? paFt(Math.max(...tops)) : null;
+}
+/** La source du vent se relit d'un vol gardé, entrée non fiable (Features, 1 janv. 2027) : son sommet n'est pris que nombre, positif, au plus celui-ci (ft). */
+const TOP_MAX_FT = 60000;
+/** Le plus haut niveau de la prévision d'un vol (ft) : celui REÇU, gardé dans la source de son vent (src.topFt, sourceOf) ; sans lui (un vol gardé avant le
+ *  1 janv. 2027, un banc), le dernier des niveaux toujours demandés. Au-dessus, atLevel rend la valeur de ce niveau. */
+export const topFt = src => typeof src?.topFt === 'number' && src.topFt > 0 && src.topFt <= TOP_MAX_FT ? src.topFt : baseTopFt();
+/** Le niveau où la prévision est VRAIMENT lue pour un niveau de vol (ft) : ce niveau, borné au plus haut niveau de la prévision du vol (`src` : la source de
+ *  son vent). Une phrase qui nomme le niveau d'une valeur lue (« ISA 0 au FL387 d'après la prévision… », « vent : prévision ARPEGE FL387 ») nomme celui-ci. */
+export const readFt = (ft, src) => Math.min(+ft || 0, topFt(src));
 /** « Vent et température lus au FL387, le plus haut niveau de la prévision. » (l'ergonome, 31 déc. 2026 : une valeur d'un autre niveau ne se
  *  donne pas sans le dire). */
 export const TOP_TX = ['Vent et température lus au {l}, le plus haut niveau de la prévision.',
@@ -204,12 +220,71 @@ export const TOP_TX = ['Vent et température lus au {l}, le plus haut niveau de 
  *  points que levelAt (ni le départ ni l'arrivée). */
 export const highestFt = (points, planFt) => Math.max(+planFt || 0, ...(points || []).slice(1, -1).map(p => +p?.alt_ft > 0 ? +p.alt_ft :
   0));
+/** « Au-dessus du FL387 : vent lu au FL387. » (l'ergonome, 1 janv. 2027 : la courbe de décision compare jusqu'au plafond de l'aéronef, et ses points au-dessus du
+ *  plus haut niveau reçu gardent le vent de ce niveau — « Auto » choisit alors sur un vent prolongé, et personne ne le savait). */
+export const SERIES_TX = ['Au-dessus du {l} : vent lu au {l}.', 'Above {l}: wind read at {l}.', 'Oberhalb von {l}: Wind von {l}.',
+  'Por encima de {l}: viento leído a {l}.'
+];
+/** La phrase sous la courbe de décision `D` (levels.js : D.all, ses niveaux) du vol `f` : seulement quand le vent vient de la prévision en altitude et que la courbe
+ *  montre un niveau au-dessus du plus haut niveau reçu, comparés à la centaine de pieds comme l'écran les écrit ; '' sinon (elle disparaît dès que les niveaux
+ *  hauts sont reçus). */
+export function seriesSaid(D, f, tt, flTxt) {
+  const top = topFt(f?.windSource),
+    hi = Math.max(0, ...(D?.all || []).map(r => +r?.h || 0));
+  return f?.windSource?.kind === 'aloft' && Math.round(hi / 100) > Math.round(top / 100) ? tt(SERIES_TX, {
+    l: flTxt(top)
+  }) : '';
+}
+/** Ce que Carburant demande à la couche météo pour le vol `f` (ctx.weather.aloft) : les options `o` de l'appelant, plus `topFt`, le plus haut niveau où le
+ *  devis lira le vent (highestFt). La couche n'ajoute 150 et 100 hPa que s'il dépasse 200 hPa : un vol plus bas garde exactement la demande d'avant. La série
+ *  des niveaux comparés (jusqu'au plafond de l'aéronef) n'y entre pas : ses points au-dessus de 200 hPa gardent la valeur de 200 hPa comme avant, et un niveau
+ *  choisi là-haut devient le niveau du vol, qui demande (needsHigh : la lecture suivante, ou l'automatique dans l'heure). */
+export const askOpts = (f, o = {}) => ({
+  ...o,
+  topFt: highestFt(f?.route?.points, f?.level?.ft)
+});
+/** Le vol demande-t-il les niveaux au-dessus de 200 hPa (son niveau prévu ou un palier les dépasse). */
+export const asksHigh = f => highestFt(f?.route?.points, f?.level?.ft) > baseTopFt();
+/** La prévision gardée en page `A` (S.aloft de module.js) manque-t-elle des niveaux hauts que le vol `f` demande : il monte au-dessus de 200 hPa et aucun lieu
+ *  n'a reçu plus haut. Pur. */
+export const lacksHigh = (f, A) => asksHigh(f) && !!A?.profiles?.length && !(receivedTopFt(A.profiles) > baseTopFt() + 1);
+/** Les demandes déjà faites : la clé de la prévision gardée (ses lieux, son heure) → l'heure d'horloge de la demande. Borné. */
+const highAsked = new Map();
+/** aloftFetch de module.js relit-il au lieu de resservir ce qu'il a (sa clé — les lieux et l'heure — ne dit pas le niveau : un vol qui change de niveau GARDE sa
+ *  prévision, comme avant) ? Oui quand les niveaux hauts manquent (lacksHigh), UNE fois par heure d'horloge et par prévision gardée : un modèle qui les refuse, ou
+ *  un réseau qui échoue, laisse le manque en place — toute lecture suivante de la même prévision (un terrain changé, un geste) la ressert alors sans rien
+ *  demander, jusqu'à l'heure suivante (Features, Sécurisation et l'ergonome, 2 janv. 2027 : « au plus UNE lecture de la prévision va au réseau »). Répondre oui
+ *  NOTE la demande : à n'appeler que là où la lecture suit. */
+export const needsHigh = (f, A, now = Date.now()) => {
+  if (!lacksHigh(f, A)) return false;
+  const k = String(A.key),
+    h = Math.floor(now / 3600e3);
+  if (highAsked.get(k) === h) return false;
+  if (highAsked.size > 50) highAsked.clear();
+  highAsked.set(k, h);
+  return true;
+};
+/** Le même besoin pour la lecture automatique (wxAuto de module.js : une fois par heure au plus, en ligne, jamais en boucle) : [{ id, kind: 'high' }] quand le
+ *  vol est en météo réelle avec la prévision en altitude et qu'il vient de monter au-dessus de 200 hPa ; [] sinon. Seule la prévision est alors relue (les six
+ *  variables qui manquent aux cases gardées : un appel), pas les METAR. */
+export const aloftNeed = (f, A) => f?.weather?.real && f?.windSource?.kind === 'aloft' && lacksHigh(f, A) ? [{
+  id: 'aloft',
+  kind: 'high'
+}] : [];
+/** Ce que la source du vent d'un vol garde de la prévision `A` lue (S.aloft de module.js) : `passing` quand les heures sont celles du passage, et le plus haut
+ *  niveau reçu (topFt), que les phrases lisent. */
+export const sourceOf = (A, passing) => ({
+  ...(A?.basis ? passing : {}),
+  ...(receivedTopFt(A?.profiles) ? {
+    topFt: receivedTopFt(A.profiles)
+  } : {})
+});
 /** La phrase du plus haut niveau lu, pour le vol `f` : seulement quand son vent vient de la prévision en altitude (f.windSource) et que le plus
  *  haut niveau où le devis lit ce vent (niveau prévu, paliers) dépasse le plus haut niveau de la prévision, comparés comme l'écran les écrit (à
  *  la centaine de pieds) ; '' sinon. `flTxt` : l'écriture d'un niveau ; `lead` : ce qui la sépare de la ligne qu'elle suit (une espace ; ''
- *  pour une ligne à elle). Le niveau vient des niveaux demandés, jamais en dur. */
+ *  pour une ligne à elle). Le niveau est le plus haut REÇU pour ce vol (topFt), jamais en dur : un vol au FL430 qui a reçu 150 hPa (44 647 ft) ne dit rien. */
 export function topSaid(f, tt, flTxt, lead = ' ') {
-  const top = topFt();
+  const top = topFt(f?.windSource);
   if (f?.windSource?.kind !== 'aloft' || !(Math.round(highestFt(f.route?.points, f.level?.ft) / 100) > Math.round(top / 100))) return '';
   return lead + tt(TOP_TX, {
     l: flTxt(top)
@@ -228,7 +303,7 @@ export function windSourceText(f, by, tt, flTxt, [down, pending]) {
   }) + (src.aloftFailed ? ` · ${tt(down)}` : '');
   if (src?.kind === 'aloft') return tt(by.aloft, {
     m: src.short || src.model || '',
-    l: flTxt(readFt(src.levelFt)) // le niveau réellement lu, jamais un niveau que la prévision n'atteint pas
+    l: flTxt(readFt(src.levelFt, src)) // le niveau réellement lu, jamais un niveau que la prévision n'atteint pas
   }) + (src.pending ? ` · ${tt(pending)}` : '');
   return Number.isFinite(+f.wind?.speedKt) ? tt(by.typed) : '';
 }

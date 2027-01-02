@@ -2849,11 +2849,11 @@ function wxAuto() {
   if (!S?.flight || S.wxBusy || S.ctx.net?.online?.() === false || Date.now() - (S.wxFailAt || 0) < WX_RETRY_MS) return;
   const hour = Math.floor(Date.now() / 3600e3),
     asked = S.wxAsked ||= new Set(),
-    fresh = wxNeeds().filter(n => !asked.has(`${n.id}|${n.kind}|${hour}`));
+    fresh = [...wxNeeds(), ...WD.aloftNeed(S.flight, S.aloft)].filter(n => !asked.has(`${n.id}|${n.kind}|${hour}`));
   if (!fresh.length) return;
   for (const n of fresh) asked.add(`${n.id}|${n.kind}|${hour}`);
   if (asked.size > 200) S.wxAsked = new Set(fresh.map(n => `${n.id}|${n.kind}|${hour}`)); // borné : seule l'heure en cours compte
-  return wxFetch(false);
+  return fresh.every(n => n.kind === 'high') ? aloftFetch(false) : wxFetch(false);
 }
 /** SOG-0527 (2) : les besoins du moment (wxNeeds) posés comme demandés pour l'heure — appelé par TOUTE lecture (wxFetch), celle de
  *  l'ouverture et le geste compris : wxAuto ne redemande pas aussitôt ce qu'une lecture vient d'aller chercher. */
@@ -3010,7 +3010,7 @@ async function aloftFetch(loud = false) {
     pts = (S.flight.route?.points || []).filter(p => Number.isFinite(+p.lat));
   if (pts.length < 2) return;
   const key = aloftKey();
-  if (S.aloft?.key === key && !S.aloft.cached) return aloftApply();
+  if (S.aloft?.key === key && !S.aloft.cached && !WD.needsHigh(S.flight, S.aloft)) return aloftApply();
   S.aloftState = 'loading';
   // l'heure de chaque lieu = l'heure à laquelle le vol y PASSE (wx_hours.js), pas celle du départ pour toute la route : UNE lecture, un instant
   // par lieu (la couche météo du cadre le prend en tableau : mêmes fichiers par modèle, case et jour, aucun appel de plus ; un vol qui passe
@@ -3021,10 +3021,10 @@ async function aloftFetch(loud = false) {
     whens = WH.sampleWhens(clock, smp),
     W = s.ctx.weather,
     offline = s.ctx.net?.online?.() === false,
-    ask = cacheOnly => W.aloft(smp, whens, {
+    ask = cacheOnly => W.aloft(smp, whens, WD.askOpts(S.flight, {
       cacheOnly,
       stale: () => gone(s)
-    });
+    }));
   try {
     if (!W) throw Object.assign(new Error('ctx.weather'), {
       unreachable: true
@@ -3428,9 +3428,9 @@ function applyRealWind() {
       short: S.aloft.short,
       levelFt: +f.level?.ft || 0,
       at: new Date(S.aloft.time * 1000).toISOString(),
-      ...(S.aloft.basis ? {
+      ...WD.sourceOf(S.aloft, {
         passing: true // lu à l'heure de passage de chaque lieu (la source le dit)
-      } : {})
+      })
     };
     const d = S.body?.querySelector('[data-k="wdir"]'),
       k = S.body?.querySelector('[data-k="wkt"]'),
@@ -3644,7 +3644,7 @@ function isaAloft() {
   }
   return tot ? {
     dT: Math.round(sum / tot),
-    levelFt: WD.readFt(+S.flight.level?.ft || 0),
+    levelFt: WD.readFt(+S.flight.level?.ft || 0, S.flight.windSource),
     short: S.aloft.short || S.aloft.model
   } : null;
 }
@@ -8547,7 +8547,7 @@ function refresh(now = false) {
       <span><span class="f-dot fu-sq" style="background:var(--sog-chart-4)"></span>${esc(tt(TX.fastest, { fl: flTxt(D.fast.h), t: hmm(D.fast.minutes) }))}</span>` : ''}
       ${D.plan ? `<span title="${esc(tt(TX.planPtHint))}"><span class="fu-dia"></span>${esc(tt(TX.planPt, { fl: flTxt(D.plan.h), f: fuelTxt(D.plan.fuel, unit), t: hmm(D.plan.minutes) }))}</span>` : ''}
     </div>
-    ${D.gap ? `<p class="f-warn">${esc(tt(TX.gap, { fl: flTxt(D.gap.from), r: tt(TX.reasons[D.gap.reason] || TX.reasons.thrust) }))}</p>` : ''}
+    ${D.gap ? `<p class="f-warn">${esc(tt(TX.gap, { fl: flTxt(D.gap.from), r: tt(TX.reasons[D.gap.reason] || TX.reasons.thrust) }))}</p>` : ''}${(t => t ? `<p class="f-muted" data-seriestop>${esc(t)}</p>` : '')(WD.seriesSaid(D, S.flight, tt, flTxt))}
     <div class="f-row">${[...new Set([D.best?.h, D.fast?.h])].filter(h => h && h !== +S.flight.level?.ft).map(h => `<button type="button" data-do="level" data-ft="${h}">${esc(tt(TX.use, { fl: flTxt(h) }))}</button>`).join('')}<span class="f-muted">${esc(tt(TX.decisionHint))}</span></div>`;
   const past = pastDateText(); // date du vol passée : la ligne de l'étape Vol et celle du résultat (le plan), jamais bloquantes
   setLine('pastdate', said('reserve', past));

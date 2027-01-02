@@ -21318,6 +21318,9 @@ def k3513(c):
     c.until(f"() => {{ const t = {src}; return t.includes({json.dumps(head)}) && !!document.querySelector('{FUEL} [data-aloft] [data-passhour]') }}", timeout=25000,
             what='the source line of the forecast aloft, the flight at FL430')
     c.ok(want in norm(c.js(f"() => {src}")), c.js(f"() => {src}"), 'FL430: the source line says the wind and the temperature were read at FL387 (red before: it did not say it)')
+    # the flight keeps its forecast although the kept cells have neither 150 nor 100 hPa and the bench has no network (K3780 of the frame: what is kept is served up to 200 hPa, never the
+    # ground wind of the METARs instead); the level curve of the bench aircraft stops far under FL387: nothing is said under it (K3782 has the curve that goes above)
+    c.eq(c.js(f"() => document.querySelectorAll('{FUEL} [data-dec] [data-seriestop]').length"), 0, 'FL430, a curve that compares no level above FL387: no sentence under it', what='under the curve')
     isa = f"(document.querySelector('{FUEL} [data-isahint]')?.textContent || '').replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim()"
     c.eq(c.js(f"() => {{ const t = {isa}; return [t.includes('FL387'), t.includes('FL430')] }}"), [True, False],
          'FL430: the ISA line from the forecast names FL387, the level read (red before: « ISA … au FL430 »)', what='ISA level at FL430')
@@ -21596,6 +21599,109 @@ def k3815(c):
     c.eq(got['arrOnly'], got['plain'], 'an arrival level-off alone weighs on no cruise portion', what='arrival alone')
     c.eq(got['flat'], [1080, 1580, 2080], 'a cruise given in one piece: spread over its length from the TOC of the path', what='one piece')
     c.eq(got['lb'], 540, 'the conversion of the unit applies to the level-off as to the climb', what='unit')
+
+
+@case('K3781', 'Fuel, wind aloft above 200 hPa: the flight asks the levels 150 and 100 hPa only when it climbs above 200 hPa, and the sentences follow the highest level really RECEIVED '
+      '— all the levels, none of the two, a part, one place without', 'K', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='The ergonomist, 1 Jan 2027 (a function: « on prolongeait, on va lire »; « on limite au maximum les impacts sur les serveurs upstream »): modules/fuel/winds.js has no list of '
+      'levels of its own: it gives again `BASE_LEVELS` of frame/lib/weather_store.js under the name `LEVELS` (14 levels, what Atmosphère reads). `askOpts(flight, o)` adds `topFt`, the highest level at which the quote reads the wind '
+      '(planned level and steps): the weather layer adds 150 and 100 hPa only above 200 hPa (K3780), so a flight at FL270 keeps its request; a flight raised above keeps its forecast and `needsHigh` lets the '
+      'next reading ask the six variables. `receivedTopFt(profiles)` is the lowest, along the route, of the highest level that carries values at each place (an empty level is not a level; nothing is prolonged); '
+      '`sourceOf` keeps it in the source of the wind (`topFt`), and `topFt(src)`, `readFt`, `topSaid`, `windSourceText` read it — without it (a flight kept before), 200 hPa. Heights by `paFt` '
+      'of the frame, computed by hand: 200 hPa 38 662 ft, 150 hPa 44 647 ft, 100 hPa 53 083 ft. Answers invented by the case; no network. Red before: no `receivedTopFt`, a copy of the list')
+def k3781(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { const W = await import('/modules/fuel/winds.js?v=0'), F = await import('/frame/lib/weather_store.js');
+        const r = Math.round, lv = hs => ({ levels: hs.map(h => ({ hPa: h, ft: F.paFt(h), tC: -56, dir: 270, kt: 50 })) }), all = [300, 250, 200, 150, 100], base = [300, 250, 200], part = [300, 250, 200, 150];
+        const tt = (row, v = {}) => String(row[0]).replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), fl = ft => 'FL' + String(r(ft / 100)).padStart(3, '0');
+        const top = ps => { const t = W.receivedTopFt(ps); return t == null ? null : r(t) };
+        const fly = (ft, ps) => ({ windSource: { kind: 'aloft', short: 'M', levelFt: ft, ...W.sourceOf({ profiles: ps }, {}) }, level: { ft }, route: { points: [] } });
+        const said = (ft, ps) => W.topSaid(fly(ft, ps), tt, fl, ''), named = (ft, ps) => W.windSourceText(fly(ft, ps), { aloft: ['{m} {l}'] }, tt, fl, [[''], ['']]);
+        return { one: W.LEVELS === F.BASE_LEVELS, n: [W.LEVELS.length, F.LEVELS.length], tail: F.LEVELS.slice(-3), fts: [200, 150, 100].map(h => r(F.paFt(h))),
+          tops: [top([lv(all), lv(all)]), top([lv(base), lv(base)]), top([lv(part), lv(part)]), top([lv(all), lv(base), lv(all)]), top([lv(all), lv([])]), top([]), top(null)],
+          said: [said(43000, [lv(all)]), said(43000, [lv(part)]), said(45000, [lv(part)]), said(43000, [lv(base)]), said(43000, [lv(all), lv(base)]), said(54000, [lv(all)]), said(35000, [lv(base)])],
+          named: [named(43000, [lv(all)]), named(45000, [lv(part)]), named(43000, [lv(base)]), named(35000, [lv(all)])],
+          bad: ['44000', NaN, -5, 0, 60001, Infinity, {}, null].map(x => r(W.readFt(43000, { topFt: x }))), edge: r(W.readFt(59000, { topFt: 60000 })),
+          old: [r(W.topFt({ kind: 'aloft' })), r(W.topFt(null)), r(W.readFt(43000, { topFt: F.paFt(150) })), r(W.readFt(43000))],
+          ask: [W.askOpts({ level: { ft: 27000 }, route: { points: [] } }, { cacheOnly: true }), W.askOpts({ level: { ft: 35000 }, route: { points: [{}, { alt_ft: 41000 }, {}] } })],
+          high: [27000, 38600, 38700, 43000].map(ft => W.asksHigh({ level: { ft } })),
+          levels: [27000, 43000].map(ft => F.levelsFor(W.askOpts({ level: { ft } }).topFt).length),
+          series: [0, 1, 2, 3].map(i => W.seriesSaid({ all: [{ h: 20000 }, { h: 45100 }] }, fly(35000, [lv(base)]), (row, v = {}) => String(row[i]).replace(/\{(\w+)\}/g, (_, k) => v[k]), fl)),
+          seriesNo: [W.seriesSaid({ all: [{ h: 38600 }] }, fly(35000, [lv(base)]), tt, fl), W.seriesSaid({ all: [{ h: 45100 }] }, fly(35000, [lv(all)]), tt, fl),
+            W.seriesSaid({ all: [{ h: 45100 }] }, { windSource: { kind: 'weather' } }, tt, fl), W.seriesSaid(null, null, tt, fl), W.seriesSaid({ all: [{ h: 45100 }] }, fly(35000, [lv(part)]), tt, fl)],
+          need: [[43000, base], [43000, all], [43000, part], [27000, base], [43000, []]].map(([ft, hs]) => W.lacksHigh({ level: { ft } }, { profiles: hs.length ? [lv(hs), lv(hs)] : [] })),
+          once: (H => [['a', 0], ['a', 60e3], ['a', 3599e3], ['b', 120e3], ['a', 3600e3], ['a', 3700e3]].map(([key, now]) => W.needsHigh({ level: { ft: 43000 } }, { key, profiles: [lv(base)] }, H + now)).concat(
+            W.needsHigh({ level: { ft: 43000 } }, { key: 'c', profiles: [lv(all)] }, H), W.needsHigh({ level: { ft: 27000 } }, { key: 'd', profiles: [lv(base)] }, H)))(1800000000 * 1000),
+          auto: [[true, 'aloft', 43000], [false, 'aloft', 43000], [true, 'weather', 43000], [true, 'aloft', 27000]].map(([real, kind, ft]) => W.aloftNeed({ weather: { real }, windSource: { kind }, level: { ft } }, { profiles: [lv(base)] })),
+          src: [W.sourceOf({ basis: 'quote', profiles: [lv(part)] }, { passing: true }), W.sourceOf({ profiles: [] }, { passing: true })].map(x => ({ ...x, ...(x.topFt ? { topFt: r(x.topFt) } : {}) })) } }""")
+    c.eq([got['one'], got['n'], got['tail'], got['fts']], [True, [14, 16], [200, 150, 100], [38662, 44647, 53083]],
+         'no list of its own: winds.js gives again the frame\'s base list (14 levels, what Atmosphère reads: its section asks nothing more); the frame\'s full list has 16, ending with '
+         '200, 150, 100 hPa, at 38 662, 44 647 and 53 083 ft', what='the list')
+    c.eq(got['tops'], [53083, 38662, 44647, 38662, 53083, None, None],
+         'the highest level received: all → 100 hPa; none of the two → 200; a part → 150; one place without the two → 200 for the whole route; a place without any value does not count; '
+         'nothing read → none', what='received top')
+    s387, s446, s531 = ('Vent et température lus au FL387, le plus haut niveau de la prévision.', 'Vent et température lus au FL446, le plus haut niveau de la prévision.',
+                        'Vent et température lus au FL531, le plus haut niveau de la prévision.')
+    c.eq(got['said'], ['', '', s446, s387, s387, s531, ''],
+         'FL430 with all the levels, or with 150 hPa: nothing (the wind is read at its level); FL450 with 150 hPa only: read at FL446; FL430 with none of the two, or one place without: FL387; '
+         'FL540 above everything: FL531; FL350: nothing', what='the sentence')
+    c.eq(got['named'], ['M FL430', 'M FL446', 'M FL387', 'M FL350'], 'the short source names the level really read, from what was received', what='the level named')
+    c.eq(got['old'], [38662, 38662, 43000, 38662], 'a source without a received top (a flight kept before): 200 hPa, as before', what='no received top')
+    c.eq([got['bad'], got['edge']], [[38662] * 8, 59000],
+         'the top kept in a stored flight is untrusted (Features): a text, NaN, a negative, zero, above 60 000 ft, infinite, an object, null → 200 hPa, the reading of before; 60 000 ft is taken', what='untrusted top')
+    c.eq(got['ask'], [{'cacheOnly': True, 'topFt': 27000}, {'topFt': 41000}], 'what Fuel asks: the caller\'s options and the highest level of the quote (a step counts)', what='askOpts')
+    c.eq([got['high'], got['levels']], [[False, False, True, True], [14, 16]],
+         'FL270 and FL386 ask the 14 levels of before; 38 700 ft (above 38 662) and FL430 ask the 16', what='levels asked')
+    # no reading of its own (Features): a flight raised above 200 hPa KEEPS its forecast (the key of aloftFetch is the places and the hour, as before) and the sentence says FL387;
+    # `needsHigh` only lets the EXISTING reading ask again — the next reading of the weather, or the automatic one, once in the hour — and only the six variables missing
+    c.eq(got['need'], [True, False, False, False, False],
+         'a flight at FL430 whose kept forecast stops at 200 hPa lacks the high levels; not once 100 hPa, or 150 hPa alone, was received; not a flight at FL270; not without a forecast', what='lacksHigh')
+    # Features, Sécurisation, the ergonomist (2 Jan 2027): a model that refuses the two levels, or a network that fails, leaves the lack in place — the SAME kept forecast is asked again ONCE per clock
+    # hour, whatever reads the weather again (an aerodrome changed, a gesture); another forecast (other places, another hour) has its own turn (1 800 000 000 s is the start of a clock hour)
+    c.eq(got['once'], [True, False, False, True, True, False, False, False],
+         'the same forecast: asked once, served twice in the hour; another one: asked; the hour after: asked once again; nothing lacking, or a low flight: never', what='needsHigh, once per hour')
+    c.eq(got['auto'], [[{'id': 'aloft', 'kind': 'high'}], [], [], []],
+         'the automatic reading asks them only for a flight in real weather whose wind is the forecast aloft and which climbed above 200 hPa', what='aloftNeed')
+    c.eq(got['series'], ['Au-dessus du FL387 : vent lu au FL387.', 'Above FL387: wind read at FL387.', 'Oberhalb von FL387: Wind von FL387.', 'Por encima de FL387: viento leído a FL387.'],
+         'under the decision curve, when it shows levels above the highest level received (the ergonomist, 1 Jan 2027: « Auto » chose on a prolonged wind and nobody knew): the sentence, four languages', what='under the curve')
+    c.eq(got['seriesNo'], ['', '', '', '', 'Au-dessus du FL446 : vent lu au FL446.'],
+         'nothing when the curve stays under that level, when the high levels were received, for a wind that is not the forecast aloft, without a curve; with 150 hPa alone the sentence names FL446', what='under the curve, not said')
+    c.eq(got['src'], [{'passing': True, 'topFt': 44647}, {}], 'the source of the wind keeps the received top (and « passing » only with hours of passage)', what='sourceOf')
+
+
+_K3782_SHEET = {'id': 'ZZJ7', 'name': 'Inventé ZZJ7', 'icao': 'ZZJ7', 'unit': 'kg', 'usableFuel': 20000, 'propulsion': 'jet',
+                'cruise': {'tasKt': 450, 'fuelFlowPerHour': 2400, 'refAltFt': 35000, 'ceilingFt': 41000, 'iasKt': 280},
+                'climb': {'iasKt': 250, 'rateFpm': 2200, 'fuelFlowPerHour': 4500, 'tasKt': 300}, 'descent': {'rateFpm': -2000, 'tasKt': 300, 'fuelFlowPerHour': 900}}
+_K3782_SAID = {'fr': 'Au-dessus du FL387 : vent lu au FL387.', 'en': 'Above FL387: wind read at FL387.', 'de': 'Oberhalb von FL387: Wind von FL387.', 'es': 'Por encima de FL387: viento leído a FL387.'}
+
+
+@case('K3782', 'Fuel, the level curve of an aircraft that climbs above FL387, flight planned at FL350 with the forecast aloft: under the curve, « Au-dessus du FL387 : vent lu au FL387. » — the '
+      'levels compared higher use the wind of that level, and the screen says it', 'K', tags=('fuel', 'weather'), designs=('standard',), screens=False, langs4=True,
+      rule='The ergonomist, 1 Jan 2027: the level asked to the weather layer is the planned level and the steps, NOT the levels the decision compares (every jet would pay the two levels on '
+      'every flight); in return, « quand la courbe de décision montre des niveaux au-dessus du plus haut niveau reçu, une phrase sous la courbe le dit, avec les mots de K3513 et le vrai '
+      'sommet » — « Auto » chose on a prolonged wind and nobody knew. `seriesSaid` of modules/fuel/winds.js, `[data-seriestop]` under the curve; nothing without the forecast aloft. An invented '
+      'jet ZZJ7 (ceiling FL410: the curve goes above FL387), invented LFXC, LFXD; the forecast seeded stops at 200 hPa; no network. Red before: nothing under the curve')
+def k3782(c):
+    route_metar(c, {'LFXC': (270, 10), 'LFXD': (300, 12)})
+    docs = _xc_docs({'type': 'ZZJ7', 'sheetId': 'ZZJ7', 'registration': 'F-XZZJ'})
+    c.open('fuel', docs=docs + [['aircraft/sheets/ZZJ7.json', _K3782_SHEET, 'document'], ['AircraftDB/aircraft_db.json', {'ZZJ7': {'description': 'L2J', 'model': 'Inventé ZZJ7'}}, 'document']],
+           forecast=True, aero_extra=_XC_AERO)
+    wait_quote(c)
+    seen = f"() => [...document.querySelectorAll('{FUEL} [data-dec] [data-seriestop]')].map(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"
+    k8_type(c, 'fl', '350')
+    c.settle()
+    c.eq(c.js(seen), [], 'the wind is not the forecast aloft yet: nothing under the curve', what='before the forecast')
+    to_step(c, 2)
+    c.tap(f'{FUEL} [data-k="wxreal"]')
+    c.until(f"() => !!document.querySelector('{FUEL} [data-aloft]') && document.querySelectorAll('{FUEL} [data-dec] [data-seriestop]').length > 0", timeout=25000,
+            what='the forecast aloft applied and the sentence under the level curve')
+    c.eq([norm(x) for x in c.js(seen)], [norm(_K3782_SAID[c.lang])], 'FL350, a curve up to the ceiling FL410, the forecast stops at 200 hPa: ONE sentence under the curve, in the language', what='under the curve')
+    src = norm(c.js(f"() => [...document.querySelectorAll('{FUEL} [data-lines-box=meteo] [data-windsrc]')].map(e => e.textContent).join(' ')"))
+    c.ok(norm(_K3513_SAID[c.lang].replace('{l}', 'FL387')) not in src, src, 'the flight itself, at FL350, reads its wind at its level: the source line does not say « lus au FL387 »')
+    if c.lang == 'fr':
+        to_step(c, c.js(f"() => +document.querySelector('{FUEL} [data-dec]').closest('[data-s]').dataset.s"))   # the step that holds the level decision
+        c.js(f"() => document.querySelector('{FUEL} [data-dec] [data-seriestop]').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'K3782_sous_la_courbe_{c.width}_fr.png')   # for the ergonomist: the sentence under the level curve
 
 
 # ---------------------------------------------------------------- the SIGMET of the flight (modules/fuel/sigmet_route.js, SPEC 11 bis, F463-F466)

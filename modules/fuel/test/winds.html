@@ -62,6 +62,28 @@
   check('200 hPa → ft (38 662, not 38 631)', r(W.paFt(200)), 38662);
   check('150 hPa → ft (44 647)', r(W.paFt(150)), 44647);
   check('100 hPa → ft (53 083)', r(W.paFt(100)), 53083);
+  // the levels above 200 hPa (1 Jan 2027): the list is the frame's, the top is the one RECEIVED
+  {
+    const lv = hs => ({
+      levels: hs.map(h => ({
+        hPa: h
+      }))
+    });
+    check('the list given to Atmosphère: the 14 base levels, 200 hPa last', [W.LEVELS.length, W.LEVELS.at(-1)], [14, 200]);
+    check('received top: every level → 100 hPa', r(W.receivedTopFt([lv([200, 150, 100]), lv([200, 150, 100])])), 53083);
+    check('received top: one place without the two → 200 hPa for the route', r(W.receivedTopFt([lv([200, 150, 100]), lv([250, 200])])),
+      38662);
+    check('received top: nothing read → none', W.receivedTopFt([]), null);
+    check('asks above 200 hPa: FL386 no, 38 700 ft yes', [W.asksHigh({
+      level: {
+        ft: 38600
+      }
+    }), W.asksHigh({
+      level: {
+        ft: 38700
+      }
+    })], [false, true]);
+  }
   check('round trip FL360, FL361, FL450 (0.1 ft)', [36000, 36100, 45000].map(ft => Math.abs(W.paFt(W.hPaOf(ft)) - ft) < 0.1), [true, true,
     true
   ]);
