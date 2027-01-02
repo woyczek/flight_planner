@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banc map_embed</title>
+<!-- Banc de lib/map_embed.js (SOG-1024 lot 1) : la carte d'un vol dessinée hors écran, pour l'imprimer. Données inventées : une base AeroDB factice (deux terrains
+     LFXC et LFXD, trois points XXNA à XXNC, deux CTR et une zone R 901), un vol LFXC → LFXD au FL090 avec son TOC et son TOD. Le style du fond est celui de la Carte
+     (map_base.styleFor) ; le banc des cas répond à sa demande par un style vide (tests/v3/lib.py STUB_STYLE), aucun réseau. window.__me expose la brique et les
+     données ; « draw(opts) » pose l'image dans le cadre A4 (une page de 210 mm à 96 ppp), le crédit dessous ; les cas K3812 à K3816 de tests/v3/cases/maps_recode.py
+     jugent. -->
+<style>
+body {
+  margin: 0;
+  font: 12px Arial, sans-serif;
+  color: #17202a;
+  background: #8a8f98
+}
+.a4 {
+  box-sizing: border-box;
+  width: 794px;
+  min-height: 1123px;
+  margin: 0 auto;
+  padding: 48px 47px;
+  background: #fff
+}
+h1 {
+  font-size: 20px;
+  margin: 0 0 4px
+}
+h2 {
+  font-size: 12px;
+  letter-spacing: .06em;
+  margin: 18px 0 6px
+}
+.map {
+  border: 1px solid #17202a;
+  width: 700px;
+  height: 535px
+}
+.map img,
+.map canvas {
+  display: block;
+  width: 700px;
+  height: 535px
+}
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px
+}
+</style>
+</head><body><div class="a4"><h1>LFXC → LFXD · Carte et profil</h1><div>F-XQ12 · C30J · FL090 (données inventées)</div>
+<h2>CARTE</h2><div class="map" id="map"></div><div class="foot"><span id="north">Nord en haut · échelle au centre de la carte</span><span id="credit"></span></div>
+</div>
+<!-- le texte du cadre (SOG-0468 (2)) : les scripts classiques de la Carte le lisent de window.SogFrame.text, que le cadre pose avant le premier écran ; ici, le banc le pose. -->
+<script type="module">
+import * as T from '../../../../frame/lib/text.js?v=0';
+window.SogFrame = {
+  text: Object.freeze({
+    ...T
+  })
+};
+</script>
+<script type="module">
+import {
+  loadEmbed,
+  embedProfile,
+  routeImage,
+  marksOn,
+  niceNm
+} from '../map_embed.js?v=0';
+import {
+  styleFor
+} from '../map_base.js?v=0';
+// un cercle de rayon r (degrés de latitude) autour de (la, lo) : [[lat, lon], …] fermé, comme les espaces d'AeroDB
+const ring = (la, lo, r, n = 36) => [...Array.from({
+  length: n
+}, (_, k) => [la + r * Math.sin(2 * Math.PI * k / n), lo + r * 1.45 * Math.cos(2 * Math.PI * k / n)]), [la, lo + r * 1.45]];
+const inBox = (x, [w, s, e, n]) => x.lat >= s && x.lat <= n && x.lon >= w && x.lon <= e;
+const ringIn = (a, b) => a.rings.some(r => r.some(([lat, lon]) => inBox({
+  lat,
+  lon
+}, b)));
+const BASE = {
+  aerodromes: [{
+    icao: 'LFXC',
+    name: 'Ville-Nord',
+    lat: 46.9,
+    lon: -1.2,
+    elev: 120,
+    hardLen: 2200,
+    public: true
+  }, {
+    icao: 'LFXD',
+    name: 'Ville-Est',
+    lat: 46.1,
+    lon: 0.4,
+    elev: 300,
+    hardLen: 1800,
+    public: true
+  }],
+  airspaces: [{
+    type: 'CTR',
+    cls: 'D',
+    name: 'CTR LFXC',
+    lower: 'SFC',
+    upper: '2500 FT',
+    rings: [ring(46.9, -1.2, .12)]
+  }, {
+    type: 'CTR',
+    cls: 'D',
+    name: 'CTR LFXD',
+    lower: 'SFC',
+    upper: '2500 FT',
+    rings: [ring(46.1, 0.4, .12)]
+  }, {
+    type: 'R',
+    cls: '',
+    name: 'R 901',
+    lower: 'SFC',
+    upper: 'FL095',
+    rings: [
+      [
+        [46.75, -.6],
+        [46.8, -.25],
+        [46.55, -.1],
+        [46.45, -.5],
+        [46.75, -.6]
+      ]
+    ]
+  }],
+  navaids: [],
+  points: [],
+  calls: []
+};
+// les contours de zoneOutlines sont [lon, lat] (le fond uni : render.js drawBackground) ; une base AeroDB factice : les lectures de la Carte (aero_read.js), comptées, filtrées par emprise
+const list = name => async ({
+  bbox
+}) => {
+  BASE.calls.push(name);
+  const all = BASE[name] || [];
+  return name === 'airspaces' ? all.filter(a => ringIn(a, bbox)) : all.filter(x => inBox(x, bbox));
+};
+const aerodb = {
+  airspaces: list('airspaces'),
+  aerodromes: list('aerodromes'),
+  navaids: list('navaids'),
+  airways: list('airways'),
+  moraCells: list('moraCells'),
+  obstacles: list('obstacles'),
+  cities: list('cities'),
+  vrp: list('vrp'),
+  points: list('points'),
+  zoneOutlines: async () => ({
+    fr: {
+      rings: [
+        [
+          [-2.5, 48],
+          [1.5, 48],
+          [1.5, 46.6],
+          [-.2, 46.3],
+          [-2.5, 46.4],
+          [-2.5, 48]
+        ]
+      ]
+    }
+  })
+};
+// le vol : ses points (le trait), son niveau, son TOC et son TOD (flight.profile.marks, nm le long des points ramenés à la distance du devis)
+const route = [{
+  id: 'LFXC',
+  lat: 46.9,
+  lon: -1.2,
+  kind: 'ad'
+}, {
+  id: 'XXNA',
+  lat: 46.85,
+  lon: -.75
+}, {
+  id: 'XXNB',
+  lat: 46.5,
+  lon: -.6,
+  via: 'UN123'
+}, {
+  id: 'XXNC',
+  lat: 46.15,
+  lon: .05,
+  via: 'UN123'
+}, {
+  id: 'LFXD',
+  lat: 46.1,
+  lon: 0.4,
+  kind: 'ad'
+}];
+const flight = {
+  route: {
+    dep: 'LFXC',
+    arr: 'LFXD',
+    rules: 'I'
+  },
+  level: {
+    ft: 9000
+  }
+};
+const marks = [{
+  kind: 'toc',
+  nm: 10,
+  ft: 9000
+}, {
+  kind: 'tod',
+  nm: 66,
+  ft: 9000
+}];
+let last = null;
+window.__me = {
+  loadEmbed,
+  embedProfile,
+  routeImage,
+  marksOn,
+  niceNm,
+  styleFor,
+  aerodb,
+  BASE,
+  route,
+  flight,
+  marks,
+  distanceNm: 86,
+  // la carte posée dans le cadre A4 : opts par-dessus le vol du banc ; rend ce que rend la brique (sans le canvas), l'image gardée dans window.__me.last
+  async draw(opts = {}) {
+    await loadEmbed();
+    const p = embedProfile({
+        ui: opts.ui ?? null,
+        repo: null,
+        flight
+      }),
+      r = await routeImage({
+        route,
+        marks,
+        distanceNm: 86,
+        profile: p.profile,
+        aerodb,
+        style: styleFor({}),
+        level: ft => `FL${Math.round(ft / 100)}`,
+        ...opts
+      });
+    last = r;
+    const box = document.getElementById('map');
+    box.replaceChildren(...(r ? [r.canvas] : []));
+    document.getElementById('credit').textContent = r ? r.plain ? 'Fond uni' : `Fond : ${r.credit}` : '';
+    return r && {
+      credit: r.credit,
+      plain: r.plain,
+      scaleNm: r.scaleNm,
+      sources: r.sources,
+      w: r.canvas.width,
+      h: r.canvas.height,
+      mode: p.mode,
+      calls: [...BASE.calls],
+      // reste-t-il une carte MapLibre ou un cadre caché dans la page ? (la carte hors écran est retirée dès la prise)
+      left: document.querySelectorAll('.maplibregl-map').length
+    };
+  },
+  get last() {
+    return last;
+  }
+};
+window.__meReady = true;
+</script>
+</body></html>

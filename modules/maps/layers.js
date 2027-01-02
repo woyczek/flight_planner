@@ -9,19 +9,15 @@ import {
   setLabel,
   setPressed,
   got,
-  VFR_MODES,
   viewMode
 } from './state.js';
 import {
-  ZOOM_IFR,
-  ZOOM_VFR
-} from './zoom_table.js'; // les seuils de départ : une table, lue aussi par l'aide de calage de Cartes (paint_aids.js)
+  ZOOM_IFR
+} from './zoom_table.js'; // les clés des seuils (ZOOM_KEYS)
+import * as PO from './lib/profile_of.js'; // SOG-1024 : le profil d'affichage d'un vol, pur (la Carte et la carte imprimée)
 import {
   svg
 } from '../../frame/lib/icons.js';
-import {
-  UPPER_BAND_FT
-} from '../../frame/lib/current_flight.js'; // la coupe du FL195, une seule valeur (K3339)
 import {
   TX
 } from './texts.js';
@@ -90,122 +86,16 @@ export const modeTitle = (ctx, k) => k === 'auto' ? ctx.t(TX.pair, {
   a: ctx.t(TX.presets[k]),
   b: ctx.t(TX.modeHelp[k])
 }) : ctx.t(TX.modeHelp[k]);
-/** Familles de modes pour les seuils de la compagnie (repoZoom). */
-const IFR_MODES = ['auto', 'low', 'high', 'cam']; // VFR_MODES : state.js (la même famille dit aussi la vue VFR, vfrView)
-
-/** Seuils de zoom que la compagnie a réglés pour un mode : { zoom, from } (from : le mode dont ils viennent) ; un mode jamais
- *  réglé reprend ceux d'un autre mode de sa famille, puis, pour un mode IFR, ceux de la famille VFR ; null : rien de réglé. */
-export function repoZoom(mode) {
-  const P = S.repoProfiles,
-    own = m => P?.[m]?.elements?.zoom && typeof P[m].elements.zoom === 'object' ? P[m].elements.zoom : null,
-    fam = VFR_MODES.includes(mode) ? VFR_MODES : IFR_MODES,
-    order = [mode, ...fam.filter(m => m !== mode), ...(fam === IFR_MODES ? VFR_MODES : [])],
-    from = order.find(own);
-  return from ? {
-    zoom: own(from),
-    from
-  } : null;
-}
-/** Profil d'un mode affiné par la compagnie (profiles[mode] au format profile_def du studio) posé sur le profil intégré :
- *  champs remplacés, éléments fusionnés, seuils propres au mode ou repris (repoZoom). */
-function withRepo(B) {
-  const own = S.repoProfiles?.[viewMode()],
-    zoom = repoZoom(viewMode())?.zoom;
-  if ((!own || typeof own !== 'object') && !zoom) return B;
-  const O = own && typeof own === 'object' ? own : {};
-  return {
-    ...B,
-    ...O,
-    id: B.id,
-    elements: {
-      ...(B.elements || {}),
-      ...(O.elements || {}),
-      zoom: {
-        ...(B.elements?.zoom || {}),
-        ...(zoom || {})
-      }
-    }
-  };
-}
+/** Seuils de zoom que la compagnie a réglés pour un mode : { zoom, from } ; null : rien de réglé (lib/profile_of.js). */
+export const repoZoom = mode => PO.repoZoom(S.repoProfiles, mode);
+/** Profil d'un mode affiné par la compagnie (lib/profile_of.js withRepo), pour le mode de la vue. */
+const withRepo = B => PO.withRepo(B, S.repoProfiles, viewMode());
 /** Clés des seuils, dans l'ordre de la page de réglage. */
 export const ZOOM_KEYS = Object.keys(ZOOM_IFR);
-/** Seuils de départ d'un mode (copie). */
-export const zoomDefaults = mode => structuredClone(VFR_MODES.includes(mode) ? ZOOM_VFR : ZOOM_IFR);
-/** Profil du mode courant, sans ses seuils (SPEC § 6.1). */
-function modeProfile(mode = viewMode(), levelFt = S.route.levelFt) {
-  if (mode === 'vfr') {
-    // VFR détaillé du studio sur fond topographique, plus les balises, la densité VFR et les FIR (vues de loin)
-    const p = structuredClone(window.MAPS_PROFILES.find(x => x.id === 'vfr-detail') || MapsRender.routeProfile(0));
-    return {
-      ...p,
-      zones: [...new Set([...(p.zones || []), 'FIR'])],
-      base: 'ofm-liberty',
-      elements: {
-        ...p.elements,
-        navaids: true,
-        // no ILS in the VFR view (the ergonomist, 20 Dec 2026, V2): a VFR pilot does not fly it; the ILS of the flight stays told in « Aides radio »
-        navIls: false,
-        graticule: true, // le cadre gradué en latitude et longitude (SOG-0300 T3 : « sur vfr topo, il faut les degrés »)
-        vfrDensity: true,
-        zoneCeil: p.elements?.zoneCeil || String(UPPER_BAND_FT)
-      }
-    };
-  }
-  if (mode === 'topo') {
-    // relief ombré sur fond topographique, surcouche minimale : terrains, villes, obstacles de près
-    const p = MapsRender.routeProfile(0);
-    return {
-      ...p,
-      id: 'v3-topo',
-      base: 'otm-topo', // OpenTopoMap : courbes de niveau et relief dans les tuiles (SOG-0300) ; sans lui (S.topoDown), le fond de repli et nos courbes
-      hillshade: false,
-      cities: true,
-      zones: [],
-      corridorNm: 0,
-      elements: {
-        ...p.elements,
-        airwaysLow: false,
-        airwaysHigh: false,
-        navaids: false,
-        mora: false,
-        graticule: true, // le cadre gradué (SOG-0300 T3)
-        obstacles: true,
-        agglos: true,
-        vfrDensity: true,
-        vrpPoints: true // SOG-0959 (l'ergonome, 18 déc. 2026) : la case « Points de report VFR » part cochée en topo comme en VFR (vfr-detail)
-      }
-    };
-  }
-  if (mode === 'cam') {
-    // vol militaire : l'IFR du niveau du vol, plus R / D / P, TSA / TRA / CBA, le réseau très basse altitude à tous les
-    // niveaux et les terrains d'État
-    const p = MapsRender.routeProfile(levelFt);
-    return {
-      ...p,
-      id: 'v3-cam',
-      zones: [...new Set([...p.zones, 'TSA', 'CBA', 'PJE'])],
-      elements: {
-        ...p.elements,
-        zoneFloor: '',
-        zoneCeil: '',
-        adState: true,
-        navIls: true // the ILS at every level, like R / D / P and the RTBA (the ergonomist, 20 Dec 2026, V2)
-      }
-    };
-  }
-  return MapsRender.routeProfile(mode === 'low' ? 5000 : mode === 'high' ? 30000 : levelFt);
-}
-/** Profil intégré du mode courant, seuils de départ compris. */
-export function builtinProfile(mode = viewMode(), levelFt = S.route.levelFt) {
-  const p = modeProfile(mode, levelFt);
-  return {
-    ...p,
-    elements: {
-      ...(p.elements || {}),
-      zoom: zoomDefaults(mode)
-    }
-  };
-}
+/** Seuils de départ d'un mode (copie ; lib/profile_of.js). */
+export const zoomDefaults = PO.zoomDefaults;
+/** Profil intégré d'un mode (celui de la vue par défaut), seuils de départ compris (lib/profile_of.js). */
+export const builtinProfile = (mode = viewMode(), levelFt = S.route.levelFt) => PO.builtinProfile(mode, levelFt);
 /** Profil d'une carte de mission selon sa vue (SOG-0171, 0184) : la vue ne change que le FOND et les couches de base — « vfr » = le fond topographique avec le relief
  *  ombré et les courbes de niveau, « ifr » = le fond IFR, « base » = le fond de la vue IFR sans objet aéronautique ; les objets (axes de ravitaillement, RTBA, voies…) sont ceux
  *  des cases de Couches, comme sur une carte de vol (effectiveProfile), et ceux de la mission (zones, points, cheminement) restent quelle que soit la vue. */
@@ -264,10 +154,6 @@ export function themeProfile(theme, levelFt = 0) {
 const flightProfile = () => withRepo(builtinProfile());
 
 // ---------------------------------------------------------------- couches
-/** Familles d'espaces des couches ; « autres » : tout type hors de ces trois listes (SPEC § 6.7). Définies dans lib/aero_symbols.js
- *  (SiaAero.LAYER_GROUPS, SOG-0801), là où la règle « de la surface au plafond » les trouve dans toute coupe ; lues ici à l'usage
- *  (les fonctions de ce fichier tournent après le chargement des bibliothèques de la Carte, comme MapsRender). */
-const asGroups = () => window.SiaAero.LAYER_GROUPS;
 /** Cases du contenu Couches, dans l'ordre de la SPEC § 6.7 (« Autour de la route seulement » en dernier). */
 const LAYER_KEYS = ['asTma', 'asDrp', 'asFir', 'asOther', 'zoneLabels', 'awLow', 'awHigh', 'awLabels', 'navaids', 'fixes', 'vrp', 'circ',
   'obstacles', 'mora', 'cities', 'graticule', 'altn', 'altnProp', 'nat', 'wind', 'atc', 'contours', 'relief', 'cov', 'corridor'
@@ -324,68 +210,28 @@ export const LAYER_OF = {
   contours: 'contours',
   relief: 'relief'
 };
-/** Famille de couches d'un type d'espace. */
-export const groupOf = t => Object.entries(asGroups()).find(([, l]) => l.includes(String(t || '').toUpperCase()))?.[0] || 'asOther';
-/** Couches de départ d'un profil d'affichage (une famille est cochée quand le profil nomme un de ses types). */
-export function layerDefaults(B) {
-  const E = k => !!MapsRender.elementOf(B, k),
-    zones = new Set((B.zones || []).map(z => String(z).toUpperCase()));
-  return {
-    corridor: +B.corridorNm > 0,
-    asTma: asGroups().asTma.some(t => zones.has(t)),
-    asDrp: asGroups().asDrp.some(t => zones.has(t)),
-    asFir: asGroups().asFir.some(t => zones.has(t)),
-    asOther: false,
-    awLow: E('airwaysLow'),
-    awHigh: E('airwaysHigh'),
-    navaids: E('navaids'),
-    fixes: E('airwaysLow') || E('airwaysHigh'),
-    vrp: E('vrpPoints'),
-    circ: E(
-      'vrpPoints'
-    ), // « Tours de piste VFR » : le défaut des points de report dans chaque vue (l'ergonome, 20 déc. 2026 ; cochée partout avant, décochée en IFR comme eux)
-    obstacles: E('obstacles'),
-    mora: E('mora'),
-    cities: !!B.cities || E('agglos'),
-    graticule: E('graticule'),
-    altn: true,
-    // the boxes of « Terrains » (the signs of the aerodromes): all ticked, the heliports for a helicopter only (baseLayers)
-    adfHard: true,
-    adfNoPaved: true,
-    adfWater: true,
-    adfMilPriv: true,
-    adfHeli: false,
-    // axes AAR et tracks NAT : d'origine en CAM seulement
-    aar: B.id === 'v3-cam',
-    nat: B.id === 'v3-cam',
-    sigmet: true, // les SIGMET du vol : cochée d'origine (l'ergonome, 29 déc. 2026)
-    pelican: false, // un vol sans mission : décochée (la carte d'une mission feu la coche, baseLayers)
-    scoop: false, // SOG-1026 : la règle des pélicandromes (même public), reprise telle quelle
-    hosp: false, // SOG-1026 : la règle d'« Hélistation » (cochée pour un vol en hélicoptère, baseLayers)
-    atc: false, // les contrôleurs en ligne IVAO / VATSIM : éteints d'origine (SOG-0094)
-    wind: true,
-    // couche « Couverture » (ce que l'appareil sait donner des procédures de chaque terrain, coverage.js) : éteinte d'origine,
-    // allumée par sa case seulement (V3 § 10.22, § 10.29 h)
-    cov: false,
-    // courbes de niveau : modes à densité VFR (VFR, Topo), de près
-    contours: !!MapsRender.elementOf(B, 'vfrDensity') || !!B.layers
-      ?.contours, // le profil de la vue (VFR détaillé d'une carte de mission) les veut : la case est cochée, et c'est elle qui décide (SOG-0300)
-    relief: !!B.hillshade || B.base === 'otm-topo' && !!S
-      .topoDown, // le relief ombré de la vue (SOG-0300 T4 : « on doit pouvoir désactiver le relief ») ; le fond de repli de la vue topographique le reprend
-    zoneLabels: E('zoneLabelsShow'),
-    awLabels: MapsRender.elementOf(B, 'awLabels') !== false,
-    detail: 0
-  };
+/** Famille de couches d'un type d'espace (lib/aero_read.js : la lecture autour de la route s'en sert aussi). */
+export {
+  groupOf
 }
+from './lib/aero_read.js';
+/** Couches de départ d'un profil d'affichage (lib/profile_of.js ; le fond de repli de la vue topographique reprend le relief). */
+export const layerDefaults = B => PO.layerDefaults(B, !!S.topoDown);
 /** La clef des choix gardés : le mode du vol, ou « mission » sur une carte de mission (SOG-0183 : sa Complexité est la sienne, elle ne change pas celle du vol). */
 export const modeKey = () => S?.missionId ? 'mission' : viewMode();
 /** Couches de départ du mode : celles du profil, puis celles que la compagnie a enregistrées (profiles[mode].layers) ; une carte de mission part de la Complexité
  *  maximale (tout ce que son profil montre, comme avant le curseur) et le curseur l'allège. */
 export const baseLayers = () => ({
-  ...layerDefaults(profileBase()),
-  adfHeli: !!S.heliFlight,
-  hosp: !!S.heliFlight,
-  ...(S.missionId ? {} : S.repoProfiles?.[viewMode()]?.layers || {}),
+  ...(S.missionId ? {
+    ...layerDefaults(profileBase()),
+    adfHeli: !!S.heliFlight,
+    hosp: !!S.heliFlight
+  } : PO.flightLayers(profileBase(), {
+    repo: S.repoProfiles,
+    mode: viewMode(),
+    heli: S.heliFlight,
+    topoDown: S.topoDown
+  })),
   ...(S.missionId ? {
     detail: 4,
     // les cases « Selon le vol » de la famille de la mission (mission_view.js, missionLayers) : les axes de ravitaillement d'une
@@ -407,37 +253,10 @@ export const detailShift = () => Math.max(-4, Math.min(4, Math.round(+layersNow(
 /** Profil effectif du vol : celui du mode, couches appliquées (éléments, familles d'espaces, autres types, couloir) et seuils
  *  dans l'ordre : intégrés, compagnie, appareil, réglage en cours (SPEC § 6.6). */
 export function effectiveProfile() {
-  const B = profileBase(),
-    L = layersNow(),
-    P = structuredClone(B),
-    E = P.elements ||= {};
-  Object.assign(E, {
-    airwaysLow: L.awLow,
-    airwaysHigh: L.awHigh,
-    navaids: L.navaids,
-    fixes: L.fixes,
-    vrpPoints: L.vrp,
-    vfrCircuits: L.circ !== false, // un choix gardé avant la case : cochée
-    obstacles: L.obstacles,
-    mora: L.mora,
-    graticule: L.graticule,
-    agglos: L.cities && !!MapsRender.elementOf(B, 'agglos'),
-    aarTracks: L.aar,
-    natTracks: L.nat,
-    zoneLabelsShow: L.zoneLabels,
-    awLabels: L.awLabels
-  });
-  if (L.vrp) E.vrpLabels = true;
-  P.cities = L.cities;
-  P.hillshade = !!L.relief; // la case « Relief ombré » seule décide
-  P.zones = Object.entries(asGroups()).filter(([g]) => L[g]).flatMap(([, l]) => l);
-  P.otherZones = L.asOther; // types hors familles : ajoutés à la lecture (data.js)
-  P.corridorNm = L.corridor ? +B.corridorNm || 10 : 0;
-  E.zoom = {
-    ...(E.zoom || {}),
+  const P = PO.applyLayers(profileBase(), layersNow(), {
     ...(S.missionId ? {} : S.layers?.[viewMode()]?.zoom || {}),
     ...(S.missionId ? {} : S.tuneZoom?.[viewMode()] || {})
-  };
+  });
   if (S.missionId) P.name = S.mbaseName || P.name; // le nom de la vue, dit par la légende
   return P;
 }

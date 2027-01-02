@@ -125,7 +125,9 @@ export function needsNetwork(style) {
  *  style ; pas de rotation ni d'inclinaison. worldCopies (faux par défaut) : copies du monde de MapLibre — sans elles la
  *  carte ne sort pas de [-180, 180] (la vue d'une route qui passe la ligne de changement de date est ramenée à 180°) ; avec
  *  elles la vue peut être centrée à 190° (ou à −170° : MapLibre choisit la copie), ses bornes (getBounds) et la projection
- *  (project) vont au-delà de ±180, et l'hôte ramène ses longitudes à la copie de la vue (frame/lib/geo.js, nearLon). */
+ *  (project) vont au-delà de ±180, et l'hôte ramène ses longitudes à la copie de la vue (frame/lib/geo.js, nearLon).
+ *  SOG-1024 (la carte imprimée, lib/map_embed.js) : pixelRatio (la netteté de l'image, au lieu de celle de l'écran) et contextAttributes (les
+ *  attributs du contexte WebGL : preserveDrawingBuffer pour relire l'image) ; absents, rien ne change pour la Carte ni pour Atmosphère. */
 export async function startTiles(container, {
   style,
   bounds,
@@ -136,6 +138,8 @@ export async function startTiles(container, {
   attributionPosition = 'bottom-right',
   wait = TILE_WAIT,
   worldCopies = false,
+  pixelRatio = null,
+  contextAttributes = null,
   alive = () => true,
   onCreate,
   onStyleLoad,
@@ -182,7 +186,13 @@ export async function startTiles(container, {
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
-        renderWorldCopies: worldCopies
+        renderWorldCopies: worldCopies,
+        ...(pixelRatio > 0 ? {
+          pixelRatio
+        } : {}),
+        ...(contextAttributes ? {
+          canvasContextAttributes: contextAttributes
+        } : {})
       });
     } catch {
       return finish(null); // pas de WebGL
@@ -231,6 +241,43 @@ function collapseAttribution(map) {
   if (a.classList.contains('maplibregl-compact-show')) a.classList.remove('maplibregl-compact-show');
   if (!a.classList.contains('maplibregl-compact')) a.classList.add('maplibregl-compact');
 }
+
+// ---------------------------------------------------------------- relief ombré et noms de lieux du fond
+/** Tuiles d'altitude Terrarium (hôte de meta.net). */
+export const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+/** Relief ombré sur la carte map (want) ou retiré : une couche hillshade posée sous les libellés du fond ; rien tant que le style n'est pas posé
+ *  (il refuse getLayer et addSource ; la pose est reprise à son chargement). La Carte (draw.js relief) et la carte imprimée (map_embed.js). */
+export function reliefLayer(map, want) {
+  try {
+    // pas isStyleLoaded() : faux tant que les sources du style se chargent, donc au « style.load » d'un setStyle (SOG-0171 rouvert : le relief ne venait pas
+    // après un changement de vue) ; un style qui n'est pas encore posé refuse (getLayer, addSource) et la pose est reprise à son chargement
+    const has = !!map.getLayer('mp-hillshade');
+    if (want === has) return;
+    if (!want) return map.removeLayer('mp-hillshade');
+    if (!map.getSource('mp-dem')) map.addSource('mp-dem', {
+      type: 'raster-dem',
+      tiles: [DEM],
+      tileSize: 256,
+      encoding: 'terrarium',
+      maxzoom: 12
+    });
+    map.addLayer({
+      id: 'mp-hillshade',
+      type: 'hillshade',
+      source: 'mp-dem',
+      paint: {
+        'hillshade-exaggeration': .45
+      }
+    }, map.getStyle().layers.find(l => l.type === 'symbol')?.id);
+  } catch {
+    /* style sans place pour la couche : fond sans relief */
+  }
+}
+/** Les couches de noms de lieux du fond, visibles dans le style (symboles dont la source-layer est « place » ou « place_labels ») ; lève si le style
+ *  n'est pas encore chargé. Masquées quand nos villes sont dessinées (SPEC § 5 : la Carte, draw.js baseNames ; la carte imprimée). */
+export const placeLayerIds = map => (map.getStyle()?.layers || []).filter(l => l.type === 'symbol' && /^place(_labels)?$/.test(l[
+    'source-layer'] ||
+  '') && l.layout?.visibility !== 'none').map(l => l.id);
 
 // ---------------------------------------------------------------- taille du cadre
 /** Cartes dont le script est dans leur propre resize() : mémoire du marqueur (isOwnResize), sans rien poser sur la carte. */

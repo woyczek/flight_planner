@@ -449,6 +449,38 @@ const r = await drawProfile(canvas, points, { load, levelFt = 0, scale = 0.8, wi
   the brown of an unknown type instead of a CTA's blue, and the legend loses its « espace contrôlé » line. Both options have no
   effect by default today; at the next change of `vertical_profile.js` their default becomes this rule.
 
+## 7 ter bis. The map of a flight off-screen, for printing — `lib/map_embed.js` (SOG-1024 lot 1, 2 Jan 2027)
+
+The ergonomist's option A (2 Jan 2027): the printed brief carries the map of the flight as the Map draws it, without the Map being open. The Map's drawing (`render.js`),
+its reading of AeroDB and its display profile are **reused**, not copied: two pure files were taken out of the Map for it, and the Map calls them too.
+
+```js
+import { loadEmbed, embedProfile, routeImage } from '../maps/lib/map_embed.js';
+import { styleFor } from '../maps/lib/map_base.js';
+const { profile } = embedProfile({ ui, repo, flight, heli });     // the profile the Map would draw for this flight
+const r = await routeImage({ route, marks, distanceNm, profile, aerodb, style: styleFor(opts), level });
+// → { canvas, credit, plain, scaleNm, sources } ; null with nothing to frame
+```
+
+- `lib/profile_of.js` (pure; taken out of `layers.js`): `modeOf`, `repoZoom`, `withRepo`, `zoomDefaults`, `modeProfile`, `builtinProfile`, `layerDefaults`, `applyLayers` (the core
+  of `effectiveProfile`), `flightLayers`, and `printProfile({ ui, repo, rules, levelFt, heli })` → `{ profile, layers, mode }`: the pilot's layers kept on the device
+  (`cache/maps/ui.json`) applied to the built-in profile of the mode, as the Map does (case K3833: the same profile, field for field).
+- `lib/aero_read.js` (pure; taken out of `data.js`): `readAero(aerodb, { route, box, profile, corridor }, { read, prev, xp })`, the body of `loadData` with the same order of
+  reads, and its helpers (`corridorBoxes`, `keyOf`, `many`, `union`, `withOtherZones`, `cleanNat`, `corridorOf`, `groupOf`). `data.js` passes its memory (`readOnce`) and
+  the X-Plane reading; the brick reads without memory.
+- `routeImage` draws the map in a hidden container of fixed size (`width × height` CSS px, `pixelRatio` 2), waits for the tiles (`wait`, default `TILE_WAIT`), takes the image
+  (`preserveDrawingBuffer`) and **removes the map at once** (nothing is kept but the canvas). Past the delay: the plain background (`drawPlain`, the outlines of
+  `aerodb.zoneOutlines()`, no network) and `plain: true`, `credit: ''` (case K3831). Over the base: `MapsRender.draw` in the paper theme (`PAPER`), TOC and TOD set along the
+  route from `flight.profile.marks` (`marksOn`, case K3834), a scale bar of a round length (`niceNm`) and the north, inside the brick (case K3830).
+- `credit` is read in the style's attributions (tags stripped), never written here; `sources` lists the sources of the base at the capture: never a canvas, image or video
+  source — a posed chart (« Superposer ») never enters (case K3832).
+- **No host is added**: the style is the caller's (`styleFor`, the Map's hosts); the caller declares them in its `net`. No interface text: the caller writes « Fond uni » / the
+  credit under the image in its language.
+- Declare in `meta.files`: `../maps/lib/map_embed.js`, `../maps/lib/profile_of.js`, `../maps/lib/aero_read.js`, `../maps/lib/map_base.js`, `../maps/zoom_table.js`,
+  `../maps/state.js`, the scripts of `LIBS` (`../../frame/lib/vlimit.js`, `../maps/lib/aero_symbols.js`, `../maps/render.js`, `../maps/render_airspace.js`,
+  `../maps/render_route.js`, `../maps/lib/profiles.js`) and `../maps/lib/maplibre-gl.js`.
+- Bench `lib/test/map_embed.html` (invented data), cases K3830 to K3834; the Map's cases are unchanged (the Map calls `profile_of.js` and `aero_read.js`, not `map_embed.js`).
+
 ## 7 quater. The painter of VFR traces — `lib/trace_paint.js` (14 Dec 2026, asked by the Maintenance › Cartes screen)
 
 ONE definition of the look of a VFR trace (traffic circuit, VFR route): the Map's `circuits.js` `drawCircuits` and the Maintenance › Cartes screen

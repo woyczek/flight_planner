@@ -23,7 +23,9 @@ The Pilot application's map, fast on a phone:
 | `profile.js` (`window.MapsProfile`) | the vertical profile (§ 8) |
 | `mission.js` (`window.MapsMission`) | a mission's maps (§ 15) |
 | `contours.js` (`window.MapsContours`) | contour lines (§ 6.10) |
-| `lib/map_base.js` | MapLibre and the plain background, shared with atmosphere (INTEGRATION § 7) |
+| `lib/map_base.js` | MapLibre and the plain background, shared with atmosphere (INTEGRATION § 7); the relief layer (`reliefLayer`) and the base's place names (`placeLayerIds`), read by `draw.js` and `lib/map_embed.js` |
+| `lib/profile_of.js`, `lib/aero_read.js` | pure, taken out of `layers.js` and `data.js` (SOG-1024): the display profile of a mode with the pilot's layers, and the reading of AeroDB along a route; the Map and `lib/map_embed.js` call them (INTEGRATION § 7 ter bis) |
+| `lib/map_embed.js` | the map of a flight drawn off-screen, for printing (SOG-1024; INTEGRATION § 7 ter bis) |
 | `lib/axis_window.js` | the window on a distance axis, shared with atmosphere (INTEGRATION § 10) |
 | `lib/aero_symbols.js`, `lib/vertical_profile.js` | copies of the V2 studio's code (`SiaAero`, `SiaProfile`), diverging where this document says so |
 | `lib/profiles.js` | generated: the studio's built-in display profiles (the country outlines of the plain background come from `aerodb.zoneOutlines()`) |

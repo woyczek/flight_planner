@@ -12125,6 +12125,99 @@ def d267(c):
         c.eq(ids()['pts'], ['ORIGIN', 'PT1'], f'{mode}: not mine: closed again', what='pts')
 
 
+# SOG-1024 lot 1: the map of a flight drawn OFF-SCREEN for printing (lib/map_embed.js), on its bench (invented data: LFXC → LFXD, two CTR, R 901)
+def _mbed_open(c, w=794, h=1123):
+    c.page.set_viewport_size({'width': w, 'height': h})
+    c.page.goto(f'{c.base}/modules/maps/lib/test/map_embed.html', wait_until='load')
+    c.until("() => window.__meReady === true", timeout=30000, what='the bench of map_embed is ready')
+
+
+@case('K3830', 'SOG-1024 lot 1: the map of a flight drawn off-screen (lib/map_embed.js) — the route framed whole on the base of the Map, TOC and TOD, a scale bar and '
+      'the north; an image at print sharpness, the credit read in the style, and the off-screen map removed as soon as the image is taken', 'D',
+      tags=('maps', 'print'), screens=False, designs=('standard',), night=False,
+      rule='The ergonomist, 2 Jan 2027 (A validated: « la carte hors écran retirée dès la prise » ; « le crédit se lit dans le style, jamais en dur » ; the scale bar and '
+           '« nord en haut » live in the brick); the base style answered by the bench (lib.py STUB_STYLE): no network; red before: no lib/map_embed.js; the capture at the '
+           'A4 size for the ergonomist')
+def k3830(c):
+    _mbed_open(c)
+    r = c.js("async () => window.__me.draw()")
+    c.ok(r is not None and r['plain'] is False, r, 'the base of the Map came (the stub style): not the plain base', what='base')
+    c.eq([r['w'], r['h']], [1400, 1070], 'the image: 700 × 535 px CSS at pixel ratio 2 (the print sharpness)', what='size')
+    c.ok('OpenFreeMap' in r['credit'] and '<' not in r['credit'], r['credit'], 'the credit is read in the style (its attribution, without tags)', what='credit')
+    c.eq(r['left'], 0, 'no MapLibre map is left in the page: removed as soon as the image is taken', what='removed')
+    c.ok(r['scaleNm'] in (5, 10, 20, 50), r['scaleNm'], 'a round scale bar (1, 2 or 5 × 10^n NM)', what='scale')
+    c.ok({'airspaces', 'aerodromes'} <= set(r['calls']), r['calls'], 'the elements read as the Map reads them (aero_read.js readAero)', what='read')
+    # the image is inked: the route (the colour of the route of the Map) crosses the map
+    ink = c.js("""() => { const cv = window.__me.last.canvas, d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let route = 0, toc = 0;
+      for (let i = 0; i < d.length; i += 4) { if (d[i] > 128 && d[i] < 158 && d[i + 1] < 55 && d[i + 2] > 155 && d[i + 2] < 185) route++; if (d[i] > 95 && d[i] < 118 && d[i + 1] < 42 && d[i + 2] > 140 && d[i + 2] < 168) toc++ }
+      return { route, toc } }""")
+    c.ok(ink['route'] > 500 and ink['toc'] > 50, ink, 'the route and the TOC / TOD diamonds are drawn on the image', what='ink')
+    c.settle()
+    c.shot('K3830_a4.png')
+    c.check_errors()
+
+
+@case('K3831', 'SOG-1024 lot 1: the tiles do not come in time — the map is drawn on the plain base (the outlines, no network), says so (plain), and no MapLibre map is '
+      'left in the page', 'D', tags=('maps', 'print'), screens=False, designs=('standard',), night=False,
+      rule='The ergonomist, 2 Jan 2027: « passé le délai, fond uni, et le crédit dit « fond uni » » (the words are the caller\'s, lot 2); red before: no lib/map_embed.js')
+def k3831(c):
+    _mbed_open(c)
+    r = c.js("async () => window.__me.draw({ wait: 1 })")
+    c.eq([r['plain'], r['credit'], r['left']], [True, '', 0], 'past the delay: the plain base, no credit of a base that did not come, the map removed', what='plain')
+    c.eq([r['w'], r['h']], [1400, 1070], 'the same image', what='size')
+    c.shot('K3831_a4_uni.png')
+    c.check_errors()
+
+
+@case('K3832', 'SOG-1024 lot 1: « Superposer » never enters the image — the base of the off-screen map holds the sources of its style and the relief only, never '
+      'a canvas or an image source (a posed chart)', 'D', tags=('maps', 'print', 'security'), screens=False, designs=('standard',), night=False,
+      rule='The ergonomist, 2 Jan 2027 (6: « Superposer n\'entre jamais : acquis par construction, un cas le dit quand même »); red before: no lib/map_embed.js')
+def k3832(c):
+    _mbed_open(c)
+    r = c.js("async () => window.__me.draw({ ui: { preset: 'topo', layers: { topo: { relief: true } } } })")
+    c.ok(r is not None and r['sources'], r, 'the sources of the base, read at the capture', what='sources')
+    c.eq([x for x in r['sources'] if x['type'] in ('canvas', 'image', 'video')], [], 'no canvas, image or video source: no posed chart', what='no overlay')
+    c.check_errors()
+
+
+@case('K3833', 'SOG-1024 lot 1: the display profile of the printed map is the one the Map draws — with the same choices kept on the device (cache/maps/ui.json) '
+      'and the same flight, lib/profile_of.js printProfile gives the profile of the Map, field for field', 'D', tags=('maps', 'print'), screens=False,
+      designs=('standard',), night=False,
+      rule='The ergonomist, 2 Jan 2027 (3: « OUI à l\'extraction, NON à la copie » ; the layers of the pilot); the profile functions moved out of layers.js into '
+           'lib/profile_of.js, which the Map and the brick both call; red before: no lib/profile_of.js')
+def k3833(c):
+    ui = {'preset': 'auto', 'layers': {'auto': {'asDrp': False, 'obstacles': True, 'corridor': False}}}
+    c.open('maps', docs=fdocs(flight()) + [['cache/maps/ui.json', ui, 'cache']], flight=False, airfields=True, wait=False)
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.until("() => !!(window.__mp.S && window.__mp.S.profile && window.__mp.S.route && window.__mp.S.route.flight)", timeout=15000, what='the profile of the Map')
+    r = c.js("""async (ui) => { const S = window.__mp.S, E = await import('/modules/maps/lib/map_embed.js');
+      const p = E.embedProfile({ ui, repo: S.repoProfiles, flight: S.route.flight, heli: !!S.heliFlight });
+      const diff = []; const walk = (a, b, k) => { if (JSON.stringify(a) === JSON.stringify(b)) return; if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a))
+        { for (const x of new Set([...Object.keys(a), ...Object.keys(b)])) walk(a[x], b[x], k + '.' + x) } else diff.push([k, a, b]) }; walk(p.profile, S.profile, '');
+      return { diff: diff.slice(0, 8), same: JSON.stringify(p.profile) === JSON.stringify(S.profile), drp: (S.profile.zones || []).includes('R'), obst: !!S.profile.elements.obstacles,
+        corr: S.profile.corridorNm, mode: p.mode } }""", ui)
+    c.eq([r['same'], r['diff']], [True, []], 'the printed profile and the profile of the Map are the same, field for field', what='same')
+    c.eq([r['drp'], r['obst'], r['corr'], r['mode']], [False, True, 0, 'auto'], 'the choices of the device are in it (no R/D/P, obstacles, no corridor)', what='layers')
+    c.check_errors()
+
+
+@case('K3834', 'SOG-1024 lot 1: the pieces of the printed map — TOC and TOD set on the route at their distance (the marks of the flight, brought to the quote\'s '
+      'distance), a round scale bar (1, 2 or 5 × 10^n NM)', 'K', tags=('maps', 'print'), screens=False, designs=('standard',), night=False,
+      rule='The ergonomist, 2 Jan 2027 (4: TOC and TOD from flight.profile.marks; the scale bar in the brick); red before: no lib/map_embed.js')
+def k3834(c):
+    _mbed_open(c, 390, 844)
+    r = c.js("""async () => { const M = window.__me, m = M.marksOn(M.route, M.marks, M.distanceNm);
+      return { marks: m.map(x => [x.name, +x.lat.toFixed(2), +x.lon.toFixed(2)]), none: M.marksOn(M.route, [{ kind: 'toc', nm: 500 }], 86).length,
+        bad: M.marksOn(M.route, [{ kind: 'toc', nm: 'x' }, { kind: 'step', nm: 3 }, null], 86).length,
+        nice: [37, 100, 0.7, 4, 0].map(M.niceNm) } }""")
+    c.eq(r['nice'], [20, 100, 0.5, 2, 0], 'the round length of the bar', what='nice')
+    c.eq([x[0] for x in r['marks']], ['TOC', 'TOD'], 'TOC then TOD', what='marks')
+    c.ok(46.8 < r['marks'][0][1] < 46.9 and -1.0 < r['marks'][0][2] < -0.75, r['marks'], 'TOC on the first leg (10 NM of 86)', what='toc')
+    c.ok(46.1 < r['marks'][1][1] < 46.5 and -0.6 < r['marks'][1][2] < 0.05, r['marks'], 'TOD on the third leg (66 NM of 86)', what='tod')
+    c.eq([r['none'], r['bad']], [0, 0], 'a mark beyond the route or unreadable is not set', what='guards')
+
+
 @case('D268', 'The vertical profile of the Map outside the Map (lib/profile_embed.js): the relief under a route drawn in a canvas, with the tiles the caller loads; no relief offline, said; fewer than two points gives null; a later drawing replaces an earlier one', 'D',
       tags=('maps',), screens=False, designs=('standard',), night=False,
       rule='SOG-0464 (« tout ce qui peut être constitué de modules… reuse »): drawProfile(canvas, points, { load, levelFt }) is the profile of the Map (SiaProfile, MapsProfile) loaded without the Map’s screen; the relief comes from the Terrarium tiles read through the caller’s load(url) (no host added, the tiles of the route only); offline or without load the profile is built without relief and says so (terrain false); under two points, null; a drawing that a newer one has replaced paints nothing (stale)')

@@ -126,7 +126,9 @@ export const VFR_MODES = Object.freeze(['vfr', 'topo']);
 export const vfrFlight = () => /^[VYZ]$/.test(String(S?.route?.flight?.route?.rules ?? ''));
 /** Le mode que la vue dessine : le choix du pilote ; « auto » devient « vfr » pour un vol qui a une partie VFR (l'ergonome, 18 déc. 2026, alpha 7 : un vol Y finit en VFR,
  *  c'est à l'arrivée qu'il faut le tour de piste), sinon reste l'IFR du niveau du vol. Le choix gardé (S.preset, ui.json) ne change pas. */
-export const viewMode = () => S?.preset === 'auto' && vfrFlight() ? 'vfr' : S?.preset;
+export const viewMode = () => modeOf(S?.preset, S?.route?.flight?.route?.rules);
+/** La règle de viewMode pour un choix preset et les règles rules d'un vol, sans l'état de la Carte (SOG-1024 : le profil d'affichage pur, lib/profile_of.js). */
+export const modeOf = (preset, rules) => preset === 'auto' && /^[VYZ]$/.test(String(rules ?? '')) ? 'vfr' : preset;
 export const vfrView = () => VFR_MODES.includes(viewMode());
 /** Chemin du vol courant du pilote. */
 export const flightPath = () => `pilot/${S.ctx.identity?.trigram || 'ANON'}/current_flight.json`;

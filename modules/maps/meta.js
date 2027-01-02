@@ -89,7 +89,9 @@ export const meta = {
     '../../frame/lib/vlimit.js?v=0', // SOG-0785 : chargé par screen.js (LIBS) avant render_airspace.js
     'render.js?v=0', 'render_airspace.js?v=0', 'render_route.js?v=0', 'profile.js?v=0', 'mission.js?v=0', 'contours.js?v=0',
     'lib/aero_symbols.js?v=0', 'lib/vertical_profile.js?v=0',
-    'lib/profiles.js?v=0', 'lib/map_base.js?v=0', 'lib/axis_window.js?v=0', 'lib/profile_embed.js?v=0',
+    'lib/profiles.js?v=0', 'lib/profile_of.js?v=0', 'lib/aero_read.js?v=0', 'lib/map_embed.js?v=0',
+    'lib/map_base.js?v=0', 'lib/axis_window.js?v=0',
+    'lib/profile_embed.js?v=0',
     '../../frame/lib/js-yaml.min.js?v=0',
     '../../frame/lib/route_text.js?v=0', '../../frame/lib/current_flight.js?v=0',
     '../../frame/lib/route_legend.js?v=0', '../../frame/lib/route_alts.js?v=0', '../../frame/lib/fms.js?v=0',

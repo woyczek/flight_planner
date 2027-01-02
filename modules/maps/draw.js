@@ -36,6 +36,8 @@ import {
 } from '../../frame/lib/geo.js';
 import {
   mapSize as baseSize,
+  reliefLayer,
+  placeLayerIds,
   setBottomInset,
   loadOutlines as baseOutlines,
   plainView,
@@ -745,8 +747,6 @@ export function mapBase(map) {
 }
 
 // ---------------------------------------------------------------- fond MapLibre : relief et noms de lieux
-/** Tuiles d'altitude Terrarium (hôte de meta.net). */
-const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 /** Le point de la route surligné (S.hlPoint, l'identifiant) et ses deux tronçons : un trait large et clair sous la route, un anneau autour du point. */
 function drawPointHl(ctx, toC) {
   const pts = S.route.points || [],
@@ -805,32 +805,8 @@ function drawAidHl(ctx, toC) {
 export function relief() {
   const m = S?.map;
   if (!m) return;
-  try {
-    // pas isStyleLoaded() : faux tant que les sources du style se chargent, donc au « style.load » d'un setStyle (SOG-0171 rouvert : le relief ne venait pas
-    // après un changement de vue) ; un style qui n'est pas encore posé refuse (getLayer, addSource) et la pose est reprise à son chargement
-    const want = !!S.profile
-      ?.hillshade, // la case « Relief ombré » (SOG-0300 T4) ; le fond de repli de la vue topographique la reprend (layerDefaults)
-      has = !!m.getLayer('mp-hillshade');
-    if (want === has) return;
-    if (!want) return m.removeLayer('mp-hillshade');
-    if (!m.getSource('mp-dem')) m.addSource('mp-dem', {
-      type: 'raster-dem',
-      tiles: [DEM],
-      tileSize: 256,
-      encoding: 'terrarium',
-      maxzoom: 12
-    });
-    m.addLayer({
-      id: 'mp-hillshade',
-      type: 'hillshade',
-      source: 'mp-dem',
-      paint: {
-        'hillshade-exaggeration': .45
-      }
-    }, m.getStyle().layers.find(l => l.type === 'symbol')?.id);
-  } catch {
-    /* style sans place pour la couche : fond sans relief */
-  }
+  reliefLayer(m, !!S.profile
+    ?.hillshade); // la case « Relief ombré » (SOG-0300 T4) ; le fond de repli de la vue topographique la reprend (layerDefaults)
 }
 /** Noms de lieux du fond (couches de symboles dont la source-layer est « place » ou « place_labels ») masqués quand nos villes
  *  sont dessinées, rendus sinon (SPEC § 5) ; seules les couches visibles dans le style sont touchées, au changement
@@ -841,8 +817,7 @@ export function baseNames(off) {
   S.placeWant = off;
   if (!m || S.placeOff === off) return;
   try {
-    S.placeIds ||= (m.getStyle()?.layers || []).filter(l => l.type === 'symbol' && /^place(_labels)?$/.test(l['source-layer'] || '') &&
-      l.layout?.visibility !== 'none').map(l => l.id);
+    S.placeIds ||= placeLayerIds(m);
     for (const id of S.placeIds)
       if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', off ? 'none' : 'visible');
     S.placeOff = off;
