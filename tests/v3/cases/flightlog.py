@@ -2473,17 +2473,17 @@ def k3466(c):
     c.eq([st['shown'], st['open'], st['say']], [True, False, norm(_ACT_SAY[lang])], 'folded, its conclusion under its title (red before: no block)', what='folded')
     c.eq(st['tiles'][:2], ['14', '21:20'], 'the tiles do not change', what='tiles')
     c.ok(min(st['pad']) >= 12, st['pad'], 'folded, the title and the sentence keep their distance from the edges of the card (the relay, 30 Dec 2026)')
-    c.ok('BE20' in st['types'] and 'DHC6' in st['types'], st['types'], 'the line « Types » stays where it is')
     c.page.mouse.move(2, 2)
     c.shot(f'K3466_{c.design}_{c.width}_{lang}_replie.png')
     c.tap(f'{_FL} [data-activity] summary')
     c.wait(300)
     st = _act_state(c)
-    c.eq([r[0] for r in st['rows']], ['m:2031-06', 'm:2031-05', 'm:2031-04', 'm:2031-03', 'a:F-XQ12', 'a:F-XQ34', 'a:F-XQ56'],
-         'by month (the most recent first), then by aircraft (the most flown first)', what='rows')
+    c.eq([r[0] for r in st['rows']], ['m:2031-06', 'm:2031-05', 'm:2031-04', 'm:2031-03', 'a:F-XQ12', 'a:F-XQ34', 'a:F-XQ56', 't:BE20', 't:DHC6'],
+         'by month (the most recent first), then by aircraft (the most flown first), then by type (SOG-1023)', what='rows')
     if lang == 'fr':
-        c.eq(st['heads'], ['Par mois', 'Par aéronef'], 'its two headings', what='heads')
-        c.eq([st['rows'][1][1], st['rows'][4][1]], ['mai 2031 5 vols 7:40', 'F-XQ12 · BE20 9 vols 13:00'], 'a line: the month or the aircraft, its flights, its hours (as the tiles)', what='line')
+        c.eq(st['heads'], ['Heures par mois', 'Par mois', 'Par aéronef', 'Par type'], 'its headings (SOG-1023: the hours by month first)', what='heads')
+        c.eq([st['rows'][1][1], st['rows'][4][1]], ['mai 2031 5 7:40', 'F-XQ12 · BE20 9 13:00'],
+             'a line: the month or the aircraft, its flights, its hours, under the heading of the columns (SOG-1023, the mock-up)', what='line')
     c.eq(st['split'], False, 'a number and its noun never part (no-break space, the ergonomist, 30 Dec 2026)', what='no-break')
     e = st['edges']
     c.ok(len({x[2] - x[0] for x in e}) == 1 and len({x[2] - x[1] for x in e}) == 1 and e[0][2] - e[0][1] <= 12, e,
@@ -2558,15 +2558,205 @@ def k3468(c):
     c.tap(f'{_FL} [data-activity] summary')
     c.wait(300)
     st = _act_state(c)
-    c.eq([st['say'], st['heads'][0], [r[0] for r in st['rows'] if not r[0].startswith('a:')]],
+    c.eq([st['say'], st['heads'][1], [r[0] for r in st['rows'] if r[0][:2] in ('m:', 'y:')]],
          [norm('Surtout sur F-XQ12\u202f: 2 vols sur 4. Dernier vol\u202f: avril 2031.'), 'Par année', ['y:2031', 'y:2030', 'y:2029']],
          'All over 19 months: by year; the two months empty: the month of the last flight (red before: no block)', what='all')
     c.page.select_option(f'{_FL} [data-k=days]', '365')
     c.wait(500)
     st = _act_state(c)
-    c.eq([r[0] for r in st['rows'] if not r[0].startswith('a:')], ['m:2031-04'], '1 year: the months with a flight only', what='months')
+    c.eq([r[0] for r in st['rows'] if r[0][:2] in ('m:', 'y:')], ['m:2031-04'], '1 year: the months with a flight only', what='months')
     c.check_errors()
 
+
+# ---------------------------------------------------------------- SOG-1023 : « Activité » étendu (maquette validée le 1er janv. 2027, ses six changements)
+# INVENTED flights (_ACT, at their UTC hour) and an INVENTED landing file (the V2 rich format, its times those of the WORKSTATION): three
+# exercises of F-XQ12 (5, 4 and 3 touches before the full stop), three single landings; the calculation is BUGS' (modules/stats/activity.js)
+_ACT_TOUCH = [('2031-06-12T09:10', 'BE20'), ('2031-06-12T09:17', 'BE20'), ('2031-06-12T09:24', 'BE20'), ('2031-06-12T09:31', 'BE20'),
+              ('2031-06-12T09:38', 'BE20'), ('2031-06-12T09:45', 'BE20'), ('2031-06-03T15:35', 'BE20'), ('2031-05-28T10:45', 'DHC6'),
+              ('2031-05-21T08:30', 'BE20'), ('2031-05-21T08:37', 'BE20'), ('2031-05-21T08:44', 'BE20'), ('2031-05-21T08:51', 'BE20'),
+              ('2031-05-21T08:58', 'BE20'), ('2031-05-09T14:25', 'BE20'), ('2031-04-18T15:40', 'BE20'), ('2031-04-18T15:47', 'BE20'),
+              ('2031-04-18T15:54', 'BE20'), ('2031-04-18T16:01', 'BE20')]
+_ACT_SAY_EX = {'fr': '3 exercices\u202f: 12 touchers.', 'en': '3 exercises: 12 touches.', 'de': '3 Übungen: 12 Aufsetzer.', 'es': '3 ejercicios: 12 tomas.'}
+
+
+def _act_csv(touches=_ACT_TOUCH):
+    H = 'Timestamp,Aircraft,Class,Score,Rating,TouchdownFPM,PeakG,FloatSeconds,NoseRateDegSec,Flare,PitchDeg,BankDeg,GroundspeedKts,Source,EstimatedFields'
+    loc = lambda iso: datetime.datetime.fromisoformat(iso + ':00+00:00').astimezone().strftime('%Y-%m-%d %H:%M:%S')
+    return chr(10).join([H] + [','.join(str(x) for x in (loc(t), k, 'GA', 80, 'GOOD', -200, 1.3, 2.5, 3.1, 'Good flare', 3, 1, 90, 'CSV+LOG', ''))
+                               for t, k in touches])
+
+
+def _act_utc_open(c, flights=_ACT, days=365, land=True, utc=True, shown=None):
+    """Mes vols with `flights` at their UTC hour (without any time: `utc` false, or a sixth element False), the landing file chosen by hand when `land`."""
+    docs = [['cache/flightlog/view.json', {'days': days, 'find': '', 'noReport': False}, 'cache']]
+    for i, (d, t, reg, typ, blk, *zone) in enumerate(flights):
+        n = f'X-{900 + i}A'
+        docs.append([f'cr/reports/{d[:4]}/{n}.json', {'schema': 1, 'updated_at': f'{d}T18:00:00Z', 'by': 'ABC', 'family': 'HEMS',
+                     'metadata': {'date': d, 'missionId': n}, 'aircraft': [{'registration': reg, 'type': typ, 'callsign': f'SAMU {31 + i}'}],
+                     'navigation': {'dep': 'LFXC', 'arr': 'LFXD'}, 'timeline': {'tz': 'Z', 'offBlock': t} if (zone or [utc])[0] else {},
+                     'statistics': {'blockMinutes': blk}}, 'document'])
+    c.page.clock.install(time=_ACT_DAY)
+    c.open('flightlog', docs=docs)
+    c.until(f"document.querySelectorAll('{_FL} .f-list > [data-key]').length === {shown or len(flights)}", timeout=15000, what='Mes vols and its flights')
+    if land is True:
+        land = _act_csv()
+    if land:
+        c.page.set_input_files(f'{_FL} input[data-landfile]', files=[{'name': 'landings.csv', 'mimeType': 'text/csv', 'buffer': land.encode('utf-8')}])
+    c.wait(600)
+
+
+def _act_more(c):
+    return c.js(f"""() => {{ const b = document.querySelector('{_FL} [data-activity]'), n = s => (s || '').replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim(), q = s => b?.querySelector(s);
+      return {{ hd: [...(b?.querySelectorAll('.fl-act-hd') || [])].map(h => n([...h.children].map(x => x.textContent).join(' '))),
+        cells: [...(b?.querySelectorAll('.fl-act-row') || [])].map(r => [r.dataset.act, r.querySelectorAll('.f-num').length, n(r.querySelectorAll('.f-num')[2]?.textContent)]),
+        bars: [...(b?.querySelectorAll('.fl-act-bar') || [])].map(x => [n(x.querySelector('.fl-act-m')?.textContent), x.querySelector('.fl-act-v') ? n(x.querySelector('.fl-act-v').textContent) : null,
+          Math.round(x.querySelector('.fl-act-b').getBoundingClientRect().height), x.classList.contains('fl-act-cur')]),
+        lead: n(q('[data-actbars] .fl-act-lead')?.textContent), chart: q('.fl-act-chart')?.getAttribute('aria-label') || '',
+        exSay: n(q('[data-actex] .fl-act-lead')?.textContent), ex: [...(b?.querySelectorAll('.fl-act-ex') || [])].map(x => [...x.children].map(y => n(y.textContent))),
+        exLabel: q('.fl-act-ex')?.getAttribute('aria-label') || '', foot: n(q('.fl-act-foot')?.textContent), unread: n(q('[data-actunread]')?.textContent),
+        text: n(b?.textContent), types: !!document.querySelector('{_FL} .f-tiles + p.f-muted'),
+        over: [...(b?.querySelectorAll('.fl-act-row, .fl-act-ex, .fl-act-chart, .fl-act-m') || [])].filter(x => x.offsetParent && x.scrollWidth > x.clientWidth + 1).length }} }}""")
+
+
+@case('K3798', 'Mes vols, « Activité » (SOG-1023): the touches are found in the landing files; folded, « 3 exercices : 12 touchers » after the aircraft most '
+      'flown; unfolded, a column « touchers » under a heading (vols, heures, touchers) that counts only the touches, never the full stop, and is silent on zero',
+      'G', tags=('flightlog',), designs=('standard',), screens=True, langs4=True,
+      rule='the ergonomist, 1 Jan 2027 (the mock-up validated with six changes, change 1: « le dernier est un complet, l\'ensemble constitue un exercice », '
+           'the user, 10 Dec); red before: no column; invented reports and landing file only')
+def k3798(c):
+    lang = c.lang
+    _act_utc_open(c)
+    st = _act_state(c)
+    want = _ACT_SAY[lang].replace('. ', '. ' + _ACT_SAY_EX[lang] + ' ', 1)
+    c.eq(st['say'], norm(want), 'folded: the exercises and their touches after the aircraft most flown (red before: no exercise)', what='folded')
+    c.page.mouse.move(2, 2)
+    c.shot(f'K3798_{c.design}_{c.width}_{lang}_replie.png')
+    c.tap(f'{_FL} [data-activity] summary')
+    c.wait(300)
+    m = _act_more(c)
+    c.eq(len(m['hd']), 3, 'one heading per list: by month, by aircraft, by type', what='headings')
+    if lang == 'fr':
+        c.eq(m['hd'][0], 'vols heures touchers', 'the heading of the columns (the mock-up)', what='heading')
+    c.eq([[r[0], r[1], r[2]] for r in m['cells']],
+         [['m:2031-06', 3, '5'], ['m:2031-05', 3, '4'], ['m:2031-04', 3, '3'], ['m:2031-03', 3, ''], ['a:F-XQ12', 3, '12'], ['a:F-XQ34', 3, ''],
+          ['a:F-XQ56', 3, ''], ['t:BE20', 3, '12'], ['t:DHC6', 3, '']],
+         'the touches only (5 + 4 + 3, the full stops and the single landings never counted), an empty cell for none (red before: two columns)', what='touches')
+    c.eq(m['over'], 0, 'no line goes out of its place', what='overflow')
+    c.js("() => window.scrollTo(0, 0)")
+    c.page.mouse.move(2, 2)
+    c.shot(f'K3798_{c.design}_{c.width}_{lang}_deplie.png')
+    c.check_errors()
+
+
+@case('K3799', 'Mes vols, « Activité » (SOG-1023): « Par type » replaces the line « Types : … » under the tiles (one place); a type line limits the list of '
+      'flights like the other lines', 'G', tags=('flightlog',), designs=('standard',), screens=False,
+      rule='the ergonomist, 1 Jan 2027 (change 2: « une seule place, et les heures par type sont ce qu\'un pilote cite »); red before: the line « Types » '
+           'and no « Par type »; invented reports only')
+def k3799(c):
+    _act_open(c)
+    c.tap(f'{_FL} [data-activity] summary')
+    c.wait(300)
+    st, m = _act_state(c), _act_more(c)
+    c.eq([m['types'], 'Par type' in st['heads']], [False, True], 'no line « Types » under the tiles; « Par type » in the block (red before: the line)', what='one place')
+    c.eq([r[1] for r in st['rows'] if r[0].startswith('t:')], ['BE20 11 15:45', 'DHC6 3 5:35'], 'a type: its flights and its hours', what='types')
+    c.tap(f'{_FL} [data-act="t:DHC6"]')
+    c.wait(500)
+    st = _act_state(c)
+    c.eq([st['list'], st['chip']], [3, 'DHC6 ✕'], 'a type line limits the list to its 3 flights, its chip above it', what='filter')
+    c.check_errors()
+
+
+@case('K3800', 'Mes vols, « Activité » (SOG-1023): on 1 year and All, « Heures par mois »: a sentence before the bars (the month most flown, the month '
+      'under way), then the bars up to this month, twelve at most, months without a flight at zero, this month hatched; beyond six bars no value above '
+      'them, and « Les douze derniers mois. » when older flights are left out; none on 31 days', 'G', tags=('flightlog',), designs=('standard',), screens=True,
+      rule='the ergonomist, 1 Jan 2027 (change 3; her rule: a sentence of conclusion before any curve, no extra tab on the phone); red before: no bars; '
+           'invented reports only')
+def k3800(c):
+    old = [('2030-09-03', '10:00', 'F-XQ12', 'BE20', 60), ('2029-11-05', '11:00', 'F-XQ56', 'BE20', 70)]
+    _act_utc_open(c, _ACT + old, land=None, shown=15)
+    c.tap(f'{_FL} [data-activity] summary')
+    c.wait(300)
+    m = _act_more(c)
+    c.eq(m['lead'], norm('Mai est le mois le plus volé\u202f: 7:40 en 5\u00a0vols. Juin est en cours.'), 'its sentence before the bars (red before: no bars)', what='sentence')
+    c.eq([[b[0], b[1], b[3]] for b in m['bars']][:2] + [[b[0], b[1], b[3]] for b in m['bars']][-3:],
+         [['S', None, False], ['O', None, False], ['A', None, False], ['M', None, False], ['J', None, True]],
+         '1 year: ten bars, September to this month, the months without a flight at zero, beyond six no value above them and the month in one letter, '
+         'this month hatched', what='ten bars')
+    c.eq([len(m['bars']), m['bars'][1][2], m['bars'][-2][2]], [10, 1, 90], 'an empty month keeps a line at zero, the month most flown the tallest', what='heights')
+    c.eq(m['chart'], 'Heures par mois, de septembre 2030 à juin 2031', 'the chart is named for the screen reader', what='label')
+    c.eq(m['over'], 0, 'the bars keep their place', what='overflow')
+    c.js("() => window.scrollTo(0, 0)")
+    c.page.mouse.move(2, 2)
+    c.shot(f'K3800_{c.design}_{c.width}_10mois.png')
+    c.page.select_option(f'{_FL} [data-k=days]', '0')
+    c.wait(500)
+    m = _act_more(c)
+    c.eq([m['lead'], len(m['bars']), m['bars'][0][0]], [norm('Les douze derniers mois. Mai est le mois le plus volé\u202f: 7:40 en 5\u00a0vols. Juin est en cours.'), 12, 'J'],
+         'All over 20 months: twelve bars, July to June, and the sentence says so', what='twelve')
+    c.page.fill(f'{_FL} [data-k=find]', 'F-XQ34')
+    c.page.press(f'{_FL} [data-k=find]', 'Tab')
+    c.page.select_option(f'{_FL} [data-k=days]', '365')
+    c.wait(600)
+    m = _act_more(c)
+    c.eq([m['lead'], [[b[0], b[1]] for b in m['bars']], [b[2] for b in m['bars']]],
+         [norm('Avril est le mois le plus volé\u202f: 3:45 en 2\u00a0vols. Juin est en cours.'), [['avr.', '3:45'], ['mai', '1:50'], ['juin', '']], [90, 44, 1]],
+         'three bars: a value above each, the short month', what='three bars')
+    c.page.mouse.move(2, 2)
+    c.shot(f'K3800_{c.design}_{c.width}_3mois.png')
+    c.page.select_option(f'{_FL} [data-k=days]', '31')
+    c.wait(500)
+    c.eq(_act_more(c)['bars'], [], '31 days: no bars', what='31 days')
+    c.check_errors()
+
+
+@case('K3801', 'Mes vols, « Activité » (SOG-1023): « Exercices », a sentence then one line per exercise (the most recent first: its day, its aircraft, '
+      '« 5 touchers et un complet ») with a chevron, for it leads elsewhere: a tap opens the debriefing of its flight; the note under the block names the '
+      'source as the debriefing does, no verb beside the name', 'G', tags=('flightlog',), designs=('standard',), screens=True,
+      rule='the ergonomist, 1 Jan 2027 (changes 4 and 5: the lines of months and aircraft limit the list, the exercise lines lead elsewhere: two effects, '
+           'so a sign); red before: no exercise; invented reports and landing file only')
+def k3801(c):
+    _act_utc_open(c)
+    c.tap(f'{_FL} [data-activity] summary')
+    c.wait(300)
+    m = _act_more(c)
+    c.eq(m['exSay'], norm('3 exercices\u202f: 12 touchers. Tous sur F-XQ12.'), 'its sentence (red before: no exercise)', what='sentence')
+    c.eq(m['ex'], [['12 juin', '5 touchers et un complet', '›'], ['21 mai', '4 touchers et un complet', '›'], ['18 avril', '3 touchers et un complet', '›']],
+         'one line per exercise, the most recent first, a chevron; all on F-XQ12: the sentence names it, no column of aircraft', what='lines')
+    c.eq(c.js(f"() => [...document.querySelectorAll('{_FL} .fl-act-ex > span:nth-last-child(2)')].map(x => Math.round(x.getBoundingClientRect().height / parseFloat(getComputedStyle(x).lineHeight)))"),
+         [1, 1, 1], 'each on one line at 390 as at 1280', what='one line')
+    c.eq(norm(m['exLabel']), norm('12 juin, F-XQ12\u202f: débriefing du vol'), 'its name says where it leads', what='name')
+    c.eq(m['foot'], norm('Touchers retrouvés par l’heure et l’aéronef.'), 'the note of the debriefing, word for word', what='note')
+    c.ok('ouvre le débriefing' not in m['text'], m['text'], 'no « Toucher un exercice ouvre le débriefing de son vol » (change 5)')
+    c.page.mouse.move(2, 2)
+    c.js(f"() => document.querySelector('{_FL} [data-actex]').scrollIntoView({{block: 'center'}})")
+    c.shot(f'K3801_{c.design}_{c.width}_exercices.png')
+    c.tap(f'{_FL} .fl-act-ex')
+    c.until(f"!!document.querySelector('{_FL} [data-debrief]')", timeout=5000, what='the debriefing of the flight')
+    c.eq(norm(c.text(f'{_FL} [data-dbland] h2')), 'Exercice : 5 touchers et un complet', 'the debriefing of the flight of 12 June', what='debriefing')
+    c.check_errors()
+
+
+@case('K3802', 'Mes vols, « Activité » (SOG-1023): without any landing file on the device, neither a column « touchers » nor « Exercices » nor a note; '
+      'landings that cannot be read are said in ONE line (a file unreadable, flights without a UTC time), never a silence', 'G',
+      tags=('flightlog',), designs=('standard',), screens=False,
+      rule='the ergonomist, 1 Jan 2027 (change 6: « jamais un silence sur un échec »); red before: no line; invented reports and files only')
+def k3802(c):
+    _act_utc_open(c, _ACT + [('2031-06-10', '10:00', 'F-XQ56', 'BE20', 60, False), ('2031-06-08', '10:00', 'F-XQ56', 'BE20', 60, False)], land=None)
+    c.tap(f'{_FL} [data-activity] summary')
+    c.wait(300)
+    m = _act_more(c)
+    c.eq([m['hd'][0] if m['hd'] else '', m['cells'][0][1], m['ex'], m['foot'], m['unread']], ['vols heures', 2, [], '', ''],
+         'no landing file: two columns, no exercise, no note, no line (two flights without a UTC time say nothing then)', what='none')
+    c.page.set_input_files(f'{_FL} input[data-landfile]', files=[{'name': 'broken.csv', 'mimeType': 'text/csv', 'buffer': b'Timestamp,Aircraft\n"2031-06-12'}])
+    c.wait(600)
+    c.eq(_act_more(c)['unread'], norm('1\u00a0fichier d’atterrissage illisible\u202f: leurs touchers ne sont pas comptés.'),
+         'an unreadable file: one line (red before: none)', what='unreadable')
+    c.page.set_input_files(f'{_FL} input[data-landfile]', files=[{'name': 'landings.csv', 'mimeType': 'text/csv', 'buffer': _act_csv().encode('utf-8')}])
+    c.wait(600)
+    m = _act_more(c)
+    c.eq([m['unread'], len(m['ex'])], [norm('1\u00a0fichier d’atterrissage illisible et 2\u00a0vols sans heure UTC\u202f: leurs touchers ne sont pas comptés.'), 3],
+         'a file read too: still ONE line, the flights without a UTC time added to it', what='one line')
+    c.check_errors()
 
 
 
@@ -2713,11 +2903,12 @@ def k2851(c):
     c.eq(c.js("document.documentElement.scrollWidth <= window.innerWidth"), True, 'no horizontal scroll', what='page fits the window')
 
 
-# K2850: the line of the types under the tiles shows the three most flown types; beyond three it says how many it leaves out
-# (« … et 2 autres », « … et 1 autre » by the frame's plural rule), and nothing more when there are three or fewer.
-@case('K2850', 'Mes vols: the types line says what it leaves out — « et 2 autres », « et 1 autre » — beyond its three types', 'K',
+# K2850: the types are never cut without saying so — since SOG-1023 the line « Types : … et 2 autres » under the tiles is gone and
+# « Par type » in « Activité » lists every type flown, with its flights and hours (one place, the ergonomist, 1 Jan 2027).
+@case('K2850', 'Mes vols: no types line cut under the tiles; « Par type » in « Activité » lists every type flown, five of five', 'K',
       tags=('flightlog',), designs=('standard',), langs4=False,
-      rule='ergonomist 23/12: a line that cuts without saying so tells a wrong count of the types flown')
+      rule='ergonomist 23/12: a line that cuts without saying so tells a wrong count of the types flown; 1 Jan 2027 (SOG-1023, change 2): « Par type » '
+           'replaces the line')
 def k2850(c):
     _k285_clock(c)
     types = ['XTA1'] * 4 + ['XTB2'] * 3 + ['XTC3'] * 2 + ['XTD4']
@@ -2726,17 +2917,13 @@ def k2850(c):
     c.open('flightlog', docs=docs)
     c.until("!!document.querySelector('[data-module=flightlog] .f-item')", timeout=10000, what='the list')
     c.wait(800)
-    line = lambda: norm(c.text('[data-module=flightlog] .f-tiles + p.f-muted') or '')
-    c.shot(f'K2850_types_{c.js("window.innerWidth")}.png')
     c.eq(c.count('[data-module=flightlog] .f-item'), 11, 'eleven flights of five types', what='lines of the list')
-    c.eq(line(), 'Types : XTA1 ×4, XTB2 ×3, XTC3 ×2 et 2 autres', 'five types: the three most flown, then the two left out are counted', what='types line, five types')
-    find = "(v) => { const i = document.querySelector('[data-module=flightlog] input[data-k=find]'); i.value = v; i.dispatchEvent(new Event('input', {bubbles: true})); i.dispatchEvent(new Event('change', {bubbles: true})) }"
-    c.page.evaluate(find, 'LFXC')
+    c.eq(c.count('[data-module=flightlog] .f-tiles + p.f-muted'), 0, 'no types line under the tiles (red before: « Types : … et 2 autres »)', what='no line')
+    c.tap('[data-module=flightlog] [data-activity] summary')
     c.wait(300)
-    c.eq(line(), 'Types : XTA1 ×4, XTB2 ×3, XTC3 ×2 et 1 autre', 'searching LFXC leaves four types: one left out, in the singular', what='types line, four types')
-    c.page.evaluate(find, 'XTB2')
-    c.wait(300)
-    c.eq(line(), 'Types : XTB2 ×3', 'one type: nothing is left out, nothing is added', what='types line, one type')
+    got = c.js("() => [...document.querySelectorAll('[data-module=flightlog] [data-act^=\"t:\"]')].map(b => [b.dataset.act, b.querySelector('.f-num').textContent])")
+    c.eq(got, [['t:XTA1', '4'], ['t:XTB2', '3'], ['t:XTC3', '2'], ['t:XTD4', '1'], ['t:XTE5', '1']], 'five types of five, the most flown first, nothing cut', what='by type')
+    c.shot(f'K2850_types_{c.js("window.innerWidth")}.png')
 
 
 @case('K3719', 'Mes vols: the search acts when the field is left or on Enter, never on a key — typing « F-XQ34 » changes neither the list nor the tiles '

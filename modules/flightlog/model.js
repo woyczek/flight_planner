@@ -286,68 +286,13 @@ export function filter(flights, {
   ].join(' ')).includes(w)));
 }
 
-/** Totaux (V2 totals / tiles) : nombre de vols, minutes de bloc, vols sans CR, trois types les plus volés et le nombre des autres
- *  (typesMore : la ligne dit ce qu'elle laisse de côté, « et 2 autres ») ; et le découpage du bloc
- *  « Activité » (l'ergonome, 30 déc. 2026 — UN seul calcul, celui des tuiles, sur la même liste) : par mois (« AAAA-MM »), par année
- *  (« AAAA ») et par aéronef (immatriculation, son type le plus fréquent), chacun { flights, blockMinutes }, les mois et années du plus
- *  récent, les aéronefs du plus volé (puis du plus d'heures, puis par immatriculation) ; un vol sans immatriculation (une session réseau)
- *  ne compte dans aucun aéronef ; months : nombre de mois de calendrier du premier au dernier vol (0 sans vol) ; last : date du dernier. */
+/** Totaux des tuiles (V2 totals / tiles) : nombre de vols, minutes de bloc, vols sans CR. Le bloc « Activité » (par mois, par aéronef,
+ *  par type, les touchers) lit le calcul de modules/stats/activity.js (SOG-1023), sur la même liste. */
 export function totals(list) {
-  const byType = {},
-    month = new Map(),
-    year = new Map(),
-    craft = new Map(),
-    add = (m, k, f, x = {}) => {
-      const g = m.get(k) || {
-        ...x,
-        flights: 0,
-        blockMinutes: 0
-      };
-      g.flights++;
-      g.blockMinutes += f.block || 0;
-      m.set(k, g);
-      return g;
-    };
-  for (const f of list) {
-    if (f.type) byType[f.type] = (byType[f.type] || 0) + 1;
-    if (!/^\d{4}-\d{2}/.test(String(f.date || ''))) continue;
-    add(month, f.date.slice(0, 7), f);
-    add(year, f.date.slice(0, 4), f);
-    if (f.reg) {
-      const g = add(craft, f.reg, f, {
-        reg: f.reg,
-        seen: {}
-      });
-      if (f.type) g.seen[f.type] = (g.seen[f.type] || 0) + 1;
-    }
-  }
-  const ranked = Object.entries(byType).sort((a, b) => b[1] - a[1]),
-    desc = m => [...m].sort((a, b) => b[0].localeCompare(a[0])),
-    ms = [...month.keys()].sort(),
-    idx = k => +k.slice(0, 4) * 12 + +k.slice(5, 7);
   return {
     flights: list.length,
     blockMinutes: list.reduce((s, f) => s + (f.block || 0), 0),
-    noReport: list.filter(lacksReport).length,
-    types: ranked.slice(0, 3),
-    typesMore: Math.max(0, ranked.length - 3),
-    byMonth: desc(month).map(([k, g]) => ({
-      month: k,
-      ...g
-    })),
-    byYear: desc(year).map(([k, g]) => ({
-      year: k,
-      ...g
-    })),
-    byAircraft: [...craft.values()].map(({
-      seen,
-      ...g
-    }) => ({
-      ...g,
-      type: Object.entries(seen).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || ''
-    })).sort((a, b) => b.flights - a.flights || b.blockMinutes - a.blockMinutes || a.reg.localeCompare(b.reg)),
-    months: ms.length ? idx(ms.at(-1)) - idx(ms[0]) + 1 : 0,
-    last: list.reduce((x, f) => String(f.date || '') > x ? String(f.date) : x, '')
+    noReport: list.filter(lacksReport).length
   };
 }
 

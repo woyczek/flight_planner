@@ -29,6 +29,7 @@ import {
   airlineText
 } from '../../frame/lib/mission_categories.js'; // la compagnie d'un compte rendu, dite comme Réglages la dit (SOG-0181)
 import * as DB from './debrief.js'; // SOG-0894 L2 : le débriefing d'un vol
+import * as AC from '../stats/activity.js'; // SOG-1023 : le résumé des vols du bloc « Activité » (calcul de BUGS, pur)
 import * as CV from '../aircraft/costs_view.js'; // SOG-0990 : le coût d'un vol de la compagnie, dans son détail
 import {
   toKg
@@ -80,9 +81,6 @@ const TX = {
   tFlights: ['vols', 'flights', 'Flüge', 'vuelos'],
   tBlock: ['heures de bloc', 'block hours', 'Blockstunden', 'horas bloque'],
   tNoCr: ['sans CR', 'without report', 'ohne Bericht', 'sin informe'],
-  // au-delà de trois types, ceux que la ligne ne montre pas sont comptés (singulier, pluriel : frame/lib/plural.js)
-  typesMore1: ['et {n} autre', 'and {n} other', 'und {n} weiteres', 'y {n} otro'],
-  typesMore: ['et {n} autres', 'and {n} others', 'und {n} weitere', 'y {n} otros'],
   // le bloc « Activité » (l'ergonome, 30 déc. 2026) : une conclusion que les tuiles ne disent pas, puis par mois (ou par année) et par aéronef
   act: ['Activité', 'Activity', 'Aktivität', 'Actividad'],
   // un nombre et son nom ne se séparent jamais (espace insécable, l'ergonome, 30 déc. 2026)
@@ -102,11 +100,54 @@ const TX = {
   actByMonth: ['Par mois', 'By month', 'Nach Monat', 'Por mes'],
   actByYear: ['Par année', 'By year', 'Nach Jahr', 'Por año'],
   actByCraft: ['Par aéronef', 'By aircraft', 'Nach Luftfahrzeug', 'Por aeronave'],
+  // SOG-1023 (maquette validée par l'ergonome, 1er janv. 2027, et ses six changements) : par type, les touchers, les heures par mois, les exercices
+  actByType: ['Par type', 'By type', 'Nach Muster', 'Por tipo'],
+  // l'en-tête des colonnes : un « toucher » n'est jamais le complet (son vocabulaire du 10/12 : « le dernier est un complet »)
+  actHHours: ['heures', 'hours', 'Stunden', 'horas'],
+  actHTouch: ['touchers', 'touches', 'Aufsetzer', 'tomas'],
+  actEx1: ['1\u00a0exercice\u202f: {t}.', '1\u00a0exercise: {t}.', '1\u00a0Übung: {t}.', '1\u00a0ejercicio: {t}.'],
+  actEx: ['{n}\u00a0exercices\u202f: {t}.', '{n}\u00a0exercises: {t}.', '{n}\u00a0Übungen: {t}.', '{n}\u00a0ejercicios: {t}.'],
+  actTouch1: ['1\u00a0toucher', '1\u00a0touch', '1\u00a0Aufsetzer', '1\u00a0toma'],
+  actTouch: ['{n}\u00a0touchers', '{n}\u00a0touches', '{n}\u00a0Aufsetzer', '{n}\u00a0tomas'],
+  actHours: ['Heures par mois', 'Hours by month', 'Stunden nach Monat', 'Horas por mes'],
+  actChart: ['Heures par mois, de {a} à {b}', 'Hours by month, from {a} to {b}', 'Stunden nach Monat, von {a} bis {b}',
+    'Horas por mes, de {a} a {b}'
+  ],
+  act12: ['Les douze derniers mois.', 'The last twelve months.', 'Die letzten zwölf Monate.', 'Los últimos doce meses.'],
+  actTop1: ['{m} est le mois le plus volé\u202f: {h} en 1\u00a0vol.', '{m} is the busiest month: {h} in 1\u00a0flight.',
+    '{m} ist der flugreichste Monat: {h} in 1\u00a0Flug.', '{m} es el mes con más vuelo: {h} en 1\u00a0vuelo.'
+  ],
+  actTop: ['{m} est le mois le plus volé\u202f: {h} en {n}\u00a0vols.', '{m} is the busiest month: {h} in {n}\u00a0flights.',
+    '{m} ist der flugreichste Monat: {h} in {n}\u00a0Flügen.', '{m} es el mes con más vuelo: {h} en {n}\u00a0vuelos.'
+  ],
+  actCur: ['{m} est en cours.', '{m} is not over yet.', '{m} läuft noch.', '{m} está en curso.'],
+  actExercises: ['Exercices', 'Exercises', 'Übungen', 'Ejercicios'],
+  actExAll: ['Tous sur {r}.', 'All on {r}.', 'Alle auf {r}.', 'Todos en {r}.'],
+  // une ligne d'exercice mène au débriefing de son vol (un autre écran) : son nom le dit à la lecture d'écran, son chevron à l'œil
+  actExGo: ['{d}, {r}\u202f: débriefing du vol', '{d}, {r}: flight debriefing', '{d}, {r}: Flugnachbesprechung',
+    '{d}, {r}: análisis del vuelo'
+  ],
+  // des atterrissages existent mais ne se lisent pas : une ligne le dit, jamais un silence (changement 6 de l'ergonome)
+  actBadFile1: ['1\u00a0fichier d’atterrissage illisible', '1\u00a0unreadable landing file', '1\u00a0unlesbare Landedatei',
+    '1\u00a0archivo de aterrizajes ilegible'
+  ],
+  actBadFile: ['{n}\u00a0fichiers d’atterrissage illisibles', '{n}\u00a0unreadable landing files', '{n}\u00a0unlesbare Landedateien',
+    '{n}\u00a0archivos de aterrizajes ilegibles'
+  ],
+  actNoWhen1: ['1\u00a0vol sans heure UTC', '1\u00a0flight without a UTC time', '1\u00a0Flug ohne UTC-Zeit', '1\u00a0vuelo sin hora UTC'],
+  actNoWhen: ['{n}\u00a0vols sans heure UTC', '{n}\u00a0flights without a UTC time', '{n}\u00a0Flüge ohne UTC-Zeit',
+    '{n}\u00a0vuelos sin hora UTC'
+  ],
+  actUnread: ['{l}\u202f: leurs touchers ne sont pas comptés.', '{l}: their touches are not counted.',
+    '{l}: ihre Aufsetzer werden nicht gezählt.',
+    '{l}: sus tomas no se cuentan.'
+  ],
+  actAnd: [' et ', ' and ', ' und ', ' y '],
+  actExLine: ['{t} et un complet', '{t} and a full stop', '{t} und eine Landung', '{t} y una completa'],
   actClear: ['Liste limitée à {l}\u202f: voir tous les vols', 'List limited to {l}: show all flights',
     'Liste auf {l} begrenzt: alle Flüge zeigen',
     'Lista limitada a {l}: ver todos los vuelos'
   ],
-  types: ['Types : {l}', 'Types: {l}', 'Muster: {l}', 'Tipos: {l}'],
   empty: ['Aucun vol sur cette période.', 'No flight in this period.', 'Kein Flug in diesem Zeitraum.', 'Ningún vuelo en este período.'],
   more: ['Plus', 'More', 'Mehr', 'Más'],
   csv: ['Exporter (CSV)', 'Export (CSV)', 'Exportieren (CSV)', 'Exportar (CSV)'],
@@ -357,8 +398,23 @@ const STYLE = `
 [data-module="flightlog"] .fl-act li+li{border-top:1px solid var(--sog-border)}
 [data-module="flightlog"] .fl-act-cols{display:grid;gap:0 32px}
 @media (min-width:980px){[data-module="flightlog"] .fl-act-cols{grid-template-columns:1fr 1fr}}
-[data-module="flightlog"] button.fl-act-row{display:grid;grid-template-columns:minmax(0,1fr) 6em 3.5em;gap:12px;align-items:center;width:100%;min-height:var(--sog-touch);padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-align:left;font:inherit;color:inherit}
+[data-module="flightlog"] button.fl-act-row{display:grid;grid-template-columns:minmax(0,1fr) 3em 3.5em;gap:12px;align-items:center;width:100%;min-height:var(--sog-touch);padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-align:left;font:inherit;color:inherit}
 [data-module="flightlog"] .fl-act-row .f-num{text-align:right;font-variant-numeric:tabular-nums} /* vols et heures calés au bord droit */
+/* SOG-1023 (la maquette validée le 1er janv. 2027) : l'en-tête des colonnes, la colonne des touchers quand un exercice est retrouvé */
+[data-module="flightlog"] .fl-act-hd{display:grid;grid-template-columns:minmax(0,1fr) 3em 3.5em;gap:12px;padding:0 4px 2px;color:var(--sog-muted);text-align:right}
+[data-module="flightlog"] .fl-act-hd>span{font-size:var(--sog-size-s)} /* la taille aux mots seuls : les colonnes gardent la largeur de celles des lignes (em) */
+[data-module="flightlog"] .fl-act-t .fl-act-hd,[data-module="flightlog"] .fl-act-t button.fl-act-row{grid-template-columns:minmax(0,1fr) 3em 3.5em 4.5em}
+[data-module="flightlog"] .fl-act-lead{margin:0 0 8px}
+[data-module="flightlog"] button.fl-act-ex{display:grid;grid-template-columns:5.5em 4.5em minmax(0,1fr) 1em;gap:8px;align-items:center;width:100%;min-height:var(--sog-touch);padding:0 4px;border:0;border-radius:0;background:none;box-shadow:none;text-align:left;font:inherit;color:inherit}
+[data-module="flightlog"] .fl-act-one button.fl-act-ex{grid-template-columns:5.5em minmax(0,1fr) 1em}
+[data-module="flightlog"] .fl-act-go{text-align:right;color:var(--sog-muted);font-size:1.2em} /* le chevron : la ligne mène au débriefing, un autre écran */
+[data-module="flightlog"] .fl-act-chart{display:flex;align-items:flex-end;gap:6px;padding:0 4px;max-width:480px}
+[data-module="flightlog"] .fl-act-bar{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;max-width:72px}
+[data-module="flightlog"] .fl-act-b{width:60%;min-height:1px;background:var(--sog-accent);border-bottom:1px solid var(--sog-text)}
+[data-module="flightlog"] .fl-act-cur .fl-act-b{background:repeating-linear-gradient(135deg,var(--sog-accent) 0 4px,color-mix(in srgb,var(--sog-accent) 35%,var(--sog-surface)) 4px 8px)} /* le mois en cours, hachuré */
+[data-module="flightlog"] .fl-act-v,[data-module="flightlog"] .fl-act-m{font-size:var(--sog-size-s);font-variant-numeric:tabular-nums;white-space:nowrap}
+[data-module="flightlog"] .fl-act-m{color:var(--sog-muted);margin-top:4px;overflow:hidden;text-overflow:clip;max-width:100%}
+[data-module="flightlog"] .fl-act-foot,[data-module="flightlog"] [data-actunread]{margin:12px 0 4px}
 [data-module="flightlog"] button.fl-act-row[aria-pressed=true]{background:color-mix(in srgb, var(--sog-accent) 12%, var(--sog-surface));font-weight:600}
 [data-module="flightlog"] .fl-chip{min-height:var(--sog-touch);border:1px solid var(--sog-accent);color:var(--sog-accent);background:transparent} /* filtres repris */
 [data-module="flightlog"] .f-tools input[type=search]{flex:1;min-width:8em}
@@ -492,11 +548,18 @@ function renderBody() {
       noReport: v.noReport
     }),
     tot = F.totals(list),
+    // SOG-1023 : le bloc « Activité » lit le calcul de modules/stats (BUGS), sur la même liste que les tuiles, avec les touchers du poste
+    act = AC.activityOf(list, {
+      rows: S.land.rows.length ? S.land.rows : null,
+      windowOf: DB.windowOf,
+      keyOf: F.keyOf,
+      now: new Date().toISOString().slice(0, 10) // la série des mois va jusqu'au mois de l'écran (les barres)
+    }),
     wide = matchMedia('(min-width: 980px)').matches;
   S.shown = list;
   // le filtre d'Activité ne limite QUE la liste des vols (les tuiles et le bloc suivent la période et la recherche seules) ; sa ligne
   // disparue (période ou recherche changée, moins de deux vols), il s'en va
-  if (S.act && (tot.flights < 2 || !actGroups(tot).some(g => g.k === S.act))) S.act = '';
+  if (S.act && (tot.flights < 2 || !actGroups(act).some(g => g.k === S.act))) S.act = '';
   const rows = S.act ? list.filter(actMatch(S.act)) : list;
   const row = f => {
     const k = F.keyOf(f),
@@ -528,8 +591,7 @@ function renderBody() {
   };
   S.body.innerHTML = `
     <div class="f-tiles"><div><b>${tot.flights}</b><span>${esc(tt(TX.tFlights))}</span></div><div><b>${F.hm(tot.blockMinutes)}</b><span>${esc(tt(TX.tBlock))}</span></div><div><b>${tot.noReport}</b><span>${esc(tt(TX.tNoCr))}</span></div></div>
-    ${tot.types.length ? `<p class="f-muted">${esc(tt(TX.types, { l: typesText(tot) }))}</p>` : ''}
-    ${activityHtml(tot, +v.days)}
+    ${activityHtml(act, +v.days)}
     ${fleetHtml(wide)}
     ${S.kept ? `<div class="f-row"><button type="button" class="fl-chip" data-do="clearfilters" aria-label="${esc(tt(TX.filtersKept, { l: keptFilters() }))}" title="${esc(tt(TX.filtersKept, { l: keptFilters() }))}">${esc(keptFilters())} ✕</button></div>` : ''}
     <div class="f-tools"><select data-k="days" aria-label="${esc(tt(TX.period))}">${[7, 31, 365, 0].map(d => `<option value="${d}"${+v.days === d ? ' selected' : ''}>${esc(tt(TX.periods[d]))}</option>`).join('')}</select>
@@ -544,44 +606,78 @@ function renderBody() {
       <button type="button" data-do="csv">${esc(tt(TX.csv))}</button><button type="button" data-do="refresh">${esc(tt(TX.refresh))}</button>
       <label class="f-btn fl-file">${esc(tt(TX.landFile))}<input type="file" accept=".csv,text/csv" data-landfile></label></div>` })}`;
 }
-/** La liste des types de la ligne sous les tuiles : « XTA1 ×4, XTB2 ×3, XTC3 ×2 et 2 autres » (les autres comptés, jamais tus). */
-function typesText(tot) {
-  const l = tot.types.map(([k, n]) => `${k} ×${n}`).join(', '),
-    n = tot.typesMore;
-  return n > 0 ? `${l} ${tt(plural(S.ctx.lang?.() || 'fr', n, [TX.typesMore1, TX.typesMore]), { n })}` : l;
-}
 /** Case du bloc : sa durée, ou « — » (un CR sans heures le dit en infobulle). */
 function blockCell(f) {
   if (f.block != null) return `<span class="f-num">${F.hm(f.block)}</span>`;
   const t = f.source === 'cr' ? tt(TX.noTimes) : '';
   return `<span class="f-num"${t ? ` title="${esc(t)}" aria-label="${esc(t)}"` : ''}>—</span>`;
 }
-/** « mars 2031 » dans la langue de l'écran (un mois « AAAA-MM »). */
-const monthText = k => new Intl.DateTimeFormat(S.ctx.lang?.() || 'fr', {
-  month: 'long',
-  year: 'numeric',
+/** « mars 2031 » dans la langue de l'écran (un mois « AAAA-MM ») ; `month` : « long » ou « short » (« avr. »), sans l'année avec `bare`. */
+const monthText = (k, month = 'long', bare = false) => new Intl.DateTimeFormat(S.ctx.lang?.() || 'fr', {
+  month,
+  ...(bare ? {} : {
+    year: 'numeric'
+  }),
   timeZone: 'UTC'
 }).format(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, 1));
+/** « Mai » en tête de phrase : la première lettre en capitale (le français et l'espagnol écrivent les mois en minuscules). */
+const monthHead = k => {
+  const s = monthText(k, 'long', true);
+  return s.charAt(0).toLocaleUpperCase(S.ctx.lang?.() || 'fr') + s.slice(1);
+};
 /** « 1 vol », « 5 vols ». */
 const nFlights = n => n === 1 ? tt(TX.actOne) : tt(TX.actMany, {
   n
 });
-/** Les lignes du bloc, dans l'ordre : par mois (au plus 12 mois de calendrier couverts par les vols, sinon par année), puis par aéronef ;
- *  chacune { k : 'm:AAAA-MM' | 'y:AAAA' | 'a:IMMAT', g : son groupe de F.totals }. Les mois sans vol ne sont pas listés. */
-const actGroups = tot => [...(tot.months > 12 ? tot.byYear.map(g => ({
+/** « 1 toucher », « 12 touchers » (un toucher n'est jamais le complet). */
+const nTouch = n => tt(plural(S.ctx.lang?.() || 'fr', n, [TX.actTouch1, TX.actTouch]), {
+  n
+});
+/** Un mois « AAAA-MM » décalé de `d` mois. */
+const monthAdd = (k, d) => {
+  const i = +k.slice(0, 4) * 12 + +k.slice(5, 7) - 1 + d;
+  return `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`;
+};
+/** Les années de l'activité, sommées depuis ses mois (du plus récent), chacune { year, flights, minutes, touchGo }. */
+const yearsOf = act => [...act.byMonth.reduce((m, g) => {
+  const y = g.month.slice(0, 4),
+    x = m.get(y) || {
+      year: y,
+      flights: 0,
+      minutes: 0,
+      touchGo: 0
+    };
+  x.flights += g.flights;
+  x.minutes += g.minutes;
+  x.touchGo += g.touchGo;
+  return m.set(y, x);
+}, new Map()).values()].filter(g => g.flights).reverse();
+/** Les mois de calendrier couverts par les vols, du premier au dernier (la série du calcul va, elle, jusqu'au mois de l'écran). */
+const spanOf = act => {
+  const l = act.byMonth.filter(g => g.flights);
+  return l.length ? act.byMonth.indexOf(l.at(-1)) - act.byMonth.indexOf(l[0]) + 1 : 0;
+};
+/** Les lignes du bloc, dans l'ordre : par mois (au plus 12 mois de calendrier couverts par les vols, sinon par année), par aéronef, puis
+ *  par type (SOG-1023) ; chacune { k : 'm:AAAA-MM' | 'y:AAAA' | 'a:IMMAT' | 't:TYPE', g : son groupe de activityOf (modules/stats/activity.js) }.
+ *  Les mois sans vol ne sont pas listés. */
+const actGroups = act => [...(spanOf(act) > 12 ? yearsOf(act).map(g => ({
   k: `y:${g.year}`,
   g
-})) : tot.byMonth.map(g => ({
+})) : act.byMonth.filter(g => g.flights).reverse().map(g => ({
   k: `m:${g.month}`,
   g
-}))), ...tot.byAircraft.map(g => ({
+}))), ...act.byAircraft.map(g => ({
   k: `a:${g.reg}`,
   g
+})), ...act.byType.map(g => ({
+  k: `t:${g.type}`,
+  g
 }))];
-/** Le libellé d'une ligne (et de sa puce) : le mois, l'année ou l'immatriculation. */
+/** Le libellé d'une ligne (et de sa puce) : le mois, l'année, l'immatriculation ou le type. */
 const actLabel = k => k.startsWith('m:') ? monthText(k.slice(2)) : k.slice(2);
 /** Un vol est-il de la ligne `k` ? */
-const actMatch = k => f => k.startsWith('a:') ? f.reg === k.slice(2) : String(f.date || '').startsWith(k.slice(2));
+const actMatch = k => f => k.startsWith('a:') ? f.reg === k.slice(2) : k.startsWith('t:') ? f.type === k.slice(2) : String(f.date || '')
+  .startsWith(k.slice(2));
 /** SOG-0988 : l'état des aéronefs de la compagnie, replié sous « Activité » (la vue de Flotte, fleet_state_view.js) ; rien tant qu'il n'est
  *  pas lu (il se dessine après la liste des vols) ou quand la flotte n'a aucun aéronef. */
 function fleetHtml(wide) {
@@ -635,52 +731,129 @@ async function fleetLoad() {
   s.fs = fs;
   render();
 }
-/** Le bloc « Activité » sous les tuiles (l'ergonome, 30 déc. 2026) : caché sous deux vols (la liste dit déjà « un » ou « aucun ») ; replié,
- *  sa conclusion se lit sous son titre : l'aéronef le plus volé, puis, sur « 1 an » et « Tout », ce mois-ci et le mois dernier (« aucun vol » :
- *  le zéro est l'information ; les deux vides : le mois du dernier vol) ; déplié, une liste par mois (ou par année) et une par aéronef, une
- *  ligne chacune, que le toucher pose en filtre de la liste des vols (un seul à la fois, un second toucher l'enlève). */
-function activityHtml(tot, days) {
+/** Le bloc « Activité » sous les tuiles (l'ergonome, 30 déc. 2026 ; SOG-1023, sa maquette validée le 1er janv. 2027 et ses six changements) :
+ *  caché sous deux vols (la liste dit déjà « un » ou « aucun ») ; replié, sa conclusion se lit sous son titre : l'aéronef le plus volé, les
+ *  exercices et leurs touchers, puis, sur « 1 an » et « Tout », ce mois-ci et le mois dernier (« aucun vol » : le zéro est l'information ;
+ *  les deux vides : le mois du dernier vol) ; déplié : les heures par mois (une phrase, puis au plus douze barres, sur « 1 an » et « Tout »),
+ *  une liste par mois (ou par année), par aéronef et par type, une ligne chacune que le toucher pose en filtre de la liste des vols (un seul
+ *  à la fois, un second toucher l'enlève), puis les exercices, chacun menant au débriefing de son vol. Un « toucher » n'est jamais le
+ *  complet ; sans exercice retrouvé, ni colonne des touchers ni liste des exercices ; des atterrissages qui ne se lisent pas : une ligne. */
+function activityHtml(act, days) {
+  const tot = act.total;
   if (tot.flights < 2) return '';
-  const top = tot.byAircraft[0],
-    say = [];
-  if (top) say.push(tot.byAircraft.length === 1 && top.flights === tot.flights ? tt(TX.actOnly, {
+  const lang = S.ctx.lang?.() || 'fr',
+    top = act.byAircraft[0],
+    say = [],
+    last = act.byMonth.findLast(g => g.flights)?.month || '',
+    long = days === 365 || days === 0,
+    touch = tot.exercises > 0; // la colonne des touchers et la liste des exercices (changement 6 : rien sans exercice retrouvé)
+  if (top) say.push(act.byAircraft.length === 1 && top.flights === tot.flights ? tt(TX.actOnly, {
     r: top.reg
   }) : tt(TX.actMost, {
     r: top.reg,
     n: top.flights,
     t: tot.flights
   }));
-  if (days === 365 || days === 0) {
-    const now = new Date().toISOString().slice(0, 7),
-      d = new Date(Date.UTC(+now.slice(0, 4), +now.slice(5, 7) - 2, 1)).toISOString().slice(0, 7),
-      n = k => tot.byMonth.find(g => g.month === k)?.flights || 0,
-      a = n(now),
-      b = n(d);
+  if (touch) say.push(tt(plural(lang, tot.exercises, [TX.actEx1, TX.actEx]), {
+    n: tot.exercises,
+    t: nTouch(tot.touchGo)
+  }));
+  const now = new Date().toISOString().slice(0, 7),
+    n = k => act.byMonth.find(g => g.month === k)?.flights || 0;
+  if (long) {
+    const a = n(now),
+      b = n(monthAdd(now, -1));
     say.push(a || b ? tt(TX.actMonths, {
       a: a ? nFlights(a) : tt(TX.actNone),
       b: b ? String(b) : tt(TX.actNone)
     }) : tt(TX.actLast, {
-      m: monthText(tot.last.slice(0, 7))
+      m: monthText(last)
     }));
   }
-  const line = ({
+  const cell = v => `<span class="f-num">${v ? esc(String(v)) : ''}</span>`, // un zéro se tait (changement 1)
+    line = ({
       k,
       g
-    }) => `<li><button type="button" class="fl-act-row" data-do="actpick" data-act="${esc(k)}" aria-pressed="${S.act === k}"><span>${esc(k.startsWith('a:') ? [g.reg, g.type].filter(Boolean).join(' · ') : actLabel(k))}</span><span class="f-num">${esc(nFlights(g.flights))}</span><span class="f-num">${F.hm(g.blockMinutes)}</span></button></li>`,
-    groups = actGroups(tot),
-    time = groups.filter(x => !x.k.startsWith('a:')),
-    craft = groups.filter(x => x.k.startsWith('a:'));
+    }) => `<li><button type="button" class="fl-act-row" data-do="actpick" data-act="${esc(k)}" aria-pressed="${S.act === k}"><span>${esc(k.startsWith('a:') ? [g.reg, g.type].filter(Boolean).join(' · ') : actLabel(k))}</span>${cell(g.flights)}<span class="f-num">${F.hm(g.minutes)}</span>${touch ? cell(g.touchGo) : ''}</button></li>`,
+    head = `<li class="fl-act-hd" aria-hidden="true"><span></span><span>${esc(tt(TX.tFlights))}</span><span>${esc(tt(TX.actHHours))}</span>${touch ? `<span>${esc(tt(TX.actHTouch))}</span>` : ''}</li>`,
+    list = (title, rows) => rows.length ? `<div><h3>${esc(title)}</h3><ul>${head}${rows.map(line).join('')}</ul></div>` : '',
+    groups = actGroups(act),
+    pick = p => groups.filter(x => x.k.startsWith(p));
   return fold({
-    cls: 'f-card fl-act',
+    cls: `f-card fl-act${touch ? ' fl-act-t' : ''}`,
     attrs: {
       'data-activity': true
     },
     key: 'activity',
     open: S.actOpen,
     head: `<span>${esc(tt(TX.act))}</span><span class="fl-act-say">${esc(say.join(' '))}</span>`,
-    body: `<div class="fl-act-cols"><div><h3>${esc(tt(tot.months > 12 ? TX.actByYear : TX.actByMonth))}</h3><ul>${time.map(line).join('')}</ul></div>
-    ${craft.length ? `<div><h3>${esc(tt(TX.actByCraft))}</h3><ul>${craft.map(line).join('')}</ul></div>` : ''}</div>`
+    body: `${long ? barsHtml(act, now) : ''}<div class="fl-act-cols">${list(tt(spanOf(act) > 12 ? TX.actByYear : TX.actByMonth), [...pick('m:'), ...pick('y:')])}
+    ${list(tt(TX.actByCraft), pick('a:'))}${list(tt(TX.actByType), pick('t:'))}${touch ? exercisesHtml(act) : ''}</div>
+    ${touch ? `<p class="f-muted fl-act-foot">${esc(tt(DB.DX.howTouch))}</p>` : ''}${unreadHtml(tot)}`
   });
+}
+/** Les heures par mois (changement 3) : une phrase avant la courbe (le mois le plus volé, le mois en cours, « les douze derniers mois »
+ *  quand des vols plus anciens sont hors des barres), puis au plus douze barres jusqu'au mois de l'écran, les mois vides à zéro, le mois en
+ *  cours hachuré ; au-delà de six barres, plus de valeur au-dessus de chacune (le tableau du dessous les donne) et le mois en une lettre
+ *  (« avr. » ne tient plus sous douze barres au téléphone) ; un mois sans vol garde un trait, son zéro. */
+function barsHtml(act, now) {
+  const first = act.byMonth.find(g => g.flights)?.month;
+  if (!first) return '';
+  const from = first > monthAdd(now, -11) ? first : monthAdd(now, -11),
+    months = [];
+  for (let k = from; k <= now; k = monthAdd(k, 1)) months.push(act.byMonth.find(g => g.month === k) || {
+    month: k,
+    flights: 0,
+    minutes: 0
+  });
+  if (months.length < 2) return '';
+  const top = months.reduce((a, g) => g.minutes > a.minutes || (g.minutes === a.minutes && g.minutes > 0) ? g : a, months[0]),
+    max = top.minutes || 1,
+    values = months.length <= 6,
+    say = [];
+  if (first < from) say.push(tt(TX.act12));
+  if (top.minutes) say.push(tt(plural(S.ctx.lang?.() || 'fr', top.flights, [TX.actTop1, TX.actTop]), {
+    m: monthHead(top.month),
+    h: F.hm(top.minutes),
+    n: top.flights
+  }));
+  say.push(tt(TX.actCur, {
+    m: monthHead(now)
+  }));
+  const bars = months.map(g => `<div class="fl-act-bar${g.month === now ? ' fl-act-cur' : ''}">${values ? `<span class="fl-act-v">${g.minutes ? F.hm(g.minutes) : ''}</span>` : ''}<span class="fl-act-b" style="height:${Math.round(g.minutes / max * 90)}px"></span><span class="fl-act-m">${esc(monthText(g.month, values ? 'short' : 'narrow', true))}</span></div>`).join('');
+  return `<div data-actbars><h3>${esc(tt(TX.actHours))}</h3><p class="fl-act-lead">${esc(say.join(' '))}</p>
+    <div class="fl-act-chart" role="img" aria-label="${esc(tt(TX.actChart, { a: monthText(from), b: monthText(now) }))}">${bars}</div></div>`;
+}
+/** Les exercices retrouvés (changements 4 et 5) : une phrase, puis une ligne par exercice, le plus récent d'abord ; la ligne mène au
+ *  débriefing de son vol — un autre écran, d'où son chevron, quand les autres lignes du bloc limitent la liste. Tous sur un même aéronef,
+ *  la phrase le nomme et la colonne de l'aéronef se retire (au téléphone, « 5 touchers et un complet » tient alors sur sa ligne). */
+function exercisesHtml(act) {
+  const l = act.exerciseList,
+    regs = new Set(l.map(x => x.reg).filter(Boolean)),
+    one = regs.size === 1 && l.every(x => x.reg),
+    say = tt(plural(S.ctx.lang?.() || 'fr', l.length, [TX.actEx1, TX.actEx]), {
+      n: l.length,
+      t: nTouch(act.total.touchGo)
+    }) + (one && l.length > 1 ? ` ${tt(TX.actExAll, { r: [...regs][0] })}` : '');
+  return `<div data-actex><h3>${esc(tt(TX.actExercises))}</h3><p class="fl-act-lead">${esc(say)}</p><ul class="${one ? 'fl-act-one' : ''}">${l.map(x => {
+    const d = F.dayText(x.date, tt);
+    return `<li><button type="button" class="fl-act-ex" data-do="exopen" data-exkey="${esc(x.key)}" aria-label="${esc(tt(TX.actExGo, { d, r: x.reg || x.type }))}"><span>${esc(d)}</span>${one ? '' : `<span>${esc(x.reg || x.type)}</span>`}<span>${esc(tt(TX.actExLine, { t: nTouch(x.touchGo) }))}</span><span class="fl-act-go" aria-hidden="true">›</span></button></li>`;
+  }).join('')}</ul></div>`;
+}
+/** Des atterrissages existent mais ne se lisent pas (changement 6) : UNE ligne le dit — des fichiers illisibles, des vols sans heure UTC
+ *  (leurs touchers ne se cherchent pas) ; rien quand aucun fichier n'a été vu (aucune colonne, aucun bloc, aucun mot). */
+function unreadHtml(tot) {
+  const lang = S.ctx.lang?.() || 'fr',
+    bad = S.land.bad || 0,
+    seen = S.land.rows.length > 0,
+    parts = [];
+  if (bad) parts.push(tt(plural(lang, bad, [TX.actBadFile1, TX.actBadFile]), {
+    n: bad
+  }));
+  if (seen && tot.noWhen) parts.push(tt(plural(lang, tot.noWhen, [TX.actNoWhen1, TX.actNoWhen]), {
+    n: tot.noWhen
+  }));
+  return parts.length ? `<p class="f-muted" data-actunread>${esc(tt(TX.actUnread, { l: parts.join(tt(TX.actAnd)) }))}</p>` : '';
 }
 /** La puce du filtre d'Activité hors de la vue après le toucher : la page défile juste assez pour la montrer avec la première ligne de la
  *  liste (le bas de la vue : la barre d'onglets du téléphone, s'il y en a une) ; déjà en vue, rien ne bouge. */
@@ -758,6 +931,12 @@ async function onClick(e) {
       render();
       if (S.act) actReveal();
       return;
+    case 'exopen': // SOG-1023 : une ligne d'exercice ouvre le débriefing de son vol (comme « Débriefing du vol »)
+      S.debrief = b.dataset.exkey;
+      S.dbOpen = -1;
+      S.body.scrollTop = 0;
+      window.scrollTo?.(0, 0);
+      return render();
     case 'actclear': // sa puce : tous les vols de la période et de la recherche
       S.act = '';
       return render();
@@ -827,6 +1006,7 @@ async function landFile(input) {
     S.land.rows = [...S.land.rows, ...rows];
   } catch (e) {
     if (S !== s) return;
+    S.land.bad++;
     S.ctx.notify(tt(TX.landBad, {
       e: String(e?.message || e).slice(0, 120)
     }), 'warn');
@@ -857,21 +1037,26 @@ async function landingsLoad() {
   const names = st.files.filter(x => x && typeof x.name === 'string' && /^[A-Za-z0-9_. -]{1,120}\.csv$/.test(x.name)).sort((a, b) => (+b
     .mtime || 0) - (+a.mtime || 0)).slice(0, 5).map(x => x.name);
   const rows = [];
+  let bad = 0; // SOG-1023 : un fichier qui ne se lit pas est compté, et le bloc « Activité » le dit (jamais un silence sur un échec)
   for (const name of names) {
     const r = await job({
       action: 'read',
       name
     });
     if (S !== s) return;
-    if (!r?.ok || typeof r._text !== 'string') continue;
+    if (!r?.ok || typeof r._text !== 'string') {
+      bad++;
+      continue;
+    }
     try {
       rows.push(...parseLandings(r._text).rows);
     } catch {
-      // un fichier illisible ne retire pas les autres
+      bad++; // un fichier illisible ne retire pas les autres
     }
   }
-  if (!rows.length) return;
+  if (!rows.length && !bad) return;
   S.land.rows = [...rows, ...S.land.rows];
+  S.land.bad += bad;
   render();
 }
 
@@ -884,7 +1069,8 @@ export async function mount(el, ctx) {
     ctx,
     flights: [],
     land: {
-      rows: []
+      rows: [],
+      bad: 0 // SOG-1023 : les fichiers d'atterrissage qui ne se sont pas lus
     }, // SOG-0894 L2 : les touchers lus pour cette visite (jamais gardés)
     // SOG-0894 L2 : #flightlog?debrief=<clé> ouvre le débriefing de ce vol (le lien du compte rendu, SOG-0921)
     debrief: String(ctx.consume?.('debrief')?.debrief || '').slice(0, 120) || null,

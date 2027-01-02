@@ -43,8 +43,17 @@ for this pilot (V2 `defa_log.js` record fields). The website module writes it wh
 
 ## 4. Screen
 
-- **Three tiles**: flights, block hours, flights without a report; below, the three most flown types, then how many
-  others the line leaves out (« et 2 autres », « et 1 autre »: `frame/lib/plural.js`; K2850).
+- **Three tiles**: flights, block hours, flights without a report (`F.totals`).
+- **Activité** (the ergonomist, 30 Dec 2026; SOG-1023, the mock-up validated on 1 Jan 2027 with six changes): one calculation,
+  `activityOf` of `stats/activity.js` (BUGS; stats SPEC § 1 quater) on the list of the period and the search, with the touches of the
+  landing files read for the visit (`windowOf` of `debrief.js`, `F.keyOf`). Hidden under two flights. Folded: the aircraft most flown,
+  « 3 exercices : 12 touchers » (a touch is never the full stop), this month and last month on 1 year and All. Opened: « Heures par mois »
+  on 1 year and All (a sentence first — the month most flown, the month under way, « Les douze derniers mois. » when older flights are
+  left out —, then twelve bars at most up to this month, empty months kept at zero, this month hatched; beyond six bars no value above
+  them and the month in one letter: K3800); then by month (by year beyond 12 months of flights), by aircraft and by type — « Par type »
+  replaces the old types line (K2850, K3799) —, under a heading (vols, heures, touchers), a zero silent (K3798); a line limits the list of
+  flights (K3467). « Exercices » (a sentence, a line per exercise with a chevron, opening the debriefing of its flight: K3801) and the
+  column « touchers » only when an exercise is found; an unreadable landing file or flights without a UTC time: ONE line (K3802).
 - **État des aéronefs** (SOG-0988): the view of `aircraft/fleet_state_view.js` (aircraft SPEC § 3 ter), folded under « Activité » with its
   sentence (« 4 aéronefs sur 2 terrains »), drawn after the list of flights from the same reading of `cr/` (`reports.js`: every author; the list
   keeps mine). Reads `airline/` (the fleet, its defaults, the sheets). No block when the fleet has no aircraft.
