@@ -2618,6 +2618,36 @@ def _act_more(c):
         over: [...(b?.querySelectorAll('.fl-act-row, .fl-act-ex, .fl-act-chart, .fl-act-m') || [])].filter(x => x.offsetParent && x.scrollWidth > x.clientWidth + 1).length }} }}""")
 
 
+_K3811_READ = r"""async () => {
+  const M = await import('/modules/flightlog/model.js');
+  const of = (st, tl = {}) => M.fromReport({ metadata: { date: '2031-05-02' }, aircraft: [{ registration: 'F-XQ12' }], timeline: tl, statistics: st }).block;
+  const trap = { toString: 1 };
+  const list = [of({ blockMinutes: trap }), of({ blockMinutes: trap, flightMinutes: 50 }), of({ blockMinutes: '95' }), of({ blockMinutes: -5, flightMinutes: 40 }),
+    of({ blockMinutes: 'x', flightMinutes: [1] }, { offBlock: '08:00', onBlock: '09:10' }), of({ blockMinutes: Infinity }), of({ blockMinutes: 30 })];
+  let tot = null, err = '';
+  try { tot = M.totals(list.map(block => ({ block }))).blockMinutes } catch (e) { err = String(e) }
+  return { list, tot, err };
+}"""
+
+
+@case('K3811', 'Mes vols: the block minutes of a report are a finite number or nothing — a trapped field (an object, a text, a negative) never reaches the totals, '
+      'and the next candidate is taken (flight minutes, then the hours)', 'K', tags=('flightlog', 'security'), screens=False, designs=('standard',), night=False,
+      rule='Sécurisation, 2 Jan 2027: « statistics.blockMinutes: {"toString":1} fait lever F.totals, donc tout Mes vols » (already there on 270b232be8); red before: '
+           'totals raise, and « 95 » is added as a text; invented reports only')
+def k3811(c):
+    c.open('flightlog', docs=[['cr/reports/2031/X-900A.json', {'schema': 1, 'updated_at': '2031-05-02T18:00:00Z', 'by': 'ABC', 'family': 'HEMS',
+           'metadata': {'date': '2031-05-02', 'missionId': 'X-900A'}, 'aircraft': [{'registration': 'F-XQ12', 'type': 'BE20'}],
+           'navigation': {'dep': 'LFXC', 'arr': 'LFXD'}, 'timeline': {'tz': 'Z', 'offBlock': '08:00'},
+           'statistics': {'blockMinutes': {'toString': 1}, 'flightMinutes': 50}}, 'document']])
+    r = c.js(_K3811_READ)
+    c.eq(r['list'], [None, 50, 95, 40, 70, None, 30], 'each trapped field is dropped, the next valid candidate is taken', what='block')
+    c.eq([r['tot'], r['err']], [285, ''], 'the totals add numbers and never raise (red before: they raised)', what='totals')
+    c.until(f"document.querySelectorAll('{_FL} .f-list > [data-key]').length === 1", timeout=15000, what='Mes vols shows the trapped report')
+    c.eq(c.js(f"() => (document.querySelector('{_FL} .f-tiles > div:nth-child(2) b') || {{}}).textContent || ''"), '0:50',
+         'the hours tile counts the flight minutes of the trapped report', what='tile')
+    c.check_errors()
+
+
 @case('K3798', 'Mes vols, « Activité » (SOG-1023): the touches are found in the landing files; folded, « 3 exercices : 12 touchers » after the aircraft most '
       'flown; unfolded, a column « touchers » under a heading (vols, heures, touchers) that counts only the touches, never the full stop, and is silent on zero',
       'G', tags=('flightlog',), designs=('standard',), screens=True, langs4=True,

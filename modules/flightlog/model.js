@@ -123,6 +123,13 @@ function measuredOf(v) {
     } : null
   };
 }
+/** Des minutes de bloc lues dans un compte rendu (une entrée non fiable) : un nombre fini positif, ou un texte de chiffres non vide ;
+ *  null sinon — un objet (`{"toString":1}` faisait lever totals, donc tout Mes vols : Sécurisation, 2 janv. 2027), un texte quelconque,
+ *  un négatif. Un nombre, jamais le texte : « 95 » s'additionnait en chaîne. */
+const minsOf = v => {
+  const x = typeof v === 'number' ? v : typeof v === 'string' && /^\s*\d+(\.\d+)?\s*$/.test(v) ? +v : NaN;
+  return Number.isFinite(x) && x >= 0 ? x : null;
+};
 /** « AAAA-MM-JJ HH:MMZ » d'un instant (date UTC, heure UTC) ; vide s'il est illisible. */
 const isoZ = d => d && Number.isFinite(d.getTime()) ? `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 16)}Z` : '';
 /** Jour et heure d'un CR à montrer, en UTC : CR marqué timeline.tz = 'Z' tel quel ; CR plus ancien (heures de
@@ -154,8 +161,10 @@ export function fromReport(m, path = '') {
     reg: up(a.registration),
     dep: up(nav.dep || a.baseDeparture),
     arr: up(a.landingAd || nav.arr || a.baseReturn),
-    block: st.blockMinutes ?? st.flightMinutes ?? between(tl.offBlock || tl.engineStart, tl.onBlock || tl.shutdown) ?? between(tl.takeoff,
-      tl.landing),
+    // le premier candidat valable : un champ piégé ne masque pas les suivants (minsOf)
+    block: minsOf(st.blockMinutes) ?? minsOf(st.flightMinutes) ?? between(tl.offBlock || tl.engineStart, tl.onBlock || tl.shutdown) ??
+      between(tl.takeoff,
+        tl.landing),
     mission: [m.family, m.subtype, m.metadata?.operationName].filter(Boolean).join(' · '),
     family: m.family || '',
     crId: m.metadata?.missionId || '',
