@@ -129,7 +129,10 @@ All checked by the quote and levels benches (F80) unless said.
   dit ; jamais une valeur inventée » ; « je ne veux pas d'un devis et d'un trait qui racontent deux vols »). The call (Features, K3810): `quoteCalc`
   (quote_calc.js) takes the points of the line (those of `vPlanOf`), makes the quote q0, reads `levelOffsOf(verticalPlan(points, q0), q0, distance)`
   and, when it is not null, makes the quote of the plan again with `levelOffs` (the series of levels, the alternate and the proposed routes never
-  take it); the constraints of the points are in the signature (`consKey`). `profile.tocNm` / `todNm` are then `levelOffs.tocNm` / `todNm`, those of the
+  take it); the constraints of the points are in the signature (`consKey`). The level-offs counted are written with the quote (`quote.levelOffs`,
+  `{ dep, arr }`); **after the start** (F16, V3 spec 10.20) the quote reads them back (`offsOf(flight.quote)`, untrusted: six a side at most, finite) instead of
+  the line, and they are the signature: a procedure changed in flight rewrites the legs, the line and `legsAt`, never block, trip or minutes (case K3838).
+  `profile.tocNm` / `todNm` then stay those of the departure quote, while `profile.marks` follow the new line. `profile.tocNm` / `todNm` are then `levelOffs.tocNm` / `todNm`, those of the
   line; the planned times (progress.js) fly the departure level-off after the climb and the arrival one before the descent. The source line of the
   result says « palier du départ compté au débit de montée » (a departure row `by: 'climbFlow'`) and « palier de l'arrivée compté au débit de
   croisière » (an arrival row), joined by « · », in place of the two lines above, which stay only for a moved side that counts nothing (`offShort`). One vertical path, `verticalPlan`: under a SID ceiling it climbs gently to the

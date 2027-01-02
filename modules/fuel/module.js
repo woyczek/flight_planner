@@ -1507,20 +1507,15 @@ function compute() {
     r0 = f.route || {},
     vPts = fp || r0
     .points, // SOG-1036 : les points du trait (ceux de vPlanOf), dont les contraintes font les paliers du devis (signés : QC.consKey)
-    sig = (() => {
-      try {
-        // hors de qIn, lus par la suite : la langue (textes du modèle de performances), le catalogue des aéronefs une fois chargé
-        // (classe de motorisation), la description du type donnée à perfModel, et la clé des vents prévus d'aujourd'hui (aloftKey :
-        // les points de la route et l'heure du vol, ou l'heure présente sans date) contre laquelle altnAdd et aloftMeanAt les acceptent
-        return JSON.stringify([qIn, goal, o, +f.isaDev || 0, r0.arr || '', r0.altn || '', S.altnGeo?.key || '', S.altnGeo?.state || '',
-          f.weather?.real || false, f.windSource?.kind || '', A0?.key || '', A0?.profiles?.length || 0, A0?.at || '', aloftKey(), S
-          .ctx.lang(),
-          !!window.AircraftCatalog?.classify, A?.record?.(code)?.description || '', QC.consKey(vPts)
-        ]);
-      } catch {
-        return null; // une entrée non sérialisable : pas de signature, le calcul est refait (jamais un devis gardé à tort)
-      }
-    })();
+    // hors de qIn, lus par la suite : la langue (textes du modèle de performances), le catalogue des aéronefs une fois chargé
+    // (classe de motorisation), la description du type donnée à perfModel, et la clé des vents prévus d'aujourd'hui (aloftKey :
+    // les points de la route et l'heure du vol, ou l'heure présente sans date) contre laquelle altnAdd et aloftMeanAt les acceptent ;
+    // non sérialisable : null, le calcul est refait (QC.sigOf) ; les paliers : ceux du trait, ou ceux du départ pour un vol parti (QC.consOf, F16)
+    sig = QC.sigOf([qIn, goal, o, +f.isaDev || 0, r0.arr || '', r0.altn || '', S.altnGeo?.key || '', S.altnGeo?.state || '',
+      f.weather?.real || false, f.windSource?.kind || '', A0?.key || '', A0?.profiles?.length || 0, A0?.at || '', aloftKey(), S.ctx
+      .lang(),
+      !!window.AircraftCatalog?.classify, A?.record?.(code)?.description || '', QC.consOf(f, vPts)
+    ]);
   // le devis, la décision du niveau et le guide de montée, gardés pour une signature inchangée (SOG-0435) : quote_calc.js (SOG-0750)
   const FM = window.FuelMass,
     // le devis autour du point fixe de la masse (mass.js) ; le dégagement est déjà à bord au décollage
@@ -1545,6 +1540,7 @@ function compute() {
     sig,
     altn: q0 => altnAdd(q0, qIn, sheet, levelFt),
     points: vPts, // SOG-1036 : le devis compte les paliers des contraintes de ces points, lus sur le trait (quote_calc.js)
+    offs: QC.frozenOffs(f), // F16 : vol parti, les paliers restent ceux du devis du départ (quote.levelOffs)
     windAt: aloftMeanAt
   }, S.computeMemo);
   S.computeMemo = r.memo;
@@ -8414,6 +8410,8 @@ function quoteSummary(q, p) {
     approx: !!q.approx,
     taxiMin: taxi, // roulage compté par le devis : legs part du lâcher des freins, après lui
     distanceNm: Math.round((S.C?.nm || 0) * 10) / 10,
+    levelOffs: S.C?.lo ||
+      undefined, // SOG-1036, F16 : les paliers comptés, gardés par le vol ; vol parti, le devis les relit (QC.frozenOffs)
     legs: P ? PG.etas(P, 0).map(e => ({
       id: pts[e.i]?.id || '',
       min: Math.max(0, Math.round((e.at / 60000 - taxi) * 10) / 10),

@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fuel, a started flight: changing a procedure in flight no longer changes the fuel, the time or the block; the level-offs of the departure quote are kept with the quote and read back, only the legs and the vertical path follow the new procedure (F16, SOG-1036).
 - Fuel, procedures card: on a phone the folded line of a side never writes one text over another; once the aerodrome name has given way entirely, the summary goes whole to a second line, the state mark and the map button staying on the first (F72, K3836).
 - Fuel (SOG-1036): with a level-off imposed at departure, the mass of the aircraft in cruise counts the fuel that level-off burnt — the cruise was weighed slightly too heavy.
 - Carburant (SOG-1036): the fuel, the time and the distance follow the path bent by the SID and the STAR — the quote counts their level-offs (Pré-vol's calculation), the TOC and the TOD written in the flight are those of the line, the planned times fly the level-offs, and the source line says how they are counted; without a constraint nothing changes; case K3810, K3737 updated

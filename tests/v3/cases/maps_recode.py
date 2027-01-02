@@ -29738,6 +29738,63 @@ def k3810(c):
     c.check_errors()
 
 
+_K3838_LO = {'dep': [{'ft': 6000, 'nm': 8}], 'arr': [{'ft': 7000, 'nm': 12}]}
+_K3838_GET = "() => FrameData.adapter({ id: 'maps', writes: ['pilot/'] }).get('pilot/ABC/current_flight.json')"
+
+
+def _k3838_until(c, ok, what, timeout=20):
+    """The flight as written, once `ok(flight)` holds (read through the frame's adapter, polled: the harness waits on synchronous predicates only)."""
+    end = time.time() + timeout
+    while True:
+        f = c.js(_K3838_GET)
+        if f and ok(f):
+            return f
+        if time.time() > end:
+            raise Fail(f'timeout ({what}): ' + str((f or {}).get('quote'))[:300], what)
+        c.wait(250)
+
+
+@case('K3838', 'SOG-1036, F16: a STARTED flight keeps the level-offs of its departure quote — the pilot removes the STAR, the legs and the line follow it, block, trip '
+      'and minutes do not move and the quote keeps its level-offs (quote.levelOffs); before the start the level-offs are those of the line (K3810)', 'D',
+      tags=('fuel', 'profile'), screens=False, designs=('standard',), night=False,
+      rule='The relay, 2 Jan 2027: F16 red since SOG-1036 (a started flight, the STAR removed: quote.block 5390 → 5343); V3 spec 10.20: after the start only the legs, '
+           'profile.path, the length and legsAt are rewritten, no new quote; the level-offs counted are written with the quote (invented ones here) and read back '
+           'after the start; red before: no quote.levelOffs, and the block follows the new line')
+def k3838(c):
+    started = {'at': '2026-10-28T10:05:00Z', 'by': 'fuel'}
+
+    def opened(quote):
+        c.open('fuel', docs=fdocs(_proc_flight(started=started, quote=quote)) + [list(d) for d in _PROC_DOCS], flight=False, airfields=True, wait=False)
+        c.ready('fuel')
+        _k3838_until(c, lambda f: (f.get('quote') or {}).get('legs') and any(l.get('origin') == 'star' for l in f['quote']['legs'])
+                     and (f.get('profile') or {}).get('path'), 'the quote of the started flight written, its legs through the STAR')
+        c.wait(600)
+        return c.js(_K3838_GET)
+
+    # the control: the same started flight whose quote kept no level-off
+    bare = opened({'block': 1, 'trip': 1, 'minutes': 1, 'unit': 'kg'})['quote']
+    f = opened({'block': 1, 'trip': 1, 'minutes': 1, 'unit': 'kg', 'levelOffs': _K3838_LO})
+    q0, path0 = f['quote'], f['profile']['path']
+    c.eq(q0.get('levelOffs'), _K3838_LO, 'the level-offs of the departure quote are kept by the quote of the started flight', what='kept')
+    c.ok(q0['block'] > bare['block'] and q0['minutes'] > bare['minutes'], [q0['block'], bare['block'], q0['minutes'], bare['minutes']],
+         'they are counted: more fuel and time than the same flight without them', what='counted')
+    # the pilot removes the STAR (as the Map does: route.procedures written)
+    c.js("""async () => { const w = FrameData.adapter({ id: 'k3838', reads: ['pilot/'], writes: [{ prefix: 'pilot/', merge: 'record' }] }),
+      f = await w.get('pilot/ABC/current_flight.json'), pr = JSON.parse(JSON.stringify(f.route.procedures));
+      pr.arr = { rwy: pr.arr.rwy, app: pr.arr.app }; pr.by = 'maps';
+      await w.put('pilot/ABC/current_flight.json', { ...f, route: { ...f.route, procedures: pr }, by: 'maps', updated_at: new Date().toISOString() }); return true }""")
+    _k3838_until(c, lambda f: (f.get('quote') or {}).get('legs') and not any(l.get('origin') == 'star' for l in f['quote']['legs']),
+                 'the legs follow the new choice (no STAR)', 15)
+    c.wait(600)
+    f2 = c.js(_K3838_GET)
+    q = f2['quote']
+    c.eq([q.get(k) for k in ('block', 'trip', 'minutes', 'levelFt', 'distanceNm')], [q0.get(k) for k in ('block', 'trip', 'minutes', 'levelFt', 'distanceNm')],
+         'block, trip, minutes, level and length do not move after the start (red before: the block follows the new line)', what='the figures')
+    c.eq(q.get('levelOffs'), _K3838_LO, 'the level-offs stay those of the departure', what='level-offs')
+    c.ok(f2['profile']['path'] != path0 and bool(q.get('legsAt')), 'path', 'the line and the legs are rewritten (legsAt dates it)', what='the line')
+    c.check_errors()
+
+
 # SOG-1030 (b): the aircraft symbols of a VAC page (AeroDB 7ee17c3ad4, `aircraft` beside the found tracks), on the bench of K3649 (invented LFXC, six runways): three read
 # symbols (a plane nose east on 10, a plane nose west on 28, a glider nose south on 32), two symbols whose direction is not read (on the helicopter circuit of 14, on a
 # circuit « for all » of 10/28: no type), a read symbol on that circuit for all (no type: never drawn) and one far from every track (no owner: never drawn)
