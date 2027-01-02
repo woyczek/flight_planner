@@ -34,9 +34,12 @@
 //       Les vols sans jour lisible (undated) ne sont dans aucune ligne de byMonth ; ils ne sont dans `total` que période ouverte.
 import * as LD from './landings.js';
 
+/** Le texte d'une valeur qui en est un : un texte, ou un nombre fini ; tout le reste (objet, liste, booléen, vide) est '' — jamais `String(objet)`,
+ *  qui lève une erreur quand l'objet porte un `toString` qui n'en est pas un (un compte rendu est une entrée non fiable). */
+const txt = v => typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '';
 /** Un jour « AAAA-MM-JJ » bien écrit (année 1900-2999, mois et jour plausibles), sinon ''. */
 const dayOf = v => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v ?? ''));
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(txt(v));
   return m && +m[1] >= 1900 && +m[1] < 3000 && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31 ? m[0] : '';
 };
 const pad = n => String(n).padStart(2, '0');
@@ -82,11 +85,22 @@ export function periodOf(key, todayIso) {
 }
 
 /** Un immatriculation sans séparateurs, en majuscules : « f-xq12 » et « F XQ12 » sont le même aéronef. */
-const bare = v => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const bare = v => txt(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
 /** Le bloc d'un vol en minutes entières, ou null quand il ne le dit pas (absent, négatif, plus d'un jour : pas une durée de vol). */
 const blockOf = f => {
-  const v = f?.block;
-  return v === null || v === undefined || v === '' || !Number.isFinite(+v) || +v < 0 || +v >= 1440 ? null : Math.round(+v);
+  const s = txt(f?.block).trim(),
+    v = s === '' ? NaN : Number(s);
+  return !Number.isFinite(v) || v < 0 || v >= 1440 ? null : Math.round(v);
+};
+/** L'appel d'une fonction de l'hôte (la fenêtre d'un vol, sa clé) sur un vol qui peut être hostile : une erreur vaut `none` (la fenêtre n'est pas
+ *  dite, la clé est vide), jamais un résumé qui tombe. */
+const guard = (fn, f, none) => {
+  if (typeof fn !== 'function') return none;
+  try {
+    return fn(f) ?? none;
+  } catch {
+    return none;
+  }
 };
 /** Un groupe vide. */
 const blank = (x = {}) => ({
@@ -150,17 +164,17 @@ export function activityOf(flights, options) {
     });
   }
   // du plus ancien au plus récent (jour, puis heure de départ) : le plus ancien des vols qui revendiquent un toucher le garde
-  withDay.sort((a, b) => a.day.localeCompare(b.day) || String(a.f.time || '').localeCompare(String(b.f.time || '')));
+  withDay.sort((a, b) => a.day.localeCompare(b.day) || txt(a.f.time).localeCompare(txt(b.f.time)));
   const claimed = new Set(),
     haveRows = Array.isArray(rows),
     read = ({
       f,
       day
     }) => {
-      const win = typeof windowOf === 'function' ? windowOf(f) : null,
+      const win = guard(windowOf, f, null),
         mine = haveRows && win ? LD.touchesOf(rows, {
           ...win,
-          icao: f.type
+          icao: txt(f.type)
         }).filter(t => !claimed.has(`${t.icao}|${t.at}`)) : [];
       for (const t of mine) claimed.add(`${t.icao}|${t.at}`);
       const ex = LD.exerciseOf(mine);
@@ -198,8 +212,8 @@ export function activityOf(flights, options) {
   for (const v of undated) add(noDate, v);
   for (const v of seen) {
     const f = v.f,
-      reg = String(f.reg || '').toUpperCase().trim(),
-      type = String(f.type || '').toUpperCase().trim();
+      reg = txt(f.reg).toUpperCase().trim(),
+      type = txt(f.type).toUpperCase().trim();
     if (reg) {
       // « F-XQ12 » et « FXQ12 » sont un seul aéronef : la première écriture vue est celle qu'on montre
       const g = craft.get(bare(reg)) || blank({
@@ -225,7 +239,7 @@ export function activityOf(flights, options) {
       });
     months.set(mk, add(mg, v));
     if (v.exercise) exerciseList.push({
-      key: typeof keyOf === 'function' ? keyOf(f) : '',
+      key: txt(guard(keyOf, f, '')),
       date: v.day,
       reg,
       type,

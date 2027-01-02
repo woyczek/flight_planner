@@ -98,7 +98,10 @@ const hostile = Object.freeze([null, 'x', 3, [], undefined,
   Object.freeze(fl('2031-05-16', '08:00', 'F-XQ12', 'BE20', 90.4)),
   Object.freeze(fl('2031-13-40', '08:00', 'F-XQ12', 'BE20', 10)),
   Object.freeze(fl('2031-05-17', '08:00', '<IMG SRC=x>', 'BE20<', 10)),
-  Object.freeze({ date: 20310518, block: 5 })]);
+  Object.freeze({ date: 20310518, block: 5 }),
+  Object.freeze({ ...fl('2031-05-18', '08:00', { toString: 1 }, { toString: 1 }, { toString: 1 }), time: { toString: 1 }, whenZ: { toString: 1 },
+    measured: { startUtc: { toString: 1 }, endUtc: { toString: 1 } } }),
+  Object.freeze({ date: { toString: 1 }, block: { valueOf: () => { throw new Error('x'); } }, reg: { toString: 1 } })]);
 const before = JSON.stringify(hostile);
 const h = A.activityOf(hostile, opts({ rows: Object.freeze([null, 'x', { at: 'soon' }, touch('2031-05-10', '08:40')]) }));
 o.hostile = [h.total.flights, h.total.minutes, h.total.unknownMinutes, h.undated.flights, h.byAircraft.map(a => a.reg)];
@@ -179,8 +182,8 @@ def k3797(c):
     c.eq(g['edges'], [{'from': '2031-12-01', 'to': '2031-12-31'}, {'from': '2032-02-01', 'to': '2032-02-29'}, {'from': '2030-02-01', 'to': '2031-01-31'}],
          'last month across a new year and a leap year; 12 months from the end of January', what='edges')
     c.eq(g['bad'], [None, None, None, {'from': None, 'to': None}], 'an unknown period or an unreadable day: nothing; all needs no day', what='bad')
-    c.eq(g['hostile'], [10, 160, 5, 2, ['F-XQ12', '<IMG SRC=X>']],
-         'null, text, a number and a list among the flights are skipped; a block that is not a duration (abc, -5, 1440, 99999, empty) is not said, 45 and 90.4 are read; a day that is no day is said apart',
+    c.eq(g['hostile'], [12, 160, 7, 3, ['F-XQ12', '<IMG SRC=X>']],
+         'null, text, a number and a list among the flights are skipped; a block that is not a duration (abc, -5, 1440, 99999, empty) is not said, 45 and 90.4 are read; a day that is no day is said apart; an object with a toString that is no function, in any field, is no text and no number and does not bring the summary down',
          what='hostile')
     c.ok(g['frozen'], g['frozen'], True, 'the input is not written', what='not written')
     c.eq(g['nonArray'], [0, 0, 0, 0], 'no list, a text, an empty object, a bad option: an empty activity, never an error', what='non array')
