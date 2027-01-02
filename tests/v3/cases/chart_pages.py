@@ -4642,6 +4642,27 @@ def k3777(c):
     c.eq(got, {'good': 1, 'apart': 1, 'plain': 1, 'grid': 0, 'under': 0, 'zero': 0, 'text': 0, 'both': 0, 'apart false': 0, 'judged': 0, 'huge': 0, 'nogrid': 0}, 'the page takes a gap over 3 pt or `apart` of the publisher\'s calage, on a card nobody judged, and nothing else', what='reader')
 
 
+@case('K3794', "SOG-1043, the queue names a VAC as the Map does: the card that the PRODUCER makes (`charts_queue.card`) for a VAC or VACH page carries `sight` (`approach` or `landing`, the word the reader found on the page), no key for a VAC with no word read or for any other kind; the screen's reader (`acceptQueue`) keeps a card with `sight` on a VAC or VACH only, with one of the two words, and refuses any other word, a boolean, or the key on another kind (Maintenance says « Carte à vue », « Approche à vue » or « Atterrissage à vue » as the Map does; absent stays absent, never guessed)",
+      'K', tags=('chart-pages',), static=True,
+      rule="the relay (1 Jan 2027, SOG-1043, asked by the Cartes session): `sight: 'approach' | 'landing'` on the card of a VAC or VACH, no key otherwise; the validator of the queue takes it (Q_OPTIONAL) and ties it to those two kinds")
+def k3794(c):
+    A = _mod()
+    import charts_queue as Q
+    box = [0.0, 0.0, 420.0, 595.0]
+    g = {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'frame': 'bl', 'box': box, 'corners': [[1.0, 48.0], [1.01, 48.0], [1.01, 48.0075], [1.0, 48.0075]]}
+    e = lambda kind, **kw: entry(A, sha256=sha('v'), page=1, aerodrome='LFXC', genres=[kind], title=kind + ' LFXC', titleFrom='page', genreFrom='published', georef=g, **kw)      # noqa: E731
+    made = {'vac approach': Q.card(e('VAC', sight='approach')), 'vach landing': Q.card(e('VACH', sight='landing')), 'vac none': Q.card(e('VAC')), 'adc': Q.card(e('ADC')), 'iac': Q.card(e('IAC'))}
+    c.eq({k: v.get('sight') for k, v in made.items()}, {'vac approach': 'approach', 'vach landing': 'landing', 'vac none': None, 'adc': None, 'iac': None}, 'the producer: `sight` on a VAC or VACH page that has it, no key otherwise', what='producer')
+    c.eq({k: 'sight' in v for k, v in made.items()}, {'vac approach': True, 'vach landing': True, 'vac none': False, 'adc': False, 'iac': False}, 'absent stays absent: no `sight: null` on a card', what='absent')
+    base = made['vac none']
+    cards = {'approach': made['vac approach'], 'landing': made['vach landing'], 'plain': base, 'adc with sight': {**made['adc'], 'sight': 'approach'}, 'word': {**base, 'sight': 'both'}, 'true': {**base, 'sight': True}, 'null': {**base, 'sight': None},
+             'empty': {**base, 'sight': ''}, 'vach': {**made['vach landing']}}
+    body = ("const ok=cards=>({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards,stale:0,truncated:0,verdictsDropped:0,delivered:{entries:0,dropped:0,far:0,refused:null}});const all=" + json.dumps(cards) +
+            ";return Object.fromEntries(Object.entries(all).map(([k,x])=>{const r=CP.acceptQueue(ok([x]));return [k,r.cards?r.cards.length:0];}));")
+    got = _cp_run(c, body)
+    c.eq(got, {'approach': 1, 'landing': 1, 'plain': 1, 'adc with sight': 0, 'word': 0, 'true': 0, 'null': 0, 'empty': 0, 'vach': 1}, 'the page takes `sight` on a VAC or VACH with `approach` or `landing`, and nothing else', what='reader')
+
+
 @case('K3771', "SOG-0932 (a), the aerodrome chart: an ADC goes through the reader of the graticule as the SID and the STAR do — asked of it, calibrated by the graduations of its plan (letters of the hemisphere taken "
       "from the position of the aerodrome), a plan with no graduated frame says `few-graduations`, a base not built says `no-base`; no named-points fit is tried for it (an ADC names no waypoint); a GeoPDF of the publisher "
       "is the publisher's, whatever kind (SOG-1039, K3775); APDC and GMC still have no reader", 'K', tags=('chart-pages',), static=True,

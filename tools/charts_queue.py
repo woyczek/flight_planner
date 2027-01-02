@@ -155,6 +155,8 @@ def card(e, v=None, extra=None, ctx=None, boxes=None, read=None):
         out['tracksWas'], out['tracksWhy'] = said['verdict'], said['why']      # a word of the tracks that does NOT apply (`changed`: other tracks now; `old`: a word from before the print): the page says it and offers both gestures
     runway, name = file_words(e)
     out['titleFrom'] = e['titleFrom']      # `page` (a title written on the page) or `file` (made of the published file name): the screen composes its line from it, without guessing
+    if 'sight' in e and e['genres'][0] in CT.VAC_GENRES:
+        out['sight'] = e['sight']      # `approach` or `landing`, the word the reader found on the VAC page (SOG-1030; SOG-1043: Maintenance names the chart as the Map does): absent when it found none, never guessed, never on another kind
     if 'drawing' in e:
         out['drawing'] = e['drawing']      # the plan sheet of a VAC page (SOG-0947): absent = the page
     if e['titleFrom'] == 'page':

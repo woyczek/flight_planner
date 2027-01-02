@@ -684,6 +684,8 @@ RULES = [
     ('tools/vac_plan_facts.py', ['K3772'], 'SOG-0932: the runways of an ADC (the whole page is the plan, the pavement is a mid grey, the numbers stand over it, paired by reciprocity)'),
     ('tools/aero_charts.py', ['K3775', 'K3776'], 'SOG-1039: two calages of one page — a person, then the publisher, then ours; the gap beside the publisher\'s calage'),
     ('tools/aero_charts_plan.py', ['K3775'], 'SOG-1039: gap_of, the worst gap in points of the page between our calage and the publisher\'s (or `apart`), and its threshold'),
+    ('tools/charts_queue.py', ['K3794'], 'SOG-1043: the card of a VAC or VACH carries sight (approach or landing), the word the index has'),
+    ('frame/aerodb/chart_pages.js', ['K3794'], 'SOG-1043: the card of the queue carries sight on a VAC or VACH only, revalidated by the page'),
     ('tools/charts_queue.py', ['K3776', 'K3777'], 'SOG-1039: the card carries gapPt or apart beside the publisher\'s calage, on a card nobody judged'),
     ('tools/charts_verdict.py', ['K3776'], 'SOG-1039: the gap leaves with the calage a judged verdict replaces; the served page never carries it'),
     ('frame/aerodb/chart_pages.js', ['K3777'], 'SOG-1039: the card of the queue carries gapPt (points of the page, over 3) or apart, beside method publisher, revalidated by the page'),
