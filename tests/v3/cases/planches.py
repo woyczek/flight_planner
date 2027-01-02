@@ -3596,7 +3596,7 @@ def l1469(c):
              'de': ['noch nicht gelesen', 'Lesen fehlgeschlagen, Grund unbekannt', 'noch nicht gelesen', 'wird gelesen'], 'es': ['aún sin leer', 'lectura fallida, motivo desconocido', 'aún sin leer', 'se está leyendo']}[c.lang]
     c.ok(all(wd in x['text'] for x, wd in zip(got, words)), str([x['text'] for x in got]), 'every line says its state, the one that is being read too')
     if c.lang == 'fr':
-        c.eq([x['text'] for x in got], ['LFMI · Carte à vue (VAC)\u202f: pas encore lue.', 'LFLX · Approche\u202f: lecture échouée, raison inconnue.', 'LFXA · Départ\u202f: pas encore lue.', 'LFXB · Approche à vue\u202f: lecture en cours.'],
+        c.eq([x['text'] for x in got], ['LFMI · Carte à vue (VAC)\u202f: pas encore lue.', 'LFLX · Approche\u202f: lecture échouée, raison inconnue.', 'LFXA · Départ\u202f: pas encore lue.', 'LFXB · Carte à vue (VAC)\u202f: lecture en cours.'],
              'the words of the four states, with the thin space before the colon')
     c.eq(c.count('[data-planches] [data-kept-lib]'), 1, 'the state of the launcher (the PDF reading) is said ONCE above the list, not on every line')
     c.ok(w['pdf'][c.lang] in c.text('[data-planches] [data-kept-lib]'), c.text('[data-planches] [data-kept-lib]'), 'with the sentence of pdf_cause.js (the cause that pdfReady gives)')
