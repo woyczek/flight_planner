@@ -12980,6 +12980,12 @@ def i152(c):
         D.RULES, D._COMPILED = real_rules, real_compiled
     sel = D.selectors_for('frame/store/frame_data.js')[0]
     c.ok({'K3384', 'K3370', 'K1713', 'A53', 'K3747'} <= set(sel), sel, 'the real rules of frame/store/frame_data.js: the later ones count too (K3384, K3370, K1713, A53, K3747)')
+    # the cases written for a file, played when that file changes (the relay, 2 Jan 2027: K3779, K3780, K206, L111 and K3071 had a file nobody sent them to)
+    for path, cases in {'frame/lib/weather_store.js': ['K3779', 'K3780'], 'frame/lib/test/weather_store.html': ['K3780'], 'frame/lib/vertical_path.js': ['K3779'], 'modules/fuel/winds.js': ['K3779'], 'shared/carto/aero_zones_geo.js': ['K206'],
+                        'tools/regen/base_cycle.py': ['L111'], 'frame/lib/need_watch.js': ['K3071'], 'frame/app.js': ['K3071']}.items():
+        got = D.selectors_for(path)[0]
+        c.ok(set(cases) <= set(got), [x for x in cases if x not in got], f'{path}: its change plays ' + ', '.join(cases))
+
 
 
 @case('I153', 'The domains of --touched and --changed: a rule of an EXACT file never names the whole zone K (about three thousand cases) as a bare letter unless the file is in the list written for it (WHOLE_K_ZONE, the rules of the time when the zone was small) or its reason says « whole K zone: » and why; a folder (wildcard) is not concerned; the four rules that had become whole passes now name the cases that exercise their file',
