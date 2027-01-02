@@ -1123,7 +1123,7 @@ above the button, a notification per PDF).
 
 - **The user's report.** « basulm : exports présents, mais sans effet à la relecture. » The exports were in Downloads and found; the line stayed on its old state. Cause: the launcher writes `data/hydro/basulm.json` outside the data layer, which kept its copy (and an « absent » for 30 s); nothing revalidated it after the job (`fetchProcedures` and the others do). Now the end of a read asks `hydrosurfaces({ fresh: true })`, which revalidates the one path first (frame/aerodb K1566, the real data layer).
 - **« Choisir le fichier… ».** The ergonomist, 9 Dec: the mechanism of SOG-0199 with the word it already uses (`TX.up.choose`). The page names what it sends (`basulm.kml` / `basulm.gpx` by the extension of the chosen file), the launcher reads the root (frame/aerodb K1569); a refusal, a CSV and a file over the cap of the reader (20 MB) are said by a notification; the reader never looks in `data/lab`.
-- **The Map.** Lot 2 is not delivered: the state sentence ends with « La Carte ne les affiche pas encore. » (the ergonomist, 9 Dec; French only, debt SOG-0680), removed in the train that delivers the Map's box.
+- **The Map.** Lot 2 is not delivered: the state sentence ends with « La Carte ne les affiche pas encore. » (the ergonomist, 9 Dec; French only, debt SOG-0680), removed in the train that delivers the Map's box. Done (2 Jan 2027, on the word of the relay: the Map draws the BASULM sites): the sentence, its key `hydro.mapNot`, the case line and the sentence of the manual are removed.
 
 ## 9 December 2026 — SOG-0859: « Ajouter les pays non définis (n) » on the line of an open pack (case L255)
 

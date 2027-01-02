@@ -1986,10 +1986,6 @@ export const TX = {
     readK: [', {k} écartée(s) pour statut inconnu', ', {k} left out for an unknown status', ', {k} wegen unbekanntem Status ausgelassen',
       ', {k} descartada(s) por estado desconocido'
     ],
-    // SOG-0846 lot 2 pas livré (la Carte ne les affiche pas encore) : la ligne le dit, dans les quatre langues (dette SOG-0680 soldée le 24 déc.) ; la phrase est retirée avec le lot 2
-    mapNot: ['La Carte ne les affiche pas encore.', 'The Map does not show them yet.', 'Die Karte zeigt sie noch nicht an.',
-      'El Mapa aún no las muestra.'
-    ],
     readZero: ['Lu le {date} : aucune hydrosurface', 'Read on {date}: no water area', 'Gelesen am {date}: keine Wasserfläche',
       'Leído el {date}: ninguna hidrosuperficie'
     ],

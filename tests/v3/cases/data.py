@@ -17413,8 +17413,8 @@ def l252(c):
     c.ok('7' in meta and '2' in meta and norm(_HY('readK', lang).split('{k}')[1].split(')')[-1]) in norm(meta), meta, 'the state: the date, n, and k because k > 0')
     c.eq(len(_notes_with(c, meta)), 1, 'one notification says what was read', what='notified')
     notyet = {'fr': 'La Carte ne les affiche pas encore.', 'en': 'The Map does not show them yet.', 'de': 'Die Karte zeigt sie noch nicht an.',
-              'es': 'El Mapa aún no las muestra.'}[lang]   # in the language of the screen (SOG-0680 settled on 24 Dec 2026)
-    c.ok(norm(notyet) in norm(meta), meta, 'the line says the Map does not show them yet (lot 2 not delivered; the user: « sans effet » must be said)')
+              'es': 'El Mapa aún no las muestra.'}[lang]   # the sentence of the lot not yet delivered, in the language of the screen
+    c.ok(norm(notyet) not in norm(meta), meta, 'the line no longer says the Map does not show them: the Map draws the BASULM sites (SOG-0846 lot 2)')
     c.eq(c.js("window.__stub.calls.hydroFresh.slice(-1)[0]"), True, 'after the job the line is read FRESH: the launcher wrote the file outside the data layer (the user, 9 Dec: « sans effet à la relecture »)', what='fresh')
     # ---- a second read whose export has no unknown status (k = 0): the end of the sentence is not said. No reload: window.__stub is rebuilt from the
     # case's first config at each loading, so a reloaded page would read the absent file again

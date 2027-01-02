@@ -90,7 +90,7 @@ export function stateText(st) {
     n: st.count
   }) + (st.unknown > 0 ? tt(TX.hydro.readK, {
     k: st.unknown
-  }) : '') + '. ' + tt(TX.hydro.mapNot);
+  }) : '');
 }
 /** Lit l'état du dérivé (aerodb, sans le lanceur) ; silencieux si aerodb ne répond pas. `fresh` : le lanceur vient de l'écrire hors de la couche de données, la copie gardée est revalidée. */
 export async function readHydro(fresh = false) {
