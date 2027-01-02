@@ -108,7 +108,7 @@ function limitsOf(p) {
  *  comme le modèle les compte (la base), puis les contraintes d'altitude des points (at, max, min, between), sans jamais de saut
  *  vertical : une contrainte plafond placée dans la descente ne tire le chemin vers le bas qu'à partir de l'endroit où la pente de
  *  descente du modèle, remontée depuis elle, rejoint la base (avant, la croisière est gardée) ; une contrainte plafond placée dans la
- *  montée tient le chemin à plat jusqu'à elle, la montée reprenant à la pente du modèle ensuite. Une fois passé le sommet de
+ *  montée tient le chemin à plat jusqu'à elle, la montée reprenant à la pente du modèle ensuite (un plafond de SID l'est où qu'il soit : SOG-1044) ; entre deux nœuds le chemin est le plus haut que les bornes permettent : la pente du modèle jusqu'à un plafond puis le palier jusqu'à son point, et après un plafond le palier puis la descente à la pente du modèle. Une fois passé le sommet de
  *  montée, dès que la descente est commencée le chemin ne remonte plus : une contrainte plus haute que le chemin (le plancher d'une
  *  procédure, la remise de gaz d'une approche) ne le relève pas. Le départ et l'arrivée sont à l'altitude du seuil de piste choisie
  *  quand elle est connue, sinon à 0 ft. nm arrondi au dixième, ft à la dizaine, SAUF le départ et l'arrivée qui sortent au pied (le sol d'un terrain à 84 ft reste 84 ft, jamais 80) ; nm strictement croissant ; path [] sans devis chiffré ni
@@ -214,8 +214,8 @@ export function verticalPlan(points, q, opts = {}) {
     const c = limitsOf(p).cap;
     if (c === null) continue;
     const x = +p.nm,
-      climbing = x <= toc || p.origin ===
-      'sid', // un plafond de SID tient la montée jusqu'à lui, où qu'il soit : la montée reprend après lui (SOG-1044)
+      // SOG-1044 : un plafond de SID tient la montée jusqu'à lui, où qu'il soit ; la montée reprend après lui
+      climbing = x <= toc || p.origin === 'sid',
       s = climbing ? x + (first - c) / up : x - (peak - c) / dn;
     if (s > 0 && s < D && !at.has(r1(s)) && (climbing ? s > x && s < tod : s > toc)) at.set(r1(s), {
       p: null,
@@ -237,8 +237,8 @@ export function verticalPlan(points, q, opts = {}) {
   for (let i = n - 1; i >= 0; i--) {
     const x = nodes[i].nm,
       c = lim[i].cap ?? Infinity,
-      sid = nodes[i].p?.origin ===
-      'sid'; // SOG-1044 : son plafond est de la montée même passé le sommet du modèle (ni descente, ni « plus de remontée »)
+      // SOG-1044 : le plafond d'une SID est de la montée même passé le sommet du modèle (ni descente, ni « plus de remontée »)
+      sid = nodes[i].p?.origin === 'sid';
     flat[i] = x <= toc + 1e-9 || sid ? Math.min(c, i + 1 < n ? flat[i + 1] : Infinity) : i + 1 < n ? flat[i + 1] : Infinity;
     slope[i] = Math.min(x > toc + 1e-9 && !sid ? c : Infinity, i + 1 < n ? slope[i + 1] + dn * (nodes[i + 1].nm - x) : Infinity);
   }
@@ -264,9 +264,62 @@ export function verticalPlan(points, q, opts = {}) {
     if (!moved) break;
   }
   v[n - 1] = Math.max(v[n - 1], arrFt);
-  const path = nodes.map((x, i) => ({
+  // SOG-1044 (seconde pièce) : entre deux nœuds, le chemin est le plus haut que les bornes permettent — la montée à la pente du modèle jusqu'à un plafond, puis le palier jusqu'à son point ; après un plafond, le
+  // palier puis la descente à la pente du modèle jusqu'au suivant : un nœud là où deux des droites se coupent (la montée depuis le nœud de gauche, la descente qui rejoint celui de droite, la base, un plafond tenu à plat,
+  // la pente d'un plafond de descente, « ne remonte plus »). Sans contrainte la base est la plus basse de ces droites : aucun nœud de plus.
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    out.push({
+      key: nodes[i].key,
+      ft: v[i]
+    });
+    if (i === n - 1) break;
+    const xa = nodes[i].nm,
+      w = nodes[i + 1].nm - xa,
+      lines = [{
+        y: v[i],
+        s: up
+      }, {
+        y: v[i + 1] + dn * w,
+        s: -dn
+      }, {
+        y: nodes[i].b,
+        s: (nodes[i + 1].b - nodes[i].b) / w
+      }, {
+        y: flat[i + 1],
+        s: 0
+      }, {
+        y: slope[i + 1] + dn * w,
+        s: -dn
+      }, ...(i >= from ? [{
+        y: v[i],
+        s: 0
+      }] : [])].filter(l => Number.isFinite(l.y) && Number.isFinite(l.s)),
+      at = (l, t) => l.y + l.s * t,
+      low = t => Math.min(...lines.map(l => at(l, t)));
+    if (!(w > 0) || Math.abs(low(0) - v[i]) > 1 || Math.abs(low(w) - v[i + 1]) > 1)
+      continue; // le chemin des nœuds n'est pas ce que les droites disent : on ne devine pas
+    let t = 0,
+      cur = lines.filter(l => at(l, 0) <= low(0) + 1e-6).sort((a, b) => a.s - b.s)[0];
+    for (let guard = 0; guard < 8; guard++) {
+      const next = lines.filter(l => l.s < cur.s - 1e-9).map(l => ({
+        l,
+        d: (at(l, t) - at(cur, t)) / (cur.s - l.s)
+      })).filter(x => x.d >= -1e-9).sort((a, b) => a.d - b.d || a.l.s - b.l.s)[0];
+      if (!next || t + next.d >= w - 1e-9) break;
+      t += Math.max(0, next.d);
+      cur = next.l;
+      const key = r1(xa + t);
+      if (key > out.at(-1).key && key < nodes[i + 1].key) out.push({
+        key,
+        ft: at(cur, t)
+      });
+    }
+  }
+  const m = out.length,
+    path = out.map((x, i) => ({
       nm: x.key,
-      ft: i === 0 || i === n - 1 ? Math.round(v[i]) : Math.round(v[i] / 10) *
+      ft: i === 0 || i === m - 1 ? Math.round(x.ft) : Math.round(x.ft / 10) *
         10 // le sol des deux bouts exact (SOG-0927) : l'intérieur à la dizaine
     })),
     // SOG-1033 (le relais et V3 Frame, 01/01/2027 ; frame/DECISIONS.md) : TOC et TOD lus SUR le chemin contraint — le premier nœud qui
@@ -275,8 +328,8 @@ export function verticalPlan(points, q, opts = {}) {
     // chemin qui n'atteint jamais le niveau : le repère du devis, rien d'inventé. Les paliers (step) et les chiffres du devis ne changent pas.
     reach = path.findIndex(p => p.ft >= first - 1),
     leave = path.findLastIndex(p => p.ft >= last - 1),
-    tocNm = reach > 0 && reach < n - 1 ? path[reach].nm : r1(toc),
-    todNm = leave > 0 && leave < n - 1 && path[leave].nm >= tocNm ? path[leave].nm : r1(tod),
+    tocNm = reach > 0 && reach < m - 1 ? path[reach].nm : r1(toc),
+    todNm = leave > 0 && leave < m - 1 && path[leave].nm >= tocNm ? path[leave].nm : r1(tod),
     // moved : une contrainte a déplacé le repère (le devis compte, lui, la montée et la descente de la base : Carburant le dit, SOG-1033)
     moved = (nm, base) => Math.abs(nm - r1(base)) > .05 ? {
       moved: true

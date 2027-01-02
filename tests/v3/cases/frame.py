@@ -31549,7 +31549,8 @@ def k3807(c):
     c.eq([t['at'][4], t['at'][8], t['toc']], [10000, 20000, 67.5], 'two SID ceilings in a row (10 000 ft at 40 NM, 15 000 ft at 60 NM): 10 000 ft at 40, the level at 67.5 NM (60 + 5 000 ft at 667 ft/NM), TOC 67.5', what='two ceilings')
     c.ok(t['at'][7] == 15000 and t['rises'] and all(ft <= 10000 for nm, ft in t['path'] if nm <= 40) and all(ft <= 15000 for nm, ft in t['path'] if nm <= 60), t['path'], 'held to the first, then to the second, never above a ceiling before it, never going down on the way', what='two ceilings held')
     # a STAR keeps today's rule, a flight without a constraint is the same
-    c.eq(o['star']['path'], [[0, 0], [30, 20000], [205, 20000], [240, 8330], [250, 5000], [300, 0]], 'a STAR ceiling: the path of today (the descent of the model up to 5 000 ft at 250 NM)', what='star')
+    # (what comes after the ceiling, the level stretch then the descent at the slope of the model, is the second piece of SOG-1044: K3813)
+    c.eq([p for p in o['star']['path'] if p[0] <= 250], [[0, 0], [30, 20000], [205, 20000], [240, 8330], [250, 5000]], 'a STAR ceiling: the path of today up to it (the descent of the model down to 5 000 ft at 250 NM)', what='star')
     c.eq(o['free']['path'], [[0, 0], [30, 20000], [240, 20000], [300, 0]], 'no constraint: the path of the model (TOC 30, TOD 240)', what='free')
 
 
