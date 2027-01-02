@@ -2,7 +2,8 @@
 
 | File | Source | Treatment |
 |---|---|---|
-| `brass.webp` | `shared/textures/brass.webp` (ambientCG Metal048C, CC0 1.0; 8 796 bytes) | copied as is (the same LFS object); the engraved title plate of the cards, V2 Cabinet's. It replaces `brushed.webp` (2 Jan 2027, the user: no brushed aluminium in this design) |
+| `brass.webp` | `shared/textures/brass.webp` (ambientCG Metal048C, CC0 1.0; 8 796 bytes) | copied as is (the same LFS object); the engraved title plate of the cards, V2 Cabinet's. |
+| `brushed.webp` | `shared/textures/brushed-light.webp` (ambientCG Metal009, CC0 1.0) | copied as is (256 px tile); the V2's title plates; read only by the mock-up until the user chooses brass or aluminium (2 Jan 2027) |
 | `parchment.webp`, `parchment-dark.webp` | `shared/textures/parchment.webp`, `parchment-dark.webp` (V2 textures) | copied as is |
 | `day/<module>.webp` | V2 « Carnet de vol » panels, light set `shared/deco/flightlog/clair/panel-<theme>-w.webp` (generated for the project, ChatGPT) | copied, renamed by module |
 | `night/<module>.webp` | V2 « Carnet de vol » panels, dark set `shared/deco/flightlog/panels/panel-<theme>-w.webp` (same) | copied, renamed by module |

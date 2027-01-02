@@ -11,6 +11,9 @@
   h.dataset.design = known(q.get('design'), DESIGNS.map(d => d[0]), 'flightlog');
   h.dataset.tone = known(q.get('tone'), ['day', 'night'], 'day');
   h.dataset.landmark = 'fuel';
+  // plaques de titre du Carnet de vol : laiton (par défaut) ou l'alu brossé de la V2 (plaques.css) ; la proposition 4 n'a pas de plaque
+  const plates = h.dataset.design === 'flightlog' && !here.startsWith('4');
+  if (plates && q.get('plaque') === 'alu') h.dataset.plaque = 'alu';
   const group = (cls, labels, on) => `<div class="${cls}" role="group">${labels.map((l, i) => `<button type="button" aria-pressed="${i === on}">${l}</button>`).join('')}</div>`;
   const field = (l, v) => `<label>${l}<input value="${v}"></label>`;
   document.body.innerHTML = `<header class="f-head">
@@ -46,10 +49,10 @@ ${group('f-steps', ['1 Vol', '2 Route', '3 Météo', '4 Résultat', '5 Départ']
   // la barre de la maquette (jamais dans une capture : ?capture)
   if (!q.has('capture')) {
     const p = PAGES.find(x => x[0] === here) || PAGES[0],
-      link = (page, design, tone, label, on) => `<a href="${page}.html?design=${design}&tone=${tone}"${on ? ' aria-current="true"' : ''}>${label}</a>`,
+      link = (page, design, tone, label, on, alu = h.dataset.plaque === 'alu') => `<a href="${page}.html?design=${design}&tone=${tone}${alu ? '&plaque=alu' : ''}"${on ? ' aria-current="true"' : ''}>${label}</a>`,
       d = h.dataset;
     document.body.insertAdjacentHTML('beforeend', `<aside class="mq-bar"><nav>${PAGES.map(x => link(x[0], d.design, d.tone, x[1], x === p)).join('')}</nav>
-<nav>${DESIGNS.map(x => link(p[0], x[0], d.tone, x[1], x[0] === d.design)).join('')}${link(p[0], d.design, d.tone === 'day' ? 'night' : 'day', d.tone === 'day' ? 'Voir la nuit' : 'Voir le jour', false)}</nav>
+<nav>${DESIGNS.map(x => link(p[0], x[0], d.tone, x[1], x[0] === d.design)).join('')}${link(p[0], d.design, d.tone === 'day' ? 'night' : 'day', d.tone === 'day' ? 'Voir la nuit' : 'Voir le jour', false)}</nav>${plates ? `<nav>${link(p[0], d.design, d.tone, 'Plaques : laiton gravé', d.plaque !== 'alu', false)}${link(p[0], d.design, d.tone, 'Plaques : alu brossé de la V2', d.plaque === 'alu', true)}</nav>` : ''}
 <p>${p[2]}</p><p><b>Inconvénients :</b> ${p[3]}</p></aside>`);
   }
   document.addEventListener('click', e => {

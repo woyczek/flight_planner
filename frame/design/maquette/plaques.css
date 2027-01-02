@@ -1,0 +1,8 @@
+/* Carnet de vol, plaques de titre en alu brossé comme en V2 (--sk-plate-* de shared/designs_skeuo.css) : l'autre choix de l'interrupteur */
+html.f-desk[data-design="flightlog"][data-plaque="alu"] .f-view .f-card:not(.f-card .f-card) > h2:not(.f-sr) {
+  color: #1d2733;
+  text-shadow: 0 1px 0 #ffffffb3;
+  background: url("../flightlog/plane-plaque.webp") right 10px center / 34px auto no-repeat, linear-gradient(#ffffff59, #0000001f),
+    url("../flightlog/brushed.webp") center / 256px, #c9ccc9;
+  box-shadow: 0 0 0 1px #4a4d4a, inset 0 1px 0 #fff, inset 0 -2px 0 #00000040, 0 2px 4px #00000059
+}

@@ -584,7 +584,8 @@ The user, Metro: « les icônes actives non centrées. peut-être même les inac
   stitch, navy buttons rimmed with brass. Rail: navy leather. But the **title plate of a block** was brushed aluminium
   (`--sk-plate-bg`, since 26 Sep 2026), and so was the segmented choice. Cabinet, its base design, had brass plates.
 - **Done.** The header is the V2's leather. The title plates are brass, Cabinet's: « en titre » may mean the band or the plates, and his
-  second sentence excludes the material altogether. `brushed.webp` leaves this design (Aqua keeps its own); `brass.webp` is an existing
-  LFS object.
+  second sentence excludes the material altogether. The plates are the user's to choose:
+  the mock-ups (`maquette/`) show brass and the V2's aluminium, and `brushed.webp` stays in the folder until then, read by no screen.
+  `brass.webp` is an existing LFS object.
 - **Kept.** The riveted frame of the cards: it is cast steel, not brushed, and it is the V2's image.
 - **Checks**: H7 (leather in the header, brass plate, no `brushed` request), H14 (plate contrast and weight).
