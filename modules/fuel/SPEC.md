@@ -773,7 +773,9 @@ before the start, in step 5 after (F11).
   nothing); the side's word, the ICAO code and the state mark stay whole. Once the name is reduced to nothing and the line still does not
   hold, the sentence (or « à choisir ») goes WHOLE to a second line, under the word, the Little Navmap flag with it; the mark and the button stay on
   line 1 (`fu-sum2`, set by `fitTitles` with the grid's fit, again when the width changes). Never two texts one over the other, nothing cut but the
-  name (the ergonomist and the relay, 2 Jan 2027, F72 red: « périmé » written over « Arrivée LFML » at 390; case K3836, 390 and 360, four languages). This replaces the phone layout of SOG-0308 (the button under the name, the sentence on a line of
+  name (the ergonomist and the relay, 2 Jan 2027, F72 red: « périmé » written over « Arrivée LFML » at 390; case K3836, 390 and 360, four languages). A name that
+  would show fewer than three letters and « … » is not shown at all — the ICAO code is enough (`fu-noname`, same pass of `fitTitles`; the ergonomist,
+  2 Jan 2027; K3839, 320 to 440 px and 1280). This replaces the phone layout of SOG-0308 (the button under the name, the sentence on a line of
   its own: the fixed card covered it).
 
 - **Folded at opening**: each side's title is its summary line — a ▸ / ▾ button (`data-do="procfold"`, `aria-expanded`), the side, the

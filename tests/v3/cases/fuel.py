@@ -2161,6 +2161,41 @@ def f72(c):
     c.eq(c.attr(f'{FUEL} [data-proc="dep"] .fu-procfold', 'aria-expanded'), 'true', 'the button says the side is unfolded', what='aria-expanded')
 
 
+@case('K3839', 'The procedures card: a name of aerodrome that would show fewer than three letters and « … » is not shown at all — the ICAO code is enough; a name that fits '
+      'stays, whole or cut after three letters at least; from 320 to 440 px and at 1280', 'F', tags=('fuel', 'layout'), designs=('standard',), screens=False, langs4=True,
+      night=False,
+      rule='The ergonomist, 2 Jan 2027 (after K3836): « un nom qui cède sous trois lettres visibles disparaît entièrement (le code OACI suffit) ». `fitTitles` of '
+           'modules/fuel/procedures.js, once the line is laid out: fu-noname (display:none) when the name box is narrower than its first three letters and « … » '
+           '(a shorter name: narrower than itself), measured in its own font. Red before: « Arrivée LFML M… » with one or two letters')
+def k3839(c):
+    open_proc(c, procs=V2_PROCS)
+    c.until(f"!!document.querySelector('{FUEL} [data-proc=\"arr\"].fu-folded [data-procsum] [data-mark]')", timeout=15000, what='the folded arrival with its mark')
+    seen = f"""(() => {{ const g = document.createElement('canvas').getContext('2d');
+      return [...document.querySelectorAll('{FUEL} .fu-proctitle')].map(t => {{ const n = t.querySelector('.fu-procname'), i = t.querySelector('.fu-procicao');
+        if (!n) return null; g.font = getComputedStyle(n).font; const three = [...n.textContent].slice(0, 3).join('');
+        const need = Math.min(g.measureText(n.textContent).width, g.measureText(three + '…').width), shown = getComputedStyle(n).display !== 'none';
+        // a name not shown: shown again for one measure (the room it would have), then hidden as it was
+        if (!shown) n.classList.remove('fu-noname'); const room = n.getBoundingClientRect().width; if (!shown) n.classList.add('fu-noname');
+        return {{ shown, w: Math.round(room * 10) / 10, need: Math.round(need * 10) / 10, code: i.getBoundingClientRect().width > 0 }} }}).filter(Boolean) }})()"""
+    bad, wrong, seen_at = [], [], []
+    for w in [*range(320, 441, 8), 1280]:
+        c.page.set_viewport_size({'width': w, 'height': 800})
+        c.settle()
+        row = c.js(seen)
+        seen_at.append([x['shown'] for x in row])
+        for x in row:
+            if x['shown'] and x['w'] + 0.5 < x['need'] or not x['code']:
+                bad.append([w, x])
+            if not x['shown'] and x['w'] + 0.5 >= x['need']:
+                wrong.append([w, x])
+    c.eq(bad, [], 'from 320 to 440 px and at 1280: every name shown shows three letters and « … » at least (or is whole), the ICAO code always shown (red before: one or '
+         'two letters)', what='never under three letters')
+    c.eq(wrong, [], 'a name is hidden only when its room would show fewer than three letters', what='hidden only when it must')
+    back = any(not a[i] and b[i] for k, a in enumerate(seen_at) for b in seen_at[k + 1:] for i in range(min(len(a), len(b))))
+    c.ok(back, seen_at, 'a name hidden at one width is shown again at a wider one (the class is taken away when the room comes back)', what='shown again')
+    c.check_errors()
+
+
 @case('K3836', 'The folded line of a side of the procedures card: never two texts one over the other — with « périmé » and a long summary, the word and the code whole, the '
       'name alone gives way, and once it has given way entirely the summary goes WHOLE to a second line; at 390 and 360, in the four languages', 'F', tags=('fuel', 'layout'),
       designs=('standard',), screens=False, langs4=True, night=False,
@@ -26949,10 +26984,10 @@ def k3788(c):
           // the width the words need, by the font of the element (an ellipsis leaves scrollWidth equal to clientWidth here)
           const fits = e => {{ const g = document.createElement('canvas').getContext('2d'); g.font = getComputedStyle(e).font; return g.measureText(e.textContent).width <= e.getBoundingClientRect().width + 0.01 }}, // a twentieth of a pixel short cuts the words
             sum = t.querySelector('.fu-procsum .fu-sumtext'), code = t.querySelector('.fu-procicao'), sb = sum && sum.getBoundingClientRect();
-          return {{ out, cut: n.scrollWidth > n.clientWidth + 1, head: h.scrollWidth <= h.clientWidth + 1,
+          return {{ out, cut: n.scrollWidth > n.clientWidth + 1 || n.classList.contains('fu-noname'), head: h.scrollWidth <= h.clientWidth + 1,
             sum: !sb || !sb.width || fits(sum) && code.getBoundingClientRect().right <= sb.left, folded: !!(sb && sb.width) }} }}))()""")
         c.eq([x['out'] for x in r], [[], []], f'{w} px: nothing of either header past its frame (red before: the name, the button of the map)', what=f'out {w}')
-        c.eq([(x['cut'], x['head']) for x in r], [(True, True), (True, True)], f'{w} px: the long name cut with « … », « Départ » / « Arrivée » whole', what=f'cut {w}')
+        c.eq([(x['cut'], x['head']) for x in r], [(True, True), (True, True)], f'{w} px: the long name cut with « … » (or not shown under three letters, K3839), « Départ » / « Arrivée » whole', what=f'cut {w}')
         c.ok(any(x['folded'] for x in r), str(r), f'{w} px: a folded side shows its summary')
         c.eq([x['sum'] for x in r], [True, True], f'{w} px: the summary (« à choisir ») and the code never cut; the name alone gives way (the ergonomist, 2 Jan 2027; red before: « à choi… »)',
              what=f'summary {w}')

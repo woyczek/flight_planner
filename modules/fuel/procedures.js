@@ -134,6 +134,8 @@ export const PROC_STYLE = `
 /* K3836 : le nom ne compte pas dans la taille de l'en-tête (width:0) ; il prend la place qui reste et cède avec « … ». L'en-tête, lui, ne descend
    jamais sous « Départ » et le code (sa taille mini) : il ne peut plus passer sous la marque ni sous le résumé */
 [data-module="fuel"] .fu-procname{flex:1 1 0;width:0;min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* K3839 (l'ergonome, 2 janv. 2027) : un nom qui céderait sous trois lettres visibles disparaît entier (fu-noname, posé par fitTitles) — le code OACI suffit */
+[data-module="fuel"] .fu-procname.fu-noname{display:none}
 [data-module="fuel"] .fu-procicao{font-weight:600}
 [data-module="fuel"] .fu-procname{color:var(--sog-muted)}
 [data-module="fuel"] .fu-procfold{flex:none;min-width:var(--sog-touch,44px);min-height:var(--sog-touch,44px);padding:0;margin:0 -8px 0 -12px;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
@@ -1164,11 +1166,19 @@ export function createProcedures(host) {
     });
     ro.observe(box);
   }
-  /** K3836 : la ligne repliée d'un côté, sur une ligne tant qu'elle tient (le nom ayant cédé en entier) ; sinon le résumé passe sur la ligne 2 (fu-sum2). */
+  /** K3836 : la ligne repliée d'un côté, sur une ligne tant qu'elle tient (le nom ayant cédé en entier) ; sinon le résumé passe sur la ligne 2 (fu-sum2).
+   *  K3839 : puis, la ligne posée, le nom qui ne montre plus trois lettres et « … » disparaît entier (le code OACI suffit). */
   function fitTitles(box) {
+    const g = fitTitles.g ||= document.createElement('canvas').getContext('2d');
     for (const t of box.querySelectorAll('.fu-proctitle')) {
+      const n = t.querySelector('.fu-procname');
       t.classList.remove('fu-sum2');
+      n?.classList.remove('fu-noname');
       if (t.closest('.fu-folded') && t.scrollWidth > t.clientWidth + 1) t.classList.add('fu-sum2');
+      if (!n) continue;
+      g.font = getComputedStyle(n).font;
+      const three = [...n.textContent].slice(0, 3).join(''); // trois lettres (un nom plus court : entier)
+      if (n.clientWidth + 0.5 < Math.min(g.measureText(n.textContent).width, g.measureText(`${three}…`).width)) n.classList.add('fu-noname');
     }
   }
   /** Pose un texte HTML dans un élément seulement s'il a changé ; le focus qui était dans l'élément (un bouton de la ligne) est rendu à
