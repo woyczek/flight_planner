@@ -311,6 +311,12 @@ def check_package(files, tracked):
             elif isinstance(node, ast.ImportFrom):
                 base = '.'.join(here[:len(here) - node.level + 1] + ([node.module] if node.module else [])) if node.level else node.module or ''
                 wanted = [base] + [f'{base}.{a.name}'.strip('.') for a in node.names]
+            elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                # un import dit par son NOM (importlib.import_module('regen.slices'), __import__('xplane_view')) : le nom écrit en toutes lettres se suit
+                # comme un import ; un nom calculé, non (aucun contrôle ne le lit)
+                fn = node.func
+                if (isinstance(fn, ast.Attribute) and fn.attr == 'import_module') or (isinstance(fn, ast.Name) and fn.id in ('__import__', 'import_module')):
+                    wanted = [node.args[0].value]
             for w in wanted:
                 for name in (w, '.'.join(here + [w])):
                     target = modules.get(name)

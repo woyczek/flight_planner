@@ -8619,6 +8619,16 @@ def i107(c):
     for gone, word in (('tools/safe_json.py', 'import absent'), ('tools/regen/vfr.py', 'verbe du lanceur absent'), ('modules/fuel/model.js', 'fichier appel\u00e9 absent')):
         out = pd.check_package({p: d for p, d in files.items() if p != gone}, tracked)
         c.ok(any(word in x and gone in x for x in out), out[:3], f'a missing {gone} is said', what=gone)
+    # an import said by its NAME, in a function or not (importlib.import_module('regen.slices'), __import__('safe_json')), is followed like an import:
+    # the AST walk saw only `import` and `from … import` (the hole of history_annex.py was one of those, seen by the written form only)
+    for src, gone in ((b"import importlib\n\n\ndef f():\n    return importlib.import_module('regen.slices')\n", 'tools/regen/slices.py'),
+                      (b"def f():\n    return __import__('safe_json')\n", 'tools/safe_json.py')):
+        out = pd.check_package({**{p: d for p, d in files.items() if p != gone}, 'tools/zz_probe.py': src}, tracked)
+        c.ok(any('import absent' in x and 'zz_probe' in x and gone in x for x in out), out[:3], f'a module named by {gone} and not shipped is said', what=gone)
+        out = pd.check_package({**files, 'tools/zz_probe.py': src}, tracked)
+        c.eq([x for x in out if 'import absent' in x], [], f'{gone} shipped: nothing said', what='shipped')
+    out = pd.check_package({**{p: d for p, d in files.items() if p != 'tools/safe_json.py'}, 'tools/zz_probe.py': b"import importlib\n\n\ndef f(name):\n    return importlib.import_module(name)\n"}, tracked)
+    c.eq([x for x in out if 'import absent' in x and 'zz_probe' in x], [], 'a name that is computed is not read: nothing said, nothing invented', what='computed')
 
 
 @case('I110', 'A pass never sees the profile of the machine (tests/v3/profile_guard.py): USERPROFILE, HOME, APPDATA, LOCALAPPDATA and XDG_* are a throw-away folder, for the pass and for '
