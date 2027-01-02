@@ -146,7 +146,8 @@ All checked by the quote and levels benches (F80) unless said.
   the minutes. The quote gives `levelOffs { dep, arr: { nm, min, fuel, rows }, tocNm, todNm }` — its TOC and its TOD, those of the path — and keeps `climb`
   and `descent` as the unconstrained base, the one the path is built from (the path of the quote that counts them is the same path). Rows are bounded (an
   altitude above 0, more than 0.05 NM, six a side); level-offs that do not fit in the cruise are not counted at all and the quote says `offShort`. Without
-  a constraint the quote is the one of before, to the byte. Not in this lot: a SID ceiling placed after the TOC, which the path treats as a descent
+  a constraint the quote is the one of before, to the byte. The mass along the flight (`burnProfile` of mass.js) burns the departure level-off with the climb, up to the TOC of the path, before the
+  first cruise portion (K3815). Not in this lot: a SID ceiling placed after the TOC, which the path treats as a descent
   constraint (SOG-1044, the frame's); the wind and the mass in climb and descent. Cases K3803 (the guard), K3804 (no model, by hand), K3805 (the model),
   K3806 (read on the path).
 - **No fuel flow known**: the quote says so (`hasFuel` false) instead of a misleading zero.

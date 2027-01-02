@@ -140,10 +140,14 @@
   const holdFactor = r => factor(1, r);
 
   /** Le carburant brûlé (kg) avant la distance x (NM), d'après un devis déjà fait : la montée (linéaire sur sa distance), puis la croisière
-   *  par portion quand le devis la donne tronçon par tronçon (cruise.pieces), sinon répartie à distance égale (palier compris). */
+   *  par portion quand le devis la donne tronçon par tronçon (cruise.pieces), sinon répartie à distance égale (palier compris).
+   *  SOG-1036 : quand le devis compte un palier imposé au départ (q.levelOffs), la montée ET ce palier finissent au TOC du trait
+   *  (levelOffs.tocNm), où la croisière commence, et leur carburant est brûlé avant elle — linéaire sur cette distance, le palier étant
+   *  pris dans la montée. Le palier de l'arrivée vient après la croisière : il ne pèse sur aucune portion. */
   function burnProfile(q, toKg) {
-    const cl = toKg(q.climb?.fuel || 0),
-      cn = +q.climb?.nm || 0,
+    const off = q.levelOffs?.dep,
+      cl = toKg((q.climb?.fuel || 0) + (+off?.fuel || 0)),
+      cn = (+q.climb?.nm || 0) + (+off?.nm || 0),
       pieces = Array.isArray(q.cruise?.pieces) && q.cruise.pieces.length ? q.cruise.pieces : null,
       cruise = toKg((q.cruise?.fuel || 0) + (q.steps?.fuel || 0)),
       cruiseNm = +q.cruise?.nm || 0;
@@ -266,6 +270,7 @@
     masses,
     factor,
     holdFactor,
+    burnProfile,
     quote
   };
 })();

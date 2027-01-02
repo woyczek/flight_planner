@@ -21575,6 +21575,29 @@ def k3806(c):
          'path; the trip is higher; everything fits', what='the chain')
 
 
+@case('K3815', 'Fuel on the constrained path, the mass along the flight: the fuel of the departure level-off is burnt BEFORE the cruise, which starts at the TOC of the path — '
+      'the cruise is no longer weighed too heavy by that fuel', 'K', tags=('fuel',), designs=('standard',), screens=False,
+      rule='SOG-1036, found by Features on 2 Jan 2027: `burnProfile` of modules/fuel/mass.js (the fuel burnt before a distance, which gives the mass of each cruise portion) stopped the '
+      'climb at `climb.nm` and ignored the departure level-off the quote counts. By hand, a forged quote: climb 900 kg over 120 NM, departure level-off 180 kg over 12 NM, cruise 1 000 kg '
+      'from 132 to 332 NM. Burnt at the TOC (132 NM): 900 + 180 = 1 080 kg; half-way to it (66 NM): 540 kg; mid-cruise (232 NM): 1 080 + 500 = 1 580 kg; end of cruise: 2 080 kg. The arrival '
+      'level-off comes after the cruise: it weighs on no portion. Guard: without a level-off, 450 kg at 60 NM, 900 at 120, 1 400 mid-cruise, as before. Red before: 1 400 kg at 232 NM '
+      '(the 180 kg of the level-off missing), and no `burnProfile` to read')
+def k3815(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { const FM = await (""" + _F450_JS + """)(), B = FM.burnProfile, id = x => x, r = x => Math.round(x * 1000) / 1000;
+      const plain = { climb: { fuel: 900, nm: 120 }, cruise: { fuel: 1000, nm: 200, pieces: [{ nm0: 120, nm1: 320, fuel: 1000 }] }, levelOffs: null };
+      const off = { climb: { fuel: 900, nm: 120 }, cruise: { fuel: 1000, nm: 200, pieces: [{ nm0: 132, nm1: 332, fuel: 1000 }] },
+        levelOffs: { dep: { nm: 12, fuel: 180 }, arr: { nm: 30, fuel: 160 }, tocNm: 132, todNm: 140 } };
+      const arrOnly = { ...plain, levelOffs: { dep: { nm: 0, fuel: 0 }, arr: { nm: 30, fuel: 160 }, tocNm: 120, todNm: 140 } }, flat = { ...off, cruise: { fuel: 1000, nm: 200 } };
+      return { off: [66, 132, 232, 332, 400].map(B(off, id)).map(r), plain: [60, 120, 220, 320].map(B(plain, id)).map(r), arrOnly: [60, 120, 220, 320].map(B(arrOnly, id)).map(r),
+        flat: [132, 232, 332].map(B(flat, id)).map(r), lb: r(B(off, x => x / 2)(132)) } }""")
+    c.eq(got['off'], [540, 1080, 1580, 2080, 2080], 'with a departure level-off: 1 080 kg burnt at the TOC of the path, 540 half-way, 1 580 mid-cruise, 2 080 at its end and after', what='with the level-off')
+    c.eq(got['plain'], [450, 900, 1400, 1900], 'without a level-off: the figures of before', what='guard')
+    c.eq(got['arrOnly'], got['plain'], 'an arrival level-off alone weighs on no cruise portion', what='arrival alone')
+    c.eq(got['flat'], [1080, 1580, 2080], 'a cruise given in one piece: spread over its length from the TOC of the path', what='one piece')
+    c.eq(got['lb'], 540, 'the conversion of the unit applies to the level-off as to the climb', what='unit')
+
+
 # ---------------------------------------------------------------- the SIGMET of the flight (modules/fuel/sigmet_route.js, SPEC 11 bis, F463-F466)
 @case('F463', 'SIGMET of the flight (pure bench): crossed at level and hour = on, 3,000 ft above = near, ended 3 h before = ignored, no area = undrawn, a 400 NM leg is cut',
       'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,

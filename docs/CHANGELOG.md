@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fuel (SOG-1036): with a level-off imposed at departure, the mass of the aircraft in cruise counts the fuel that level-off burnt — the cruise was weighed slightly too heavy.
 - Carburant (SOG-1036): the fuel, the time and the distance follow the path bent by the SID and the STAR — the quote counts their level-offs (Pré-vol's calculation), the TOC and the TOD written in the flight are those of the line, the planned times fly the level-offs, and the source line says how they are counted; without a constraint nothing changes; case K3810, K3737 updated
 - Fuel, calculation (SOG-1036, not yet on screen): the quote can count the level-off a departure procedure imposes under its ceiling, and the one an arrival imposes, read on the same vertical path the Map and the profile draw — at the climb speed of the aircraft sheet for the departure, at the cruise of that altitude for the arrival. Where the sheet has no performance model the departure level-off is counted at the climb fuel flow, the higher side. A flight without such a constraint keeps exactly the same fuel and time.
 - Coordination: what a pilot declared accepts the kinds the V2 placed (SOG-1047) — special operations and surveys with « Défense », medical evacuation with « Sécu. civile », training with any flight; flight instruction and commercial flights stay with « Pour tout » (cases N320, N469).
