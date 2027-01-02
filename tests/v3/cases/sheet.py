@@ -114,7 +114,9 @@ def c5(c):
     for m in FIXED:
         c.open(m, flight=True)
         if m == 'maps':
-            # a drawing's head is bare (V3 spec 7.1.13): no title written over it, the handle says what it is
+            # a drawing's head is bare (V3 spec 7.1.13): no title written over it, the handle says what it is; while the cut is still on its way
+            # the head carries the waiting title (dataHead, `coming`), so the case waits for the bare head, the condition it checks, never for a delay
+            c.until("!!document.querySelector('[data-module=\"maps\"] .f-sheet-head-bare')", timeout=12000, what='#maps the head turns bare (the cut is there)')
             c.ok(not c.shown('.f-sheet-head .f-sheet-title'), f'#{m}: a title is shown over the profile', 'the bare head carries no title')
             title = c.grip()
             c.ok(title.startswith(tx('modules/maps/texts.js', 'dataProfile', c.lang)), f'#{m} grip label {title!r}', 'starts with the name of the drawing')
