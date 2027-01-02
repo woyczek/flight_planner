@@ -2645,6 +2645,12 @@ def k3798(c):
     c.js("() => window.scrollTo(0, 0)")
     c.page.mouse.move(2, 2)
     c.shot(f'K3798_{c.design}_{c.width}_{lang}_deplie.png')
+    if c.width == 1280:  # the ergonomist, 2 Jan 2027 (the condition for v3): the capture at 1440, written by the case
+        c.page.set_viewport_size({'width': 1440, 'height': 900})
+        c.settle()
+        c.js("() => window.scrollTo(0, 0)")
+        c.page.mouse.move(2, 2)
+        c.shot(f'K3798_{c.design}_1440_{lang}_deplie.png')
     c.check_errors()
 
 
