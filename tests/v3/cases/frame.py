@@ -31624,7 +31624,14 @@ def k3817(c):
         const run = pts => { const v = V.verticalPlan(pts, q, { distanceNm: pts.at(-1).nm }), m = k => v.marks.find(x => x.kind === k);
           return { path: v.path.map(p => [p.nm, p.ft]), toc: m('toc').nm, tod: m('tod').nm, at: [30, 50, 56, 65, 80, 100, 200, 240, 270].map(x => Math.round(V.verticalAt(v.path, x))) }; };
         const mid = [P('C', 100), P('E', 200)], A = P('A', 0), D = P('D', 300);
+        // a huge or infinite value (a distance, the level or the climb of the quote) must not make the computation throw (Sécurisation, 2 Jan 2027): a path, whatever it is
+        const threw = [];
+        for (const big of [1e308, Infinity]) for (const [what, pts, qq] of [['level', [A, sid('at', 15000), ...mid, D], { ...q, levelFt: big }], ['point', [A, sid('at', 15000), P('C', big), D], q], ['climb', [A, sid('at', 15000), ...mid, D], { ...q, climb: { nm: big } }],
+          ['descent', [A, sid('min', 15000), ...mid, D], { ...q, descent: { nm: big } }], ['ceiling', [A, sid('at', big), ...mid, D], q]]) {
+          try { const r = V.verticalPlan(pts, qq, { distanceNm: pts.at(-1).nm }); if (!Array.isArray(r.path) || !Array.isArray(r.marks)) threw.push(what + ' ' + big + ' : no path'); } catch (e) { threw.push(what + ' ' + big + ' : ' + e.message); }
+        }
         console.log(JSON.stringify({
+          huge: threw,
           at: run([A, sid('at', 15000), ...mid, D]),
           min: run([A, sid('min', 15000), ...mid, D]),
           between: run([A, sid('between', 15000, 12000), ...mid, D]),
@@ -31652,3 +31659,4 @@ def k3817(c):
     # a ceiling above the cruise level and a flight without a constraint: the path of the model
     c.eq(o['max']['at'], o['free']['at'], 'a ceiling « max » above the cruise level changes nothing (the same altitude everywhere)', what='max')
     c.eq(o['free']['path'], [[0, 0], [30, 10000], [100, 10000], [200, 10000], [240, 10000], [300, 0]], 'no constraint: the path of the model', what='free')
+    c.eq(o['huge'], [], 'a huge or infinite value (1e308, Infinity: the level, a distance, the climb or the descent of the quote, a ceiling) never makes the computation throw', what='huge')
