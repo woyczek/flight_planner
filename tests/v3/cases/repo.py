@@ -13117,3 +13117,15 @@ def i154(c):
     c.ok(not new, new, 'no NEW token is read without being defined: ' + ', '.join(f'{t} ({", ".join(got[t][:3])})' for t in new))
     fixed = sorted(SOG_TOKENS_OWED - set(got))
     c.ok(not fixed, fixed, 'a token owed that is now defined or no longer read leaves SOG_TOKENS_OWED: ' + ', '.join(fixed))
+
+
+@case('I156', 'The bench answers 404 to the list delivered with the application (frame/aerodb/basulm_hydro.json, the 21 real sites of BASULM) unless the case serves its own by a route of the page: no case of the Map draws a real anchor and its name by accident',
+      'I', tags=('essais', 'maps'), designs=('standard',), screens=False, phone=True, night=False,
+      rule="Features and the relay, 2 Jan 2027: from the next train the Map draws the real sites of basulm_hydro.json; the cases hold invented data only (K3842 and K3843 intercept the file, K3571 reads it on the disk)")
+def i156(c):
+    c.open('settings')
+    ask = "() => fetch('/frame/aerodb/basulm_hydro.json').then(r => r.status)"
+    c.eq(c.js(ask), 404, 'by default the bench says there is no file', what='default')
+    c.page.route('**/frame/aerodb/basulm_hydro.json', lambda route: route.fulfill(status=200, content_type='application/json', body='{}'))
+    c.eq(c.js(ask), 200, 'a route of the page (a case that serves its own list) still answers first', what='page route first')
+    c.check_errors()

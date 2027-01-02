@@ -1398,6 +1398,9 @@ def _run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
     # of one second (a state read before the first view, between two, a failure read after the first job...), so the bench serves the client without the early polls; the early polls
     # have a case of their own (A623), which puts the real reads back into the array of the client
     ctx.route(re.compile(r'/frame/lib/launcher\.js(\?|$)'), _client_without_early_polls)
+    # the lists delivered with the application hold REAL sites (the 21 of BASULM: the Map draws them where the view is in France): no case sees them unless it says so; the answer is 404, as when no file is placed
+    # (the cases of the lists serve their own by a route of the page, asked before this one; K3571 reads the file on the disk)
+    ctx.route(re.compile(r'/frame/aerodb/basulm_hydro\.json(\?|$)'), lambda route: route.fulfill(status=404, body=''))
     page.add_init_script(_HELPERS_JS)
     page.add_init_script(init_script(design, tone, lang))
     c = Ctx(page, ctx, base, case, width, design, lang, tone)
