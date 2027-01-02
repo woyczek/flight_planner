@@ -1026,7 +1026,7 @@
       'verdict', 'source', 'delivery',
       'deliveredBehind', 'withdrawal', 'withdrawTo', 'notApplied', 'localOnly', 'facts', 'printedScale', 'titleFrom', 'tracks', 'drawing',
       'tracksNotApplied', 'tracksFound', 'tracksPrint', 'tracksWas', 'tracksWhy', 'control', 'dropped', 'droppedWhy', 'tried',
-      'positionUnchecked', 'pages', 'gapPt', 'apart', 'sight'
+      'positionUnchecked', 'pages', 'gapPt', 'apart', 'sight', 'sightRead'
     ],
     Q_KINDS = ['good', 'bad', 'not-a-map',
       'manual'
@@ -1069,6 +1069,8 @@
     if (own(c, 'bytes') && !int(c.bytes, 1, MAX_BYTES)) return null;
     if (own(c, 'sight') && (!['landing', 'approach'].includes(c.sight) || c.kind !== 'VAC' && c.kind !== 'VACH'))
       return null; // le mot de la page, tel que l'index le garde (SOG-1030), sur une VAC ou une VACH seulement
+    if (own(c, 'sightRead') && (c.sightRead !== true || c.kind !== 'VAC' && c.kind !== 'VACH'))
+      return null; // SOG-1051 : « lue par un lecteur à jour », vrai seulement (jamais faux), sur une VAC ou une VACH
     if (own(c, 'titleFrom') && !['page', 'file'].includes(c.titleFrom) || own(c, 'tracks') && !['good', 'bad'].includes(c.tracks))
       return null;
     if (own(c, 'method') && !Q_METHODS.includes(c.method) || own(c, 'drawing') && c.drawing !== 'plan' || (c.method === 'runway' || c

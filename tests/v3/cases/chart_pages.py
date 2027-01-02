@@ -15063,3 +15063,56 @@ def k3683(c):
          'north, east, south, west for a `read`, `azimuth: null` for a `doubt`; the place is the one of the calage that places the drawing', what='found')
     c.eq([o['none'], [(a['state'], a['azimuth']) for a in o['outside']], o['bad'], o['badDoubt'], o['noTraces'], o['many']], [None, [('read', 90.0)], {'state': 'refused', 'reason': 'bad-shape'}, {'state': 'refused', 'reason': 'bad-shape'}, {'state': 'refused', 'reason': 'bad-shape'}, {'state': 'refused', 'reason': 'bad-shape'}],
          'no symbol: no key; one the calage does not place is left; an axis with no unit length or a `doubt` with an axis refuses the answer; symbols beside no served track (a launcher that sends them) refuse it; more than sixteen refuse', what='refusals')
+
+
+@case('K3844', "SOG-1051, `sightRead` on the card of the queue: a VAC or VACH page that a reader of TODAY read without failure (the reader's record of the page is in the file of local sources, with its size, and the print of that read is the one of the code: the reader that sets `sight`) "
+      "carries `sightRead: true`; absent for a page never read, read by an older reader, a page of the same PDF that has no record, or any other kind; never `false`; the status stays `uncalibrated`, no cause changes, nothing becomes `nogrid`; "
+      "the screen's reader (`acceptQueue`) keeps `true` on a VAC or VACH and refuses `false`, a word, or the key on another kind",
+      'K', tags=('chart-pages',), static=True,
+      rule="the relay (2 Jan 2027, SOG-1051; the ergonomist takes the new word on the screen: his obstacle was « a page not yet read folded by mistake »): `sightRead: true` on the card of a VAC or VACH when a reader of today read the page without failure, absent otherwise; "
+           "a failed read (`size: null`) is not a read; the status is still `uncalibrated` and nothing becomes `nogrid`. Invented pages (LFXA), nothing of the user's station")
+def k3844(c):
+    A = _mod()
+    import charts_queue as Q
+    import aero_chart_local as L
+    d = Data()
+    try:
+        e = lambda s, page, kind='VAC', **kw: entry(A, **{'sha256': sha(s), 'page': page, 'aerodrome': 'LFXA', 'genres': [kind], 'title': kind + ' LFXA', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, **kw})      # noqa: E731
+        pages = [e('now', 1), e('now', 2), e('now', 3, 'VACH'), e('old', 1), e('none', 1), e('iac', 1, 'IAC'), e('failed', 1), e('now', 4, why='few-graduations')]
+        pages.sort(key=A.key_of)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, pages)))
+        geom = {'media': [0.0, 0.0, 595.0, 842.0], 'crop': [0.0, 0.0, 595.0, 842.0], 'rotate': 0}
+        rec = lambda *ok, **kw: {'pages': 4, 'boxes': {str(n): geom for n in (1, 2, 3, 4)}, 'native': {}, 'auto': [{'page': n, 'size': [595.0, 842.0], 'cal': None} for n in ok], **kw}      # noqa: E731
+        sia = '2026-11-26'
+        files = {f'eaip/{sia}/{n}.pdf': {'sha256': sha(n), 'size': 1000, 'mtime': 1} for n in ('now', 'old', 'none', 'iac', 'failed')}
+        read = {sha('now'): rec(1, 3, 4), sha('old'): rec(1, tool='b' * 64), sha('none'): {'pages': 1, 'boxes': {'1': geom}, 'native': {}}, sha('iac'): rec(1), sha('failed'): {'pages': 1, 'boxes': {'1': geom}, 'native': {}}}
+        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': files, 'read': read})
+        seen = set()
+        Q.geometry_of(d.root, seen)
+        c.eq(sorted(seen), sorted([(sha('now'), 1), (sha('now'), 3), (sha('now'), 4), (sha('iac'), 1)]), 'the pages with a record of a reader of today: the page of a PDF read by an older reader (its own print), a PDF with no record and a page with none are not there', what='seen')
+        Q.geometry_of(d.root)      # the argument is optional: the reader of the boxes asked nothing
+        got = Q.queue(d.root)
+        c.ok('cards' in got, str(got)[:200], 'the queue is served', what='served')
+        by = {(k['sha256'], k['page']): k for k in got['cards']}
+        has = {(n, p): 'sightRead' in k for (n, p), k in {(next(x for x in ('now', 'old', 'none', 'iac', 'failed') if sha(x) == s), p): k for (s, p), k in by.items()}.items()}
+        c.eq(has, {('now', 1): True, ('now', 2): False, ('now', 3): True, ('old', 1): False, ('none', 1): False, ('iac', 1): False, ('failed', 1): False, ('now', 4): True},
+             'VAC and VACH pages read by a reader of today carry it; never read, read by an older reader, no record for the page, and a kind other than VAC or VACH (an IAC with a record) do not', what='cards')
+        c.eq([k['sightRead'] for k in got['cards'] if 'sightRead' in k], [True, True, True], 'only `true`, never `false`', what='true')
+        c.eq([(k['status'], k.get('cause')) for k in (by[(sha('now'), 1)], by[(sha('now'), 2)], by[(sha('now'), 4)])], [('uncalibrated', None), ('uncalibrated', None), ('uncalibrated', 'few-graduations')],
+             'the status stays `uncalibrated`, the cause is the one the page already had: nothing becomes `nogrid`', what='status')
+        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': files, 'read': {**read, sha('now'): rec(1, 3, 4, tool='c' * 64)}})
+        c.eq(['sightRead' in k for k in Q.queue(d.root)['cards'] if k['sha256'] == sha('now')], [False] * 4, 'the same PDF read by readers that are not today\'s: no page carries it', what='older')
+        with open(d.path(*L.MANIFEST), 'wb') as f:
+            f.write(b'{"schema": 1, "tool": "", "files": {}, "read": {"x": 1}}')
+        c.eq(['sightRead' in k for k in Q.queue(d.root)['cards']], [False] * len(pages), 'a damaged file of local sources: nothing is said read', what='damaged')
+        card = Q.card(e('now', 1), sight_read={(sha('now'), 1)})
+        c.eq(('sightRead' in Q.card(e('now', 1)), card.get('sightRead'), 'sightRead' in Q.card(e('iac', 1, 'IAC'), sight_read={(sha('iac'), 1)})), (False, True, False), 'the producer: the card says it only when handed the page, and never on another kind', what='producer')
+    finally:
+        d.tmp.cleanup()
+    base = {k: v for k, v in card.items()}
+    cards = {'true': base, 'false': {**base, 'sightRead': False}, 'word': {**base, 'sightRead': 'yes'}, 'one': {**base, 'sightRead': 1}, 'null': {**base, 'sightRead': None},
+             'iac': {**base, 'kind': 'IAC', 'sightRead': True}, 'vach': {**base, 'kind': 'VACH'}, 'plain': {k: v for k, v in base.items() if k != 'sightRead'}}
+    body = ("const ok=cards=>({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards,stale:0,truncated:0,verdictsDropped:0,delivered:{entries:0,dropped:0,far:0,refused:null}});const all=" + json.dumps(cards) +
+            ";return Object.fromEntries(Object.entries(all).map(([k,x])=>{const r=CP.acceptQueue(ok([x]));return [k,r.cards?r.cards.length:0];}));")
+    c.eq(_cp_run(c, body), {'true': 1, 'false': 0, 'word': 0, 'one': 0, 'null': 0, 'iac': 0, 'vach': 1, 'plain': 1}, 'the page takes `sightRead: true` on a VAC or VACH and nothing else (`false`, a word, a number, `null`, or another kind: the card is refused)', what='reader')

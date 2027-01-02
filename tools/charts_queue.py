@@ -85,12 +85,18 @@ def cause_of(e, kind):
     return NO_AUTO if not why and kind in L.NO_AUTO_KINDS else None
 
 
-def geometry_of(data):
+def geometry_of(data, seen=None):
     """(boxes, read) from ONE reading of the file of local sources (validated as a whole: one bad record, none of it is trusted). `boxes`: { (sha256, page): [x0, y0, x1, y1] }, the visible page (the CropBox cut to the
     MediaBox, in PDF user space, the frame 'bl') of every page whose geometry the readers kept. `read`: { hash: page count } of the PDFs that kept the geometry of AT LEAST one page: a page of those with no box has NO FRAME
-    (`no-frame`); a PDF read by older readers, with no box at all, is simply not read yet (the page is read again when it is opened) and says nothing."""
+    (`no-frame`); a PDF read by older readers, with no box at all, is simply not read yet (the page is read again when it is opened) and says nothing.
+    `seen`, a set, receives (sha256, page) of the pages that the readers of TODAY (`L.current`: the print of the read is the one of the code, so a reader that knows how to set `sight`) read without failure: the reader's record of the
+    page is there and has its size (SOG-1051, `sightRead` of the card). It says the page was passed by the reader, never that it has no grid."""
     boxes, read = {}, {}
-    for sha, r in L.read_manifest(data)['read'].items():
+    man = L.read_manifest(data)
+    tp = L.tool_print() if seen is not None and any(r.get('auto') for r in man['read'].values()) else None      # the print of the readers is computed once, and only when a page could be said read
+    for sha, r in man['read'].items():
+        if tp is not None and L.current(man, r, tp):
+            seen.update((sha, a['page']) for a in r.get('auto') or [] if isinstance(a.get('size'), list))
         for n, g in r['boxes'].items():
             boxes[(sha, int(n))] = [round(float(x), 4) for x in g['crop']]
             read[sha] = r['pages']      # the page count of the PDF, as the reader kept it (an integer 1..MAX_PAGE, validated with the record): the card says it (`pages`)
@@ -135,7 +141,7 @@ def _forget_unasked(ctx):
     CT.forget_unasked(ctx)
 
 
-def card(e, v=None, extra=None, ctx=None, boxes=None, read=None):
+def card(e, v=None, extra=None, ctx=None, boxes=None, read=None, sight_read=None):
     """The card of ONE index entry (already validated by aero_charts.check_entry), `v` the verdict that applies to it (tools/charts_verdict.py `applies`) or None: only the closed fields, never a path or a file name."""
     if ctx is not None:      # the verdicts read once (tools/charts_delivery.py `context`): the owner's own, the delivered ones, the export
         v, extra = D.fields(e, ctx)
@@ -157,6 +163,8 @@ def card(e, v=None, extra=None, ctx=None, boxes=None, read=None):
     out['titleFrom'] = e['titleFrom']      # `page` (a title written on the page) or `file` (made of the published file name): the screen composes its line from it, without guessing
     if 'sight' in e and e['genres'][0] in CT.VAC_GENRES:
         out['sight'] = e['sight']      # `approach` or `landing`, the word the reader found on the VAC page (SOG-1030; SOG-1043: Maintenance names the chart as the Map does): absent when it found none, never guessed, never on another kind
+    if sight_read and (e['sha256'], e['page']) in sight_read and e['genres'][0] in CT.VAC_GENRES:
+        out['sightRead'] = True      # a reader of today (the one that sets `sight`) read this page without failure (SOG-1051): only when true, never false, VAC and VACH only; it says « read », not « no grid », and changes no status or cause
     if 'drawing' in e:
         out['drawing'] = e['drawing']      # the plan sheet of a VAC page (SOG-0947): absent = the page
     if e['titleFrom'] == 'page':
@@ -249,7 +257,8 @@ def queue(data, cancelled=None):
         return {'ok': True, 'present': False, 'refused': getattr(r, 'code', 'unreadable')}
     if doc is None:
         return {'ok': True, 'present': False}
-    boxes, read = geometry_of(data)
+    seen = set()
+    boxes, read = geometry_of(data, seen)
     # the files of tracks that the memory does not know are read within this time (by the words of the tracks as by the cards); the rest is said (`tracksPending`). While the memory of this root is EMPTY (the first
     # build after the launcher starts) the budget is nil: ONE file is read (the progress is guaranteed) and the list comes at once, as it did before the field; the next builds have their budget.
     root = os.path.realpath(data)      # once, out of the lock
@@ -262,7 +271,7 @@ def queue(data, cancelled=None):
         if e['state'] != 'current':
             stale += 1
             continue
-        c = card(e, ctx=ctx, boxes=boxes, read=read)
+        c = card(e, ctx=ctx, boxes=boxes, read=read, sight_read=seen)
         n = len(json.dumps(c, ensure_ascii=False, separators=(',', ':')).encode('utf-8')) + 1
         if cut or size + n > MAX_ANSWER:
             cut += 1
