@@ -5338,3 +5338,30 @@ console.log(JSON.stringify(out));
         c.eq(got['kept'][i], [vac[0], vach[0]], f'{LANGS[i]}: a chart kept and not read yet has the default name', what=f'kept {i}')
     c.eq(got['filter'], ['Cartes à vue', 'Visual charts', 'Sichtflugkarten', 'Cartas visuales'], 'the type filter says the same words', what='filter')
     c.eq(got['one'], [True, True], 'one table: the two screens read the very same rows', what='one')
+
+
+@case('K2392', 'Cartes at 390, filter « Cartes à vue »: in one list the visual charts with no title of their own — « Carte à vue (VAC) », « Carte à vue hélicoptères (VACH) », « Approche à vue (VAC) », « Atterrissage à vue (VAC) » '
+      'and « Atterrissage à vue hélicoptères (VACH) », the longest — each with its link « Caler à la main », nothing out of the screen',
+      'K', tags=('data', 'planches'), designs=('standard',), screens=False, night=False,
+      rule='SOG-1043, the ergonomist, 2 Jan 2027: the new names seen on the screen before v3, the longest one included')
+def k2392(c):
+    rows = [('vac', 'LFXC', 'VAC', {}), ('vacb', 'LFXC', 'VACH', {}), ('rnav', 'LFXD', 'VAC', {'sight': 'approach'}), ('ils', 'LFXD', 'VAC', {'sight': 'landing'}),
+            ('sid', 'LFXD', 'VACH', {'sight': 'landing'})]
+    _open(c, cards=[card(sha, icao, kind, 'uncalibrated', cause='few-graduations', **more) for sha, icao, kind, more in rows])
+    c.tap('[data-planches] [data-chip=uncalibrated]')
+    c.page.locator('[data-planches] [data-type]').select_option('vac')
+    c.until("document.querySelectorAll('[data-planches] [data-groups] [data-key]').length === 5", what='the five visual charts under the filter')
+    c.settle()
+    c.eq(c.js("() => document.querySelector('[data-planches] [data-type]').selectedOptions[0].textContent"), 'Cartes à vue', 'the filter says the same words')
+    c.eq(sorted(c.js(_LIST)['rows']), sorted(['Carte à vue (VAC)', 'Carte à vue hélicoptères (VACH)', 'Approche à vue (VAC)', 'Atterrissage à vue (VAC)',
+                                              'Atterrissage à vue hélicoptères (VACH)']), 'one name per chart: what its page says, « Carte à vue » when it says nothing')
+    # the title whole (never cut), the link to calibrate by hand on the screen, no horizontal scroll
+    got = c.js("""() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
+        cut: [...document.querySelectorAll('[data-planches] [data-key] .pl-t')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),
+        links: [...document.querySelectorAll('[data-planches] [data-groups] a')].filter(a => a.textContent.trim() === 'Caler à la main')
+          .filter(a => { const b = a.getBoundingClientRect(); return b.width > 0 && b.left >= 0 && b.right <= window.innerWidth; }).length })""")
+    c.eq((got['over'] <= 0, got['cut'], got['links']), (True, [], 5), 'no horizontal scroll, no title cut, five links on the screen', what='fit')
+    c.page.locator('[data-planches] [data-groups]').scroll_into_view_if_needed()
+    c.shot(f'K2392_noms_390_{c.lang}.png')  # the capture the ergonomist looks at
+    c.check_errors()
+
