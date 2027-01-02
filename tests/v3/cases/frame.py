@@ -31606,3 +31606,49 @@ def k3813(c):
     # the TOC and the TOD of the model of today do not move, and nothing changes without a constraint
     c.eq([a['toc'], b['toc'], s['toc'], t['toc'], r1['toc'], r1['tod'], r2['tod'], o['free']['toc'], o['free']['tod']], [35, 55, 33.5, 67.5, 30, 205, 158, 30, 240], 'the TOC and the TOD are where the path reaches and leaves the level (they do not move with the level stretches)', what='marks')
     c.eq(o['free']['path'], [[0, 0], [30, 20000], [240, 20000], [300, 0]], 'no constraint: the path of the model', what='free')
+
+
+@case('K3817', 'A SID altitude above the cruise level, past the TOC (« at » 15 000 ft at 50 NM on a cruise of 10 000 ft): once the point is passed the path comes down at the slope of the model, whatever the next point is (« at », « min » or « between »; with a point or the TOD after it), never in a gentle slope to the next point; a ceiling (« max ») and a flight without a constraint are as before (SOG-1044)', 'K',
+      langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('frame', 'profile'),
+      rule='Sécurisation, reproduced by the relay, 2 Jan 2027: cruise 10 000 ft, « at » 15 000 ft at 50 NM on a flight of 300 NM with points at 100 and 200 NM: v3 gave 50:15000 80:10000 and the pile 50:15000 100:10000, a gentle slope to the next point (to the TOD if nothing is between). v3 had it by accident (the ceiling was read as a descent one and its knee fell where the slope of the model meets the cruise level); the SID is of the climb now (K3807), so a node was missing where the path leaves a point lifted above the bounds: the descent at the slope of the model up to them')
+def k3817(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    c.ok(bool(node), 'no node', 'node is here (this case needs it)')
+    script = """
+      import(process.argv[2]).then(V => {
+        const P = (id, nm, extra = {}) => ({ id, lat: 0, lon: nm / 60, nm, ...extra });
+        const q = { levelFt: 10000, climb: { nm: 30 }, descent: { nm: 60 } };
+        const sid = (type, ft, ft2) => P('S', 50, { origin: 'sid', alt: { type, ft, ...(ft2 ? { ft2 } : {}) } });
+        const run = pts => { const v = V.verticalPlan(pts, q, { distanceNm: pts.at(-1).nm }), m = k => v.marks.find(x => x.kind === k);
+          return { path: v.path.map(p => [p.nm, p.ft]), toc: m('toc').nm, tod: m('tod').nm, at: [30, 50, 56, 65, 80, 100, 200, 240, 270].map(x => Math.round(V.verticalAt(v.path, x))) }; };
+        const mid = [P('C', 100), P('E', 200)], A = P('A', 0), D = P('D', 300);
+        console.log(JSON.stringify({
+          at: run([A, sid('at', 15000), ...mid, D]),
+          min: run([A, sid('min', 15000), ...mid, D]),
+          between: run([A, sid('between', 15000, 12000), ...mid, D]),
+          alone: run([A, sid('at', 15000), D]),
+          max: run([A, sid('max', 15000), ...mid, D]),
+          free: run([A, ...mid, D])
+        }));
+      }).catch(e => { console.log(JSON.stringify({ error: String(e) })) });
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / 'k3817.mjs').write_text(script, encoding='utf-8')
+        r = subprocess.run([node, str(Path(tmp) / 'k3817.mjs'), (ROOT / 'frame/lib/vertical_path.js').as_uri()], capture_output=True, text=True, timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-300:], 'the module is readable')
+    o = json.loads(r.stdout.strip().splitlines()[-1])
+    c.ok('error' not in o, o, 'vertical_path.js runs')
+    near = lambda got, want, tol=20: len(got) == len(want) and all(abs(g - w) <= tol for g, w in zip(got, want))
+    # at the sample distances [30, 50, 56, 65, 80, 100, 200, 240, 270]: the cruise level, the point, the way down (167 ft/NM: 10 000 ft in 60 NM), the level again
+    for name, want, what in (('at', [10000, 15000, 14000, 12500, 10000, 10000, 10000, 10000, 5000], '« at » 15 000 ft at 50 NM'),
+                             ('min', [10000, 15000, 14000, 12500, 10000, 10000, 10000, 10000, 5000], '« min » 15 000 ft at 50 NM'),
+                             ('alone', [10000, 15000, 14000, 12500, 10000, 10000, 10000, 10000, 5000], '« at » 15 000 ft at 50 NM, no point between it and the TOD'),
+                             ('between', [10000, 12000, 11000, 10000, 10000, 10000, 10000, 10000, 5000], '« between » 15 000 and 12 000 ft at 50 NM (the floor, 12 000 ft)')):
+        g = o[name]
+        c.ok(near(g['at'], want), [g['at'], g['path']], f'{what}: from the point the path comes down at the slope of the model, level again at the cruise level (80 NM, 62 NM for the floor of 12 000 ft)', what=name)
+    c.eq([o['at']['toc'], o['at']['tod'], o['min']['tod'], o['between']['tod']], [30, 240, 240, 240], 'the TOC and the TOD do not move', what='marks')
+    # a ceiling above the cruise level and a flight without a constraint: the path of the model
+    c.eq(o['max']['at'], o['free']['at'], 'a ceiling « max » above the cruise level changes nothing (the same altitude everywhere)', what='max')
+    c.eq(o['free']['path'], [[0, 0], [30, 10000], [100, 10000], [200, 10000], [240, 10000], [300, 0]], 'no constraint: the path of the model', what='free')
