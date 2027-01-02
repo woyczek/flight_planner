@@ -1398,7 +1398,11 @@ flight raised above 200 hPa with a forecast that stops there says « … lus au 
 again instead of serving what it has — ONCE per clock hour and per kept forecast: a model that refuses the two levels, or a network that fails, leaves the
 lack in place, and any later reading of the same forecast (an aerodrome changed, a gesture) serves it without asking. The automatic reading (`aloftNeed`, in
 `wxAuto`: online, once in the hour, the forecast alone — the six variables missing from the kept cells, not the METARs) starts it after the level is
-written, never at a keystroke. **« Auto »** (SOG-1045, the ergonomist, way c): with
+written, never at a keystroke. **« Auto » says its rule** (SOG-1048 a, the ergonomist, 2 Jan 2027): « Auto » keeps the lowest level within 2 % of the one that burns the least
+(`autoLevel`), and the curve of step 4 says « Moins de carburant » on another one — under its legend, in grey, « Auto garde FL350 : FL390 brûle 31 kg de moins, soit
+moins de 2 %. » (`autoKeepsSaid` of winds.js, `[data-autokeeps]`): only with « Auto » checked, a least-fuel level higher than the plan, and a gap of 2 % at most; the
+figure is the difference of the two quantities of the legend. `underCurve` writes it and the sentence of the wind above FL387, each on its line; the title of
+« Auto » and the help say the rule (K3819). **« Auto »** (SOG-1045, the ergonomist, way c): with
 `level.auto` the level of the flight is chosen on the level curve, which compares up to the limit of the aircraft — that limit (the lower of
 `profile.declaredCeilingFt` and `profile.climbLimitFt`, bounded like any stored value) enters the top asked (`askTopFt`), so the choice compares winds that were
 read; unchecked, nothing is added (K3808). What comes back decides the sentences, never what was asked:

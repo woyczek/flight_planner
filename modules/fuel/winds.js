@@ -235,6 +235,37 @@ export function seriesSaid(D, f, tt, flTxt) {
     l: flTxt(top)
   }) : '';
 }
+/** SOG-1048 (a) (l'ergonome, 2 janv. 2027 : « une règle voulue doit se dire ») : « Auto » garde le niveau le plus bas à 2 % près du moins gourmand (autoLevel de
+ *  levels.js, SOG-0056 : moins de montée), et la courbe dit « Moins de carburant » sur un autre niveau — le champ du niveau est à l'étape 1, la courbe à
+ *  l'étape 4 : la raison se dit sous la légende de la courbe. */
+export const AUTO_KEEPS_TX = ['Auto garde {p} : {b} brûle {d} de moins, soit moins de 2 %.',
+  'Auto keeps {p}: {b} burns {d} less, under 2%.',
+  'Auto behält {p}: {b} verbraucht {d} weniger, unter 2 %.', 'Auto mantiene {p}: {b} consume {d} menos, menos del 2 %.'
+];
+/** La phrase d'« Auto » sous la courbe `D` (D.plan, le niveau du plan ; D.best, celui de « Moins de carburant » ; carburant dans l'unité de la fiche) du vol
+ *  `f`, ou '' : seulement quand « Auto » est coché, que le niveau de « Moins de carburant » est PLUS HAUT que celui du plan et brûle moins, de 2 % au plus
+ *  (la borne d'autoLevel, sur les valeurs non arrondies). Un écart plus grand vient d'ailleurs (parité, relief, plafond, moteur de route) : rien n'est écrit
+ *  ici, cette raison a sa place sous la rangée du niveau. Le chiffre est celui de la LÉGENDE : la différence des deux quantités telles qu'elle les écrit
+ *  (h.fuelTxt : arrondies, dans l'unité du vol), pas l'arrondi de la différence ; une différence nulle à l'affichage ne dit rien. */
+export function autoKeepsSaid(D, f, h) {
+  const p = D?.plan,
+    b = D?.best;
+  if (!f?.level?.auto || !p || !b || !(b.h > p.h) || !(b.fuel < p.fuel) || !(p.fuel <= b.fuel * 1.02)) return '';
+  const tp = h.fuelTxt(p.fuel),
+    num = t => +String(t).replace(/\D/g, ''),
+    d = num(tp) - num(h.fuelTxt(b.fuel));
+  return d > 0 ? h.tt(AUTO_KEEPS_TX, {
+    p: h.flTxt(p.h),
+    b: h.flTxt(b.h),
+    d: `${d.toLocaleString(h.lang)} ${String(tp).replace(/^[\d\s.,'’]+/, '')}`
+  }) : '';
+}
+/** Les phrases grises sous la légende de la courbe de décision (module.js n'a qu'un appel : son plafond de lignes), chacune sur sa ligne : celle d'« Auto »
+ *  ([data-autokeeps]) puis celle du vent haut ([data-seriestop]) ; '' sans aucune. `h` : { tt, flTxt, esc, fuelTxt (une quantité → le texte de la légende), lang }. */
+export const underCurve = (D, f, h) => [
+  ['data-autokeeps', autoKeepsSaid(D, f, h)],
+  ['data-seriestop', seriesSaid(D, f, h.tt, h.flTxt)]
+].map(([k, t]) => t ? `<p class="f-muted" ${k}>${h.esc(t)}</p>` : '').join('');
 /** Ce que Carburant demande à la couche météo pour le vol `f` (ctx.weather.aloft) : les options `o` de l'appelant, plus `topFt`, le plus haut niveau où le
  *  devis lira le vent (highestFt). La couche n'ajoute 150 et 100 hPa que s'il dépasse 200 hPa : un vol plus bas garde exactement la demande d'avant. La série
  *  des niveaux comparés (jusqu'au plafond de l'aéronef) n'y entre pas — sauf sous « Auto », qui choisit dessus (autoTopFt) : ses points au-dessus de 200 hPa gardent la valeur de 200 hPa comme avant, et un niveau

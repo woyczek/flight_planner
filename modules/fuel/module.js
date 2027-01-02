@@ -599,10 +599,10 @@ const TX = {
   // le niveau « Auto » (SOG-0056) : celui qui brûle le moins sur la route (règle semi-circulaire), recalculé tant qu'aucun niveau n'est saisi
   levelAuto: ['Auto', 'Auto', 'Auto', 'Auto'],
   levelAutoHint: [
-    'Le niveau qui brûle le moins de carburant sur cette route (règle semi-circulaire), recalculé tant que vous n’en saisissez pas',
-    'The level that burns the least fuel on this route (semicircular rule), computed again as long as you type none',
-    'Die Flugfläche mit dem geringsten Verbrauch auf dieser Route (Halbkreisregel), neu berechnet, solange Sie keine eingeben',
-    'El nivel que menos combustible consume en esta ruta (regla semicircular), recalculado mientras no escriba ninguno'
+    'Le niveau qui brûle le moins de carburant sur cette route, ou le plus bas à moins de 2 % près (règle semi-circulaire), recalculé tant que vous n’en saisissez pas',
+    'The level that burns the least fuel on this route, or the lowest one within 2% of it (semicircular rule), computed again as long as you type none',
+    'Die Flugfläche mit dem geringsten Verbrauch auf dieser Route oder die niedrigste innerhalb von 2 % (Halbkreisregel), neu berechnet, solange Sie keine eingeben',
+    'El nivel que menos combustible consume en esta ruta, o el más bajo a menos del 2 % (regla semicircular), recalculado mientras no escriba ninguno'
   ],
   // SOG-0659 (l'ergonome, 14/12) : pendant son calcul, « Auto » est éteint et dit pourquoi
   levelAutoRunning: ['Calcul du niveau en cours.', 'Level being computed.', 'Flugfläche wird berechnet.', 'Cálculo del nivel en curso.'],
@@ -8545,7 +8545,7 @@ function refresh(now = false) {
       <span><span class="f-dot fu-sq" style="background:var(--sog-chart-4)"></span>${esc(tt(TX.fastest, { fl: flTxt(D.fast.h), t: hmm(D.fast.minutes) }))}</span>` : ''}
       ${D.plan ? `<span title="${esc(tt(TX.planPtHint))}"><span class="fu-dia"></span>${esc(tt(TX.planPt, { fl: flTxt(D.plan.h), f: fuelTxt(D.plan.fuel, unit), t: hmm(D.plan.minutes) }))}</span>` : ''}
     </div>
-    ${D.gap ? `<p class="f-warn">${esc(tt(TX.gap, { fl: flTxt(D.gap.from), r: tt(TX.reasons[D.gap.reason] || TX.reasons.thrust) }))}</p>` : ''}${(t => t ? `<p class="f-muted" data-seriestop>${esc(t)}</p>` : '')(WD.seriesSaid(D, S.flight, tt, flTxt))}
+    ${D.gap ? `<p class="f-warn">${esc(tt(TX.gap, { fl: flTxt(D.gap.from), r: tt(TX.reasons[D.gap.reason] || TX.reasons.thrust) }))}</p>` : ''}${WD.underCurve(D, S.flight, { tt, flTxt, esc, fuelTxt: v => fuelTxt(v, unit), lang: S.ctx.lang() })}
     <div class="f-row">${[...new Set([D.best?.h, D.fast?.h])].filter(h => h && h !== +S.flight.level?.ft).map(h => `<button type="button" data-do="level" data-ft="${h}">${esc(tt(TX.use, { fl: flTxt(h) }))}</button>`).join('')}<span class="f-muted">${esc(tt(TX.decisionHint))}</span></div>`;
   const past = pastDateText(); // date du vol passée : la ligne de l'étape Vol et celle du résultat (le plan), jamais bloquantes
   setLine('pastdate', said('reserve', past));

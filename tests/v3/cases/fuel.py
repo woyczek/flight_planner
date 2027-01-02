@@ -21741,6 +21741,80 @@ def k3808(c):
 
 
 
+
+_K3819_SAID = {'fr': 'Auto garde {p} : {b} brûle {d} de moins, soit moins de 2 %.', 'en': 'Auto keeps {p}: {b} burns {d} less, under 2%.',
+               'de': 'Auto behält {p}: {b} verbraucht {d} weniger, unter 2 %.', 'es': 'Auto mantiene {p}: {b} consume {d} menos, menos del 2 %.'}
+
+
+@case('K3819', 'Fuel, « Auto » keeps a level the curve does not give for the least fuel: the reason is said under the legend of the curve — « Auto garde FL350 : FL390 brûle 31 kg de moins, soit '
+      'moins de 2 %. » — only when the gap is really under 2 %, with the figures of the legend', 'K', tags=('fuel',), designs=('standard',), screens=False, langs4=True,
+      rule='SOG-1048 (a), the ergonomist, 2 Jan 2027: « une règle voulue doit se dire ». « Auto » takes the level that burns the least in the parity of the track and, within 2 %, the lowest '
+      '(autoLevel, SOG-0056). The level field is in step 1, the curve in step 4: the reason is said under the legend of the curve, in grey, each sentence on its line when the one of the wind '
+      'above FL387 is there too; the buttons « Prendre … » stay. Written only with « Auto » checked, a « Moins de carburant » level HIGHER than the plan, that burns less, by 2 % at most (the '
+      'relay: « ne s’écrit que si c’est vrai »); the figure is the difference of the two quantities as the legend writes them. By hand: plan FL350 2 402 kg, best FL390 2 371 kg → 31 kg, '
+      '1.3 %; 2 449.6 against 2 400 → 2.07 %: nothing; 2 448 against 2 400 → exactly 2 %: said, 48 kg. The title of « Auto » says the rule. An invented jet ZZJ7, invented LFXC → LFXD. Red '
+      'before: nothing under the legend, the title without the 2 %')
+def k3819(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    rule = c.js("""async () => { const W = await import('/modules/fuel/winds.js');
+      const h = lang => ({ tt: (a, v) => a[['fr', 'en', 'de', 'es'].indexOf(lang)].replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), flTxt: ft => 'FL' + String(Math.round(ft / 100)).padStart(3, '0'),
+        esc: x => String(x).replace(/</g, '&lt;'), fuelTxt: v => Math.round(v).toLocaleString(lang) + ' kg', lang });
+      const D = (p, b, ph = 35000, bh = 39000) => ({ plan: { h: ph, fuel: p }, best: { h: bh, fuel: b }, all: [{ h: 41000 }] }), on = { level: { auto: true } };
+      return { said: ['fr', 'en', 'de', 'es'].map(l => W.autoKeepsSaid(D(2402.4, 2370.6), on, h(l))),
+        none: [W.autoKeepsSaid(D(2402, 2371), { level: { auto: false } }, h('fr')), W.autoKeepsSaid(D(2402, 2371), {}, h('fr')), W.autoKeepsSaid(D(2449.6, 2400), on, h('fr')),
+          W.autoKeepsSaid(D(2402, 2371, 39000, 35000), on, h('fr')), W.autoKeepsSaid(D(2371, 2371, 35000, 35000), on, h('fr')), W.autoKeepsSaid({ plan: { h: 35000, fuel: 2402 } }, on, h('fr')),
+          W.autoKeepsSaid(D(2400.4, 2399.6), on, h('fr')), W.autoKeepsSaid(null, on, h('fr'))],
+        edge: W.autoKeepsSaid(D(2448, 2400), on, h('fr')), big: W.autoKeepsSaid(D(102300, 101000), on, h('en')),
+        html: [W.underCurve(D(2402, 2371), { ...on, windSource: { kind: 'aloft' } }, h('fr')), W.underCurve(D(2402, 2371), {}, h('fr'))] } }""")
+    c.eq(rule['said'], [_K3819_SAID[lg].format(p='FL350', b='FL390', d='31 kg') for lg in ('fr', 'en', 'de', 'es')],
+         'plan FL350 2 402 kg, least fuel FL390 2 371 kg, « Auto » checked: the sentence, in the four languages, 31 kg — the difference of the legend', what='the sentence')
+    c.eq(rule['none'], [''] * 8, 'nothing: « Auto » unchecked or absent; a gap of 2.07 %; a least-fuel level LOWER than the plan; the same level; no least-fuel level; a difference the legend '
+         'rounds to nothing; no curve', what='not said')
+    c.eq(rule['edge'], _K3819_SAID['fr'].format(p='FL350', b='FL390', d='48 kg'), 'exactly 2 %: the bound of « Auto » itself, said', what='the bound')
+    c.eq(rule['big'], _K3819_SAID['en'].format(p='FL350', b='FL390', d='1,300 kg'), 'a large quantity: grouped like the legend', what='grouping')
+    c.eq(rule['html'], ['<p class="f-muted" data-autokeeps>' + _K3819_SAID['fr'].format(p='FL350', b='FL390', d='31 kg') +
+                        '</p><p class="f-muted" data-seriestop>Au-dessus du FL387 : vent lu au FL387.</p>', ''],
+         'with the sentence of the wind above FL387: each on its line, « Auto » first; nothing to say: nothing written', what='under the curve')
+    # the screen: the invented jet, « Auto » checked at FL350 with the forecast aloft — it keeps FL350, the curve says FL390
+    route_metar(c, {'LFXC': (270, 10), 'LFXD': (300, 12)})
+    docs = _xc_docs({'type': 'ZZJ7', 'sheetId': 'ZZJ7', 'registration': 'F-XZZJ'})
+    c.open('fuel', docs=docs + [['aircraft/sheets/ZZJ7.json', _K3782_SHEET, 'document'], ['AircraftDB/aircraft_db.json', {'ZZJ7': {'description': 'L2J', 'model': 'Inventé ZZJ7'}}, 'document']],
+           forecast=True, aero_extra=_XC_AERO)
+    wait_quote(c)
+    k8_type(c, 'fl', '350')
+    c.settle()
+    to_step(c, 2)
+    c.tap(f'{FUEL} [data-k="wxreal"]')
+    c.until(f"() => !!document.querySelector('{FUEL} [data-aloft]') && document.querySelectorAll('{FUEL} [data-dec] [data-seriestop]').length > 0", timeout=25000,
+            what='the forecast aloft applied')
+    read = f"""() => {{ const M = document.querySelector('{FUEL}'), n = e => e ? e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : '', d = M.querySelector('[data-dec]'),
+      L = [...d.querySelectorAll('.fu-legend > span')].map(n), q = t => {{ const m = /(FL\\d+)\\D*?(\\d[\\d .,’']*)\\s*kg/.exec(t || ''); return m ? [m[1], +m[2].replace(/\\D/g, '')] : null }},
+      ps = [...d.querySelectorAll('p.f-muted')], k = d.querySelector('[data-autokeeps]'), b = M.querySelector('[data-do="levelauto"]');
+      return {{ best: q(L[0]), plan: q(L[L.length - 1]), said: n(k), lines: ps.map(p => Object.keys(p.dataset)[0]), cut: ps.some(p => p.scrollWidth > p.clientWidth + 1),
+        tops: ps.map(p => Math.round(p.getBoundingClientRect().top)), takes: d.querySelectorAll('[data-take], button').length, title: b.title, fl: M.querySelector('[data-k="fl"]').value,
+        auto: b.getAttribute('aria-pressed') }} }}"""
+    c.eq(c.js(read)['said'], '', '« Auto » unchecked: nothing about it under the curve', what='before « Auto »')
+    to_step(c, 0)
+    c.tap(f'{FUEL} [data-do="levelauto"]')
+    c.until(f"() => !!document.querySelector('{FUEL} [data-dec] [data-autokeeps]')", timeout=20000, what='« Auto » checked: its sentence under the curve')
+    to_step(c, 3)   # « Résultat »: the step of the curve
+    c.settle()
+    got = c.js(read)
+    c.ok(got['auto'] == 'true' and got['fl'] == '350' and got['plan'] and got['best'] and got['plan'][0] == 'FL350' and got['best'][0] != 'FL350', got,
+         '« Auto » keeps FL350 and the legend gives another level for the least fuel')
+    c.eq(norm(got['said']), norm(_K3819_SAID[c.lang].format(p=got['plan'][0], b=got['best'][0], d=f"{got['plan'][1] - got['best'][1]} kg")),
+         'the sentence names the two levels of the legend and the difference of its two quantities', what='the sentence on the screen')
+    c.ok(0 < got['plan'][1] - got['best'][1] <= 0.02 * got['best'][1] + 1, got, 'the gap shown is under 2 %')
+    c.eq(got['lines'][:2], ['autokeeps', 'seriestop'], 'with the sentence of the wind above FL387: « Auto » first, each in its own paragraph', what='the lines')
+    c.ok(not got['cut'] and got['tops'][1] > got['tops'][0], got, f'at {c.width} px no sentence is cut, and the two are on two lines')
+    c.ok(got['takes'] >= 1, got, 'the buttons « Prendre … » stay')
+    want = {'fr': 'ou le plus bas à moins de 2 % près', 'en': 'or the lowest one within 2% of it', 'de': 'oder die niedrigste innerhalb von 2 %', 'es': 'o el más bajo a menos del 2 %'}[c.lang]
+    c.ok(want in norm(got['title']), got['title'], 'the title of « Auto » says the rule of the 2 %')
+    if c.lang == 'fr':
+        c.js(f"() => document.querySelector('{FUEL} [data-dec] [data-autokeeps]').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'K3819_auto_garde_{c.width}_fr.png')   # for the ergonomist: the two grey sentences under the legend, the buttons under them
+
+
 # The kept forecast of the bench flight gains 150 and 100 hPa (invented values: 280 kt from 305°, −56 °C), written in the documents of the weather layer BEFORE the page reads
 # them (the layer keeps what it read in memory: the case reloads the page after this).
 _K3818_HIGH = r"""async () => {
