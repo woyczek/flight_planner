@@ -1398,7 +1398,10 @@ flight raised above 200 hPa with a forecast that stops there says « … lus au 
 again instead of serving what it has — ONCE per clock hour and per kept forecast: a model that refuses the two levels, or a network that fails, leaves the
 lack in place, and any later reading of the same forecast (an aerodrome changed, a gesture) serves it without asking. The automatic reading (`aloftNeed`, in
 `wxAuto`: online, once in the hour, the forecast alone — the six variables missing from the kept cells, not the METARs) starts it after the level is
-written, never at a keystroke. What comes back decides the sentences, never what was asked:
+written, never at a keystroke. **« Auto »** (SOG-1045, the ergonomist, way c): with
+`level.auto` the level of the flight is chosen on the level curve, which compares up to the limit of the aircraft — that limit (the lower of
+`profile.declaredCeilingFt` and `profile.climbLimitFt`, bounded like any stored value) enters the top asked (`askTopFt`), so the choice compares winds that were
+read; unchecked, nothing is added (K3808). What comes back decides the sentences, never what was asked:
 `receivedTopFt(profiles)` is, at each place, the highest level that carries values, and along the route the LOWEST of those (a model that does not give 150 hPa
 at one place bounds the whole flight; nothing is prolonged silently). `sourceOf` keeps it in the flight's wind source (`windSource.topFt`), and `topFt(src)`,
 `readFt(ft, src)`, `topSaid` and `windSourceText` read it; a source without it (a flight kept before this date) means 200 hPa. So a flight at FL430 that

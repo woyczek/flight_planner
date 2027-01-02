@@ -21713,6 +21713,33 @@ def k3781(c):
     c.eq(got['src'], [{'passing': True, 'topFt': 44647}, {}], 'the source of the wind keeps the received top (and « passing » only with hours of passage)', what='sourceOf')
 
 
+
+@case('K3808', 'Fuel, « Auto » checked: the limit of the aircraft enters the top asked to the forecast — « Auto » chooses its level on winds that were READ, not prolonged; unchecked, '
+      'the flight asks what it asked', 'K', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='SOG-1045, the ergonomist (1 Jan 2027, way c): the level curve compares up to the limit of the aircraft and « Auto » takes its level on it; the levels compared are NOT in the '
+      'request of an ordinary flight (every jet would pay 150 and 100 hPa on every quote), but under « Auto » the limit is. `askTopFt` of modules/fuel/winds.js: the planned level and the '
+      'steps, and with `level.auto` the lower of `profile.declaredCeilingFt` and `profile.climbLimitFt` (what Carburant writes in the profile of the flight, ceiling.js: where the curve '
+      'stops). 200 hPa is 38 662 ft: a ceiling of FL410 under « Auto » asks the high levels, a climb limit of FL370 does not, a turboprop of FL250 never does. An untrusted stored limit '
+      '(text, negative, above 60 000 ft) is ignored. Red before: no `askTopFt`, the top was the planned level')
+def k3808(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { const W = await import('/modules/fuel/winds.js'), lv = hs => ({ levels: hs.map(hPa => ({ hPa, dirDeg: 270, kt: 50, tempC: -50 })) });
+      const f = (auto, ft, profile, points) => ({ level: { ft, auto }, profile, route: { points } }), base = W.LEVELS;
+      const rows = [f(true, 35000, { declaredCeilingFt: 41000 }), f(false, 35000, { declaredCeilingFt: 41000 }), f(true, 35000, { declaredCeilingFt: 41000, climbLimitFt: 37000 }),
+        f(true, 35000, undefined), f(true, 27000, { declaredCeilingFt: 25000 }), f(true, 35000, { declaredCeilingFt: '41000' }), f(true, 35000, { declaredCeilingFt: -1, climbLimitFt: 99000 }),
+        f(true, 35000, { declaredCeilingFt: 60000 }), f(true, 33000, { declaredCeilingFt: 41000 }, [{}, { alt_ft: 43000 }, {}]), f(undefined, 35000, { declaredCeilingFt: 41000 })];
+      return { top: rows.map(W.askTopFt), high: rows.map(W.asksHigh), opts: W.askOpts(rows[0], { cacheOnly: true }),
+        lacks: [W.lacksHigh(rows[0], { profiles: [lv(base)] }), W.lacksHigh(rows[1], { profiles: [lv(base)] }), W.lacksHigh(rows[0], { profiles: [lv([...base, 150, 100])] })],
+        auto: W.aloftNeed({ ...rows[0], weather: { real: true }, windSource: { kind: 'aloft' } }, { profiles: [lv(base)] }) } }""")
+    c.eq(got['top'], [41000, 35000, 37000, 35000, 27000, 35000, 35000, 60000, 43000, 35000],
+         '« Auto » with a ceiling of FL410: 41 000 ft asked; unchecked: the planned level; the climb limit when it is lower; no profile: the planned level; a ceiling under the level: the level; '
+         'a limit that is text, negative or above 60 000 ft: ignored; 60 000 ft: taken; a step above the ceiling: the step', what='askTopFt')
+    c.eq(got['high'], [True, False, False, False, False, False, False, True, True, False], 'the high levels are asked only when that top is above 200 hPa', what='asksHigh')
+    c.eq(got['opts'], {'cacheOnly': True, 'topFt': 41000}, 'the request to the weather layer carries that top, its other options untouched', what='askOpts')
+    c.eq(got['lacks'], [True, False, False], 'a kept forecast that stops at 200 hPa lacks the high levels for the flight on « Auto », not for the same flight unchecked, not once they were received', what='lacksHigh')
+    c.eq(got['auto'], [{'id': 'aloft', 'kind': 'high'}], '« Auto » checked after the read: the automatic reading asks them, once in the hour', what='aloftNeed')
+
+
 _K3782_SHEET = {'id': 'ZZJ7', 'name': 'Inventé ZZJ7', 'icao': 'ZZJ7', 'unit': 'kg', 'usableFuel': 20000, 'propulsion': 'jet',
                 'cruise': {'tasKt': 450, 'fuelFlowPerHour': 2400, 'refAltFt': 35000, 'ceilingFt': 41000, 'iasKt': 280},
                 'climb': {'iasKt': 250, 'rateFpm': 2200, 'fuelFlowPerHour': 4500, 'tasKt': 300}, 'descent': {'rateFpm': -2000, 'tasKt': 300, 'fuelFlowPerHour': 900}}

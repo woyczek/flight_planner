@@ -237,14 +237,26 @@ export function seriesSaid(D, f, tt, flTxt) {
 }
 /** Ce que Carburant demande à la couche météo pour le vol `f` (ctx.weather.aloft) : les options `o` de l'appelant, plus `topFt`, le plus haut niveau où le
  *  devis lira le vent (highestFt). La couche n'ajoute 150 et 100 hPa que s'il dépasse 200 hPa : un vol plus bas garde exactement la demande d'avant. La série
- *  des niveaux comparés (jusqu'au plafond de l'aéronef) n'y entre pas : ses points au-dessus de 200 hPa gardent la valeur de 200 hPa comme avant, et un niveau
+ *  des niveaux comparés (jusqu'au plafond de l'aéronef) n'y entre pas — sauf sous « Auto », qui choisit dessus (autoTopFt) : ses points au-dessus de 200 hPa gardent la valeur de 200 hPa comme avant, et un niveau
  *  choisi là-haut devient le niveau du vol, qui demande (needsHigh : la lecture suivante, ou l'automatique dans l'heure). */
 export const askOpts = (f, o = {}) => ({
   ...o,
-  topFt: highestFt(f?.route?.points, f?.level?.ft)
+  topFt: askTopFt(f)
 });
-/** Le vol demande-t-il les niveaux au-dessus de 200 hPa (son niveau prévu ou un palier les dépasse). */
-export const asksHigh = f => highestFt(f?.route?.points, f?.level?.ft) > baseTopFt();
+/** SOG-1045 (l'ergonome, 1 janv. 2027, voie c) : « Auto » coché (level.auto), le niveau du vol sera CHOISI sur la courbe des niveaux, qui compare jusqu'à la
+ *  limite de l'aéronef : cette limite entre dans le sommet demandé, pour que le choix compare des vents lus et non prolongés. La limite est celle que le vol
+ *  porte dans son profil (profile.declaredCeilingFt, profile.climbLimitFt de ceiling.js : la plus basse des deux, celle où la courbe s'arrête) ; sans profil,
+ *  ou hors « Auto », rien ne s'ajoute. Entrée d'un vol gardé : un nombre, > 0, ≤ 60 000 ft, sinon ignorée. */
+const autoTopFt = f => {
+  if (!f?.level?.auto) return 0;
+  const ok = v => typeof v === 'number' && v > 0 && v <= TOP_MAX_FT,
+    ls = [f.profile?.declaredCeilingFt, f.profile?.climbLimitFt].filter(ok);
+  return ls.length ? Math.min(...ls) : 0;
+};
+/** Le sommet (ft) que le vol demande à la prévision : le plus haut niveau où le devis lira le vent (highestFt), et sous « Auto » la limite de l'aéronef. */
+export const askTopFt = f => Math.max(highestFt(f?.route?.points, f?.level?.ft), autoTopFt(f));
+/** Le vol demande-t-il les niveaux au-dessus de 200 hPa (son niveau prévu, un palier, ou sous « Auto » la limite de l'aéronef, les dépasse). */
+export const asksHigh = f => askTopFt(f) > baseTopFt();
 /** La prévision gardée en page `A` (S.aloft de module.js) manque-t-elle des niveaux hauts que le vol `f` demande : il monte au-dessus de 200 hPa et aucun lieu
  *  n'a reçu plus haut. Pur. */
 export const lacksHigh = (f, A) => asksHigh(f) && !!A?.profiles?.length && !(receivedTopFt(A.profiles) > baseTopFt() + 1);
