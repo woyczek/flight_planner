@@ -190,7 +190,7 @@ export function askPlanes(toC, icao, pl, shown, g, kit) {
       },
       got = kit.ask(pl, {
         ...req,
-        boxes: SLIDE_PX.map(d => slideAlong(toC, own, at, d)).filter(Boolean).map(box)
+        boxes: slidesOf(toC, own, at).map(box)
       });
     if (!got || !Number.isFinite(got.cx)) continue;
     const to = {
@@ -215,8 +215,9 @@ export function askPlanes(toC, icao, pl, shown, g, kit) {
 const SLIDE_PX = [0, ...Array.from({
   length: 20
 }, (_, k) => [8 * (k + 1), -8 * (k + 1)]).flat()]; // up to 160 px each way: round a small circuit
-/** The point of the view d px along the track `own` from its point nearest to `at` (either way, by the sign of d), or null past its ends. */
-function slideAlong(toC, own, at, d) {
+/** The places of the view SLIDE_PX along the track `own` from its point nearest to `at` (either way, by the sign of each), those past its ends left out. The track
+ *  is projected and its nearest point found ONCE per symbol (Sécurisation, 2 Jan 2027: once per slide, 41 times, at the ceiling of 20 000 points). */
+function slidesOf(toC, own, at) {
   const line = (own.segments || []).map(sg => sg.map(q => toC(q.lat, q.lon)).filter(q => q && Number.isFinite(q.x) && Number.isFinite(q
     .y)));
   let best = null;
@@ -235,9 +236,12 @@ function slideAlong(toC, own, at, d) {
       dd
     };
   }));
-  if (!best) return d ? null : at;
-  if (!d) return at;
+  if (!best) return [at];
   const pts = line[best.s];
+  return SLIDE_PX.map(d => d ? walk(pts, best, d) : at).filter(Boolean);
+}
+/** The point d px along the projected line pts from the place best ({ i, u }: segment pts[i - 1] → pts[i], its fraction), or null past its ends. */
+function walk(pts, best, d) {
   let i = best.i,
     a = pts[i - 1],
     b = pts[i],
