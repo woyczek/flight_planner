@@ -322,6 +322,8 @@ export function verticalPlan(points, q, opts = {}) {
       });
     }
     let cur = lines.filter(l => at(l, t) <= low(t) + 1e-6).sort((a, b) => a.s - b.s)[0];
+    if (!cur)
+      continue; // une valeur démesurée (1e308, l'infini) : aucune droite n'est la plus basse, on ne devine pas (Sécurisation, 2 janv. 2027)
     for (let guard = 0; guard < 8; guard++) {
       const next = lines.filter(l => l.s < cur.s - 1e-9).map(l => ({
         l,
