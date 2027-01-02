@@ -29645,6 +29645,14 @@ def k3790(c):
     c.js("() => { window.__mp.S.layersEl.querySelector('[data-circ-lg]')?.scrollIntoView({ block: 'center' }); document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); return true }")
     c.settle()
     c.shot(f'K3790_{c.lang}_{w}_legende.png')
+    # two circuits of DIFFERENT types within 600 m of a symbol: no guess, the type is « not read » (the ergonomist, 2 Jan 2027; red before: the nearest gave its type)
+    two = {'state': 'ok', 'traces': [_K3649_TRK('H', -0.700, 46.4000, aircraftTypes=['helicopter']), _K3649_TRK('G', -0.697, 46.4000, aircraftTypes=['glider']),
+                                     _K3649_TRK('P', -0.650, 46.4000, aircraftTypes=['helicopter']), _K3649_TRK('Q', -0.6465, 46.4000, aircraftTypes=['helicopter'])],
+           'aircraft': [{'at': [-0.7005, 46.3995], 'azimuth': None, 'state': 'doubt'}, {'at': [-0.6505, 46.3995], 'azimuth': None, 'state': 'doubt'}]}
+    lines = c.js("""async f => { const C = await import('/modules/maps/circuits.js'), A = await import('/modules/maps/ac_symbols.js'), S = window.__mp.S;
+      S.found.set('LFXZ', C.foundSanitize(f)); const out = A.doubtLines('LFXZ', () => ''); S.found.delete('LFXZ'); return out }""", two)
+    c.eq(sorted(('sign' if 'data-sign="ac-helicopter"' in x else 'none') + ':' + (anon if anon in x else heli if heli in x else '?') for x in lines),
+         sorted(['none:' + anon, 'sign:' + heli]), 'a glider and a helicopter circuit near it: « Aéronef », no sign; two helicopter circuits: the helicopter', what='two types')
     c.check_errors()
 
 

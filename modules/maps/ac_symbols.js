@@ -7,7 +7,8 @@
 //  - aucune image d'aéronef sans sens lu : un `doubt` est un cercle en tirets, de la taille d'un signe, à l'encre du tracé, qui prend le toucher ; au toucher et
 //    dans la ligne du volet : « {type} : sens non lu sur la carte, consultez la VAC. » (« Aéronef » quand le type n'est pas lu) ;
 //  - la légende gagne la ligne « sens non lu », avec le cercle, seulement quand la vue en montre un.
-// Le TYPE d'un symbole est celui du tracé trouvé sur lequel il est posé (le plus proche, à OWN_M au plus ; un tour seulement porte un signe, circuits.js boxTraces) :
+// Le TYPE d'un symbole est celui du tracé trouvé sur lequel il est posé (le plus proche, à OWN_M au plus ; un tour seulement porte un signe, circuits.js boxTraces) ;
+// deux tours de types différents à OWN_M au plus : le type n'est pas lu (l'ergonome, 2 janv. 2027) :
 // AeroDB ne sert aucun type par symbole. Un symbole `read` dont le type n'est pas lu n'est pas dessiné (aucune image devinée ; question posée à l'ergonome).
 // Une entrée non fiable : lue à clés fermées, une autre forme est laissée, jamais réparée.
 import {
@@ -62,14 +63,17 @@ function owned(f) {
   if (!OWNED.has(f)) OWNED.set(f, f.aircraft.map(p => {
     let own = null,
       d = OWN_M;
+    const types = new Set(); // the types of the circuits within OWN_M (null: a circuit whose type is not read)
     for (const t of f.items || []) {
       const m = distM(p, t);
+      if (m <= OWN_M && t.nature === 'circuit') types.add(t.sign || null);
       if (m <= d) own = t, d = m;
     }
     return {
       ...p,
       owner: own ? own.id : null,
-      sign: own && own.nature === 'circuit' ? own.sign || null : null
+      // two circuits of DIFFERENT types near it: no guess, the type is « not read » (the ergonomist, 2 Jan 2027, by the relay)
+      sign: own && own.nature === 'circuit' && types.size === 1 ? own.sign || null : null
     };
   }));
   return OWNED.get(f);
