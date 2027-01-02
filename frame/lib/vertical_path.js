@@ -276,10 +276,7 @@ export function verticalPlan(points, q, opts = {}) {
     if (i === n - 1) break;
     const xa = nodes[i].nm,
       w = nodes[i + 1].nm - xa,
-      lines = [{
-        y: v[i],
-        s: up
-      }, {
+      rest = [{
         y: v[i + 1] + dn * w,
         s: -dn
       }, {
@@ -296,11 +293,35 @@ export function verticalPlan(points, q, opts = {}) {
         s: 0
       }] : [])].filter(l => Number.isFinite(l.y) && Number.isFinite(l.s)),
       at = (l, t) => l.y + l.s * t,
-      low = t => Math.min(...lines.map(l => at(l, t)));
-    if (!(w > 0) || Math.abs(low(0) - v[i]) > 1 || Math.abs(low(w) - v[i + 1]) > 1)
+      lowOf = (ls, t) => Math.min(...ls.map(l => at(l, t))),
+      // un nœud RELEVÉ au-dessus de ce que les bornes permettent à sa place (le plancher d'un « at » ou d'un « min » de SID plus haut que la croisière, passé le sommet de montée) : le chemin en redescend à
+      // la pente du modèle jusqu'à les rejoindre (SOG-1044, K3817), au lieu d'aller en pente douce jusqu'au nœud suivant ; seulement vers un nœud plus bas : un plancher relevé dans la montée ne redescend pas
+      lifted = v[i + 1] < v[i] - 1 && rest.length > 0 && lowOf(rest, 0) < v[i] - 1,
+      lines = lifted ? rest : [{
+        y: v[i],
+        s: up
+      }, ...rest],
+      low = t => lowOf(lines, t);
+    if (!(w > 0) || Math.abs(low(w) - v[i + 1]) > 1 || !lifted && Math.abs(low(0) - v[i]) > 1)
       continue; // le chemin des nœuds n'est pas ce que les droites disent : on ne devine pas
-    let t = 0,
-      cur = lines.filter(l => at(l, 0) <= low(0) + 1e-6).sort((a, b) => a.s - b.s)[0];
+    let t = 0;
+    if (lifted) {
+      if (v[i] - dn * w - low(w) > 1) continue; // la descente ne rejoint jamais les bornes avant le nœud suivant : on ne devine pas
+      let lo = 0,
+        hi = w;
+      for (let k = 0; k < 40; k++) {
+        const mid = (lo + hi) / 2;
+        if (v[i] - dn * mid - low(mid) > 0) lo = mid;
+        else hi = mid;
+      }
+      t = hi;
+      const key = r1(xa + t);
+      if (t > 1e-9 && t < w - 1e-9 && key > out.at(-1).key && key < nodes[i + 1].key) out.push({
+        key,
+        ft: low(t)
+      });
+    }
+    let cur = lines.filter(l => at(l, t) <= low(t) + 1e-6).sort((a, b) => a.s - b.s)[0];
     for (let guard = 0; guard < 8; guard++) {
       const next = lines.filter(l => l.s < cur.s - 1e-9).map(l => ({
         l,
