@@ -1,0 +1,340 @@
+<!doctype html>
+<!-- Banc de « Missions possibles sur cette plage » (modules/cpco/possible.js, SOG-1025) : la famille que les pilotes acceptent, l'aéronef du type (absent,
+     sous un autre nom, hors service, déjà pris), l'ordre, la journée entière, ce que la mission ne dit pas, l'exercice, les entrées hostiles, deux cents pilotes. Trigrammes,
+     terrains, missions et immatriculations inventés. Fonctions pures ; page nue ; window.__bench = { done, pass, fail, rows }. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>possible — bench</title>
+<style>
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    margin: 12px
+  }
+  .FAIL {
+    color: #b00020;
+    font-weight: 700
+  }
+  .PASS {
+    color: #1b6e2a
+  }
+</style>
+</head>
+<body>
+<h1 style="font-size:16px">possible.js — bench</h1>
+<pre id="out"></pre>
+<script type="module">
+  import {
+    possibleOn
+  } from '../possible.js?v=0';
+  import {
+    whole
+  } from '../possible_view.js?v=0';
+  import {
+    sameTypeBy
+  } from '../../missions/assign_fleet.js?v=0';
+  import * as T from '../together.js?v=0';
+  import * as D from '../dispos.js?v=0';
+  import {
+    occupationsOfWeek
+  } from '../week.js?v=0';
+  const out = document.getElementById('out'),
+    rows = [];
+  /** Une vérification : nom, vrai ou faux, ce qu'on a mesuré. */
+  function ck(name, ok, got = '') {
+    rows.push({
+      name,
+      ok: !!ok,
+      detail: ok ? '' : typeof got === 'string' ? got : JSON.stringify(got)
+    });
+    const l = document.createElement('div');
+    l.className = ok ? 'PASS' : 'FAIL';
+    l.textContent = `${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + rows[rows.length - 1].detail}`;
+    out.append(l);
+  }
+  const W = '2026-W52', // lundi 21 décembre 2026
+    H = 36e5,
+    NOW = Date.UTC(2026, 11, 23, 16),
+    at = (day, h) => Date.UTC(2026, 11, day) + h * H,
+    r = (day, a, b, cat = 'tout') => ({
+      start: D.textOf(at(day, a)),
+      end: D.textOf(at(day, b)),
+      cat
+    }),
+    /** Une ligne du registre : identifiant, famille, type d'aéronef. */
+    m = (id, family, type, more = {}) => ({
+      id,
+      family,
+      title: `Essai ${id}`,
+      folder: `X_CO/${id}`,
+      files: [`mission${id}.yaml`],
+      aircraftTypes: type ? [type] : [],
+      origin: 'Terrain inventé (LFXC)',
+      ...more
+    }),
+    line = (mission, pilot, day, h, registration, more = {}) => ({
+      mission,
+      pilot,
+      role: 'mission',
+      takeoff: new Date(at(day, h)).toISOString(),
+      departure: 'LFXC',
+      aircraft: {
+        type: 'EC45',
+        registration
+      },
+      ...more
+    }),
+    FLEET = [
+      ['F-ZXCA', 'EC25'],
+      ['F-ZXCB', 'AS50'],
+      ['F-ZXCD', 'EC45'],
+      ['F-ZXCG', 'EC45'],
+      ['F-ZXCH', 'H160', true]
+    ].map(([reg, type, o = false]) => ({
+      reg,
+      type,
+      out: o
+    }));
+  /** Les missions possibles de la première plage commune du jour : docs, trigramme → ses plages. */
+  function run(docs, missions, {
+    lines = [],
+    fleet = FLEET,
+    sameType,
+    flown = null,
+    day = 23,
+    n = 0
+  } = {}) {
+    const index = {
+        schema: 1,
+        assignments: lines
+      },
+      models = new Map(Object.entries(docs).map(([tri, ranges]) => [tri, D.readWeek({
+        schema: 1,
+        pilot: tri,
+        week: W,
+        ranges
+      }, {
+        tri,
+        week: W,
+        cats: D.DEFAULT_CATEGORIES
+      })])),
+      occupied = occupationsOfWeek(index, W),
+      slots = T.slotsOfWeek({
+        models,
+        occupied,
+        cats: D.DEFAULT_CATEGORIES
+      }).filter(x => x.day === at(day, 0));
+    return slots[n] && possibleOn({
+      slot: slots[n],
+      models,
+      occupied,
+      cats: D.DEFAULT_CATEGORIES,
+      register: {
+        missions
+      },
+      index,
+      fleet: fleet && {
+        rows: fleet,
+        sameType
+      },
+      flown,
+      now: NOW
+    });
+  }
+  const say = x => x && [x.yes.map(y => `${y.m.id}:${y.who.join('+')}:${y.free ? y.free.join('+') : '-'}${y.by.length ? `:${y.by.join('+')}` : ''}`).join(' '),
+      x.no.map(y => `${y.m.id}:${y.why}${y.onlyAll ? '!' : ''}`).join(' ')
+    ].join(' | '),
+    eq = (name, got, want) => ck(name, say(got) === want, say(got)),
+    three = {
+      ABC: [r(23, 18, 22)],
+      GHI: [r(23, 18, 20, 'defense')],
+      PQR: [r(23, 18, 22, 'secu')]
+    };
+
+  eq('la famille : SAR à « Pour tout » et « Sécu. civile », MARITIME à « Pour tout » et « Défense », SURVEY (alias de la V2) comme MARITIME',
+    run(three, [m('X-921A', 'SAR', 'EC45'), m('X-922A', 'MARITIME', 'AS50'), m('X-923A', 'SURVEY', 'AS50')]),
+    'X-921A:ABC+PQR:F-ZXCD+F-ZXCG X-922A:ABC+GHI:F-ZXCB X-923A:ABC+GHI:F-ZXCB | ');
+  eq('sans « Pour tout » : le genre que personne n’accepte, et celui que seul « Pour tout » accepterait (FI, une famille inventée)', run({
+      DEF: [r(23, 18, 22, 'secu')],
+      PQR: [r(23, 18, 22, 'secu')]
+    }, [m('X-921A', 'SAR', ''), m('X-922A', 'MARITIME', ''), m('X-923A', 'FI', ''), m('X-924A', 'TESTCOORD', '')]),
+    'X-921A:DEF+PQR:- | X-922A:family X-923A:family! X-924A:family!');
+  const silent = run(three, [m('X-921A', '', '')]);
+  ck('un fait que la mission ne dit pas n’est pas un filtre : sans famille, les trois ; sans type, aucun aéronef jugé', say(silent) ===
+    'X-921A:ABC+GHI+PQR:- | ' && silent.yes[0].all && silent.yes[0].free === null, say(silent));
+  const air = run(three, [m('X-921A', 'SAR', 'ZZZC'), m('X-922A', 'SAR', 'H160'), m('X-923A', 'SAR', 'EC25')], {
+    lines: [line('X-901A', 'JKL', 23, 19, 'F-ZXCA')]
+  });
+  ck('l’aéronef : aucun de ce type ; le seul hors service ; le seul déjà pris une heure après (par quelle mission, à quelle heure)', say(
+      air) ===
+    ' | X-921A:type X-922A:out X-923A:taken' && air.no[1].reg === 'F-ZXCH' && air.no[2].reg === 'F-ZXCA' && air.no[2].mission ===
+    'X-901A' && air.no[2].at === at(23, 19), air);
+  eq('un type sous un autre nom (catalogue inventé) : H225M trouve l’EC25, A400M aucun A400 ; un code inconnu, à l’identique', run(three, [
+    m('X-921A', 'SAR', 'H225M'), m('X-922A',
+      'SAR', 'A400M'), m('X-923A', 'SAR', 'TESTX1')
+  ], {
+    fleet: [...FLEET, {
+      reg: 'F-ZXCT',
+      type: 'TESTX1',
+      out: false
+    }],
+    sameType: sameTypeBy({
+      codeOf: t => ({
+        H225M: 'EC25',
+        EC25: 'EC25',
+        A400M: 'A400'
+      } [t] || '')
+    })
+  }), 'X-921A:ABC+PQR:F-ZXCA X-923A:ABC+PQR:F-ZXCT | X-922A:type');
+  eq('deux heures pile après : l’aéronef n’est plus pris ; un de deux pris : l’autre est libre', run(three, [m('X-921A', 'SAR', 'EC25'), m(
+    'X-922A', 'SAR',
+    'EC45')], {
+    lines: [line('X-901A', 'JKL', 23, 20, 'F-ZXCA'), line('X-902A', 'JKL', 23, 18, 'F-ZXCD')]
+  }), 'X-921A:ABC+PQR:F-ZXCA X-922A:ABC+PQR:F-ZXCG | ');
+  eq('une affectation retirée ne prend pas l’aéronef, et sa mission revient en tête', run(three, [m('X-921A', 'SAR', 'EC25'), m('X-922A',
+    'SAR', 'EC25')], {
+    lines: [line('X-922A', 'JKL', 23, 18, 'F-ZXCA', {
+      status: 'annulée',
+      updated_at: '2026-12-22T10:00:00Z'
+    })]
+  }), 'X-922A:ABC+PQR:F-ZXCA X-921A:ABC+PQR:F-ZXCA | ');
+  eq('la flotte n’est pas sur ce poste, ou elle est vide : aucun aéronef jugé, rien d’écarté', run(three, [m('X-921A', 'SAR', 'ZZZC')], {
+    fleet: null
+  }), 'X-921A:ABC+PQR:- | ');
+  eq('une flotte vide ne juge rien', run(three, [m('X-921A', 'SAR', 'ZZZC')], {
+    fleet: []
+  }), 'X-921A:ABC+PQR:- | ');
+  eq('déjà volée par un pilote de la plage qui peut la prendre : après ; par GHI, qui ne l’accepte pas, ou par un absent : rien', run(three,
+    [m('X-921A', 'SAR',
+      ''), m('X-922A', 'SAR', ''), m('X-923A', 'SAR', '')], {
+      flown: new Map([
+        ['X-921A', new Set(['ABC', 'GHI'])],
+        ['X-922A', new Set(['GHI', 'STU'])]
+      ])
+    }), 'X-922A:ABC+PQR:- X-923A:ABC+PQR:- X-921A:ABC+PQR:-:ABC | ');
+  eq('une mission déjà affectée, l’organisation d’un exercice : ni possibles ni écartées', run(three, [m('X-921A', 'SAR', ''), m('X-911Z',
+    'SAR', ''), m(
+    'X-922A', 'SAR', '')], {
+    lines: [line('X-922A', 'JKL', 25, 18, '')]
+  }), 'X-921A:ABC+PQR:- | ');
+  const fullDay = run({
+    ABC: [r(23, 0, 24)],
+    GHI: [r(23, 0, 24)]
+  }, [m('X-921A', 'SAR', 'EC25'), m('X-922A', 'SAR', 'H160')], {
+    lines: [line('X-901A', 'JKL', 23, 0, 'F-ZXCA')]
+  });
+  ck('une journée entière ne fixe pas d’heure : l’aéronef donné ce jour-là reste proposé, celui hors service non', fullDay.at === null &&
+    say(fullDay) ===
+    'X-921A:ABC+GHI:F-ZXCA | X-922A:out', say(fullDay));
+  eq('deux plages d’un pilote : la famille doit tenir deux heures au début (18–19Z « Pour tout » puis « Sécu. civile » : SAR oui, MARITIME non)',
+    run({
+      ABC: [r(23, 18, 19), r(23, 19, 22, 'secu')],
+      PQR: [r(23, 18, 22, 'secu')]
+    }, [m('X-921A', 'SAR', ''), m('X-922A', 'MARITIME', '')]), 'X-921A:ABC+PQR:- | X-922A:family');
+  const ex = {
+      ABC: [r(26, 14, 18, 'exercice_vol')],
+      GHI: [r(26, 14, 18, 'exercice_vol')]
+    },
+    train = run(ex, [m('X-921A', 'SAR', ''), m('X-922A', 'MARITIME', '')], {
+      day: 26
+    }),
+    lesson = run(ex, [m('X-921A', 'TRAINING', '')], {
+      day: 26
+    }),
+    mixed = run({
+      ...ex,
+      PQR: [r(26, 14, 18, 'secu')]
+    }, [m('X-921A', 'SAR', ''), m('X-922A', 'MARITIME', '')], {
+      day: 26
+    });
+  ck('tous en « Vol exercice » : rien n’est proposé, et c’est dit ; une mission TRAINING l’est ; une plage mêlée : le pilote en exercice n’est pas dans la liste',
+    train.training && !train.yes.length && !lesson.training && say(lesson) === 'X-921A:ABC+GHI:- | ' && !mixed.training && say(mixed) ===
+    'X-921A:PQR:- | X-922A:family', [train, lesson, mixed].map(say));
+  eq('un contrôleur de la plage n’est pas un pilote', run({
+    ...three,
+    DEF: [r(23, 18, 22, 'exercice_ctrl')]
+  }, [m('X-921A', '', '')]), 'X-921A:ABC+GHI+PQR:- | ');
+
+  // ---- non fiable
+  let threw = '';
+  const tries = [
+    [m('X-921A', {
+      a: 1
+    }, {
+      b: 2
+    })],
+    [m('X-921A', '__proto__', '__proto__')],
+    [m('X-921A', 'SAR', '<img src=x onerror=alert(1)>')],
+    [null, 7, 'x', {}, m('../x', 'SAR', 'EC45')]
+  ].map(list => {
+    try {
+      return say(run(three, list, {
+        lines: [null, 7, {
+          mission: 'X-901A'
+        }, {
+          aircraft: {
+            registration: {}
+          },
+          takeoff: 'x'
+        }]
+      }));
+    } catch (e) {
+      threw += String(e);
+      return 'levé';
+    }
+  });
+  ck('des lignes hostiles du registre et des affectations : rien ne lève, une famille inventée n’est acceptée que par « Pour tout »', !
+    threw && tries[1]
+    .includes('X-921A') && tries[3] === ' | ', [threw, tries]);
+  const bad = possibleOn({
+    slot: {
+      a: at(23, 18),
+      b: at(23, 20),
+      pilots: []
+    },
+    models: new Map(),
+    occupied: {},
+    cats: D.DEFAULT_CATEGORIES,
+    register: {
+      missions: []
+    },
+    index: {
+      assignments: 'x'
+    }
+  });
+  ck('un index qui ne dit pas qui est affecté : null, jamais « possible »', bad === null, bad);
+  const t1 = performance.now(),
+    same = ['A'.repeat(200000), 'A'.repeat(200000) + '-', 'A-'.repeat(100000) + '_'].map(whole).map(x => x.length),
+    spent = Math.round(performance.now() - t1);
+  ck(`whole : deux cent mille lettres sans se figer (${spent} ms) ; « X-901A » et « F-ZXCA » gardés d’un bloc`, spent < 400 && same[0] === 200000 &&
+    whole('F-ZXCA est sur X-901A') === '<span class="cx-k">F-ZXCA</span> est sur <span class="cx-k">X-901A</span>', [spent, same]);
+  const many = Object.fromEntries(Array.from({
+      length: 200
+    }, (_, i) => [String.fromCharCode(65 + i % 26, 65 + Math.floor(i / 26), 90), [r(23, 18, 22, ['tout', 'secu', 'defense'][i % 3])]])),
+    list = Array.from({
+      length: 900
+    }, (_, i) => m(`${'ABCDEFGHI'[Math.floor(i / 100)]}-${String(i % 100).padStart(3, '0')}A`, ['SAR', 'COMBAT', 'FI', 'AAR'][i % 4], ['EC45', 'EC25', 'AS50'][i % 3])),
+    lots = Array.from({
+      length: 2000
+    }, (_, i) => line('Y-901A', 'JKL', 23, i % 24, 'F-ZXCA')),
+    t0 = performance.now(),
+    big = run(many, list, {
+      lines: lots
+    }),
+    ms = Math.round(performance.now() - t0);
+  ck(`deux cents pilotes, neuf cents missions, deux mille affectations : ${ms} ms`, big.yes.length + big.no.length === 900 && ms < 1500, [big.yes.length, big.no
+    .length, ms
+  ]);
+
+  window.__bench = {
+    done: true,
+    pass: rows.filter(x => x.ok).length,
+    fail: rows.filter(x => !x.ok).length,
+    rows: rows.filter(x => !x.ok)
+  };
+  const h = document.createElement('div');
+  h.textContent = `${window.__bench.pass} PASS · ${window.__bench.fail} FAIL`;
+  out.prepend(h);
+</script>
+</body>
+</html>

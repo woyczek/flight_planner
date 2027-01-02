@@ -25391,3 +25391,124 @@ def n469(c):
     c.eq(got, {'tout': fams, 'defense': ['SOF', 'SURVEY', 'FLIGHT INSPECTION', 'TRAINING', 'MARITIME'], 'secu': ['MEDEVAC', 'TRAINING', 'SAR'], 'exercice_vol': ['TRAINING'], 'exercice_ctrl': []},
          'the families each category accepts', what='families')
     c.check_errors()
+
+
+# ---- SOG-1025: « Missions possibles sur cette plage », under an open slot of « Libres ensemble » (modules/cpco/possible*.js). Invented data.
+@case('N466', 'Coordination bench: « Missions possibles sur cette plage » (modules/cpco/possible.js, SOG-1025) — the kind of a mission and what a pilot declared (the aliases of the V2), two hours '
+      'at the start of the slot, the aircraft (no such type, under another name, out of service, already taken two hours around), no fleet, already flown, a whole day, what a mission does not say, a training '
+      'flight, hostile documents, 200 pilots and 900 missions', 'N', tags=('missions',), designs=('standard',), screens=False,
+      rule='the ergonomist (2 Jan 2027): the facts only — a fact the mission does not say is no filter; the rules of « Libres », of « À affecter », of « Affecter » and of « À régler », none written twice')
+def n466(c):
+    c.page.goto(f'{c.base}/modules/cpco/test/possible.html', wait_until='load')
+    try:
+        c.page.wait_for_function('window.__bench && window.__bench.done', timeout=30000)
+    except Exception:
+        raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/possible.html') from None
+    r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
+    c.ok(r['fail'] == 0 and r['pass'] >= 19, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (19 at least)')
+
+
+_PO_WEEKS = {
+    'ABC': [_ce_slot(23, 18, 22, 'tout'), _ce_slot(26, 14, 18, 'exercice_vol')],
+    'DEF': [_ce_slot(23, 18, 21, 'exercice_ctrl'), _ce_slot(24, 18, 22, 'secu')],
+    'GHI': [_ce_slot(23, 18, 20, 'defense'), _ce_slot(26, 14, 18, 'exercice_vol')],
+    'PQR': [_ce_slot(23, 18, 22, 'secu'), _ce_slot(24, 18, 22, 'secu')],
+}
+_PO_REGISTRY = json.dumps({'missions': [
+    {'id': i, 'family': f, 'title': t, 'folder': f'X_CO/{i}', 'files': [f'mission{i}.yaml'], 'aircraftTypes': [a] if a else [], 'origin': f'Terrain inventé ({d})'} for i, f, t, a, d in (
+        ('X-920A', 'SAR', 'Recherche en mer', 'EC45', 'LFXC'), ('X-921A', 'FIRE', 'Feu de forêt', 'AS50', 'LFXD'), ('X-922A', 'MARITIME', 'Patrouille côtière', 'F406', 'LFXC'),
+        ('X-923A', 'HEMS', 'Transport sanitaire', '', 'LFXD'), ('X-924A', 'SAR', 'Exercice de treuillage', 'EC45', 'LFXC'), ('X-925A', 'AIRLIFT', 'Transport de fret', 'H225M', 'LFXD'),  # the EC25 of the fleet, under its name of use
+       
+        ('X-926A', 'SAR', 'Recherche de nuit', 'ZZZC', 'LFXC'), ('X-927A', 'SAR', 'Relevage en montagne', 'H160', 'LFXC'), ('X-901A', 'SAR', 'Relève en mer', 'EC25', 'LFXC'))]}, ensure_ascii=False)
+_PO_FLEET = {'schema': 1, 'aircraft': [{'registration': r, 'type': t, **more} for r, t, more in (
+    ('F-ZXCA', 'EC25', {}), ('F-ZXCB', 'AS50', {}), ('F-ZXCD', 'EC45', {}), ('F-ZXCG', 'EC45', {}), ('F-ZXCE', 'F406', {}), ('F-ZXCH', 'H160', {'state': 'maintenance'}))]}
+_PO_INDEX = {'schema': 1, 'assignments': [{'mission': 'X-901A', 'pilot': 'JKL', 'role': 'mission', 'title': 'Relève en mer', 'takeoff': '2026-12-23T19:00:00Z', 'departure': 'LFXC',
+                                           'aircraft': {'type': 'EC25', 'registration': 'F-ZXCA'}}]}
+_PO_WED, _PO_THU, _PO_SAT = _CE_FIRST, '2026-12-24T18:00/2026-12-24T22:00', '2026-12-26T14:00/2026-12-26T18:00'
+_PO_CLEAR = _DW_CLEAR.replace('^(missions', '^(airline\\/|missions')  # the fleet of an earlier opening too
+# The reports this device holds: [mission, pilot]… or null (not all held). Counts the reads; every other request goes to the real adapter.
+_PO_HELD = """held => { window.__po = { held: 0, asked: [] }; const wrap = FD => { const real = FD.adapter.bind(FD); FD.adapter = (...a) => { const d = real(...a); return { ...d,
+  read: (p, o) => { if (/fleet\\.json$/.test(p)) window.__po.asked.push(!!o?.cached); return d.read(p, o) },
+  heldDocs: async p => { window.__po.held++; return held && new Map(held.map(([mission, pilot], i) => [`cr/reports/${i}.json`, { mission, by: pilot, metadata: { date: '2026-12-01' } }])) } } } };
+  let v; if (window.FrameData) wrap(window.FrameData); else Object.defineProperty(window, 'FrameData', { configurable: true, get: () => v, set: x => { v = x; wrap(x) } }) }"""
+
+
+def _po_open(c, slot=_PO_WED, fleet=_PO_FLEET, held=(('X-920A', 'ABC'), ('X-924A', 'DEF')), registry=_PO_REGISTRY, index=_PO_INDEX):
+    """The Week with this slot open; fleet None: the device does not hold it; held None: it does not hold every report. Returns the part of the Week shown."""
+    c.page.clock.set_fixed_time('2026-12-23T16:00:00Z')
+    _cpco_entry(c)
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    c.js(_PO_CLEAR)
+    c.js(_TEXTS_JS, [['missions/mission_registry.yaml', registry]])
+    c.page.add_init_script(f'({_PO_HELD})({json.dumps(held)})')
+    c.open('cpco?view=week&slot=' + slot.replace(':', '%3A').replace('/', '%2F'), wait=False, app='company',
+           docs=[[f'disponibilites/{t}/2026-W52.json', _cw_week(t, r), 'document'] for t, r in _PO_WEEKS.items()] + [[_CT_INDEX, index, 'document'], ['device/level.json', {'level': 2}, 'cache']] +
+           ([['airline/fleet.json', fleet, 'document']] if fleet else []))
+    _ce_week(c)
+    root = f"{CP} {'.cw-phone' if c.width < 760 else '.cw-desk'}"
+    c.until(f"/\\d$/.test(document.querySelector('{root} .cx > summary')?.textContent.trim() || '')", timeout=15000, what='le compte des missions possibles')
+    return root
+
+
+@case('N467', 'Coordination › Semaine, « Missions possibles sur cette plage » under an open slot: closed at first, its count visible; a line gives who accepts the kind and the free aircraft, the one '
+      'already flown last, and leads to the form with the mission and the hour; the others counted by reason; « Vol exercice »: one sentence; the fleet not held: it is said and nothing is set '
+      'aside; five, then the next; in the FOUR languages nothing sticks out', 'N', tags=('missions',), designs=('standard',), screens=True, phone=True, langs4=False,
+      rule='SOG-1025, mock-up validated by the ergonomist on 2 Jan 2027: the visual contract; facts only, read from what the device holds')
+def n467(c):
+    heads = {'fr': ('Missions possibles sur cette plage · 5', '3 missions écartées', 'Semaine'), 'en': ('Possible missions on this slot · 5', '3 missions set aside', 'Week'),
+             'de': ('Mögliche Missionen in diesem Zeitfenster · 5', '3 Missionen ausgeschlossen', 'Woche'), 'es': ('Misiones posibles en esta franja · 5', '3 misiones descartadas', 'Semana')}
+    out = f"[...document.querySelectorAll('{CP} .cw *')].filter(e => {{ const r = e.getBoundingClientRect(); return r.width > 1 && (r.left < -1 || r.right > innerWidth + 1) }}).map(e => e.className).slice(0, 5)"
+    say = """s => [...document.querySelectorAll(s)].filter(e => e.offsetParent).map(e => (e.matches('a') ? [e.children[0].textContent, ...[...e.querySelectorAll('.cx-f')].map(x => x.textContent)].join(' | ')
+      : e.textContent).replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"""
+    small = "s => [...document.querySelectorAll(s)].filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).length"
+    try:
+        root = _po_open(c)
+        box = f'{root} .cx'
+        for lang, (head, aside, tab) in heads.items():
+            if lang != 'fr':
+                c.page.add_init_script(f"try {{ localStorage.setItem('sogFrame:lang', '{lang}') }} catch (e) {{}}")
+                c.page.reload(wait_until='load')
+                c.until(f"t => document.querySelector('{CP} .cp-tabs [data-tab=week]')?.textContent.trim() === t", arg=tab, timeout=30000, what=f'Semaine in {lang}')
+                _ce_week(c)
+            c.until(f"/\\d$/.test(document.querySelector('{box} > summary')?.textContent.trim() || '')", what=f'the count ({lang})')
+            c.eq([norm(c.text(f'{box} > summary')), c.js(f"document.querySelector('{box}').open")], [head, False], f'closed, its count visible ({lang})', what=f'{lang} closed')
+            c.tap(f'{box} > summary')
+            c.tap(f'{box} .cx-no > summary')
+            c.settle()
+            c.eq(norm(c.text(f'{box} .cx-no > summary')), aside, f'the others, counted ({lang})', what=f'{lang} set aside')
+            c.eq([c.js(out), c.js(small, f'{box} summary, {box} a')], [[], 0], f'nothing sticks out, every target of 44 px ({lang})', what=f'{lang} bounds')
+            if lang == 'fr':
+                c.eq(c.js(say, f'{box} [data-possible]'), [
+                    'X-921A | FIRE / GAAR — sécurité civile · acceptée par ABC et PQR | AS50 libre à 18:00Z : F-ZXCB',
+                    'X-922A | Surveillance maritime · acceptée par ABC et GHI | F406 libre à 18:00Z : F-ZXCE',
+                    'X-923A | HEMS / MEDEVAC · acceptée par ABC et PQR | Aucun type d’aéronef demandé',
+                    'X-924A | SAR / récupération de personnel · acceptée par ABC et PQR | EC45 libre à 18:00Z : F-ZXCD, F-ZXCG',
+                    'X-920A | SAR / récupération de personnel · acceptée par ABC et PQR | EC45 libre à 18:00Z : F-ZXCD, F-ZXCG | Déjà volée par ABC'], 'the missions, the one already flown last', what='lines')
+                c.eq(c.js(say, f'{box} [data-why]'), ['1 sans aéronef de son type dans la flotte : X-926A (ZZZC)', '1 dont l’aéronef est hors service : X-927A (F-ZXCH)',
+                                                      '1 dont l’aéronef est déjà pris : X-925A (F-ZXCA est sur X-901A à 19:00Z)'], 'the reasons', what='reasons')
+                c.eq(c.js(f"document.querySelector('{box} [data-possible]').getAttribute('href')"), '#missions?open=X-921A&assign=&at=2026-12-23T18%3A00%3A00Z', 'the form, the mission and the hour chosen, no pilot', what='link')
+                c.eq(c.js('[...new Set(window.__po.asked)]'), [True], 'the fleet is read from the device only', what='cached')
+            c.shot(f'N467_{c.design}_{c.width}_{lang}.png')
+        c.page.add_init_script("try { localStorage.setItem('sogFrame:lang', 'fr') } catch (e) {}")
+        root = _po_open(c, slot=_PO_SAT)
+        c.tap(f'{box} > summary')
+        c.eq([norm(c.text(f'{box} > summary')), c.js(say, f'{box} p, {box} a, {box} .cx-no')], ['Missions possibles sur cette plage · 0', ['Ces pilotes ont déclaré un vol d’exercice : aucune mission ne leur est proposée.']],
+             'one sentence, no list of refusals', what='training')
+        c.ok(c.count(f'{root} [data-slot-go]') == 1, c.count(f'{root} [data-slot-go]'), '« Affecter sur cette plage… » stays')
+        c.shot(f'N467_{c.design}_{c.width}_exercice.png')
+        _po_open(c, fleet=None, held=None)
+        c.tap(f'{box} > summary')
+        c.eq([c.js(say, f'{box} [data-no-fleet]'), c.count(f'{box} [data-possible]'), c.count(f'{box} .cx-no'), 'Déjà volée' in c.text(box)],
+             [['La flotte n’est pas encore sur ce poste : l’aéronef n’est pas vérifié.'], 5, 0, False], 'the fleet and the reports not held: said, nothing set aside, nothing said of a flight', what='no fleet')
+        c.shot(f'N467_{c.design}_{c.width}_sans_flotte.png')
+        c.tap(f'{box} [data-do=possible-more]')
+        c.eq([c.count(f'{box} [data-possible]'), c.count(f'{box} [data-do=possible-more]')], [8, 0], '« Voir les 3 suivantes »', what='more')
+        # a register written on purpose: a kind of 200,000 signs froze the screen for 15 s at each drawing
+        _po_open(c, registry=json.dumps({'missions': [{'id': 'X-921A', 'family': 'HEMS' + '7' * 200000, 'title': '<img src=x onerror="window.__x=1">', 'folder': 'X_CO/X-921A', 'files': ['missionX-921A.yaml']}]}))
+        spent = c.js(f"(() => {{ const t = performance.now(); document.querySelector('{box} > summary').click(); document.querySelector('{root} [data-do=together][data-slot=\"2026-12-23T20:00/2026-12-23T22:00\"]').click(); return performance.now() - t }})()")
+        c.ok(spent < 1000, round(spent), 'another slot drawn in less than a second (ms)')
+        c.until(f"!!document.querySelector('{box} [data-possible]')", what='the mission of the register written on purpose')
+        c.eq([c.js(f"document.querySelector('{box} .cx-f').textContent.length") < 80, c.js('window.__x ?? null'), c.count(f'{box} img')], [True, None, 0], 'the kind is cut, the title is a text', what='hostile')
+        c.check_errors()
+    finally:
+        c.js(_PO_CLEAR)

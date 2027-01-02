@@ -24,6 +24,9 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `week_read.js` | `loadWeek(data, week)` → `{ cats, config, models, index, unread }`; `weekDocs(data, asked)` → `weekOf(tri, week)`, the files the rule of the drafts asks for; `readDocs(data, week)` → `{ docs, unread }` (`unread`: the pilots whose file is there and cannot be read; said by `register.js` `unreadHtml` with `UNREAD_STYLE`, the same block on every screen): the files of one week of the airline, for the « Semaine » and for « À affecter » when it comes from a slot |
 | `together.js` | the pure part of « Libres ensemble »: `slotsOfWeek`, `crewOf`, the slot in an address (`slotText`, `slotOf`, `slotAt`), the threshold (`minOf`) |
 | `together_view.js` | its pieces of page, laid by `week_view.js` and `todo_view.js` |
+| `possible.js` | the pure part of « Missions possibles sur cette plage » (SOG-1025): `possibleOn({ slot, models, occupied, cats, register, index, fleet, flown, now })` → `{ at, yes, no, training }`, null when the index cannot be read |
+| `possible_read.js` | what it reads besides the Week: `loadFleet(ctx)` (the fleet of the current airline, `{ cached: true }`, and `sameTypeBy` of Missions on the catalogue of AeroDB), `loadFlown(data)` (`heldDocs('cr/reports/')`, null unless every report is held). No write, nothing raises |
+| `possible_view.js` | its fold: `createPossible(el, { ctx, t, lang, week, words, redraw })` → `{ start, stop, opened, html, act }`, laid by `week_view.js` under an open slot |
 | `drafts.js` | the pure part of « Brouillons » (SOG-1016): `factsOf` (THE rule: taken, free, without a ferry pilot; for a draft and for a saved line), `judgeOf` (the same, in words, for a draft before it is saved), `unreadOf` (the pilots whose hours could not be read), `weeksOf`, `inOrder` |
 | `drafts_view.js` | the list of « À affecter » (`createDrafts`) and the line of an opened slot (`lineHtml`) |
 | `register.js` | the register of the missions read once for the « Semaine » and « À affecter »: `REGISTRY`, `loadRegister(data)` |
@@ -40,6 +43,7 @@ How the other modules and the frame meet the Coordination module. The rules are 
 | `test/move.html` | the bench of `move.js` (case N451); the screen is cases N445 (the gesture), N446 (the bar, saving), N447 (the boxes), N448 (dropped), N449 (refused), N450 (what cannot be dragged) |
 | `test/week.html` | the bench of `week.js` (case N318); the screen is case N319 |
 | `test/together.html` | the bench of `together.js` (case N420); the screen is case N418 (390 and 1280, four languages), the gestures N419 |
+| `test/possible.html` | the bench of `possible.js` (case N466); the screen is case N467 (390 and 1440, four languages) |
 | `test/drafts.html` | the bench of `drafts.js` (case N421); the list is case N422 (390 and 1280, four languages), its gestures N423, the line of the Semaine N424 |
 | `test/week_assign.html` | the bench of « Affecter depuis la Semaine » (L4b, case N370); the screen is cases N371 and N372 |
 | `test/todo.html` | the bench of `todo.js` (case N369); the screen is cases N373 (390 and 1280, four languages) and N376 (live, the form, unreadable files) |
@@ -60,6 +64,8 @@ How the other modules and the frame meet the Coordination module. The rules are 
 - Reads `missions/mission_registry.yaml` (« À affecter »; the « Semaine » at the first « Affecter à une mission… », with a day open hour by hour, or when the week has a withdrawn mission) as Missions reads it (`register.js`, with `loadIndex` for the assignments: read, absent or unreadable): `data.read`, the
   frame's js-yaml with the CORE schema, `shapeOf` (aliases or a huge document: unreadable, said in a floating notification),
   `readRegistry` of `frame/lib/mission.js`, without the organisation's missions, recent series first. Never written.
+- Reads `airline/…/fleet.json` and `cr/reports/` for « Missions possibles sur cette plage », when a slot opens and only as this device holds them
+  (`possible_read.js`). Both are untrusted: read by `fleetRead` / `fleetState` of Flotte and `crLine` of Missions. Never written.
 - Writes `disponibilites/<TRI>/<week>.json` of the device's trigram only, merge `record` (one file per pilot and per week, one writer).
 - Reads and writes `device/availability/<TRI>/<week>.json`, policy `cache`: the reasons of this pilot's unavailabilities (SPEC § 3). The
   frame leaves the prefix out of the device backup. No other module reads it.

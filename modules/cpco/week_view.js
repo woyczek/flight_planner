@@ -25,7 +25,8 @@
 //
 // « Libres ensemble » (SOG-1015, maquette validée le 01/01/2027) : les plages où au moins N pilotes sont libres en même temps, sous le titre
 // du jour au téléphone, en tête du tableau sinon (together.js, together_view.js). Une plage touchée s'ouvre en place ou dans le volet et
-// passe dans l'adresse (&slot=) ; « Affecter sur cette plage… » mène à « À affecter ». Le seuil est gardé sur l'appareil.
+// passe dans l'adresse (&slot=) ; « Affecter sur cette plage… » mène à « À affecter ». Le seuil est gardé sur l'appareil. Dessous, « Missions
+// possibles sur cette plage » (SOG-1025 ; possible.js, possible_view.js) : le registre, la flotte et les comptes rendus se lisent quand une plage s'ouvre.
 //
 // La journée du Centre (SOG-1018, maquette validée le 01/01/2027) : l'en-tête d'un jour du tableau est un bouton, avec ce qui reste à y régler ; il ouvre
 // ce jour à la place du tableau ; au téléphone, « Heure par heure » se déplie sous le titre du jour (day.js, day_view.js). Un seul état, ouvert
@@ -63,6 +64,10 @@ import {
   createTogether,
   slotHref
 } from './together_view.js'; // ses morceaux de page
+import {
+  STYLE as XSTYLE,
+  createPossible
+} from './possible_view.js'; // « Missions possibles sur cette plage » (SOG-1025)
 import {
   DRAFTS,
   readDrafts
@@ -316,7 +321,7 @@ ${PILL_STYLE}
 .cw-asp>span{flex-basis:100%}
 .cw-asp button{min-height:44px;min-width:44px;font-size:1.15em}
 .cw-asp button[aria-pressed=true]{background:var(--sog-accent);border-color:var(--sog-accent);color:var(--sog-accent-ink,#fff);font-weight:700}
-${GSTYLE}${QSTYLE}${YSTYLE}`;
+${GSTYLE}${XSTYLE}${QSTYLE}${YSTYLE}`;
 
 /** La vue « Semaine » montée dans el : { start(), stop() } ; start lit puis dessine, stop arrête les observateurs et les écouteurs.
  *  title : le titre du module ([fr, en, de, es], celui de meta.js), le h1 de la page. */
@@ -339,6 +344,7 @@ export function createWeekView(el, ctx, {
       min: G.MIN_PILOTS, // « Au moins 2 pilotes »
       drafts: 0, // les affectations en brouillon
       cats: D.DEFAULT_CATEGORIES,
+      models: new Map(), // les semaines relues, par pilote
       rows: [], // les lignes de la semaine (week.js weekRows)
       missions: [], // les affectations de la semaine (week.js missionsOfWeek)
       unread: [], // les pilotes dont le fichier de la semaine ne se lit pas (week_read.js) : dits, jamais « rien de déclaré »
@@ -383,6 +389,7 @@ export function createWeekView(el, ctx, {
     };
     s.days = null;
     s.cats = cats;
+    s.models = models;
     s.unread = unread;
     // l'index ne se lit pas : dit une fois ; les plages restent, personne n'est dit libre (l'ergonome, 30/12)
     if (!read && !s.bad) ctx.notify(t(RTX.badIndex), 'err', NOTE_BAD);
@@ -441,7 +448,8 @@ export function createWeekView(el, ctx, {
     s.ordered = null;
     s.days = null;
     s.reg = got || {
-      state: 'idle'
+      state: 'idle',
+      failed: true
     };
     if (!got && (!quiet || s.pick)) {
       s.pick = null;
@@ -450,10 +458,11 @@ export function createWeekView(el, ctx, {
     draw();
   }
 
-  /** La journée demande le registre : ouverte, pour ce qui reste à affecter ; fermée, seulement quand la semaine a une mission retirée. */
+  /** La journée demande le registre : ouverte, pour ce qui reste à affecter ; fermée, seulement quand la semaine a une mission retirée. Une plage
+   *  commune ouverte aussi : ses missions possibles. */
   function wantRegistry() {
     if (s.bad || !s.loaded || s.reg.state !== 'idle') return;
-    if (s.hours || Y.withdrawnIn(s.index, s.week)) void readRegistry(!s.hours);
+    if (s.hours || s.slot || Y.withdrawnIn(s.index, s.week)) void readRegistry(!s.hours);
   }
 
   /** Les missions sans pilote, ou null tant que le registre n'est pas lu. */
@@ -543,11 +552,23 @@ export function createWeekView(el, ctx, {
       li,
       dayText,
       cats: () => s.cats,
-      // la seule liste des brouillons est dans « À affecter » : ici, la ligne qui y mène, la plage gardée
-      below: slot => draftsLine(t, s.drafts, slotHref('todo', slot))
+      // la seule liste des brouillons est dans « À affecter » : ici, la ligne qui y mène, la plage gardée ; puis ses missions possibles
+      below: slot => draftsLine(t, s.drafts, slotHref('todo', slot)) + possible.html(slot)
     }),
     slotsShown = () => s.slots.filter(x => x.pilots.length >= s.min),
     openSlot = () => s.slot && slotsShown().find(x => x.a === s.slot.a && x.b === s.slot.b) || null;
+  const possible = createPossible(el, {
+    ctx,
+    t,
+    lang,
+    week: () => s,
+    words: {
+      wait: TX.regWait,
+      unread: TX.regUnreadable,
+      none: TX.regNone
+    },
+    redraw: () => draw()
+  });
   /** L'initiale d'un jour dans la langue de la page (Intl, weekday « narrow ») : « L », « M », « J »… */
   const initial = ms => new Intl.DateTimeFormat(lang(), {
     weekday: 'narrow',
@@ -807,7 +828,11 @@ export function createWeekView(el, ctx, {
    *  sans remonter le module : le retour depuis « À affecter » ou la fiche d'une mission les retrouve. Rien quand l'adresse n'est plus celle de la Semaine. */
   function setSlot(slot) {
     s.slot = slot;
-    if (slot) s.hours = false;
+    if (slot) {
+      s.hours = false;
+      possible.opened();
+      wantRegistry();
+    }
     const [id, query = ''] = location.hash.slice(1).split('?'),
       q = new URLSearchParams(query);
     if (id !== 'cpco' || q.get('view') !== 'week') return;
@@ -867,7 +892,7 @@ export function createWeekView(el, ctx, {
   function onClick(e) {
     if (move.clicked(e)) return;
     const b = e.target.closest('[data-do]');
-    if (!b || !el.contains(b)) return;
+    if (!b || !el.contains(b) || possible.act(b)) return;
     const what = b.dataset.do;
     // on quitte ce jour : ce qui attendait est abandonné, et dit
     if (['prev', 'next', 'today', 'day', 'hours', 'week'].includes(what)) move.leave();
@@ -974,6 +999,7 @@ export function createWeekView(el, ctx, {
       document.addEventListener('keydown', onKey);
       window.addEventListener('frame-titled', onTitled);
       move.start();
+      possible.start();
       const asked = G.slotOf(ctx.query?.slot); // une plage dans l'adresse : sa semaine, son jour, elle ouverte
       if (asked) {
         s.week = D.isoWeek(asked.a);
@@ -990,6 +1016,7 @@ export function createWeekView(el, ctx, {
       if (!s.alive) return;
       await Promise.all([load(), countDrafts()]);
       if (!s.alive) return;
+      if (s.slot) possible.opened();
       draw();
       wantRegistry();
       for (const p of [PREFIX, ASSIGNMENTS, CONFIG, DRAFTS]) {
@@ -1010,6 +1037,7 @@ export function createWeekView(el, ctx, {
     stop() {
       s.alive = false;
       move.stop();
+      possible.stop();
       s.stops.forEach(f => f());
       s.stops = [];
       el.removeEventListener('click', onClick);

@@ -184,3 +184,8 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
 - **1 Jan 2027 — two hours for one ferry flight are said in « À régler »** (SOG-1042, the ergonomist: a flight that cannot be dragged without a word is a silent refusal). One more line of the
   calculation of the day (`day.js` apartIn), not of the drafts: nothing is said of it in « À affecter ». Mine: the ferry pilot's own line is one of the hours compared, since it also
   prevents the drag; one line per ferry flight, with the earliest and the latest hour, whatever their number.
+- **2 Jan 2027 — « Missions possibles sur cette plage »** (SOG-1025, the ergonomist, mock-up validated with changes): facts only. No filter and no word on the crew a
+  mission needs (no mission says it); the kind by the rule of `free.js`, with the aliases of the V2, and none invented; all in « Vol exercice »: one sentence, not a
+  list of refusals. Mine: an empty fleet judges nothing (an airline may not keep it); a kind only « Pour tout » accepts has its own reason, or the sentence
+  « qu’aucun de ces pilotes n’a déclaré » would blame them; a mission of training is offered to « Vol exercice », as in the V2, so the sentence shows only
+  when nothing is offered. The fleet and the reports are read when a slot opens, from the device: the count is visible with the fold closed.

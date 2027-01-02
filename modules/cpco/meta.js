@@ -10,8 +10,14 @@ export const meta = {
   // fichiers que ce module importe, relatifs à module.js, toute la chaîne (I26) : gardés hors ligne dès la première visite
   files: ['meta.js', 'dispos.js', 'dispos_view.js', 'strip.js', 'strip_view.js', 'gesture.js', 'free.js', 'week.js', 'week_view.js',
     'journal.js', 'journal_view.js',
-    'register.js', 'week_read.js', 'together.js', 'together_view.js',
+    'register.js', 'week_read.js', 'together.js', 'together_view.js', 'possible.js', 'possible_read.js', 'possible_view.js',
     'todo.js', 'todo_view.js', 'drafts.js', 'drafts_view.js', 'day.js', 'day_view.js', 'move.js', 'move_view.js',
+    // SOG-1025 : la flotte, les comptes rendus tenus, les aéronefs d'une mission, par les lecteurs de Flotte et de Missions et ce qu'ils importent
+    '../missions/assign_fleet.js', '../missions/follow.js', '../aircraft/fleet_state.js', '../aircraft/fleet_state_read.js',
+    '../aircraft/registry_read.js', '../aircraft/fleet_history.js', '../aircraft/fleet_costs.js', '../fuel/aircraft_state.js',
+    '../report/vocab.js', '../flightlog/model.js', '../flightlog/reports.js', '../flightlog/debrief.js', '../stats/landings.js',
+    '../../frame/lib/airline.js', '../../frame/lib/csv.js', '../../frame/lib/fold.js', '../../frame/lib/fuel_units.js',
+    '../../frame/lib/mission_themes.js',
     // SOG-1016 : les affectations en brouillon s'écrivent par Missions (assign_drafts.js et ce qu'il importe)
     '../missions/assigned.js', '../missions/assigned_view.js', '../missions/pilot_state.js', '../missions/assign.js',
     '../missions/assign_drafts.js', '../missions/sure_read.js', '../missions/drawers.js', '../../frame/lib/crossing.js',
@@ -23,8 +29,9 @@ export const meta = {
   ],
   // les déclarations de chaque pilote (un fichier par pilote et par semaine), les catégories de la compagnie (lues, jamais écrites) et
   // le dossier des missions : l'index des affectations, le registre, et chaque mission relue avant d'enregistrer ses brouillons (SOG-1016)
+  // SOG-1025 : la flotte et les comptes rendus, tels que cet appareil les tient (possible_read.js)
   reads: ['disponibilites/', 'device/availability/', 'config/disponibilites.json', 'missions/',
-    'device/missions/'
+    'device/missions/', 'airline/', 'cr/'
   ],
   // un fichier par pilote et par semaine, un seul écrivain (son pilote) : la fusion fiche à fiche n'a rien à faire de plus
   writes: [{

@@ -13,6 +13,7 @@ fonctionnalités d'affectation de mission »), the fact and the mock-up v3 of SO
 | L3 | the assignment: the free pilots of the day in « Affecter cette mission » of Missions (`free.js`, a contract) | `free.js` done; screen: mock-up |
 | E4 | « À affecter » (`#cpco?view=todo`, the third tab): the missions of the register no pilot is assigned to, read only (`todo.js`, `todo_view.js`) | done (30 Dec) |
 | P1 | « Libres ensemble » in the « Semaine » (SOG-1015): the slots where several pilots are free at the same time, then « À affecter » at that hour (`together.js`, `together_view.js`) | done (1 Jan 2027) |
+| SOG-1025 | « Missions possibles sur cette plage », under an open slot of « Libres ensemble » (`possible.js`, `possible_read.js`, `possible_view.js`) | done (2 Jan 2027) |
 | P4 | one day hour by hour in the « Semaine » (SOG-1018): the flights of the day and what is left to settle, read only (`day.js`, `day_view.js`) | done (1 Jan 2027) |
 | SOG-1035 | the flight orders of a day or of the week, copied as text (`day_view.js` order) | done (1 Jan 2027) |
 | SOG-1037 | a flight moved within the day, with the mouse (`move.js`, `move_view.js`) | done (1 Jan 2027) |
@@ -182,6 +183,28 @@ written but the threshold, on the device. No second rule of « libre »: the unc
   pilot. « ‹ Semaine » and the Back of the browser give the Week back with the slot open (`&slot=` is in its address too).
 - A day without one: « Aucune plage où 2 pilotes sont libres ensemble. ». Nobody declared anything, or the assignments cannot be read:
   nothing of it is drawn.
+
+### « Missions possibles sur cette plage » (SOG-1025)
+
+A fold under each open slot, on the phone and in the panel, closed at first, its count visible: the missions of « À affecter » that the FACTS let
+through. The mock-up validated by the ergonomist on 2 Jan 2027. Nothing is written: a line opens « Affecter cette mission », the mission and the hour
+of the slot chosen, no pilot, as « Affecter… » of « À affecter » does.
+
+- **No new rule.** The list and its order are those of « À affecter » (`todo.js`); « libre » is that of `free.js`, two hours from the start of the slot; the
+  aircraft of a type are those of « Affecter cette mission » (`../missions/assign_fleet.js` listOf); an aircraft already taken, within two hours, is the rule
+  of « À régler » (`../missions/assign.js` aircraftTakenOn).
+- **The kind** (`free.js` opensFamily): « Pour tout » accepts every kind; « Sécu. civile » and « Défense » theirs, with the aliases of the V2 (SOF and SURVEY are
+  SPECIAL, MEDEVAC is HEMS). FI, COMMERCIAL and a kind nobody knows: « Pour tout » only. « acceptée par ABC et PQR », or « acceptée par tous ».
+- **The aircraft**: « AS50 libre à 18:00Z : F-ZXCB ». A mission that asks for an H225M finds the EC25 of the fleet (the catalogue of AeroDB, SOG-1046). Out of service: never free. A whole day sets no hour: the type alone is checked.
+- **What is not known is no filter**: a mission without a kind, without a type, a fleet this device does not hold (it is said), an empty fleet. A mission never
+  says how many pilots it wants: nothing is said of it.
+- « Déjà volée par ABC », after the others: a published report, by a pilot of the slot who can take it. Only when this device holds EVERY report; the absence of
+  a report is never « not flown ». Abandons do not count.
+- « 3 missions écartées », a second fold: counted by reason, the first five named. A kind nobody declared, a kind only « Pour tout » accepts, no aircraft of
+  its type, its aircraft out of service, its aircraft already taken (by which mission, at what time).
+- Every pilot of the slot declared « Vol exercice » and nothing is offered: « Ces pilotes ont déclaré un vol d’exercice : aucune mission ne leur est
+  proposée. », alone. « Affecter sur cette plage… » stays: no gesture is refused.
+- Five missions, then twenty more at each « Voir les {n} suivantes ». Read when a slot opens, never before, the fleet and the reports as the device holds them.
 
 ## 2c. « À affecter » (`#cpco?view=todo`, the third tab)
 
