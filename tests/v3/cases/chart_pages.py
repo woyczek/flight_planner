@@ -5220,11 +5220,11 @@ def k1775(c):
             c.eq((n3 == n1, len(n1['pages'])), (True, 8), 'the native reading: the same answer with three children as with one', what='native')
             # the approach charts
             real_page = L.iac_page
-            L.iac_page = lambda number, doc, points, arp, matches=None: {'page': number, 'doc': doc is None}
+            L.iac_page = lambda number, doc, points, arp, matches=None, ends=None: {'page': number, 'doc': doc is None}
             real_of = L.iac_of
             L.iac_of = lambda text: {}      # a page with no `pointReferences` (the reader of the references, 7684e01dee, asks `'pointReferences' in doc`)
             try:
-                todo = {s: (paths[s], {}, 'sig', None, {}) for s in order}
+                todo = {s: (paths[s], {}, 'sig', None, {}, 'IAC', {}) for s in order}
                 i1, ic1 = L.iac_read(d.root, todo, workers=1)
                 i3, ic3 = L.iac_read(d.root, todo, workers=3)
             finally:
@@ -10691,8 +10691,12 @@ def chart_file_state(K, root):
       'field that the launcher adds without the page knowing it makes this case fail (the user, 19 Dec 2026, 8001: two SID pages carried `tried`, the page refused the WHOLE aerodrome, `bad-entry`: « Cartes pas encore lues », « non calée », no « Superposer »)', 'K', tags=('chart-pages', 'aerodb'), static=True,
       rule="the user (19 Dec 2026): what the launcher writes the page of the Map must read; one list of optional fields, checked against the other; invented aerodromes only")
 def k2122(c):
+    import inspect
     import re
     A = _mod()
+    tools = str(ROOT / 'tools')
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
     src = (ROOT / 'tools' / 'aero_charts.py').read_text(encoding='utf-8')
     m = re.search(r"def check_entry\(e\):\n    _exact\(e, \(([^)]*)\), \(([^)]*)\)\)", src)
     writer = set(re.findall(r"'([A-Za-z]+)'", m.group(2)))
@@ -10701,7 +10705,21 @@ def k2122(c):
     k = re.search(r"optional = \[([^\]]*?)\.\.\.", page_src, re.S)
     listed = set(re.findall(r"'([A-Za-z]+)'", k.group(1))) | set(got['extras'])
     served = {'cause', 'tracks'}      # added by the index when it SERVES a page (the cause of a page without a calage, the verdict of the tracks): not written by the builder
-    c.eq(sorted(listed), sorted(writer | served), 'the optional fields of the page are those of check_entry (and the two that the index adds when it serves): a field that one side adds without the other fails here', what='lists')
+    unserved = {'gap', 'apart'}      # written (SOG-1039: how far our calage is from the publisher's), NEVER served: the page does not read them (its queue card says `gapPt` / `apart`), and one key more refuses the whole aerodrome; proved below
+    c.eq(sorted(listed), sorted((writer - unserved) | served), 'the optional fields of the page are those of check_entry (less the two that are written and never served, plus the two that the index adds when it serves): a field that one side adds without the other fails here', what='lists')
+    import charts_verdict as CV
+    served_src = inspect.getsource(CV.overlay_pages)
+    exits = re.findall(r'rows\.append\((.*)\)\s*$', served_src, re.M)
+    c.eq((len(exits), all(x.startswith('served(') for x in exits), len(re.findall(r'\breturn\b', served_src))), (2, True, 2), 'every row that the index serves goes through `served` (the only two exits that carry a row), the other `return` being the answer without pages', what='exits')
+    geo_n = {'origin': 'native', 'method': 'four-corner-geographic-affine', 'datum': 'WGS84', 'residual': 0.0, 'unit': 'pt', 'frame': 'bl', 'box': [0, 0, 100, 100], 'corners': [[1, 44], [2, 44], [2, 45], [1, 45]]}
+    own_row = lambda n, **more: {'sha256': str(n) * 64, 'page': 1, 'aerodrome': 'LFZZ', 'genres': ['VAC'], 'title': 'AD-2.LFZZ', 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'georef': geo_n, **more}
+    raw_rows = [own_row(1, gap=12.5), own_row(2, apart=True), own_row(3)]
+    for r in raw_rows:
+        A.check_entry(r)      # the contract of the writer accepts them: a page refused for another reason would prove nothing
+    out_rows = CV.overlay_pages({'ok': True, 'present': True, 'built': '2026-12-19T10:00:00Z', 'pages': raw_rows}, 'nowhere')['pages']
+    c.eq([sorted(set(e) & unserved) for e in out_rows], [[], [], []], 'neither `gap` nor `apart` leaves the launcher (red on a serve that forgets to take them off)', what='unserved')
+    leak = _cp_run(c, 'const r = ' + json.dumps({'ok': True, 'present': True, 'built': '2026-12-19T10:00:00Z', 'pages': [raw_rows[0]]}) + ", s = " + json.dumps({'ok': True, 'present': True, 'built': '2026-12-19T10:00:00Z', 'pages': [out_rows[0]]}) + "; const a = CP.accept(r, 'LFZZ'), b = CP.accept(s, 'LFZZ'); return { raw: [a.state, a.skipped, (a.pages || []).length], served: [b.state, b.skipped, (b.pages || []).length] }")
+    c.eq(leak, {'raw': ['ok', 1, 0], 'served': ['ok', 0, 1]}, 'the reason for the rule: a page that still carried `gap` is set aside by the reader (counted), the served one is read', what='refusal')
     geo = {'origin': 'automatic', 'method': 'automatic_points_fit', 'datum': 'WGS84', 'residual': 0.5, 'unit': 'pt', 'frame': 'bl', 'box': [0, 0, 100, 100], 'corners': [[1, 44], [2, 44], [2, 45], [1, 45]]}
     base = {'sha256': 'b' * 64, 'page': 1, 'aerodrome': 'LFXA', 'genres': ['SID'], 'title': 'SID INVENTED 1', 'titleFrom': 'page', 'genreFrom': 'review', 'state': 'current', 'georef': None}
     facts = {'metres': 40.0, 'turn': 30.0, 'miss': 0.5, 'bias': [0.0, 14.0], 'dropped': ['ABCDE'], 'droppedWhy': {'ABCDE': 'scale-break'}}
