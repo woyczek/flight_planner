@@ -5341,7 +5341,7 @@ console.log(JSON.stringify(out));
 
 
 @case('K2392', 'Cartes at 390, filter « Cartes à vue »: in one list the visual charts with no title of their own — « Carte à vue (VAC) », « Carte à vue hélicoptères (VACH) », « Approche à vue (VAC) », « Atterrissage à vue (VAC) » '
-      'and « Atterrissage à vue hélicoptères (VACH) », the longest — each with its link « Caler à la main », nothing out of the screen',
+      'and « Atterrissage à vue hélicoptères (VACH) », the longest — each with its link « Caler à la main »; a title that does not fit goes on two lines, never « … »',
       'K', tags=('data', 'planches'), designs=('standard',), screens=False, night=False,
       rule='SOG-1043, the ergonomist, 2 Jan 2027: the new names seen on the screen before v3, the longest one included')
 def k2392(c):
@@ -5357,11 +5357,24 @@ def k2392(c):
                                               'Atterrissage à vue hélicoptères (VACH)']), 'one name per chart: what its page says, « Carte à vue » when it says nothing')
     c.page.locator('[data-planches] [data-groups]').scroll_into_view_if_needed()
     c.shot(f'K2392_noms_390_{c.lang}.png')  # the capture the ergonomist looks at
-    # the title whole (never cut), the link to calibrate by hand on the screen, no horizontal scroll
-    got = c.js("""() => ({ over: document.documentElement.scrollWidth - window.innerWidth,
-        cut: [...document.querySelectorAll('[data-planches] [data-key] .pl-t')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent),
-        links: [...document.querySelectorAll('[data-planches] [data-groups] .pl-handlink')].filter(a => a.textContent.trim() === 'Caler à la main')
-          .filter(a => { const b = a.getBoundingClientRect(); return b.width > 0 && b.left >= 0 && b.right <= window.innerWidth; }).length })""")
-    c.eq((got['over'] <= 0, got['cut'], got['links']), (True, [], 5), 'no horizontal scroll, no title cut, five links on the screen', what='fit')
+    # the title whole: on two lines at most, never « … »; the dot on its first line; the line under it unmoved (the cause and the link on one foot); no horizontal scroll
+    measure = """() => { const lines = e => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].map(r => Math.round(r.top))).size; };
+      const rows = [...document.querySelectorAll('[data-planches] [data-groups] .pl-rowwrap')];
+      return { over: document.documentElement.scrollWidth - window.innerWidth,
+        cut: rows.map(w => w.querySelector('.pl-t')).filter(e => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === 'ellipsis').map(e => e.textContent),
+        lines: rows.map(w => lines(w.querySelector('.pl-t'))),
+        dots: rows.every(w => { const d = w.querySelector('.pl-dot').getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(w.querySelector('.pl-t'));
+          const l = g.getClientRects()[0], m = (d.top + d.bottom) / 2; return m >= l.top && m <= l.bottom; }),
+        foot: rows.map(w => { const g = document.createRange(); g.selectNodeContents(w.querySelector('.pl-handlink'));
+          return Math.round(Math.abs(g.getBoundingClientRect().bottom - w.querySelector('.pl-w').getBoundingClientRect().bottom)); }),
+        links: rows.map(w => w.querySelector('.pl-handlink')).filter(a => { const b = a.getBoundingClientRect(); return a.textContent.trim() === 'Caler à la main' && b.width > 0 && b.left >= 0 && b.right <= window.innerWidth; }).length }; }"""
+    got = c.js(measure)
+    c.eq((got['over'] <= 0, got['cut'], got['links'], got['dots']), (True, [], 5, True), 'no horizontal scroll, no title cut, five links on the screen, the dots on the first line', what='fit')
+    c.ok(max(got['lines']) <= 2 and min(got['lines']) == 1, got, 'two lines at most, and a name that fits stays on one', what='lines')
+    c.ok(max(got['foot']) <= 4, got, 'the cause and the link stay on the same foot', what='foot')
+    # the longest name the suite can make for a heliport sheet, with its page and its inset: still two lines (the layout alone is measured here)
+    c.js("() => { [...document.querySelectorAll('[data-planches] [data-groups] .pl-rowwrap .pl-t')].at(-1).textContent = 'Atterrissage à vue hélicoptères (VACH) · page 12 · encart'; }")
+    got = c.js(measure)
+    c.ok(max(got['lines']) <= 2 and not got['cut'], got, 'with its page and « encart » the longest name still fits in two lines', what='longest')
     c.check_errors()
 

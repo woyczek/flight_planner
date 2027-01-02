@@ -100,7 +100,7 @@ const NOTE = 'planches-verdict',
 [data-planches] .pl-rowwrap{display:grid;grid-template-columns:minmax(0,1fr) auto;box-sizing:border-box;min-height:var(--sog-touch);margin-bottom:4px;background:var(--sog-surface,#fff);border:1px solid var(--sog-border);border-radius:6px}
 [data-planches] .pl-rowwrap:has(.pl-row[aria-current=true]){border-color:var(--sog-accent);box-shadow:var(--sog-row-on-mark)}
 [data-planches] .pl-rowwrap .pl-row,[data-planches] .pl-rowwrap .pl-row[aria-current=true]{min-height:0;margin:0;border:0;border-radius:5px 0 0 5px;background:none;box-shadow:none}
-[data-planches] .pl-rowwrap .pl-row .pl-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-planches] .pl-rowwrap .pl-row .pl-t{min-width:0;overflow-wrap:anywhere}
 [data-planches] .pl-row .pl-w-hand{white-space:nowrap;max-width:100%;overflow:hidden}
 [data-planches] .pl-w-hand[data-tight] .pl-cause{visibility:hidden}
 [data-planches] .pl-rowwrap .pl-handlink{display:flex;align-items:flex-end;justify-content:flex-end;box-sizing:border-box;min-width:var(--sog-touch);min-height:0;height:auto;margin:0;padding:0 9px 4px 4px;border:0;border-radius:0 5px 5px 0;background:none;color:var(--sog-accent);font:inherit;font-size:var(--sog-size-s);line-height:inherit;text-decoration:underline;cursor:pointer;white-space:nowrap}
@@ -268,7 +268,7 @@ function drawList() {
       const line = (w, tail = '') => `<button type="button" class="pl-row ${cls}" data-key="${esc(k)}" aria-current="${V.key === k}">${dot}<span class="pl-t">${esc(titleOf(c))}</span>${w}</button>${tail}`;
       // une page SANS calage, quelle qu'en soit la cause (pas de calage automatique, pas de cadre, pas de point, graduations trop rares d'une SID ou d'une STAR…) : le lien « Caler à la main »
       // suit la ligne DANS la ligne, sans hauteur de plus (l'ergonome, 22 et 23 déc. 2026 : une seule règle) ; il a sa colonne,
-      // à droite, sur TOUTE la hauteur de la ligne : deux cibles côte à côte, le titre (coupé par « … » avant la colonne) ouvre la carte, le lien son calage à la main, aucun recouvrement
+      // à droite, sur TOUTE la hauteur de la ligne : deux cibles côte à côte, le titre (sur deux lignes quand il ne tient pas avant la colonne, jamais coupé : SOG-1043) ouvre la carte, le lien son calage à la main, aucun recouvrement
       if (c.status === 'uncalibrated' && !c.readFailed && c.box) {
         const go = esc(t(TXP.byHand));
         return `<div class="pl-rowwrap">${line(`<span class="pl-w pl-w-hand"><span class="pl-cause">${word ? `${esc(word)} · ` : ''}</span></span>`,
