@@ -35,6 +35,7 @@ export const meta = {
   }],
   // gardés à l'installation (hors ligne dès la première visite)
   files: ['meta.js?v=0', 'atc.js?v=0', 'pelican.js?v=0', 'fire.js?v=0', 'state.js?v=0', 'ad_back.js?v=0', 'ad_bare.js?v=0',
+    'hydro.js?v=0',
     'texts.js?v=0',
     'style.js?v=0',
     'screen.js?v=0', 'draw.js?v=0',

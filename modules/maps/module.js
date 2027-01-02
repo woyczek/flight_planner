@@ -79,6 +79,9 @@ import {
   fireRead
 } from './fire.js';
 import {
+  hydroRead
+} from './hydro.js';
+import {
   makeSheet,
   sheetEvents,
   escapeKey,
@@ -441,6 +444,7 @@ export async function mount(el, ctx) {
   S.stops.push(atcStart());
   pelRead(); // les pélicandromes de l'appareil : sans fichier, leur case le dit (groupe « Feu et secours »)
   fireRead(); // les zones d'écopage et les hôpitaux (SOG-1026, fire.js)
+  hydroRead(); // les plans d'eau de BASULM, sous la case « Plan d'eau » (SOG-0846, lot 2)
   S.stops.push(lvEvents()); // la fiche d'un espace de la liste (SOG-0163)
   S.stops.push(followStart()); // le suivi du vol (SOG-0304) : sous la carte au téléphone, une colonne de 340 px dès 1 000 px
   S.stops.push(

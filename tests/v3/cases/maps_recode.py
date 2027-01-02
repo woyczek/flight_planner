@@ -28853,6 +28853,7 @@ def k3842(c):
     f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 46.45, 'lon': -0.55}],
                   'distanceNm': 7, 'trackDeg': 65}
     f.pop('aircraft', None)
+    c.page.route('**/frame/aerodb/basulm_hydro.json', lambda route: route.fulfill(status=404, body=''))   # no site of BASULM in its count (K3843 has its own)
     c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True,
            aero_extra={'aerodromes': _K3558_ADS + _K3842_HYDRO, 'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
     c.page.add_style_tag(content='#fNotes{display:none!important}')
@@ -28885,6 +28886,86 @@ def k3842(c):
     c.until("() => /XXHY/.test(window.__mp.S.dtitleEl?.textContent || '') && !!window.__mp.S.dbodyEl?.textContent.trim()", timeout=8000, what='its sheet open')
     sheet = c.js("() => { const S = window.__mp.S; return (S.dtitleEl.textContent + ' \\n ' + S.dbodyEl.innerText).replace(/\\s+/g, ' ') }")
     c.ok(not re.search(r'\bpistes?\b|revêtue', sheet, re.I), sheet[:400], 'the sheet of the seaplane base speaks of no runway', what='sheet')
+    c.check_errors()
+
+
+
+# SOG-0846, lot 2: the sites of BASULM on the Map, INVENTED (the file delivered with the application, basulm_hydro.json, replaced by this one): a site of its own
+# (LF9901), one open to public air traffic (LF9902, HCOF), one 400 m from the water runway XXWA of the base and one with the code of the base's XXHY — the base
+# first: one site, one sign, those two are not drawn
+_K3843_FILE = {'schema': 'basulm-hydro', 'version': 1, 'readAt': '2026-12-31', 'exportDate': '2026-11-12', 'unknown': 0, 'sites': [
+    {'code': 'LF9901', 'name': 'LAC ESSAI NORD', 'lat': 46.43, 'lon': -0.62, 'ele': 100, 'status': 'HROO'},
+    {'code': 'LF9902', 'name': 'LAC ESSAI OUVERT', 'lat': 46.30, 'lon': -0.60, 'ele': 80, 'status': 'HCOF'},
+    {'code': 'LF9903', 'name': 'LAC ESSAI DOUBLE', 'lat': 46.333, 'lon': -0.545, 'ele': 90, 'status': 'HPOO'},
+    {'code': 'XXHY', 'name': 'HYDROSURFACE INVENTEE', 'lat': 46.361, 'lon': -0.701, 'ele': 95, 'status': 'HOOO'}]}
+_K3843_WORDS = {
+    'fr': ('LF9901 · Restreinte, sur autorisation', 'Export BASULM du 12/11/2026.', 'Source non officielle (BASULM) : à vérifier avant le vol.',   # the spaces folded by the reading (\\s+)
+           '© BASULM, Fédération française d’ULM (basulm.ffplum.fr)', '328 ft'),
+    'en': ('LF9901 · Restricted, by permission', 'BASULM export of ', 'Unofficial source (BASULM): check before the flight.',
+           '© BASULM, French microlight federation (basulm.ffplum.fr)', '328 ft'),
+    'de': ('LF9901 · Eingeschränkt, mit Genehmigung', 'BASULM-Export vom ', 'Keine amtliche Quelle (BASULM): vor dem Flug prüfen.',
+           '© BASULM, Französischer UL-Verband (basulm.ffplum.fr)', '328 ft'),
+    'es': ('LF9901 · Restringida, con autorización', 'Exportación de BASULM del ', 'Fuente no oficial (BASULM): verificar antes del vuelo.',
+           '© BASULM, Federación francesa de ULM (basulm.ffplum.fr)', '328 ft')}
+
+
+@case('K3843', 'The sites of BASULM are drawn with the sign « Plan d\'eau » (the anchor) and obey its box of « Terrains », like the water fields of the base; the base '
+      'first — a site with the code of a base field, or within 3 km of a water field of the base, is not drawn again; a tap opens its sheet: « code · statut » in '
+      'our words, its position and elevation, « Export BASULM du {date}. », « Source non officielle (BASULM) : à vérifier avant le vol. » and the © mention of the '
+      'catalogue', 'D', tags=('maps', 'sheet'), designs=('standard',), night=False, screens=True, langs4=True,
+      rule='The ergonomist, 8 Dec 2026 and 2 Jan 2027 (SOG-0846, lot 2, BACKLOG under SOG-1049): one box for the water, the existing one (adfWater, K3558); the '
+           'sign « Plan d\'eau », no new sign; delivered to all, the phone too; no site contacted. Invented sites. Red before: no site of BASULM drawn')
+def k3843(c):
+    f = flight()   # invented LFXC → LFXD, the aerodromes of K3558 and K3842
+    f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 46.45, 'lon': -0.55}],
+                  'distanceNm': 7, 'trackDeg': 65}
+    f.pop('aircraft', None)
+    body = json.dumps(_K3843_FILE)
+    c.page.route('**/frame/aerodb/basulm_hydro.json', lambda route: route.fulfill(status=200, content_type='application/json', body=body))
+    c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K3558_ADS + _K3842_HYDRO, 'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.page.add_style_tag(content='#fNotes{display:none!important}')
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.js(_K184X_IMPORT)
+    c.until("() => (window.__mp.S.hydro?.sites || []).length === 4", timeout=8000, what='the four invented sites read by AeroDB')
+    read = """() => { const S = window.__mp.S; return { sites: [...new Set((S.adHits || []).map(h => h.a.id).filter(k => String(k).startsWith('basulm:')))].sort(),
+      anchors: (window.__k3842n || new Set()).size } }"""
+    c.js(_K3842_SIGNS)
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.625, 46.36], zoom: 10 + Math.random() * 0.01 }); return true }")
+    c.wait(1800)
+    c.eq(c.js(read), {'sites': ['basulm:LF9901', 'basulm:LF9902'], 'anchors': 5},
+         'two sites of BASULM drawn with the anchor, beside the three water fields of the base; the one at 400 m of XXWA and the one coded XXHY are not drawn again',
+         what='drawn')
+    c.shot(f'K3843_carte_{c.width}.png')
+    if c.lang == 'fr':
+        c.tap('[data-mp="layers"]')
+        c.wait(300)
+        _k3558_box(c, 'adfWater')
+        c.js(_K3842_SIGNS)
+        c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.625, 46.36], zoom: 10 + Math.random() * 0.01 }); return true }")
+        c.wait(1800)
+        c.eq(c.js(read), {'sites': [], 'anchors': 0}, '« Plan d\'eau » unticked: no site of BASULM, no water field of the base', what='box')
+        _k3558_box(c, 'adfWater')
+        c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.625, 46.36], zoom: 10 + Math.random() * 0.01 }); return true }")
+        c.wait(1800)
+        c.tap('[data-mp="layers"]')
+        c.wait(300)
+    c.js(_K184X_TAP, 'basulm:LF9901')
+    c.until("() => window.__mp.S.dpanel === 'ad' && !!window.__mp.S.dbodyEl?.querySelector('[data-basulm]')", timeout=5000, what='the tap on the site opens its sheet')
+    c.wait(300)
+    got = c.js("""() => { const S = window.__mp.S, B = S.dbodyEl, T = e => (e?.textContent || '').replace(/\\s+/g, ' ').trim();
+      return { head: T(S.dtitleEl), line: T(B.querySelector('[data-basulm]')), pos: T(B.querySelector('[data-hydro-pos]')), date: T(B.querySelector('[data-hydro-date]')),
+               warn: T(B.querySelector('[data-hydro-warn]')), credit: T(B.querySelector('[data-hydro-credit]')), heli: !!B.querySelector('[data-heli-box]'), text: T(S.dtitleEl) + ' ' + T(B) } }""")
+    line, date, warn, credit, elev = _K3843_WORDS[c.lang]
+    c.eq([got['head'].upper(), got['line'], got['warn'], got['credit'], got['heli']], ['LAC ESSAI NORD', line, warn, credit, False],
+         'its name, « code · statut » in our words, the reminder, the © mention of the catalogue; no block of a heliport', what='sheet')
+    c.ok(got['pos'].endswith(f'· {elev}') and '°' in got['pos'], got['pos'], 'its position and its elevation (100 m: 328 ft)', what='position')
+    c.ok(got['date'].startswith(date) and '2026' in got['date'], got['date'], 'the date of the export', what='date')
+    c.ok(not re.search(r'\bpistes?\b|revêtue|runway|Piste|pista', got['text'], re.I), got['text'][:400], 'the sheet of a site speaks of no runway', what='no runway')
+    c.js("() => { const B = window.__mp.S.dbodyEl; B.querySelector('[data-hydro-credit]')?.scrollIntoView({ block: 'end' }); return true }")   # the sheet to its last line
+    c.wait(300)
+    c.shot(f'K3843_fiche_{c.width}.png')
     c.check_errors()
 
 

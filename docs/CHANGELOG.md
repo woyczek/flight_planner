@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Map: the seaplane water areas of BASULM are drawn with the « Plan d'eau » sign and box (the base's water field first, one site one sign); a tap opens their sheet with the status, the export date, « unofficial source: check before the flight » and the © BASULM mention (SOG-0846 lot 2, K3843).
 - Map: a seaplane base of nature « hydro » with no runway described gets the water sign and the « Plan d'eau » box, no longer « no known paved runway »; one without code opens its sheet on a tap (SOG-1049, K3842).
 - Fuel, RAD take: « Calculer » touched before the take's state was read waits for it (at most 5 s) instead of computing without the running RAD (K3841, K3326).
 - Delivery control (`tools/publish_dist.py`, `check_package`): an import written by its name — `importlib.import_module('regen.slices')`, `__import__('safe_json')` — is followed like an `import`; a module that such a line names and the archive does not carry is refused as « import absent » (I107 extended; a computed name is not read)

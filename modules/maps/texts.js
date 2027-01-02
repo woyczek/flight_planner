@@ -1271,6 +1271,28 @@ export const TX = {
   adCardTitle: ['{ad} · {n}', '{ad} · {n}', '{ad} · {n}', '{ad} · {n}'],
   // le genre d'une hélistation sans code, en tête de sa fiche (ad_bare.js : son nom pour titre, ce mot et sa position)
   adHeliKind: ['Hélistation', 'Heliport', 'Hubschrauberlandeplatz', 'Helipuerto'],
+  // SOG-0846, lot 2 (the ergonomist, 8 Dec 2026 and 2 Jan 2027): the sheet of a site of BASULM — its status in OUR words (the closed table of AeroDB, basulm.js;
+  // never BASULM's label), the date of the export, the reminder; en, de, es proposed by Features (« CAP » is the public air traffic, source cited)
+  hydroStatus: {
+    HROO: ['Restreinte, sur autorisation', 'Restricted, by permission', 'Eingeschränkt, mit Genehmigung',
+      'Restringida, con autorización'
+    ],
+    HPOO: ['Privée, sur autorisation', 'Private, by permission', 'Privat, mit Genehmigung', 'Privada, con autorización'],
+    HOOO: ['Ouverte aux ULM, sur autorisation', 'Open to microlights, by permission', 'Für UL offen, mit Genehmigung',
+      'Abierta a los ULM, con autorización'
+    ],
+    HAOV: ['Réglementée, ouverte aux ULM, usage occasionnel', 'Regulated, open to microlights, occasional use',
+      'Reglementiert, für UL offen, gelegentliche Nutzung',
+      'Regulada, abierta a los ULM, uso ocasional'
+    ],
+    HCOF: ['Hydrobase ouverte à la CAP et aux ULM', 'Water aerodrome open to public air traffic and microlights',
+      'Wasserflugplatz, offen für den öffentlichen Luftverkehr und UL', 'Hidrobase abierta a la circulación aérea pública y a los ULM'
+    ]
+  },
+  hydroExport: ['Export BASULM du {date}.', 'BASULM export of {date}.', 'BASULM-Export vom {date}.', 'Exportación de BASULM del {date}.'],
+  hydroWarn: ['Source non officielle (BASULM)\u202f: à vérifier avant le vol.', 'Unofficial source (BASULM): check before the flight.',
+    'Keine amtliche Quelle (BASULM): vor dem Flug prüfen.', 'Fuente no oficial (BASULM): verificar antes del vuelo.'
+  ],
   // K2857 (l'ergonome, 23 déc. 2026) : la ligne « Terrains » en tête de Couches, sans case, et les mots de sa légende que la base ne donne pas (surfaceWord d'AeroDB donne
   // « piste revêtue » et « plan d'eau ») : le rond sans barre ne dit que l'absence d'une piste revêtue connue ; sans crans, militaire ou privé
   adLayer: ['Terrains', 'Aerodromes', 'Flugplätze', 'Aeródromos'],

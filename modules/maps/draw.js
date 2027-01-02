@@ -133,6 +133,9 @@ import {
   isWater
 } from './nature.js';
 import {
+  withHydro
+} from './hydro.js'; // the sites of BASULM among the aerodromes (SOG-0846, lot 2)
+import {
   reserveBands,
   slideVectors
 } from './paint_aids.js'; // the runway bands told to the collision pass (B, 21 Dec 2026); the vectors off the beacon symbols (21 Dec 2026)
@@ -1031,7 +1034,7 @@ function draw() {
     scale: 1,
     bbox: wide,
     profile: S.profile,
-    data: S.data?.data || {},
+    data: withHydro(S.data?.data || {}),
     // choix sur la carte : le terrain du choix porte son code par-dessus le voile (choose.js) ; la route estompée ne le répète pas
     route: withEta(pick ? route.map(p => p.id === S.choose?.icao ? {
       ...p,

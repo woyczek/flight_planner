@@ -35,6 +35,9 @@ import {
   isWater,
   natureText
 } from './nature.js';
+import {
+  hydroLines
+} from './hydro.js'; // a site of BASULM (SOG-0846, lot 2): its lines
 
 /** L'hélistation ou le plan d'eau sans code dessiné sous (x, y), à TAP_R près (la cible d'un terrain) : { id, icao, name, lat, lon, water, nature } du plus proche ;
  *  null sinon. Une hélistation (type HP) ou un plan d'eau (isWater) seulement, avec un nom et une position : un terrain sans code d'un autre genre n'est pas une fiche. */
@@ -55,7 +58,9 @@ export function bareAt(x, y) {
       lat: +a.lat,
       lon: +a.lon,
       water: a.type !== 'HP',
-      nature: S.ctx?.aerodb?.natureOf?.(a) || null
+      nature: S.ctx?.aerodb?.natureOf?.(a) || null,
+      elev: Number.isFinite(a.elev) ? a.elev : null,
+      basulm: a.basulm || null
     };
   }
   return best;
@@ -75,8 +80,10 @@ export function pinBare(b) {
     // the word of AeroDB opens the line, as « Hélistation »: its first letter in capital
     kind = (k => k.charAt(0).toUpperCase() + k.slice(1))(b.water ? natureText(b.nature) || (w => w ? tt(w) : '')(A?.surfaceWord?.('water',
       'full')) : tt(TX.adHeliKind));
-  openData('ad', key, title, () => `<div class="mp-ad-bare" data-ad-bare>${kind ? `<b>${esc(kind)}</b> · ` : ''}${esc(pos)}</div>${b.water ? '' : '<div data-heli-box></div>'}`,
-    title);
+  openData('ad', key, title, () => b.basulm ? hydroLines({
+    ...b,
+    pos
+  }) : `<div class="mp-ad-bare" data-ad-bare>${kind ? `<b>${esc(kind)}</b> · ` : ''}${esc(pos)}</div>${b.water ? '' : '<div data-heli-box></div>'}`, title);
   if (!b.water) heliBlock(b, key);
 }
 /** Le bloc « code d'une hélistation » d'AeroDB monté dans la boîte de la fiche ouverte (clé key) ; jamais deux fois sur la même boîte. Un code connu : la fiche
