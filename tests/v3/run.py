@@ -276,6 +276,7 @@ def select_cases(args, registry):
         tags = set(csv(args.tag))
         cases = [c for c in cases if tags & set(c.tags)]
         header += f' | --tag {args.tag}'
+    cases, header = hold_noreg_only(cases, header, args, paths)
     return cases, header, touched
 
 
@@ -293,6 +294,37 @@ def say_grep(toks, cases, registry):
                 print(f'WARNING --grep {t.upper()}: selects the case {exact[0]} ONLY; {len(more)} other ids begin with it and are NOT selected: {", ".join(more[:8])}{" ..." if len(more) > 8 else ""} (name them, no prefix is matched)', flush=True)
     if 0 < len(cases) <= 12:
         print(f'--grep selects {len(cases)} case(s): ' + ', '.join(c.id for c in cases), flush=True)
+
+
+def hold_noreg_only(cases, header, args, paths):
+    """The cases tagged `noreg-only` (a long exhaustive sweep: 26 Dec 2026) play in a pass that is a NOREG (`--noreg`), when a case or a family is named (`--grep`, `--tag`,
+    `--journey`), and in a pass that is not when a file of the stack names them by id in domains.RULES or is the file that defines them.  Otherwise they are held back and the pass SAYS
+    so (header, report.md, report.json meta.noreg_only): a pass that holds one back is not a complete noreg.  `paths`: the files changed (--changed, --touched, --for), None for --all
+    (read here against origin/v3; a base that cannot be read plays them: never held back for want of knowing)."""
+    tagged = [c for c in cases if domains.NOREG_ONLY in c.tags]
+    args.noreg_held, args.noreg_played = [], sorted(c.id for c in tagged)
+    if not tagged or args.noreg or args.grep or args.tag or args.journey:
+        return cases, header
+    why = ''
+    if paths is None:
+        try:
+            paths = domains.changed_paths(ROOT)
+        except SystemExit:
+            return cases, header + ' | noreg-only played: the base of the stack cannot be read'
+    held = []
+    for c in tagged:
+        try:
+            source = Path(c.fn.__code__.co_filename).resolve().relative_to(ROOT.resolve()).as_posix()
+        except (ValueError, OSError, AttributeError):
+            source = ''
+        if not domains.noreg_only_plays(c, paths, source):
+            held.append(c)
+    if held:
+        ids = sorted(c.id for c in held)
+        args.noreg_held = ids
+        args.noreg_played = sorted(c.id for c in tagged if c not in held)
+        header += f' | noreg-only NOT played: {", ".join(ids)} (no file of the stack names them; --noreg plays them)'
+    return [c for c in cases if c not in held], header
 
 
 def areas_text(sel):
@@ -514,6 +546,7 @@ def write_reports(results, n, header, args, dur, touched=None, tracked=None, rep
             'data_guard': {'mode': args.data_guard, 'roots_found': lib.data_roots_found(), 'touched': {r['id']: r['data_touched'] for r in results if r.get('data_touched')},
                            'import': sorted({tuple(t) for r in results for t in r.get('data_import', [])})}}
     meta['python'] = RJ.require_runtime(RJ.runtime(lib.CHROME))      # a report that does not say its Python is refused (ValueError), never written without
+    meta['noreg_only'] = {'played': getattr(args, 'noreg_played', []), 'held': getattr(args, 'noreg_held', []), 'noreg': bool(getattr(args, 'noreg', False))}      # a pass that holds one back is not a complete noreg
     meta['no_answer'] = [{'id': r['id'], **x} for r in results for x in r.get('noresp', [])]      # the runs that got no answer of their worker: apart from the reds, to replay alone
     if partial:      # a pass still going on, or cut: what was played of what was planned (run_journal.py)
         meta['partial'] = partial
@@ -525,6 +558,8 @@ def write_reports(results, n, header, args, dur, touched=None, tracked=None, rep
          f'- date: {stamp}   - commit: `{meta["commit"]}`   - duration: {round(dur)} s'
          + (f'   - **{args.lowered}**' if getattr(args, 'lowered', '') else ''),
          f'- runtime: {RJ.runtime_line(meta["python"])}',
+         *([f'- **noreg-only NOT PLAYED: {", ".join(meta["noreg_only"]["held"])} - this pass is not a complete noreg (no tag, no release on it)**'] if meta['noreg_only']['held']
+           else [f'- noreg-only played: {", ".join(meta["noreg_only"]["played"])}'] if meta['noreg_only']['played'] else []),
          f'- **pass {n["pass"]} - fail {n["fail"]} - known {n["known"]} - skip {n["skip"]}**' + (f' - error {n["error"]}' if n['error'] else '') + (f' - NO ANSWER {n["noresp"]}' if n['noresp'] else ''), '']
     for a in sorted({r['area'] for r in results}):
         L += [f'## {a}. {AREA_NAMES.get(a, a)}', '', '| Id | Case | Result | Measured vs expected | Screenshot |', '|---|---|---|---|---|']
@@ -573,6 +608,7 @@ def main():
     ap.add_argument('--skip-static', action='store_true', help='leave the static cases out (they have no language and no width: `--langs` never filters them, so a second pass in other languages would play all of them again)')
     ap.add_argument('--failed', nargs='?', const='', default=None, metavar='IDS', help='replay the failed cases of the last report.json, in the combinations (design, width, language, tone) that failed; IDS (commas) limits them')
     ap.add_argument('--failed-scope', nargs='?', const='', default=None, metavar='BASE', help='the full scope of the failed cases: every area and journey they belong to, in the full grid, plus the cases chosen by the files changed since BASE (default origin/v3)')
+    ap.add_argument('--noreg', action='store_true', help='this pass is a NOREG (evening, release): it also plays the cases tagged `noreg-only` (long exhaustive sweeps); a pass without it holds them back unless a file of the stack names them (domains.RULES) and says so')
     ap.add_argument('--tag', help='run the cases carrying one of these tags')
     ap.add_argument('--journey', help='the guard cases and the end-to-end case of these journeys (P1..P6, commas), added to --changed / --for if given')
     ap.add_argument('--keep-server', action='store_true', help='leave the static server running and print its address')

@@ -2942,6 +2942,57 @@ def i149(c):
     c.ok('journal.python = RJ.runtime(lib.CHROME)' in src and 'RJ.runtime_line(journal.python)' in src, 'wiring', 'the pass gives its Chromium and prints the runtime line at its start')
 
 
+@case('I155', 'A case tagged `noreg-only` plays in a NOREG, never in an ordinary pass unless the stack names it (tests/v3/domains.py `noreg_only_plays`, RULES; tests/v3/run.py `hold_noreg_only`, `--noreg`; the ergonomist, 26 Dec 2026): '
+      'the tag is for a long exhaustive sweep (a proof « for every k »), never to take a slow, unstable or red case out of a train — the list of the cases that carry it is CLOSED here (one more case, one more line in this diff, decided by the ergonomist); '
+      'a pass without `--noreg` plays such a case when a file of the stack names it BY ID in domains.RULES (never by area letter) or is the file that defines it, holds it back otherwise and SAYS so (the header, report.md, report.json meta.noreg_only: '
+      '« this pass is not a complete noreg, no tag, no release on it »); a case named by `--grep`, a family or `--tag` or `--journey` is never held back; a base that cannot be read plays it', 'I', static=True,
+      rule="the ergonomist, 26 Dec 2026 (decision contestable by the user, « les tokens pour dev, pas pour tester »): K3213 « Arrêter la suite » stays short and plays in the trains, the sweep « stop after the k-th git command » (K3214) plays at the evening noreg and when tools/suite_stop*.py or tools/data_sync.py change")
+def i155(c):
+    import argparse
+    import importlib
+    import types
+    sys.path.insert(0, str(c.root / 'tests' / 'v3'))
+    LB, D, run = importlib.import_module('lib'), importlib.import_module('domains'), importlib.import_module('run')
+    CLOSED = {'K3214'}     # the cases that may carry the tag: one more is a line added HERE, decided by the ergonomist, for a long exhaustive sweep and for nothing else
+    carriers = sorted(i for i, k in LB.REGISTRY.items() if D.NOREG_ONLY in k.tags)
+    c.ok(set(carriers) <= CLOSED, str(carriers), f'only {sorted(CLOSED)} may carry `noreg-only` (a slow, unstable or red case is never taken out of a train with it)')
+    mk = lambda i: types.SimpleNamespace(id=i, tags=(D.NOREG_ONLY,), fn=lambda: None, area=i[0])
+    k = mk('K3214')
+    c.eq([D.noreg_only_plays(k, ['tools/data_sync.py']), D.noreg_only_plays(k, ['tools/suite_stop_x.py']), D.noreg_only_plays(k, ['frame/app.js', 'tools/debt.py']),
+          D.noreg_only_plays(k, ['tools/proc_serial_coding.py'])], [True, True, False, False],
+         'a file named by id in RULES plays it; a file whose rule only names the AREA K (proc_serial_coding.py: [K, I]) does not', what='rules')
+    c.eq([D.noreg_only_plays(k, ['tests/v3/cases/x.py'], 'tests/v3/cases/x.py'), D.noreg_only_plays(k, ['tests/v3/cases/y.py'], 'tests/v3/cases/x.py')], [True, False], 'the file that defines the case plays it', what='source')
+    ordinary = types.SimpleNamespace(id='A1', tags=(), fn=lambda: None, area='A')
+    ns = lambda **kw: argparse.Namespace(**{'noreg': False, 'grep': None, 'tag': None, 'journey': None, **kw})
+    def held(a, paths):
+        out, head = run.hold_noreg_only([ordinary, k], 'all areas', a, paths)
+        return [x.id for x in out], head, a.noreg_held
+    ids, head, h = held(ns(), ['frame/app.js'])
+    c.ok(ids == ['A1'] and h == ['K3214'] and 'noreg-only NOT played: K3214' in head and '--noreg' in head, head, 'an ordinary pass whose stack names nothing holds it back AND says so in the header')
+    c.eq(held(ns(), ['tools/data_sync.py'])[0], ['A1', 'K3214'], 'a stack that touches tools/data_sync.py plays it', what='stack plays')
+    c.eq(held(ns(noreg=True), ['frame/app.js'])[0], ['A1', 'K3214'], '`--noreg` plays it', what='noreg')
+    c.eq(held(ns(grep='K3214'), ['frame/app.js'])[0], ['A1', 'K3214'], 'a case named by --grep is never held back', what='grep')
+    c.eq(held(ns(tag='x'), ['frame/app.js'])[0], ['A1', 'K3214'], 'nor a --tag family', what='tag')
+    old = D.changed_paths
+    try:
+        D.changed_paths = lambda root, base=None: ['frame/app.js']
+        r_all = held(ns(), None)
+        D.changed_paths = lambda root, base=None: ['tools/suite_stop_a.py']
+        r_stack = held(ns(), None)
+        def unreadable(root, base=None):
+            raise SystemExit('cannot diff')
+        D.changed_paths = unreadable
+        r_none = held(ns(), None)
+    finally:
+        D.changed_paths = old
+    c.eq([r_all[0], r_stack[0], r_none[0], 'cannot be read' in r_none[1]], [['A1'], ['A1', 'K3214'], ['A1', 'K3214'], True],
+         '--all reads the files of the stack against the base: nothing named holds it, a file named plays it, an unreadable base plays it (never held back for want of knowing)', what='--all')
+    c.eq(run.hold_noreg_only([ordinary], 'h', ns(), ['x'])[1], 'h', 'with no case carrying the tag the header is untouched', what='no carrier')
+    src = (c.root / 'tests' / 'v3' / 'run.py').read_text(encoding='utf-8')
+    c.ok("'--noreg'" in src and "meta['noreg_only']" in src and 'this pass is not a complete noreg' in src and 'cases, header = hold_noreg_only(cases, header, args, paths)' in src, 'wiring',
+         'run.py: the flag, the selection, and the report that says « NOT PLAYED … not a complete noreg » (report.md and meta.noreg_only)')
+
+
 @case('I114', 'A red keeps the STACK of a page error (tests/v3/lib.py `stack_lines`, `Ctx._pageerror`; run.py, run_journal.py): the first frames (at most 4) of `error.stack`, each cut to 160 characters, the address of the suite dropped so that a frame names a path RELATIVE '
       'to the suite (`at f (/modules/maps/screen.js?v=ab12:381:20)`), every path of the computer replaced by `<path>`; the message stays in `errors` as before, the frames go under the same index; a FAIL or ERROR result carries `stacks` '
       '(the first 3 errors that had one), the report of the pass and the console print them, and the line of a red printed at once ends with « | stack: … » (no path of the computer, cut)', 'I', static=True,

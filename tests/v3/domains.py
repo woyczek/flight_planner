@@ -1000,6 +1000,8 @@ RULES = [
     ('tools/build_pages.py', ['I', 'K231', 'K2830'], 'the site of GitHub Pages: its plan holds no trial module'),
     ('tools/publish_dist.py', ['I', 'K231', 'K2830'], 'the delivery archive: its plan holds no trial module'),
     ('tools/regen/base_cycle.py', ['I', 'K2838', 'L111'], 'base/cycle.datasets: the other sets as the launcher says them, which the country sheet mimics (L111)'),
+    ('tools/data_sync.py', ['I', 'K2838', 'K3213', 'K3214'], 'The synchronisation of the data: the stop of the suite after the k-th git command (K3214 is `noreg-only`: it plays in a pass when the stack touches this file)'),
+    ('tools/suite_stop*.py', ['I', 'K2838', 'K3213', 'K3214'], 'The stop of the suite (K3214, the sweep « stop after the k-th git command », is `noreg-only`: it plays in a pass when the stack touches these files)'),
     ('tools/**', ['I', 'K2838'], 'tooling'),
     ('tests/**', ['I'], 'tooling'),
     ('.github/workflows/release.yml', ['I', 'I151'], 'The release workflow: the farm trial plays this very text (its copy is the same blob).'),
@@ -1062,6 +1064,20 @@ def select(paths):
         chosen.update(sel)
         why.append(f'{p} -> {" ".join(sel)} ({w})')
     return chosen, why
+
+
+NOREG_ONLY = 'noreg-only'    # tag of a case that only a noreg pass (`--noreg`) plays in full: a long exhaustive sweep (a proof « for every k »), never a slow, unstable or red case (the ergonomist, 26 Dec 2026)
+
+
+def noreg_only_plays(case, paths, source=''):
+    """True when a pass that is NOT a noreg still plays a `noreg-only` case: a path of the stack names the case BY ID in RULES (never by area), or is the very file that defines it
+    (`source`, relative to the repository, with slashes)."""
+    src = source.replace('\\', '/')
+    for p in paths:
+        p = p.replace('\\', '/').lstrip('./')
+        if case.id in selectors_for(p)[0] or (src and p == src):
+            return True
+    return False
 
 
 def matches(case, selectors):
