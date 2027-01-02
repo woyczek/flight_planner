@@ -139,6 +139,9 @@
           }
           if (opts.hang && u.pathname.includes('/v1/forecast')) return new Promise((_, no) => init?.signal?.addEventListener('abort',
             () => no(init.signal.reason))); // le réseau ne répond jamais : seul le délai du magasin rend la main
+          if (opts.forecast500 && u.pathname.includes('/v1/forecast')) return new Response('', {
+            status: 500
+          }); // le fournisseur en panne (5xx) : une réponse, mais pas de prévision
           if (opts.forecastDown && u.pathname.includes('/v1/forecast')) return marked(
             'x-sog-unreachable'); // le réseau refuse la prévision : aucune réponse du fournisseur
           stats.max = Math.max(stats.max, ++stats.inflight);
@@ -1668,6 +1671,43 @@
         !!off && levelsOf(off).length === 14 && nAfter === nOff && noBase === null, JSON.stringify([off && levelsOf(off).length, nAfter -
           nOff, noBase
         ]));
+      // EN LIGNE, la lecture des seules six variables hautes échoue pour une raison qui n'est pas « hors ligne » (réseau refusé, 5xx) : une addition qui échoue ne fait pas perdre la
+      // prévision gardée ; rien n'est noté refusé (la lecture suivante réessaie les six) ; une base qui manque échoue comme avant (Pré-vol, 2 janv. 2027, K3513 au FL430)
+      const failed = [];
+      for (const opt of ['forecastDown', 'forecast500']) {
+        S = mk();
+        await S.w.aloft(rt, when, {
+          topFt: 30000
+        });
+        S.net.opts[opt] = true;
+        const nA = S.net.forecasts().length,
+          lost = await S.w.aloft(rt, when, {
+            topFt: 41000
+          }).catch(e => e);
+        const nB = S.net.forecasts().length;
+        S.net.opts[opt] = false;
+        // un appel qui a échoué est partagé 3 s entre demandeurs de la même adresse (SHARE_FAIL_MS) : la lecture suivante attend qu'il soit oublié (une fois : le refus du réseau)
+        if (opt === 'forecastDown') await new Promise(r => setTimeout(r, 3100));
+        const again = opt === 'forecastDown' ? await S.w.aloft(rt, when, {
+            topFt: 41000
+          }).catch(e => e) : null,
+          ask3 = new URL(S.net.forecasts().at(-1)).searchParams.get('hourly').split(',');
+        if (lost instanceof Error || levelsOf(lost).length !== 14 || nB !== nA + 1 || again && (again instanceof Error || ask3.length !==
+            6 ||
+            !levelsOf(again).includes(150) || !levelsOf(again).includes(100))) failed.push(opt + ' ' + JSON.stringify([
+          lost instanceof Error ?
+          lost.message :
+          levelsOf(lost).length, nB - nA, again instanceof Error ? again.message : again && levelsOf(again).length, ask3.length
+        ]));
+      }
+      const baseOut = await mk({
+        forecastDown: true
+      }).w.aloft(rt, when, {
+        topFt: 41000
+      }).catch(e => e);
+      ck(K +
+        'en ligne, la lecture des seules six variables hautes échoue (réseau refusé, 5xx) : la réserve est servie, les 14 niveaux ; la lecture suivante redemande les six ; une base qui manque échoue toujours',
+        !failed.length && baseOut instanceof Error, JSON.stringify([failed, baseOut instanceof Error]));
       // un modèle qui refuse : le vent d'aujourd'hui ne se perd jamais, les variables sont notées refusées et jamais redemandées
       S = mk({
         refuse: ['temperature_150hPa']
