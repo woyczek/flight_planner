@@ -120,15 +120,20 @@ export const PROC_STYLE = `
 [data-module="fuel"] .fu-procbox{display:block}
 [data-module="fuel"] .fu-proc{padding:6px 0;border-top:1px solid var(--sog-border)}
 [data-module="fuel"] .fu-proc:first-child{border-top:0}
-/* K3788 (l'ergonome, 2 janv. 2027) : dans la ligne repliée, « à choisir » (fu-procsum) et le code ne rétrécissent jamais ; seul le nom du terrain cède, avec « … » */
+/* K3788 (l'ergonome, 2 janv. 2027) : dans la ligne repliée, « à choisir » (fu-procsum) et le code ne rétrécissent jamais ; seul le nom du terrain cède, avec « … ».
+   K3836 (l'ergonome, 2 janv. 2027, F72 rouge : « périmé » écrit par-dessus « Arrivée LFML ») : jamais deux textes l'un sur l'autre. Ligne 1 : le repli, le mot et le
+   code (jamais coupés), le nom (lui seul cède), la marque d'état, le bouton de la carte ; quand le nom a cédé en entier et que la ligne ne tient toujours pas, le
+   résumé (ou « à choisir ») passe ENTIER sur la ligne 2 (fu-sum2, posé par fitTitles), rien n'est coupé. */
 /* l'en-tête d'un côté : repli, « Départ LFRS Nantes Atlantique », « Choisir sur la carte » (un seul geste) */
 [data-module="fuel"] .fu-proctitle{display:flex;align-items:center;column-gap:.4em;min-height:var(--sog-touch,44px);font-size:1.05em;cursor:pointer}
 /* SOG-0906 (l'ergonome, 10/12) : le NOM du terrain cède le premier (rétrécit mille fois plus vite que la phrase), « Départ » et le
    code restent entiers (la taille mini de l'en-tête du côté) ; min-width:0 (SOG-1041, K3788) : sans lui, la boîte ne cédait pas sous son contenu,
    le nom long et le bouton de la carte sortaient du cadre */
-[data-module="fuel"] .fu-procad{flex:0 1000 auto;min-width:0;display:flex;align-items:baseline;column-gap:.3em;white-space:nowrap}
+[data-module="fuel"] .fu-procad{flex:1 1 auto;display:flex;align-items:baseline;column-gap:.3em;white-space:nowrap}
 [data-module="fuel"] .fu-procad>.fu-prochead,[data-module="fuel"] .fu-procicao{flex:none}
-[data-module="fuel"] .fu-procname{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* K3836 : le nom ne compte pas dans la taille de l'en-tête (width:0) ; il prend la place qui reste et cède avec « … ». L'en-tête, lui, ne descend
+   jamais sous « Départ » et le code (sa taille mini) : il ne peut plus passer sous la marque ni sous le résumé */
+[data-module="fuel"] .fu-procname{flex:1 1 0;width:0;min-width:0;overflow:hidden;text-overflow:ellipsis}
 [data-module="fuel"] .fu-procicao{font-weight:600}
 [data-module="fuel"] .fu-procname{color:var(--sog-muted)}
 [data-module="fuel"] .fu-procfold{flex:none;min-width:var(--sog-touch,44px);min-height:var(--sog-touch,44px);padding:0;margin:0 -8px 0 -12px;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
@@ -145,6 +150,12 @@ export const PROC_STYLE = `
 [data-module="fuel"] .fu-procsum{flex:none;display:flex;align-items:center;gap:6px;margin:0;font-size:.95em}
 [data-module="fuel"] .fu-procsum>.fu-mark{flex:none}
 [data-module="fuel"] .fu-procsum .fu-sumtext{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* K3836 : la ligne 2 — la marque reste sur la ligne 1, le résumé et le drapeau Little Navmap passent dessous, entiers, alignés sur les lignes du côté */
+[data-module="fuel"] .fu-proctitle.fu-sum2{flex-wrap:wrap}
+[data-module="fuel"] .fu-sum2 .fu-procsum{display:contents}
+[data-module="fuel"] .fu-sum2 .fu-sumline{order:9;flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;box-sizing:border-box;padding:0 0 4px 32px;font-size:.95em}
+[data-module="fuel"] .fu-sum2 .fu-sumline .fu-sumtext{white-space:normal;overflow:visible}
+[data-module="fuel"] .fu-sumline{display:contents}
 [data-module="fuel"] .fu-procsum:empty,[data-module="fuel"] .fu-proc:not(.fu-folded) .fu-procsum{display:none}
 [data-module="fuel"] .fu-proc.fu-folded>.fu-prows,[data-module="fuel"] .fu-proc.fu-folded>.fu-procfoot,[data-module="fuel"] .fu-proc.fu-folded>.fu-lnmline{display:none}
 [data-module="fuel"] .fu-mark{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:13px;font-weight:700}
@@ -816,7 +827,7 @@ export function createProcedures(host) {
         old: TX.procMarkOld
       } [mark]),
       lnm = chosenLnm(side, m);
-    return `<span class="fu-mark" data-mark="${mark}" title="${esc(title)}" aria-label="${esc(title)}">${esc(sign)}</span><span class="fu-sumtext">${esc(parts.join(' · ') || tt(TX.procToChoose))}</span>${lnm.length ? `<span class="f-warn" data-lnmflag title="${esc(tt(TX.procLnmChosen, { list: lnm.join(', ') }))}">${esc(tt(TX.procLnmFlag))}</span>` : ''}`;
+    return `<span class="fu-mark" data-mark="${mark}" title="${esc(title)}" aria-label="${esc(title)}">${esc(sign)}</span><span class="fu-sumline"><span class="fu-sumtext">${esc(parts.join(' · ') || tt(TX.procToChoose))}</span>${lnm.length ? `<span class="f-warn" data-lnmflag title="${esc(tt(TX.procLnmChosen, { list: lnm.join(', ') }))}">${esc(tt(TX.procLnmFlag))}</span>` : ''}</span>`;
   }
   /** L'en-tête d'un côté (SOG-0308) : le repli ▸ / ▾ (toute la ligne le fait aussi), « Départ LFPO Paris-Orly » (le code seul pour un
    *  terrain inconnu d'aerodb), « Choisir sur la carte » — un seul geste. */
@@ -1140,6 +1151,7 @@ export function createProcedures(host) {
   function fitGrid(box) {
     box.classList.remove('fu-one');
     if (box.scrollWidth > box.clientWidth + 1) box.classList.add('fu-one');
+    fitTitles(box);
     if (fitted.has(box) || typeof ResizeObserver !== 'function') return;
     fitted.add(box);
     let w = box.clientWidth;
@@ -1151,6 +1163,13 @@ export function createProcedures(host) {
       }
     });
     ro.observe(box);
+  }
+  /** K3836 : la ligne repliée d'un côté, sur une ligne tant qu'elle tient (le nom ayant cédé en entier) ; sinon le résumé passe sur la ligne 2 (fu-sum2). */
+  function fitTitles(box) {
+    for (const t of box.querySelectorAll('.fu-proctitle')) {
+      t.classList.remove('fu-sum2');
+      if (t.closest('.fu-folded') && t.scrollWidth > t.clientWidth + 1) t.classList.add('fu-sum2');
+    }
   }
   /** Pose un texte HTML dans un élément seulement s'il a changé ; le focus qui était dans l'élément (un bouton de la ligne) est rendu à
    *  son équivalent. */

@@ -2161,6 +2161,50 @@ def f72(c):
     c.eq(c.attr(f'{FUEL} [data-proc="dep"] .fu-procfold', 'aria-expanded'), 'true', 'the button says the side is unfolded', what='aria-expanded')
 
 
+@case('K3836', 'The folded line of a side of the procedures card: never two texts one over the other — with « périmé » and a long summary, the word and the code whole, the '
+      'name alone gives way, and once it has given way entirely the summary goes WHOLE to a second line; at 390 and 360, in the four languages', 'F', tags=('fuel', 'layout'),
+      designs=('standard',), screens=False, langs4=True, night=False,
+      rule='The ergonomist and the relay, 2 Jan 2027 (F72 red since K3788: at 390 « périmé » and « piste 13R · MEN1A · ILS 13R » written OVER « Arrivée LFML »): line 1 = the '
+           'fold, the word and the ICAO code (never cut), the name (it alone gives way, « … »), the mark, the button of the map; line 2 = the summary, or « à choisir », '
+           'whole; no box of the line covers another; red before: the mark and the summary over the word')
+def k3836(c):
+    open_proc(c, procs=V2_PROCS)
+    A = f'{FUEL} [data-proc="arr"]'
+    c.until(f"!!document.querySelector('{A}.fu-folded [data-procsum] [data-mark]')", timeout=15000, what='the folded arrival with its mark')
+    for w in (390, 360):
+        c.page.set_viewport_size({'width': w, 'height': 800})
+        c.settle()
+        r = c.js(f"""(() => [...document.querySelectorAll('{FUEL} .fu-proc.fu-folded')].map(s => {{ const t = s.querySelector('.fu-proctitle'), R = s.getBoundingClientRect();
+          const sel = ['.fu-prochead', '.fu-procicao', '.fu-procname', '.fu-mark', '.fu-sumtext', '[data-lnmflag]', '.fu-onmap'];
+          const bx = sel.flatMap(k => [...t.querySelectorAll(k)].map(e => [k, e.getBoundingClientRect()])).filter(([, b]) => b.width > 0.5 && b.height > 0.5);
+          const over = [];
+          for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) {{ const a = bx[i][1], b = bx[j][1];
+            if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5) over.push(bx[i][0] + ' / ' + bx[j][0]) }}
+          const fits = e => {{ const g = document.createElement('canvas').getContext('2d'); g.font = getComputedStyle(e).font; return g.measureText(e.textContent).width <= e.getBoundingClientRect().width + 0.01 }};
+          const q = k => t.querySelector(k), sum = q('.fu-sumtext'), two = t.classList.contains('fu-sum2'), sb = sum.getBoundingClientRect(), hb = q('.fu-prochead').getBoundingClientRect(),
+            mb = q('.fu-mark').getBoundingClientRect(), ob = q('.fu-onmap').getBoundingClientRect();
+          return {{ side: s.dataset.proc, over, two, mark: q('.fu-mark').dataset.mark,
+            out: bx.filter(([, b]) => b.right > R.right + 0.5).map(([k]) => k),
+            whole: [fits(q('.fu-prochead')), fits(q('.fu-procicao')), fits(q('.fu-mark')), two ? sum.scrollWidth <= sum.clientWidth + 1 : fits(sum)],
+            line1: [mb, ob].every(b => Math.abs((b.top + b.bottom) / 2 - (hb.top + hb.bottom) / 2) < 14), below: !two || sb.top >= hb.bottom - 0.5 }} }}))()""")
+        arr = next(x for x in r if x['side'] == 'arr')
+        c.eq(arr['mark'], 'old', f'{w} px: the arrival shows « périmé » (the fixture of F72)', what=f'mark {w}')
+        c.eq([x['over'] for x in r], [[] for _ in r], f'{w} px: no box of a folded line covers another (red before: the mark and the summary over « Arrivée LFML »)', what=f'overlap {w}')
+        c.eq([x['out'] for x in r], [[] for _ in r], f'{w} px: nothing past the frame of the card', what=f'out {w}')
+        c.eq([x['whole'] for x in r], [[True] * 4 for _ in r], f'{w} px: the word, the code, the mark and the summary whole', what=f'whole {w}')
+        c.eq([(x['line1'], x['below']) for x in r], [(True, True) for _ in r], f'{w} px: the mark and the button on line 1; a summary that does not fit under it', what=f'lines {w}')
+        if w == 390:
+            c.ok(arr['two'], str(arr), '390 px: the arrival\'s summary on line 2 (the line with « périmé » does not hold)')
+        if c.lang == 'fr':
+            c.js(f"document.querySelector('{FUEL} [data-proc=dep]').scrollIntoView({{ block: 'start' }})")
+            c.settle()
+            c.shot(f'K3836_fr_{w}.png')
+    # line 2 belongs to the line: a tap on the summary unfolds the side, as a tap on the word does (F72)
+    c.tap(f'{A} .fu-sumtext')
+    c.until(f"!document.querySelector('{A}.fu-folded')", what='a tap on the summary unfolds the arrival')
+    c.check_errors()
+
+
 @case('F73', 'A chosen procedure is one group row of the points list, its fixes folded under it', 'F', tags=('fuel', 'maps'), designs=('standard',),
       screens=False, langs4=True, rule='V3 spec 10.31 (confirmed by the user): « SID NTS1A · 3 points », « STAR MEN1A via NEPIX · 4 points », « I13R »; the '
       'fixes under a tap, never at the rank of the typed points; « Points (N) » counts the pilot\'s points and the groups')

@@ -763,8 +763,10 @@ before the start, in step 5 after (F11).
 - **The head of a folded side holds on ONE line** (SOG-0906, the ergonomist, 10 Dec 2026; F209): the fold, « Départ LFRS », the
   aerodrome's name, the state mark and the sentence of the choices, then « Choisir sur la carte » — under 480 px its map symbol, its
   name kept as `aria-label`, a 44 px target. When the line is short, the aerodrome's NAME gives way first (cut with « … », down to
-  nothing); the side's word, the ICAO code and the state mark stay whole; the sentence is cut at its end only when it still does not hold
-  once the name is reduced to nothing. This replaces the phone layout of SOG-0308 (the button under the name, the sentence on a line of
+  nothing); the side's word, the ICAO code and the state mark stay whole. Once the name is reduced to nothing and the line still does not
+  hold, the sentence (or « à choisir ») goes WHOLE to a second line, under the word, the Little Navmap flag with it; the mark and the button stay on
+  line 1 (`fu-sum2`, set by `fitTitles` with the grid's fit, again when the width changes). Never two texts one over the other, nothing cut but the
+  name (the ergonomist and the relay, 2 Jan 2027, F72 red: « périmé » written over « Arrivée LFML » at 390; case K3836, 390 and 360, four languages). This replaces the phone layout of SOG-0308 (the button under the name, the sentence on a line of
   its own: the fixed card covered it).
 
 - **Folded at opening**: each side's title is its summary line — a ▸ / ▾ button (`data-do="procfold"`, `aria-expanded`), the side, the

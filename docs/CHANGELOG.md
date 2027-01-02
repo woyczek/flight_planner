@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fuel, procedures card: on a phone the folded line of a side never writes one text over another; once the aerodrome name has given way entirely, the summary goes whole to a second line, the state mark and the map button staying on the first (F72, K3836).
 - Fuel (SOG-1036): with a level-off imposed at departure, the mass of the aircraft in cruise counts the fuel that level-off burnt — the cruise was weighed slightly too heavy.
 - Carburant (SOG-1036): the fuel, the time and the distance follow the path bent by the SID and the STAR — the quote counts their level-offs (Pré-vol's calculation), the TOC and the TOD written in the flight are those of the line, the planned times fly the level-offs, and the source line says how they are counted; without a constraint nothing changes; case K3810, K3737 updated
 - Fuel: a flight above FL387 reads the forecast wind and temperature at its own level — the levels 150 and 100 hPa (up to FL531) are asked for such a flight only, so a lower flight asks nothing more. « Wind and temperature read at FL…, the highest level of the forecast » now names the highest level really received along the route (FL387 when the model does not give the two levels), and no longer appears for a flight at FL430 that received them. Under the level curve, « Above FL387: wind read at FL387 » says that the levels compared higher use the wind of that level.
