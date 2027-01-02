@@ -488,6 +488,15 @@ def aggregate(case, runs, known):
     retried = [f"{run_label(r)}: {r['retried']}" for r in runs if r.get('retried')]
     if retried:
         out['retried'] = retried
+    t = {}                                        # seconds per helper over the runs of the case (lib.TIMED, plus context and close)
+    for r in runs:
+        for k, v in r.get('t', {}).items():
+            t[k] = t.get(k, 0) + v
+    if t:
+        out['t'] = {k: round(v, 1) for k, v in sorted(t.items())}
+    traced = {run_label(r): r['asserts'] for r in runs if r.get('asserts')}      # --trace-asserts: the checks of each run, in order (assert_trace.py compares two reports)
+    if traced:
+        out['asserts'] = traced
     return out
 
 
@@ -534,6 +543,9 @@ def write_reports(results, n, header, args, dur, touched=None, tracked=None, rep
     slow = sorted(results, key=lambda r: -r.get('secs', 0))[:SLOWEST]
     meta = {'date': stamp, 'commit': git_head(), 'selection': header, 'counts': n, 'seconds': round(dur), 'jobs': args.jobs,
             'case_seconds': round(sum(r.get('secs', 0) for r in results)),
+            # where the case seconds go (lib.TIMED): the sum per helper over the pass; what is left of case_seconds is the cases' own code and direct page calls
+            'time_by_helper': {k: round(sum(r.get('t', {}).get(k, 0) for r in results)) for k in sorted({k for r in results for k in r.get('t', {})})},
+            'shots': os.environ.get(lib.SHOTS_ENV) or 'fr', 'trace_asserts': os.environ.get(lib.ASSERT_TRACE_ENV) == '1',
             'slowest': [{'id': r['id'], 'runs': r['runs'], 'secs': r.get('secs', 0)} for r in slow],
             'failed': tracked if tracked is not None else failures_of(results), 'replay_of': replay_of,
             'journeys': None if touched is None else [{'id': j, 'title': journeys.JOURNEYS[j]['title'], 'files': f, 'e2e': journeys.JOURNEYS[j]['e2e']} for j, f in touched.items()],
@@ -621,8 +633,12 @@ def main():
     ap.add_argument('--jobs', type=int, default=DEFAULT_JOBS, help=f'worker processes (default {DEFAULT_JOBS}: a wide pass names its number, at the end of the day; 1 runs in this process)')
     ap.add_argument('--resume', nargs='?', const='', default=None, metavar='JOURNAL', help='continue the pass of the latest journal of tests/v3/runs/ of the SAME head, tracked files and selection (or the file named): the runs that passed are kept, the others are played; --jobs may change')
     ap.add_argument('--list', action='store_true', help='show the areas, the journeys and the cases chosen, and exit (nothing runs)')
+    ap.add_argument('--shots', choices=('fr', 'all'), default='fr', help='captures of c.shot: `fr` (default, 24 Dec 2026) writes them in the French runs only (every design and tone), plus always the capture of a failure; `all`: in every language')
+    ap.add_argument('--trace-asserts', action='store_true', help='note every check of every run (kind, label, expected, verdict, measured) in report.json and the journal: two passes of the same cases are compared by assert_trace.py (the proof that a rewritten case still checks the same things)')
     git_head()      # read now, before any case runs (see _GIT_HEAD)
     args = ap.parse_args()
+    os.environ[lib.SHOTS_ENV] = args.shots                            # the workers inherit both (spawned after this line)
+    os.environ[lib.ASSERT_TRACE_ENV] = '1' if args.trace_asserts else '0'
     lib.net_guard()      # the network of this pass is cut before anything is read or imported (G1, 22 Dec 2026); the workers cut theirs (lib.worker_init)
     os.environ[lib.DATA_GUARD_ENV] = args.data_guard      # the workers of the pass read the mode here
     lib.data_guard(args.data_guard)     # the data of the workstation is watched: noted (default) or refused (23 Dec 2026, D297); the workers arm theirs

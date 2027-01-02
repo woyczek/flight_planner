@@ -27,6 +27,8 @@ from urllib.parse import urlparse
 HERE = Path(__file__).resolve().parent          # tests/v3
 ROOT = HERE.parent.parent                       # repository root
 SHOTS = HERE / 'shots'
+SHOTS_ENV = 'SOG_SHOTS'                         # 'all' (run.py --shots all): captures in every language, as before 24/12/2026
+SHOTS_KEPT_BY = frozenset({'L212', 'A502', 'K1902', 'N114'})     # these cases use the path c.shot gives back: always written
 
 
 def find_chrome():
@@ -513,27 +515,47 @@ _NET_RE = re.compile(r'net::ERR_|ERR_BLOCKED|ERR_INTERNET|ERR_NAME|ERR_CONNECTIO
 _CODE_EXT = ('.js', '.mjs', '.css', '.html')
 
 
+ASSERT_TRACE_ENV = 'SOG_ASSERT_TRACE'      # '1' (run.py --trace-asserts): every check is noted in the result of its run (res['asserts']), to compare a case before and after a rewrite
+TRACE_CUT = 120                            # each piece of a noted check is cut to this length
+
+
 class Asserts:
     """Assertions shared by the browser context and the static one: each raises Fail with the measured value, the expected one
-    and the rule."""
+    and the rule.  With SOG_ASSERT_TRACE=1 each check is also noted, in order, as [kind, label, expected, verdict, measured]
+    (`asserts`): two runs of the same case check the same things when their lists agree on the first four fields
+    (assert_trace.py); the measured value is said, not compared (it may carry a time)."""
+
+    def _note(self, kind, label, expected, ok, measured):
+        """Notes one check when the trace is asked (read at each call: a worker inherits the environment of its pass)."""
+        if os.environ.get(ASSERT_TRACE_ENV) != '1':
+            return
+        cut = lambda v: (v if isinstance(v, str) else repr(v))[:TRACE_CUT]
+        self.__dict__.setdefault('asserts', []).append([kind, cut(label), cut(expected), bool(ok), cut(measured)])
 
     def eq(self, measured, expected, rule='', tol=0, what=''):
         pre = f'{what}: ' if what else ''
         if isinstance(expected, (int, float)) and isinstance(measured, (int, float)):
-            if abs(measured - expected) > tol:
+            good = abs(measured - expected) <= tol
+            self._note('eq', what or rule, f'{_r(expected)}' + (f' ± {tol}' if tol else ''), good, _r(measured))
+            if not good:
                 raise Fail(f'{pre}{_r(measured)}', f'{_r(expected)}' + (f' ± {tol}' if tol else ''), rule)
-        elif measured != expected:
-            raise Fail(f'{pre}{measured!r}', f'{expected!r}', rule)
+        else:
+            self._note('eq', what or rule, expected, measured == expected, measured)
+            if measured != expected:
+                raise Fail(f'{pre}{measured!r}', f'{expected!r}', rule)
 
     def ok(self, cond, measured, expected, rule='', what=''):
+        self._note('ok', what or rule, expected, cond, measured)
         if not cond:
             raise Fail(f'{what}: {measured}' if what else measured, expected, rule)
 
     def le(self, measured, limit, rule='', what=''):
+        self._note('le', what or rule, f'<= {_r(limit)}', not measured > limit, _r(measured))
         if measured > limit:
             raise Fail(f'{what + ": " if what else ""}{_r(measured)}', f'<= {_r(limit)}', rule)
 
     def ge(self, measured, limit, rule='', what=''):
+        self._note('ge', what or rule, f'>= {_r(limit)}', not measured < limit, _r(measured))
         if measured < limit:
             raise Fail(f'{what + ": " if what else ""}{_r(measured)}', f'>= {_r(limit)}', rule)
 
@@ -794,10 +816,12 @@ class Ctx(Asserts):
             last = self.doc(path)
             try:
                 if test(last):
+                    self._note('until_doc', what or path, 'true', True, '')
                     return last
             except Exception:
                 pass
             if time.time() > end:
+                self._note('until_doc', what or path, 'true', False, json.dumps(last, ensure_ascii=False)[:TRACE_CUT])
                 raise Fail(f'{path} never became: {what or "the expected value"}; last read: {json.dumps(last, ensure_ascii=False)[:160]}', what or 'the expected document')
             self.page.wait_for_timeout(150)
 
@@ -860,7 +884,9 @@ class Ctx(Asserts):
         refuse_async_predicate(expr)
         try:
             self.page.wait_for_function(expr, arg=arg, timeout=timeout)
+            self._note('until', what or expr, 'true', True, '')
         except Exception:
+            self._note('until', what or expr, 'true', False, f'not within {timeout} ms')
             raise Fail(f'never true within {timeout} ms: {what or expr[:80]} — {self.snapshot()}{self._diag(diag)}', 'it becomes true') from None
 
     def _diag(self, diag):
@@ -890,7 +916,13 @@ class Ctx(Asserts):
         except Exception as e:
             raise Fail(f'never quiet within {timeout} ms: {expr[:80]} ({str(e).splitlines()[0][:80]})', f'unchanged for {quiet} ms') from None
 
-    def shot(self, name):
+    def shot(self, name, force=False):
+        """Writes tests/v3/shots/<name> and returns its path ('' when nothing is written).  Captures are read in French only
+        (ESSAIS_REGLES, 26/11, point 5; the ergonomist, 24/12/2026: every French run is kept, night and every design included):
+        in a run in another language nothing is written, unless SOG_SHOTS=all (run.py --shots all), the case uses the path it is
+        given back (SHOTS_KEPT_BY), or `force` (the capture of a failure, A1).  No verdict depends on a capture."""
+        if not force and self.lang != 'fr' and os.environ.get(SHOTS_ENV) != 'all' and self.case.id not in SHOTS_KEPT_BY:
+            return ''
         SHOTS.mkdir(exist_ok=True)
         path = SHOTS / name
         try:
@@ -929,6 +961,36 @@ class Ctx(Asserts):
             self.page.wait_for_timeout(step_ms)
         m.up()
         self.page.wait_for_timeout(450)
+
+
+# Where the seconds of a run go (24/12/2026, the optimisation of the cases, lot 0): each helper below adds its OWN time to
+# `c.t[name]` (a helper called by another one, e.g. `settle` inside `open`, is counted once, under itself); the run gives the
+# sums in res['t'] with the creation of its context and its close, run.py sums them per case and per pass.  No verdict depends
+# on it: a wrapper only reads the clock.
+TIMED = ('open', 'ready', 'settle', 'wait', 'tap', 'key', 'drag', 'shot', 'until', 'until_doc', 'quiet', 'pixels', 'js')
+
+
+def _timed(name, fn):
+    def run(self, *a, **k):
+        stack = self.__dict__.setdefault('_t_stack', [])
+        stack.append(0.0)                      # the time of the timed helpers this one calls
+        t0 = time.perf_counter()
+        try:
+            return fn(self, *a, **k)
+        finally:
+            spent = time.perf_counter() - t0
+            inner = stack.pop()
+            t = self.__dict__.setdefault('t', {})
+            t[name] = t.get(name, 0.0) + spent - inner
+            if stack:
+                stack[-1] += spent
+    run.__name__, run.__doc__, run.__wrapped__ = fn.__name__, fn.__doc__, fn
+    return run
+
+
+for _name in TIMED:
+    setattr(Ctx, _name, _timed(_name, getattr(Ctx, _name)))
+
 
 def png_rgb(data, points):
     """Colours (r, g, b) of the pixels `points` ([(x, y), ...]) of a PNG (8 bits, RGB or RGBA, not interlaced: what Playwright writes),
@@ -1314,6 +1376,8 @@ def _run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
             res.update(status='FAIL', measured=str(f.measured), expected=str(f.expected), rule=f.rule or case.rule)
         except Exception:
             res.update(status='ERROR', measured=traceback.format_exc()[-600:], expected='no exception in the test', rule='')
+        if getattr(sc, 'asserts', None):
+            res['asserts'] = sc.asserts
         res['secs'] = round(time.time() - t0, 1)
         return res
     w, h = (PHONE if width <= 760 else SCREEN)
@@ -1321,6 +1385,7 @@ def _run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
     if width <= 760:
         opts.update(device_scale_factor=2, has_touch=True, is_mobile=False)
     opts.setdefault('service_workers', 'block')
+    t_ctx = time.perf_counter()
     ctx = browser.new_context(**opts)
     page = ctx.new_page()
     page.set_default_timeout(timeout)
@@ -1336,6 +1401,7 @@ def _run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
     page.add_init_script(_HELPERS_JS)
     page.add_init_script(init_script(design, tone, lang))
     c = Ctx(page, ctx, base, case, width, design, lang, tone)
+    t_ctx = time.perf_counter() - t_ctx       # the context, its page, its routes and its scripts, before the case starts
     try:
         case.fn(c)
         c.check_errors()
@@ -1357,10 +1423,16 @@ def _run_one(browser, base, case_id, width, design, lang, tone, timeout=15000):
         res['stacks'] = c.error_stacks()      # the stack of a page error: a red under load is investigated from it (the message alone does not say where)
     if res['status'] in ('FAIL', 'ERROR') or case.id == 'A1':
         name = f'{case.id}_{design}_{width}' + (f'_{lang}' if lang != 'fr' else '') + ('_night' if tone == 'night' else '') + '.png'
-        shot = c.shot(name)
+        shot = c.shot(name, force=True)
         if shot:
             res['shot'] = shot
+    t_close = time.perf_counter()
     stuck = close_context(ctx, getattr(c, 'close_cap', CLOSE_CAP_S))
+    t = {k: v for k, v in getattr(c, 't', {}).items()}
+    t.update(context=t_ctx, close=time.perf_counter() - t_close)
+    res['t'] = {k: round(v, 2) for k, v in sorted(t.items()) if v >= 0.005}      # seconds per helper of this run (TIMED); the rest of `secs` is the case's own code and direct page calls
+    if getattr(c, 'asserts', None):
+        res['asserts'] = c.asserts
     if stuck:                                  # a close that hangs is said, never a freeze: the case ran to its end, so a green turns ERROR, a red keeps its verdict and says it too
         res['browser_lost'] = True             # the worker gives the next run a fresh browser (worker_run)
         res['close_hung'] = stuck

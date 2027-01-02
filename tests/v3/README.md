@@ -231,6 +231,12 @@ that differ, selection, print of the plan), then one line per run. So a pass tha
 - every 200 runs a line of progress (`1200/15000 runs · 2 FAIL · 41 min`) and a PARTIAL `report.json` / `report.md` (`meta.partial`: played of planned);
 - `--resume` (same options, same head, same tracked files) plays only what is not played, plus the reds; `--jobs` may change, nothing else; a refusal says why. The report at the end is made from the kept runs and the new ones.
 
+### Where the time goes, captures, the trace of the checks (24 Dec 2026)
+
+- Every browser run carries `t`, its seconds per helper of `Ctx` (`lib.TIMED`: open, ready, settle, wait, tap, key, drag, shot, until, until_doc, quiet, pixels, js — each one's OWN time, a helper inside another counted once), plus `context` (the context, its routes and scripts) and `close`. `report.json` sums them per case (`t`) and per pass (`meta.time_by_helper`). The rest of `secs` is the case's own code and its direct page calls. No verdict depends on it.
+- `c.shot` writes its capture in the French runs only, in every design and tone. A run in en, de or es writes nothing and gets `''` back, because captures are read in French (ESSAIS_REGLES, 26/11, point 5; the ergonomist, 24/12). Three things still write a capture in any language: `--shots all`, a case listed in `lib.SHOTS_KEPT_BY` (it uses the path it gets back), and the capture of a failure.
+- `--trace-asserts` notes every check of every run, in order, as `[kind, label, expected, verdict, measured]`, in the journal and in `report.json` (`asserts`). `python tests/v3/assert_trace.py BEFORE AFTER [--ids ...]` compares two such passes, before and after a rewrite of a case. It is the proof that the case still checks the same things: same kinds, labels, expected values and verdicts, in the same order. A measured value that moved is reported but not judged.
+
 ## Reading a failure
 
 ```
@@ -361,6 +367,7 @@ Every Chromium of the bench, of a script of captures and of a probe is launched 
 | `lib.py` | case registry, `Ctx` and its helpers, seeding, the run of one combination, the workers |
 | `domains.py` | the adherence map (section M) |
 | `journeys.py` | the six journeys as data and their adherence (sections N and O): files, guard cases, end-to-end case |
+| `assert_trace.py` | compares the checks of two passes run with `--trace-asserts`, before and after a rewrite of a case |
 | `cases/frame.py`, `overlay.py`, `sheet.py`, `maps.py`, `atmosphere.py`, `fuel.py`, `flightlog.py`, `designs.py`, `repo.py` | the cases of areas A to I |
 | `cases/journeys.py` | the end-to-end cases J1 to J6 (area J) |
 | `cases/known_failures.py` | section J |
