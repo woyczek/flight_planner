@@ -29712,6 +29712,48 @@ def k3837(c):
     c.check_errors()
 
 
+# an invented sheet for the type of the bench flight, complete (the climb IAS the model needs to hold a level-off at the climb speed)
+_K3840_SHEET = {'id': 'C30J', 'name': 'Inventé C30J', 'icao': 'C30J', 'unit': 'kg', 'usableFuel': 20000, 'propulsion': 'turboprop',
+                'cruise': {'tasKt': 320, 'fuelFlowPerHour': 2000, 'refAltFt': 22000, 'ceilingFt': 28000, 'iasKt': 220},
+                'climb': {'iasKt': 180, 'rateFpm': 1500, 'fuelFlowPerHour': 2600, 'tasKt': 220}, 'descent': {'rateFpm': -1500, 'tasKt': 260, 'fuelFlowPerHour': 800}}
+
+
+@case('K3840', 'SOG-1036: the constrained quote of a flight WITH a performance model that holds the level-off of the SID — the departure is counted by the model and '
+      'nothing is said for it; the arrival keeps its sentence (cruise fuel flow of the source); the capture at 390', 'D',
+      tags=('fuel', 'profile'), screens=False, designs=('standard',), night=False, langs4=True,
+      rule='The ergonomist, 2 Jan 2027 (after K3837): « un cas pour un vol AVEC modèle où la phrase du départ est absente ». model.js offRows: a level-off of the departure '
+           'that the model holds at the climb IAS of the sheet (|vario| ≤ 50 ft/min) is by « model », and noConsHtml (plan_points_view.js) says « comptée au débit de '
+           'montée » only for a row by « climbFlow ». The flight of K3737 and K3837 with an invented complete sheet. Green before and after: it guards the rule')
+def k3840(c):
+    T = 'modules/fuel/plan_points_view.js'
+    f = _proc_flight()
+    f['aircraft']['sheetId'] = 'C30J'
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=fdocs(f) + [list(d) for d in _PROC_DOCS] + [['aircraft/sheets/C30J.json', _K3840_SHEET, 'document']], flight=False, airfields=True, wait=False)
+    c.ready('fuel')
+    c.until("() => /XX2B/.test((document.querySelector('[data-module=fuel] [data-proc=arr]') || {}).textContent || '') && "
+            "!!document.querySelector('[data-module=fuel] .f-tiles > span:last-child b')", timeout=20000, what='the STAR read and the quote made')
+    c.until("() => document.querySelectorAll('[data-module=fuel] .fu-result [data-ctxnocons]').length > 0", timeout=10000, what='the source line says the level-offs')
+    c.wait(400)
+    r = c.js("""(sheet) => { let model = false; try { model = !!window.FuelModel.perfModel(sheet) } catch (e) { model = String(e) }
+      return { say: [...document.querySelectorAll('[data-module=fuel] .fu-result [data-ctxnocons]')].map(s => s.textContent), model } }""", _K3840_SHEET)
+    c.eq(r['model'], True, 'the model is made from this sheet (a flight WITH a model)', what='a model')
+    c.eq(r['say'], [tx(T, 'arrCruiseFlow', c.lang)], 'the departure counted by the model, nothing said for it; the arrival\'s sentence alone', what='the sentences')
+    c.js("document.querySelector('[data-module=fuel] .fu-result').scrollIntoView({ block: 'center' })")
+    c.settle()
+    c.shot(f'K3840_{c.lang}_390_avec_modele.png')
+    # the contrast: the same sheet without its climb IAS — the model cannot hold the level-off at the climb speed, the departure is counted at the climb flow and said
+    bare = json.loads(json.dumps(_K3840_SHEET))
+    del bare['climb']['iasKt']
+    c.open('fuel', docs=fdocs(f) + [list(d) for d in _PROC_DOCS] + [['aircraft/sheets/C30J.json', bare, 'document']], flight=False, airfields=True, wait=False)
+    c.ready('fuel')
+    c.until("() => document.querySelectorAll('[data-module=fuel] .fu-result [data-ctxnocons]').length > 1", timeout=20000, what='the two sentences, without the climb IAS')
+    c.eq(c.js("() => [...document.querySelectorAll('[data-module=fuel] .fu-result [data-ctxnocons]')].map(s => s.textContent)"),
+         [tx(T, 'depClimbFlow', c.lang), tx(T, 'arrCruiseFlow', c.lang)], 'the same flight, the sheet without its climb IAS: the departure sentence comes back (the SID does cap '
+         'the climb: the case above is not empty)', what='the contrast')
+    c.check_errors()
+
+
 @case('K3810', 'SOG-1036: the quote of a flight whose SID caps the climb and whose STAR caps the descent counts their level-offs — the profile written in the flight '
       'gives the TOC and the TOD of the line (not the climb and descent of the quote), and the planned times of the points reach the minutes of the quote', 'D',
       tags=('fuel', 'maps', 'profile'), screens=False, designs=('standard',), night=False,
