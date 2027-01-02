@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fuel, procedures card: in a folded side, « à choisir » and the aerodrome code never shrink; the name alone gives way (K3788).
 - Map: an aircraft symbol of a VAC page slides along its track to a free place; it never covers a runway number, an arrow or a height; with no free place it is silent at that zoom, as a label (K3790).
 - Map: an aircraft symbol of a VAC page near two circuits of different types gets no type (« Aéronef », « not read »); the nearest no longer lends its own (K3790).
 - Fuel, procedures card: a long aerodrome name no longer pushes the header of a side, nor the button of the map, out of the frame; it is cut with « … » (K3788).

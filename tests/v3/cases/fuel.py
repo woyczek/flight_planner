@@ -26337,9 +26337,16 @@ def k3788(c):
         r = c.js(f"""(() => [...document.querySelectorAll('{FUEL} .fu-proc')].map(s => {{ const t = s.querySelector('.fu-proctitle'), R = s.getBoundingClientRect(),
           n = t.querySelector('.fu-procname'), h = t.querySelector('.fu-prochead'), out = [...t.querySelectorAll('.fu-prochead, .fu-procicao, .fu-procname, .fu-onmap')]
             .filter(e => {{ const b = e.getBoundingClientRect(); return b.width && (b.right > R.right + 0.5 || b.left < R.left - 0.5) }}).map(e => e.className);
-          return {{ out, cut: n.scrollWidth > n.clientWidth + 1, head: h.scrollWidth <= h.clientWidth + 1 }} }}))()""")
+          // the width the words need, by the font of the element (an ellipsis leaves scrollWidth equal to clientWidth here)
+          const fits = e => {{ const g = document.createElement('canvas').getContext('2d'); g.font = getComputedStyle(e).font; return g.measureText(e.textContent).width <= e.getBoundingClientRect().width + 0.01 }}, // a twentieth of a pixel short cuts the words
+            sum = t.querySelector('.fu-procsum .fu-sumtext'), code = t.querySelector('.fu-procicao'), sb = sum && sum.getBoundingClientRect();
+          return {{ out, cut: n.scrollWidth > n.clientWidth + 1, head: h.scrollWidth <= h.clientWidth + 1,
+            sum: !sb || !sb.width || fits(sum) && code.getBoundingClientRect().right <= sb.left, folded: !!(sb && sb.width) }} }}))()""")
         c.eq([x['out'] for x in r], [[], []], f'{w} px: nothing of either header past its frame (red before: the name, the button of the map)', what=f'out {w}')
         c.eq([(x['cut'], x['head']) for x in r], [(True, True), (True, True)], f'{w} px: the long name cut with « … », « Départ » / « Arrivée » whole', what=f'cut {w}')
+        c.ok(any(x['folded'] for x in r), str(r), f'{w} px: a folded side shows its summary')
+        c.eq([x['sum'] for x in r], [True, True], f'{w} px: the summary (« à choisir ») and the code never cut; the name alone gives way (the ergonomist, 2 Jan 2027; red before: « à choi… »)',
+             what=f'summary {w}')
         if c.lang == 'fr':
             c.js(f"document.querySelector('{D}').scrollIntoView({{ block: 'start' }})")
             c.settle()

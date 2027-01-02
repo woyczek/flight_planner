@@ -120,6 +120,7 @@ export const PROC_STYLE = `
 [data-module="fuel"] .fu-procbox{display:block}
 [data-module="fuel"] .fu-proc{padding:6px 0;border-top:1px solid var(--sog-border)}
 [data-module="fuel"] .fu-proc:first-child{border-top:0}
+/* K3788 (l'ergonome, 2 janv. 2027) : dans la ligne repliée, « à choisir » (fu-procsum) et le code ne rétrécissent jamais ; seul le nom du terrain cède, avec « … » */
 /* l'en-tête d'un côté : repli, « Départ LFRS Nantes Atlantique », « Choisir sur la carte » (un seul geste) */
 [data-module="fuel"] .fu-proctitle{display:flex;align-items:center;column-gap:.4em;min-height:var(--sog-touch,44px);font-size:1.05em;cursor:pointer}
 /* SOG-0906 (l'ergonome, 10/12) : le NOM du terrain cède le premier (rétrécit mille fois plus vite que la phrase), « Départ » et le
@@ -141,7 +142,7 @@ export const PROC_STYLE = `
 }
 /* replié : la marque et la phrase DANS l'en-tête, avant le bouton, la phrase coupée à la fin (SOG-0906 : sur sa propre ligne, le
    cartouche fixe la couvrait) ; déplié : les lignes, la source au pied */
-[data-module="fuel"] .fu-procsum{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:6px;margin:0;font-size:.95em}
+[data-module="fuel"] .fu-procsum{flex:none;display:flex;align-items:center;gap:6px;margin:0;font-size:.95em}
 [data-module="fuel"] .fu-procsum>.fu-mark{flex:none}
 [data-module="fuel"] .fu-procsum .fu-sumtext{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-module="fuel"] .fu-procsum:empty,[data-module="fuel"] .fu-proc:not(.fu-folded) .fu-procsum{display:none}
