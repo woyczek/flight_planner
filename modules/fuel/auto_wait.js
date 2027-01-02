@@ -115,6 +115,15 @@ async function ask(S) {
     /* la demande est un confort du geste : l'attente reste, l'échec se dit par la note du cadre */
   }
 }
+/** L'attente du RAD redite et rebornée (`ms`) : la prise passe aux points FRA (la phrase change), ou la PREMIÈRE lecture de l'état, attendue (rad_need.js
+ *  mustWait, K3326), dit que la prise court — la borne courte de la lecture devient la fin du suivi d'AeroDB. Sans attente du RAD : la ligne seule. */
+export function rearm(S, tt, ms) {
+  const w = S?.autoWait;
+  paint(S, tt);
+  if (w?.why !== 'rad') return;
+  clearTimeout(w.timer);
+  w.timer = setTimeout(() => S.autoWait === w && arrived(S, w.run, tt, 'rad'), ms);
+}
 /** L'attente tombe (autre vol, écran quitté, données en échec) : la ligne et la cause partent. */
 export function drop(S, tt) {
   if (!S?.autoWait) return;

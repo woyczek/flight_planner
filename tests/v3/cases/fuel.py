@@ -24734,7 +24734,7 @@ _K2600_CHECKED = _alt(1, 'Direct', 'LFXC XXNB XXNC LFXD', 370, 270,
 _K2600_STUB = """(() => { window.__rad = { asks: [], fuel: [], reads: 0, fns: [], answer: { state: 'running' }, now: null, emit(st) { if (st) this.now = st; for (const f of [...this.fns]) f() } };
   let real; Object.defineProperty(window, 'AeroDB', { configurable: true, get: () => real, set: v => {
     real = v && { ...v, create: (...a) => { const db = v.create(...a); try { const on = db.on; db.radEnsure = async f => { window.__rad.asks.push(f); if (/[/]modules[/]fuel[/]/.test(new Error().stack || '')) window.__rad.fuel.push(f); return window.__rad.answer };
-      db.radState = async () => { window.__rad.reads++; return window.__rad.now || window.__rad.answer };
+      db.radState = async () => { window.__rad.reads++; if (window.__radDelay) await new Promise(r => setTimeout(r, window.__radDelay)); return window.__rad.now || window.__rad.answer };
       db.on = (ev, fn) => { if (ev !== 'rad') return on.call(db, ev, fn); window.__rad.fns.push(fn); return () => { window.__rad.fns = window.__rad.fns.filter(x => x !== fn) } } } catch (e) {} return db } } } }) })()"""
 _K2600_PLAIN = "(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/[\\s\\u202f\\u00a0]+/g, ' ').trim() : null })"
 
@@ -24993,6 +24993,17 @@ def k3325(c):
     c.check_errors()
 
 
+def _k3326_posted(c, st, n, what, timeout=10.0):
+    """Waits until the fake launcher has MORE than `n` route/compute posts (the relay, 2 Jan 2027: the line [data-rnorad] is on the screen from the opening, a wait on
+    it is true at once — under load the count was read before the compute released at the end of the take had posted). Polled in Python."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if len([p for p in st['posts'] if p.get('verb') == 'compute']) > n:
+            return
+        c.wait(150)
+    raise Fail(f"{len([p for p in st['posts'] if p.get('verb') == 'compute'])} compute posts", f'more than {n}', what)
+
+
 @case('K3326', 'RAD automatique: the wait ALWAYS ends — at FL200 nothing waits unless the take itself runs: switched off, no launcher or an older one (not-needed), a failure, a RAD not published yet (out-of-range), the launcher busy with another job (queued) or a refusal all compute at once with the ordinary line; a take stopped by the pilot lets the waiting gesture go at once; a take that runs and is never said to end lets the gesture go when the follow of AeroDB ends (one minute after the take was seen running)', 'K',
       tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
       rule="the relay (29 Dec 2026), the user's « aucun frein au premier calcul auto de la route »: the compute starts at once in all these cases, with the existing « sans contrôle RAD » line; a take that no longer answers has a time limit: AeroDB stops reading radState after 20 reads every 3 s (about one minute), after which no signal comes: the wait ends by itself at that moment")
@@ -25000,30 +25011,69 @@ def k3326(c):
     for ans in ({'state': 'not-needed'}, {'state': 'failed', 'reason': 'network'}, {'state': 'out-of-range'}, {'state': 'queued'}, {'state': 'refused', 'reason': 'http', 'status': 403}):
         st = _k2600_open(c, answer=ans)            # FL200, the state the double says
         c.until("window.__rad.reads >= 1", timeout=5000, what='the state read')
-        posts = len(st['posts'])
+        posts = len([p for p in st['posts'] if p.get('verb') == 'compute'])
         c.tap(f'{FUEL} [data-do="rcompute"]')
-        c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=8000, what=f"{ans['state']}: computed at once, the ordinary line")
-        c.ok(len(st['posts']) > posts, f"{len(st['posts'])} posts after, {posts} before", f"{ans['state']}: the compute went at once")
+        _k3326_posted(c, st, posts, f"{ans['state']}: the compute went at once", timeout=8)
+        c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=8000, what=f"{ans['state']}: the ordinary line")
         c.eq(c.js(f"() => document.querySelector('{FUEL} [data-autowait]').hidden"), True, f"{ans['state']}: no wait line", what=ans['state'])
     st = _k2600_open(c)                            # the pilot touches « Arrêter » on the take: AeroDB ends it failed and says rad (K3061, scene 23)
     c.until("window.__rad.reads >= 1", timeout=5000, what='the state read')
-    posts = len(st['posts'])
+    posts = len([p for p in st['posts'] if p.get('verb') == 'compute'])
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.until(f"!document.querySelector('{FUEL} [data-autowait]').hidden", timeout=5000, what='stopped: the wait line first')
     c.js("() => { window.__rad.emit({ state: 'failed' }); return true }")
-    c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=8000, what='stopped: computed at once without the RAD, the ordinary line')
-    c.ok(len(st['posts']) > posts, f"{len(st['posts'])} posts after, {posts} before", 'stopped by the pilot: the compute went without the RAD')
+    _k3326_posted(c, st, posts, 'stopped by the pilot: the compute went without the RAD', timeout=8)
+    c.until(f"!!document.querySelector('{FUEL} [data-routealts] [data-rnorad]')", timeout=8000, what='stopped: the ordinary line')
     c.eq(c.js("() => window.__rad.fuel"), [], 'stopped: Fuel asks nothing again', what='asks')
     st = _k2600_open(c)                            # the take runs and nothing ever says its end
     c.until("window.__rad.reads >= 1", timeout=5000, what='the state read')
-    posts = len(st['posts'])
+    posts = len([p for p in st['posts'] if p.get('verb') == 'compute'])
     c.tap(f'{FUEL} [data-do="rcompute"]')
     c.until(f"!document.querySelector('{FUEL} [data-autowait]').hidden", timeout=5000, what='the wait line')
     c.wait(45000)
-    c.eq(len(st['posts']), posts, 'still waiting before the end of the follow', what='before')
+    c.eq(len([p for p in st['posts'] if p.get('verb') == 'compute']), posts, 'still waiting before the end of the follow', what='before')
     c.until(f"document.querySelector('{FUEL} [data-autowait]').hidden", timeout=20000, what='the end of the follow ends the wait')
+    _k3326_posted(c, st, posts, 'at the bound the compute went by itself, without the RAD', timeout=8)
+    c.check_errors()
+
+
+@case('K3841', 'RAD automatique: « Calculer » touched BEFORE the first reading of the state of the take has answered (a slow machine) waits for that answer — a take that runs '
+      'keeps the gesture until its end (the wait line, as K3326), a take that does not run lets it go at once, an answer that never comes lets it go after ASK_MS', 'K',
+      tags=('fuel', 'aerodb'), designs=('standard',), screens=False, langs4=False,
+      rule='The relay (2 Jan 2027, K3326 red under load): reproduced by delaying the answer of radState, not by loading the machine — before, the gesture computed at once '
+           'WITHOUT the RAD that was running (mustWait read only a state already known: an IFR flight at FL200 lost the wait of the ergonomist\'s rule of 29 Dec 2026). '
+           'rad_need.js: the first reading pending (asking), mustWait holds the gesture, at most ASK_MS (5 s); the first state known releases it or keeps it '
+           '(onRadTaking re-arms the bound of the follow of AeroDB, auto_wait.js rearm). The line [data-rnorad] is on the screen from the opening: the compute is '
+           'waited by its post (_k3326_posted), never by that line. Red before: the compute posted before the state was known, no wait line')
+def k3841(c):
+    computes = lambda st: len([p for p in st['posts'] if p.get('verb') == 'compute'])
+    # 1. the take runs, its state answers 4 s late: the gesture waits, the wait line, then the end of the take (stopped by the pilot) lets it go without the RAD
+    c.page.add_init_script("window.__radDelay = 4000")
+    st = _k2600_open(c)
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    c.wait(500)
+    c.eq(computes(st), 0, 'running, the state not known yet: nothing computed (red before: computed at once, without the RAD)', what='before the state')
+    c.until(f"!document.querySelector('{FUEL} [data-autowait]').hidden", timeout=9000, what='the wait line (the take runs)')
+    c.wait(2000)
+    c.eq(computes(st), 0, 'the take runs: the gesture waits for the RAD (the bound of the reading gave way to the follow of AeroDB)', what='waiting')
+    c.js("() => { window.__rad.emit({ state: 'failed' }); return true }")
+    _k3326_posted(c, st, 0, 'the end of the take: the gesture went, without the RAD')
+    # 2. no take (not-needed), its state answers 4 s late: the gesture goes as soon as it is known, nothing said of a wait after it
+    c.page.add_init_script("window.__radDelay = 4000")
+    st = _k2600_open(c, answer={'state': 'not-needed'})
+    c.tap(f'{FUEL} [data-do="rcompute"]')
+    c.wait(300)
+    c.eq(computes(st), 0, 'not-needed, the state not known yet: the gesture waits for it', what='not known')
+    _k3326_posted(c, st, 0, 'not-needed: computed as soon as the state is known', timeout=9)
+    c.eq(c.js(f"() => document.querySelector('{FUEL} [data-autowait]').hidden"), True, 'not-needed: no wait line left', what='no wait')
+    # 3. the state never answers: the gesture goes after ASK_MS, without the RAD
+    c.page.add_init_script("window.__radDelay = 600000")
+    st = _k2600_open(c)
+    c.tap(f'{FUEL} [data-do="rcompute"]')
     c.wait(2500)
-    c.ok(len(st['posts']) > posts, f"{len(st['posts'])} posts after, {posts} before", 'at the bound the compute went by itself, without the RAD')
+    c.eq(computes(st), 0, 'no answer yet: the gesture waits (at most ASK_MS)', what='no answer')
+    _k3326_posted(c, st, 0, 'no answer: computed after ASK_MS, without the RAD', timeout=9)
+    c.eq(c.js(f"() => document.querySelector('{FUEL} [data-autowait]').hidden"), True, 'the wait line gone', what='after the bound')
     c.check_errors()
 
 

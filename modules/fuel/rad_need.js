@@ -60,11 +60,15 @@ const readState = r => STATES.includes(r?.state) ? {
 
 const running = st => st === 'running' || st === 'queued';
 
-/** Retient l'état dit et redessine la ligne s'il a changé ; la prise finie (elle courait), le geste qui l'attendait part (s.onRadEnd, module.js). */
-function apply(s, r) {
+/** Retient l'état dit et redessine la ligne s'il a changé ; la prise finie (elle courait), le geste qui l'attendait part (s.onRadEnd, module.js).
+ *  Le PREMIER état connu, qu'un geste a pu attendre (mustWait, K3326) : une prise qui ne court pas le lâche aussitôt ; une prise qui court le garde jusqu'à
+ *  sa fin (s.onRadTaking : la borne du suivi d'AeroDB). `first` : la réponse de la première lecture — illisible, elle lâche le geste aussi. */
+function apply(s, r, first = false) {
   const n = s.radNeed,
     got = readState(r);
-  if (!n || !got) return;
+  if (!n || !got) return void(first && s.onRadEnd?.());
+  const fresh = !n.rad; // le premier état connu, de quelque lecture qu'il vienne
+  if (fresh && !running(got.state)) queueMicrotask(() => s.onRadEnd?.());
   const before = n.rad?.state,
     was = n.rad?.taking,
     same = JSON.stringify(n.rad || null) === JSON.stringify(
@@ -81,15 +85,19 @@ function apply(s, r) {
   }
   painter?.(s, view());
   if (running(before) && !running(got.state)) s.onRadEnd?.();
+  else if (fresh && running(got.state)) s.onRadTaking?.();
 }
 
 /** Relit l'état de la prise (aerodb.radState) : à l'ouverture et à chaque signal 'rad' d'AeroDB. Sans radState : rien, et rien n'est dit. */
 export function read(s) {
   const A = s?.ctx?.aerodb;
   if (typeof A?.radState !== 'function') return;
-  s.radNeed ||= {};
+  const n = s.radNeed ||= {},
+    first = !n.rad && !n.asking; // la première lecture : un geste touché avant sa réponse l'attend (mustWait)
   cur = s;
-  Promise.resolve().then(() => A.radState()).then(r => apply(s, r), () => {});
+  if (first) n.asking = Date.now();
+  const done = () => first && (n.asking = 0);
+  Promise.resolve().then(() => A.radState()).then(r => (done(), apply(s, r, first)), () => (done(), first && s.onRadEnd?.()));
 }
 
 /** Le vol écrit ou repris : retient son trajet (les notes flottantes : une fois par sorte et par trajet ; la ligne d'arrivée : une fois par
@@ -122,13 +130,21 @@ export function track(s) {
 export function mustWait(s) {
   const n = s?.radNeed,
     rules = String(s?.flight?.route?.rules || '').trim().toUpperCase();
-  return !!n && n.rad?.state === 'running' && rules !== 'V' && bandOfFlight(s.flight, levelBand) === 'high' && left(s) > 0;
+  return !!n && (n.rad?.state === 'running' || !n.rad && !!n.asking) && rules !== 'V' && bandOfFlight(s.flight, levelBand) === 'high' &&
+    left(s) > 0;
 }
 
 /** Ce qui reste du suivi d'AeroDB (20 relectures au pas de 3 s : une minute depuis la prise vue tourner) ; au-delà plus aucun signal ne vient :
  *  l'attente finit d'elle-même et le calcul part sans le RAD (le relais, 29 déc. 2026). En millisecondes, 0 quand il est fini. */
 export const FOLLOW_MS = 60000;
-export const left = s => Math.max(0, (s?.radNeed?.since || 0) + FOLLOW_MS - Date.now());
+/** K3326 (le relais, 2 janv. 2027 : sous charge, « Calculer » partait avant la première lecture de l'état et le vol IFR haut était calculé sans le RAD qui
+ *  courait) : un geste touché avant la réponse de la PREMIÈRE lecture l'attend, au plus ASK_MS ; elle dit qu'aucune prise ne court : il part aussitôt. */
+export const ASK_MS = 5000;
+export const left = s => {
+  const n = s?.radNeed;
+  return Math.max(0, n?.rad?.state === 'running' || !n?.asking ? (n?.since || 0) + FOLLOW_MS - Date.now() : n.asking + ASK_MS - Date
+    .now());
+};
 
 /** L'échec d'une partie (le haut de la réponse, ou son `fra`) : { kind: 'refused' | 'unread' | 'fault' | 'general', what, code, counted } ; null : rien à dire. */
 function failOf(r, what) {

@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fuel, RAD take: « Calculer » touched before the take's state was read waits for it (at most 5 s) instead of computing without the running RAD (K3841, K3326).
 - Delivery control (`tools/publish_dist.py`, `check_package`): an import written by its name — `importlib.import_module('regen.slices')`, `__import__('safe_json')` — is followed like an `import`; a module that such a line names and the archive does not carry is refused as « import absent » (I107 extended; a computed name is not read)
 - Fuel, procedures card: an aerodrome name that would show fewer than three letters is not shown; the ICAO code is enough (K3839).
 - Fuel, « Auto » (SOG-1048): when the « least fuel » level of the curve is one the route engine judged outside the semicircular rule, the curve says so instead of « under 2% »; without the engine's verdict it says nothing it cannot know.
