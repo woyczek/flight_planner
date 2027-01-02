@@ -25426,9 +25426,10 @@ _PO_INDEX = {'schema': 1, 'assignments': [{'mission': 'X-901A', 'pilot': 'JKL', 
                                            'aircraft': {'type': 'EC25', 'registration': 'F-ZXCA'}}]}
 _PO_WED, _PO_THU, _PO_SAT = _CE_FIRST, '2026-12-24T18:00/2026-12-24T22:00', '2026-12-26T14:00/2026-12-26T18:00'
 _PO_CLEAR = _DW_CLEAR.replace('^(missions', '^(airline\\/|missions')  # the fleet of an earlier opening too
-# The reports this device holds: [mission, pilot]… or null (not all held). Counts the reads; every other request goes to the real adapter.
-_PO_HELD = """held => { window.__po = { held: 0, asked: [] }; const wrap = FD => { const real = FD.adapter.bind(FD); FD.adapter = (...a) => { const d = real(...a); return { ...d,
-  read: (p, o) => { if (/fleet\\.json$/.test(p)) window.__po.asked.push(!!o?.cached); return d.read(p, o) },
+# The reports this device holds: [mission, pilot]… or null (not all held). Every other request goes to the real adapter. asked: the reads of the fleet, by who asks
+# (the stack): `screen`, those possible_read.js makes itself; `others`, AeroDB for its catalogue of types, as in « Affecter » (called by possible_read.js too).
+_PO_HELD = """held => { window.__po = { held: 0, screen: [], others: [] }; Error.stackTraceLimit = 60; const wrap = FD => { const real = FD.adapter.bind(FD); FD.adapter = (...a) => { const d = real(...a); return { ...d,
+  read: (p, o) => { if (/fleet\\.json$/.test(p)) window.__po[((s) => /possible_read\\.js/.test(s) && !/\\/frame\\/aerodb\\//.test(s) ? 'screen' : 'others')(new Error().stack)].push(!!o?.cached); return d.read(p, o) },
   heldDocs: async p => { window.__po.held++; return held && new Map(held.map(([mission, pilot], i) => [`cr/reports/${i}.json`, { mission, by: pilot, metadata: { date: '2026-12-01' } }])) } } } };
   let v; if (window.FrameData) wrap(window.FrameData); else Object.defineProperty(window, 'FrameData', { configurable: true, get: () => v, set: x => { v = x; wrap(x) } }) }"""
 
@@ -25487,7 +25488,7 @@ def n467(c):
                 c.eq(c.js(say, f'{box} [data-why]'), ['1 sans aéronef de son type dans la flotte : X-926A (ZZZC)', '1 dont l’aéronef est hors service : X-927A (F-ZXCH)',
                                                       '1 dont l’aéronef est déjà pris : X-925A (F-ZXCA est sur X-901A à 19:00Z)'], 'the reasons', what='reasons')
                 c.eq(c.js(f"document.querySelector('{box} [data-possible]').getAttribute('href')"), '#missions?open=X-921A&assign=&at=2026-12-23T18%3A00%3A00Z', 'the form, the mission and the hour chosen, no pilot', what='link')
-                c.eq(c.js('[...new Set(window.__po.asked)]'), [True], 'the fleet is read from the device only', what='cached')
+                c.eq(c.js('[...new Set(window.__po.screen)]'), [True], 'the screen reads the fleet from the device only', what='cached')
             c.shot(f'N467_{c.design}_{c.width}_{lang}.png')
         c.page.add_init_script("try { localStorage.setItem('sogFrame:lang', 'fr') } catch (e) {}")
         root = _po_open(c, slot=_PO_SAT)
@@ -25503,6 +25504,14 @@ def n467(c):
         c.shot(f'N467_{c.design}_{c.width}_sans_flotte.png')
         c.tap(f'{box} [data-do=possible-more]')
         c.eq([c.count(f'{box} [data-possible]'), c.count(f'{box} [data-do=possible-more]')], [8, 0], '« Voir les 3 suivantes »', what='more')
+        # the fleet comes from the repository, read by AeroDB (not by this screen): the screen reads it again, its sentence leaves
+        got = c.js("""async text => { const FD = window.FrameData, net = [];
+          FD.configure({ transport: { id: 'test', kind: 'remote', async head() { return 'h1' }, async tree() { return { 'airline/fleet.json': 'r1' } },
+            async read(p) { net.push(p); return p === 'airline/fleet.json' ? text : null } } });
+          await window.AeroDB.create({ reader: FD.adapter(window.AeroDB.declaration()), lnmperf: false }).aircraft(); return net }""", json.dumps(_PO_FLEET))
+        c.ok('airline/fleet.json' in got, got, 'the fleet was asked of the repository')
+        c.until(f"/ 5$/.test(document.querySelector('{box} > summary').textContent.trim())", what='the missions counted again, with the fleet')
+        c.eq([c.count(f'{box} [data-no-fleet]'), c.count(f'{box} .cx-no'), c.js('[...new Set(window.__po.screen)]')], [0, 1, [True]], 'the sentence has left, the others are set aside, read from the device', what='the fleet arrives')
         # a register written on purpose: a kind of 200,000 signs froze the screen for 15 s at each drawing
         _po_open(c, registry=json.dumps({'missions': [{'id': 'X-921A', 'family': 'HEMS' + '7' * 200000, 'title': '<img src=x onerror="window.__x=1">', 'folder': 'X_CO/X-921A', 'files': ['missionX-921A.yaml']}]}))
         spent = c.js(f"(() => {{ const t = performance.now(); document.querySelector('{box} > summary').click(); document.querySelector('{root} [data-do=together][data-slot=\"2026-12-23T20:00/2026-12-23T22:00\"]').click(); return performance.now() - t }})()")
