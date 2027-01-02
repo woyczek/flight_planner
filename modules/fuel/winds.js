@@ -310,7 +310,8 @@ export function seriesExt(D, f) {
 /** SOG-1048 (b) (l'ergonome, 2 janv. 2027 : « des vents LUS qui remplacent des vents prolongés valent UNE pose de plus d'« Auto », une seule ») : la recherche
  *  d'« Auto » `L` (S.autoLv de module.js) a été faite sur des vents prolongés (L.ext), ceux de la courbe sont maintenant lus (`ext` faux), pour la même clé, et
  *  elle n'est pas déjà la recherche refaite pour cela : elle se refait UNE fois (SOG-0908 reste : sinon, plus aucun changement de lui-même). Rend ce que la
- *  recherche refaite reprend (sans `blind` reposé ; la parité du moteur de l'ancienne, même route : rien ne clignote — l'ergonome, 2 janv. 2027), ou null. Pur. */
+ *  recherche refaite reprend (sans `blind` reposé ; la parité du moteur de l'ancienne, même route : rien ne clignote — l'ergonome, 2 janv. 2027 ; autoRun n'en
+ *  garde que les tranches rendues `ok`), ou null. Pur. */
 export const autoReread = (L, key, ext) => L && L.key === key && L.ext && !ext && !L.reread ? {
   reread: true,
   blindSet: true,

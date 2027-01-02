@@ -21973,6 +21973,9 @@ def k3820(c):
          'they stay prolonged, for winds read from the start, twice, for another key, or without a search', what='autoReread')
     st = _route_launcher(c, ['route/compute', 'route/levels'])
     st['levels_rule'] = lambda lv: {'ok': True, 'levels': [_lv(x, True) for x in lv], 'first_valid': lv[0] if lv else None, 'stopped': 'end', 'asked': len(lv)}
+    # the relay (2 Jan 2027): the FIRST parity asked fails (a launcher taken, a delay passed), the others are answered — only those answered are kept
+    calls = []
+    st['parity_rule'] = lambda a: calls.append(a) or ({'ok': False, 'message': 'busy'} if len(calls) == 1 else _parity('odd')(a))
     searches = lambda: len([p for p in st['posts'] if 'levels' in (p.get('args') or {})])
     parities = lambda: len([p for p in st['posts'] if (p.get('args') or {}).get('action') == 'parity'])
     _sig_stub(c, 'ok')
@@ -22011,8 +22014,9 @@ def k3820(c):
     c.wait(1500)
     n2 = searches()
     c.eq(n2 - n1, 1, 'ONE more search of « Auto » on the winds now read (red before: none)', what='one more')
-    c.ok(p1 >= 1 and parities() == p1, [p1, parities()], 'the search made again keeps the parity of the engine read for the same route: no parity asked again (red before '
-         'the follow-up of 2 Jan 2027: asked again, the sentence of the parity under the curve left for a moment)', what='parity kept')
+    c.eq([p1 >= 1, parities() - p1], [True, 1], 'the search made again keeps the parities of the engine ANSWERED for the same route and asks again the one that failed, once '
+         '(red before the follow-up of 2 Jan 2027: every one asked again, the sentence of the parity under the curve left for a moment; before the relay\'s reading: the failed '
+         'one kept, never asked again)', what='parity kept, failure asked again')
     c.tap(f'{FUEL} [data-do="wx"]')
     c.wait(3000)
     c.eq(searches() - n2, 0, 'a further reading gives none (SOG-0908 holds: no change by itself)', what='one only')

@@ -6390,10 +6390,11 @@ async function autoRun(s, key, launcher, ctrl, pool, old) {
       high = c => c.h >= CF.UPPER_BAND_FT,
       par = new Map();
   for (const hi of new Set(pool.map(high))) {
-    // SOG-1048 (b) : la parité gardée de la recherche de même clé, sinon demandée au moteur
-    const p = s.autoLv?.par?.get?.(hi) ?? await RE.parity(launcher, RE.parityArgs(ca, flOf(pool.find(c => high(c) === hi))), {
-      signal: ctrl.signal
-    });
+    // SOG-1048 (b) : la parité gardée de la recherche de même clé quand le moteur l'a rendue (ok) ; en échec (lanceur pris, délai passé), redemandée
+    const k = s.autoLv?.par?.get?.(hi),
+      p = k?.ok ? k : await RE.parity(launcher, RE.parityArgs(ca, flOf(pool.find(c => high(c) === hi))), {
+        signal: ctrl.signal
+      });
     if (!live()) return;
     par.set(hi, p);
   }
