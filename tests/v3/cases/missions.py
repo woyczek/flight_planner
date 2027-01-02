@@ -25378,7 +25378,7 @@ def n468(c):
 
 
 @case('N469', 'Coordination, free.js: what a declared category accepts, family by family — with the aliases of the V2 (SOF, SURVEY and FLIGHT INSPECTION are SPECIAL, MEDEVAC is HEMS, TRAINING opens to '
-      'every flying category): « Défense » accepts SOF and SURVEY, « Sécu. civile » accepts MEDEVAC; FI and COMMERCIAL, which the V2 placed nowhere, « Pour tout » only', 'N', tags=('missions',),
+      'every flying category): « Défense » accepts SOF and SURVEY, « Sécu. civile » accepts MEDEVAC; so does FI, the short name of FLIGHT INSPECTION in the register; COMMERCIAL, which the V2 placed nowhere, « Pour tout » only', 'N', tags=('missions',),
       designs=('standard',), screens=False, langs4=False,
       rule='SOG-1047: the correspondences of shared/dispos.js (DEFAULT.alias, themeOfFamily, opens) had been left out of the V3; none is invented')
 def n469(c):
@@ -25388,7 +25388,7 @@ def n469(c):
       const F = await import('/modules/cpco/free.js'), D = await import('/modules/cpco/dispos.js');
       if (!F.opensFamily) return 'no rule for a family';
       return Object.fromEntries(['tout', 'defense', 'secu', 'exercice_vol', 'exercice_ctrl'].map(id => [id, fams.filter(f => F.opensFamily(D.catById(D.DEFAULT_CATEGORIES, id), f))])) }""", fams)
-    c.eq(got, {'tout': fams, 'defense': ['SOF', 'SURVEY', 'FLIGHT INSPECTION', 'TRAINING', 'MARITIME'], 'secu': ['MEDEVAC', 'TRAINING', 'SAR'], 'exercice_vol': ['TRAINING'], 'exercice_ctrl': []},
+    c.eq(got, {'tout': fams, 'defense': ['SOF', 'SURVEY', 'FLIGHT INSPECTION', 'TRAINING', 'MARITIME', 'FI'], 'secu': ['MEDEVAC', 'TRAINING', 'SAR'], 'exercice_vol': ['TRAINING'], 'exercice_ctrl': []},
          'the families each category accepts', what='families')
     c.check_errors()
 

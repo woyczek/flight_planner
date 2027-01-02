@@ -189,3 +189,5 @@ Memory of the V3 Coordination module: every choice, dated, with its reason. Chat
   list of refusals. Mine: an empty fleet judges nothing (an airline may not keep it); a kind only « Pour tout » accepts has its own reason, or the sentence
   « qu’aucun de ces pilotes n’a déclaré » would blame them; a mission of training is offered to « Vol exercice », as in the V2, so the sentence shows only
   when nothing is offered. The fleet and the reports are read when a slot opens, from the device: the count is visible with the fold closed.
+- **2 Jan 2027 — FI goes with FLIGHT INSPECTION, under SPECIAL** (the ergonomist): the register writes the short name, the alias of the V2 (`shared/dispos.js`) had the long
+  one only, and `shared/mission_core/vocab.js` says both are one kind. « Défense » and « Pour tout » accept it. COMMERCIAL, which the V2 placed nowhere, stays with « Pour tout ».

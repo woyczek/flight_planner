@@ -194,7 +194,7 @@ of the slot chosen, no pilot, as « Affecter… » of « À affecter » does.
   aircraft of a type are those of « Affecter cette mission » (`../missions/assign_fleet.js` listOf); an aircraft already taken, within two hours, is the rule
   of « À régler » (`../missions/assign.js` aircraftTakenOn).
 - **The kind** (`free.js` opensFamily): « Pour tout » accepts every kind; « Sécu. civile » and « Défense » theirs, with the aliases of the V2 (SOF and SURVEY are
-  SPECIAL, MEDEVAC is HEMS). FI, COMMERCIAL and a kind nobody knows: « Pour tout » only. « acceptée par ABC et PQR », or « acceptée par tous ».
+  SPECIAL, MEDEVAC is HEMS; FI, the flight inspection, is SPECIAL too). COMMERCIAL and a kind nobody knows: « Pour tout » only. « acceptée par ABC et PQR », or « acceptée par tous ».
 - **The aircraft**: « AS50 libre à 18:00Z : F-ZXCB ». A mission that asks for an H225M finds the EC25 of the fleet (the catalogue of AeroDB, SOG-1046). Out of service: never free. A whole day sets no hour: the type alone is checked.
 - **What is not known is no filter**: a mission without a kind, without a type, a fleet this device does not hold (it is said), an empty fleet. A mission never
   says how many pilots it wants: nothing is said of it.

@@ -82,7 +82,7 @@
 //       liste de thèmes recoupe ses thèmes ; « none » (ou illisible) ne recoupe rien. domains : { d: [thèmes] }, DOMAINS de la V2 sinon.
 //   themeOfFamily(family) → le thème d'une famille de mission (SOG-1025) : elle-même quand un domaine l'a ; celui des alias de la V2 (SOF et SURVEY
 //       → SPECIAL, MEDEVAC → HEMS…) ; '*' pour TRAINING, que toute catégorie de vol ouvre ; '' pour une famille que la V2 ne rattachait à rien
-//       (FI, COMMERCIAL) : seul « Pour tout » l'accepte. Lue d'un fichier écrit par n'importe quel pilote : seules ses lettres comptent.
+//       (COMMERCIAL) : seul « Pour tout » l'accepte. Lue d'un fichier écrit par n'importe quel pilote : seules ses lettres comptent.
 //   opensFamily(cat, family, domains) → un pilote qui a déclaré cette catégorie accepte-t-il cette famille ? La règle de sharesTheme, sur son
 //       thème. Une mission sans famille : toute catégorie de vol qui ouvre un thème.
 //   OCCUPY_MS : deux heures (2 × 3 600 000 ms), celui de modules/missions/assigned.js (LE nombre de la suite), ré-exporté ici — la
@@ -156,11 +156,13 @@ export function sharesTheme(catA, catB, domains = DOMAINS) {
 }
 
 /** Les familles sans thème propre → leur thème : les alias de la V2, tels qu'ils étaient (shared/dispos.js, lignes 100 à 106, lus par themeOfFamily,
- *  ligne 329, et opens, ligne 359). FI et COMMERCIAL n'y étaient rangées nulle part : elles ne le sont pas ici non plus. */
+ *  ligne 329, et opens, ligne 359). FI, le contrôle en vol, est FLIGHT INSPECTION sous le nom qu'écrit le registre
+ *  (shared/mission_core/vocab.js, ligne 268) : le même thème. COMMERCIAL n'y était rangée nulle part : elle ne l'est pas ici non plus. */
 const FAMILY_ALIAS = Object.freeze({
   MEDEVAC: 'HEMS',
   SOF: 'SPECIAL',
   FLIGHTINSPECTION: 'SPECIAL',
+  FI: 'SPECIAL',
   SURVEY: 'SPECIAL',
   TRAINING: ALL
 });

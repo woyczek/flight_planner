@@ -151,13 +151,14 @@
       PQR: [r(23, 18, 22, 'secu')]
     };
 
-  eq('la famille : SAR à « Pour tout » et « Sécu. civile », MARITIME à « Pour tout » et « Défense », SURVEY (alias de la V2) comme MARITIME',
-    run(three, [m('X-921A', 'SAR', 'EC45'), m('X-922A', 'MARITIME', 'AS50'), m('X-923A', 'SURVEY', 'AS50')]),
-    'X-921A:ABC+PQR:F-ZXCD+F-ZXCG X-922A:ABC+GHI:F-ZXCB X-923A:ABC+GHI:F-ZXCB | ');
-  eq('sans « Pour tout » : le genre que personne n’accepte, et celui que seul « Pour tout » accepterait (FI, une famille inventée)', run({
+  eq('la famille : SAR à « Pour tout » et « Sécu. civile », MARITIME à « Pour tout » et « Défense », SURVEY et FI (alias de la V2) comme MARITIME',
+    run(three, [m('X-921A', 'SAR', 'EC45'), m('X-922A', 'MARITIME', 'AS50'), m('X-923A', 'SURVEY', 'AS50'), m('X-924A', 'FI', 'AS50')]),
+    'X-921A:ABC+PQR:F-ZXCD+F-ZXCG X-922A:ABC+GHI:F-ZXCB X-923A:ABC+GHI:F-ZXCB X-924A:ABC+GHI:F-ZXCB | ');
+  eq('sans « Pour tout » : le genre que personne n’accepte, et celui que seul « Pour tout » accepterait (COMMERCIAL, une famille inventée)',
+    run({
       DEF: [r(23, 18, 22, 'secu')],
       PQR: [r(23, 18, 22, 'secu')]
-    }, [m('X-921A', 'SAR', ''), m('X-922A', 'MARITIME', ''), m('X-923A', 'FI', ''), m('X-924A', 'TESTCOORD', '')]),
+    }, [m('X-921A', 'SAR', ''), m('X-922A', 'MARITIME', ''), m('X-923A', 'COMMERCIAL', ''), m('X-924A', 'TESTCOORD', '')]),
     'X-921A:DEF+PQR:- | X-922A:family X-923A:family! X-924A:family!');
   const silent = run(three, [m('X-921A', '', '')]);
   ck('un fait que la mission ne dit pas n’est pas un filtre : sans famille, les trois ; sans type, aucun aéronef jugé', say(silent) ===
