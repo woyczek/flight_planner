@@ -31660,3 +31660,40 @@ def k3817(c):
     c.eq(o['max']['at'], o['free']['at'], 'a ceiling « max » above the cruise level changes nothing (the same altitude everywhere)', what='max')
     c.eq(o['free']['path'], [[0, 0], [30, 10000], [100, 10000], [200, 10000], [240, 10000], [300, 0]], 'no constraint: the path of the model', what='free')
     c.eq(o['huge'], [], 'a huge or infinite value (1e308, Infinity: the level, a distance, the climb or the descent of the quote, a ceiling) never makes the computation throw', what='huge')
+
+
+@case('K3854', 'A page not yet read again by the reader that knows how to say it keeps the words of « Approche à vue »: `visualWords(kind, sight, older)` of frame/lib/kept_charts.js gives the rank `approach` (VAC and VACH) when `older` is true and `sight` is absent (or not one of the two words); with `sight` the word of the page wins whatever `older` is; with `older` false, absent or anything but true, and with the two first arguments only, nothing changes (« Carte à vue » for a page read with no recognised heading); another kind gives null; the rows are the frozen ones of VISUAL_WORD, no new word', 'K',
+      langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('frame', 'maps'),
+      rule='the ergonomist through the relay, 2 Jan 2027: the user reads « Carte à vue (VAC) · page 1 » where the page is an approach, his charts not yet read again by the reader that says it; without `sight`, a page not yet read again keeps the words of « Approche à vue »; « Carte à vue » stays for a page read again with no recognised heading. Callers: the Map passes `page.older` (written by AeroDB), Maintenance the inverse of `sightRead`')
+def k3854(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    c.ok(bool(node), 'no node', 'node is here (this case needs it)')
+    script = """
+      import(process.argv[2]).then(K => {
+        const W = K.VISUAL_WORD, v = K.visualWords;
+        console.log(JSON.stringify({
+          same: ['VAC', 'VACH'].map(k => [
+            v(k, undefined, true) === W.approach[k], v(k, null, true) === W.approach[k], v(k, '', true) === W.approach[k], v(k, 'unknown', true) === W.approach[k],
+            v(k, 'landing', true) === W.landing[k], v(k, 'approach', true) === W.approach[k], v(k, 'landing', false) === W.landing[k], v(k, 'approach') === W.approach[k]
+          ]),
+          unchanged: ['VAC', 'VACH'].map(k => [
+            v(k) === W[''][k], v(k, undefined) === W[''][k], v(k, undefined, false) === W[''][k], v(k, undefined, undefined) === W[''][k], v(k, undefined, 1) === W[''][k],
+            v(k, undefined, 'true') === W[''][k], v(k, 'weird') === W[''][k], v(k, 'weird', false) === W[''][k]
+          ]),
+          other: [v('SID', undefined, true), v('ADC', 'approach', true), v('OTHER', undefined, true), v(undefined, undefined, true)],
+          rows: [v('VAC', undefined, true)[0], v('VACH', undefined, true)[0]]
+        }));
+      }).catch(e => { console.log(JSON.stringify({ error: String(e) })) });
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / 'k3854.mjs').write_text(script, encoding='utf-8')
+        r = subprocess.run([node, str(Path(tmp) / 'k3854.mjs'), (ROOT / 'frame/lib/kept_charts.js').as_uri()], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-300:], 'the module is readable')
+    o = json.loads(r.stdout.strip().splitlines()[-1])
+    c.ok('error' not in o, o, 'kept_charts.js runs')
+    c.eq(o['same'], [[True] * 8] * 2, 'a page not yet read again (`older` true) with no word of its own gets the words of « Approche à vue » (VAC and VACH); the word of the page wins (landing stays landing); `older` false changes nothing', what='older')
+    c.eq(o['unchanged'], [[True] * 8] * 2, 'the two first arguments only, or `older` anything but true (false, undefined, 1, a string): « Carte à vue » for a page with no word, as before', what='unchanged')
+    c.eq(o['other'], [None] * 4, 'another kind has no visual words, whatever `older` is', what='other kinds')
+    c.eq(o['rows'], ['Approche à vue (VAC)', 'Approche à vue hélicoptères (VACH)'], 'no new word: the rows are those of « Approche à vue »', what='rows')
