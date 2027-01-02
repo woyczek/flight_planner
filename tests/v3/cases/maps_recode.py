@@ -28814,6 +28814,80 @@ def k3558(c):
     c.check_errors()
 
 
+
+# SOG-1049 (the user, 31 Dec 2026: the lac du Der on the Map with the sign « Sans piste revêtue connue »): water aerodromes of nature 'hydro' (openAIP, AeroDB natureOf)
+# with NO runway described — no `water` field, which only the surface of a runway gives (shared/aero_sources.js oaRunways). The lac du Der has no code (AeroDB, 2 Jan
+# 2027: its id is its name, out of the light index): the invented lake is so; XXHY beside it, the same with a code. Both invented.
+_K3842_LAKE = 'LAC INVENTE DE TESTVILLE'
+_K3842_HYDRO = [{'icao': 'XXHY', 'name': 'HYDROSURFACE INVENTEE', 'type': 'AD', 'lat': 46.36, 'lon': -0.70, 'elev': 95, 'hardLen': 0, 'public': True, 'nature': 'hydro'},
+                {'id': _K3842_LAKE, 'icao': '', 'name': _K3842_LAKE, 'type': 'AD', 'lat': 46.39, 'lon': -0.62, 'elev': 95, 'hardLen': 0, 'public': True, 'nature': 'hydro'}]
+# the anchors painted on the Map's canvas (aero_symbols.js drawAerodrome), by their PLACE: a pass may paint twice, one place is one water field
+_K3842_SIGNS = """() => { if (!CanvasRenderingContext2D.prototype.__k3842) { const o = CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText = function (t, x, y, w) { if (this.canvas === window.__mp.S.canvas && String(t) === '\u2693') { const M = this.getTransform(); (window.__k3842n ||= new Set()).add(Math.round(M.e / 4) + ',' + Math.round(M.f / 4)) }
+    return o.call(this, t, x, y, w) }; CanvasRenderingContext2D.prototype.__k3842 = true } window.__k3842n = new Set(); return true }"""
+_K3842_WATER = ('XXWA', 'XXHY', _K3842_LAKE)
+
+
+def _k3842_at(c):
+    """The Map on the invented aerodromes, Couches open: the water fields drawn (XXWA a water runway; XXHY and the lake, nature 'hydro', no runway) and the anchors."""
+    c.js(_K3842_SIGNS)
+    c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.625, 46.36], zoom: 10 + Math.random() * 0.01 }); return true }")
+    if not c.js("() => window.__mp.S.dpanel === 'layers'"):
+        c.tap('[data-mp="layers"]')
+    c.wait(1800)
+    return c.js("""(w) => ({ drawn: [...new Set((window.__mp.S.adHits || []).map(h => window.MapsRender.adCode(h.a) || h.a.id).filter(k => w.includes(k)))].sort(),
+      anchors: (window.__k3842n || new Set()).size })""", list(_K3842_WATER))
+
+
+@case('K3842', 'A water aerodrome whose nature is « hydro » (AeroDB) and which has no runway described — with a code or none, as the lac du Der — is a « Plan d\'eau » '
+      'on the Map: the anchor, the box « Plan d\'eau » of « Terrains » shows or hides it, never « Sans piste revêtue connue »; a tap opens its sheet (the one of an '
+      'aerodrome without code for the lake: its name, « Hydrobase », its position), which speaks of no runway', 'D', tags=('maps', 'sheet'), designs=('standard',),
+      night=False, screens=False,
+      rule='The relay and AeroDB, 2 Jan 2027 (SOG-1049; the user, 31 Dec 2026, the lac du Der; 12 French fields so): nature \'hydro\' OR `water` is a water field, '
+           'ONE rule for the sign and for the box (nature.js isWater, draw.js → render.js, layers.js adKind); a field without code opens ad_bare.js\'s sheet. '
+           'Red before: the two painted as a round with no bar, under « Sans piste revêtue connue »; the tap on the lake inert')
+def k3842(c):
+    if c.lang != 'fr':
+        return
+    f = flight()   # invented LFXC → LFXD, the aerodromes of K3558 and the invented water fields
+    f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 46.45, 'lon': -0.55}],
+                  'distanceNm': 7, 'trackDeg': 65}
+    f.pop('aircraft', None)
+    c.open('maps', docs=fdocs(f) + [['cache/maps/ui.json', {'preset': 'vfr', 'layers': {}}, 'cache']], flight=False, airfields=True,
+           aero_extra={'aerodromes': _K3558_ADS + _K3842_HYDRO, 'cells': {'45': [[-2, 1]], '46': [[-2, 1]]}})
+    c.page.add_style_tag(content='#fNotes{display:none!important}')
+    c.ready('maps', sheet=True)
+    c.js(_STATE_JS)
+    c.js(_K184X_IMPORT)
+    c.eq(c.js("(w) => { const S = window.__mp.S; return w.map(k => S.ctx.aerodb.natureOf((S.data?.data?.aerodromes || []).find(a => a.icao === k || a.id === k) || {})) }",
+              ['XXHY', _K3842_LAKE]), ['hydro', 'hydro'], 'AeroDB says « hydro » (the fixture is valid)', what='fixture')
+    got = _k3842_at(c)
+    c.eq(got, {'drawn': sorted(_K3842_WATER), 'anchors': 3}, 'the three water fields drawn with the anchor — the water runway, the seaplane base and the lake without a runway',
+         what='sign')
+    _k3558_box(c, 'adfNoPaved')
+    c.eq(_k3842_at(c)['drawn'], sorted(_K3842_WATER), '« Sans piste revêtue connue » unticked: the water fields stay (they are not of that kind)', what='no paved off')
+    _k3558_box(c, 'adfNoPaved')
+    _k3558_box(c, 'adfWater')
+    c.eq(_k3842_at(c)['drawn'], [], '« Plan d\'eau » unticked: no water field is drawn', what='water off')
+    _k3558_box(c, 'adfWater')
+    _k3842_at(c)
+    # the lake without code: a tap opens its sheet (the Map's own tap, tips.js tapAt)
+    c.js(_K184X_TAP, _K3842_LAKE)
+    c.until("() => window.__mp.S.dpanel === 'ad' && !!window.__mp.S.dbodyEl?.querySelector('[data-ad-bare]')", timeout=5000, what='the tap on the lake opens its sheet')
+    lake = c.js("() => { const S = window.__mp.S, T = e => (e?.textContent || '').replace(/\\s+/g, ' ').trim(); return { head: T(S.dtitleEl), line: T(S.dbodyEl.querySelector('[data-ad-bare]')), "
+                "heli: !!S.dbodyEl.querySelector('[data-heli-box]'), text: T(S.dtitleEl) + ' ' + T(S.dbodyEl) } }")
+    c.ok(lake['head'].upper() == _K3842_LAKE and lake['line'].startswith('Hydrobase · ') and not lake['heli'], lake,
+         'its name (the rule of the names, adLabel), « Hydrobase » (AeroDB\'s word), its position; no block of a heliport',
+         what='lake sheet')
+    c.ok(not re.search(r'\bpistes?\b|revêtue', lake['text'], re.I), lake['text'][:400], 'the sheet of the lake speaks of no runway', what='lake no runway')
+    # the seaplane base with a code: its ordinary sheet
+    c.js("async () => { (await import('/modules/maps/vfr.js')).pinAd({ icao: 'XXHY', name: 'HYDROSURFACE INVENTEE', lat: 46.36, lon: -0.70 }); return true }")
+    c.until("() => /XXHY/.test(window.__mp.S.dtitleEl?.textContent || '') && !!window.__mp.S.dbodyEl?.textContent.trim()", timeout=8000, what='its sheet open')
+    sheet = c.js("() => { const S = window.__mp.S; return (S.dtitleEl.textContent + ' \\n ' + S.dbodyEl.innerText).replace(/\\s+/g, ' ') }")
+    c.ok(not re.search(r'\bpistes?\b|revêtue', sheet, re.I), sheet[:400], 'the sheet of the seaplane base speaks of no runway', what='sheet')
+    c.check_errors()
+
+
 @case('K3639', 'A departure\'s far end is read at 1.5:1 (it leaves the aerodrome by definition): an end 1.7 times farther gives its head and its sign\'s nose; '
       'circuits and arrivals keep 2:1; ends at the same distance: nothing', 'K', tags=('maps',), designs=('standard',), night=False, screens=False,
       rule="The ergonomist, 31 Dec 2026 (the departure of the dense bench K2605 at 1.97:1 had no head); invented points")

@@ -6,6 +6,8 @@
 // Sous la ligne, le bloc commun d'AeroDB « code d'une hélistation » (aerodb.heliportBlock, frame/aerodb/heli_block.js ; AeroDB, 22 déc. 2026) : la liste des
 // hélistations du SIA peut donner le code ; dès qu'il est connu (lié par le nom, ou après « Prendre le fichier téléchargé »), la fiche devient celle du terrain
 // de ce code (pinAd), avec la ligne de sa VACH. Le bloc n'écrit que dans sa boîte ; la fiche le défait (dispose) quand elle change ou se ferme.
+// SOG-1049 (le relais et AeroDB, 2 janv. 2027 : le lac du Der, sans code, nature « hydro ») : un PLAN D'EAU sans code (nature.js isWater) a la même fiche — son nom,
+// pour genre le mot de sa nature chez AeroDB (« Hydrobase »), à défaut celui de la surface (« plan d'eau »), sa position ; pas de bloc d'hélistation, aucune piste.
 
 import {
   S,
@@ -29,16 +31,20 @@ import {
   releaseAd,
   TAP_R
 } from './vfr.js';
+import {
+  isWater,
+  natureText
+} from './nature.js';
 
-/** L'hélistation sans code dessinée sous (x, y), à TAP_R près (la cible d'un terrain) : { id, icao, name, lat, lon } de la plus proche ; null sinon. Une hélistation (type HP)
- *  seulement, avec un nom et une position : un terrain sans code d'un autre genre n'est pas une fiche. */
+/** L'hélistation ou le plan d'eau sans code dessiné sous (x, y), à TAP_R près (la cible d'un terrain) : { id, icao, name, lat, lon, water, nature } du plus proche ;
+ *  null sinon. Une hélistation (type HP) ou un plan d'eau (isWater) seulement, avec un nom et une position : un terrain sans code d'un autre genre n'est pas une fiche. */
 export function bareAt(x, y) {
   let best = null,
     bd = TAP_R;
   for (const h of S.adHits || []) {
     const a = h.a,
       d = Math.hypot(h.x - x, h.y - y);
-    if (d > bd || a?.type !== 'HP' || MapsRender.adCode(a) || !Number.isFinite(+a.lat) || !Number.isFinite(+a.lon)) continue;
+    if (d > bd || a?.type !== 'HP' && !isWater(a) || MapsRender.adCode(a) || !Number.isFinite(+a.lat) || !Number.isFinite(+a.lon)) continue;
     const name = String(a.name || a.id || '').trim();
     if (!name) continue;
     bd = d;
@@ -47,12 +53,14 @@ export function bareAt(x, y) {
       icao: String(a.icao || ''),
       name,
       lat: +a.lat,
-      lon: +a.lon
+      lon: +a.lon,
+      water: a.type !== 'HP',
+      nature: S.ctx?.aerodb?.natureOf?.(a) || null
     };
   }
   return best;
 }
-/** Ouvre la fiche de l'hélistation sans code b ({ name, lat, lon }) dans le bloc « ad » de la feuille, à la place d'un terrain épinglé. */
+/** Ouvre la fiche de l'hélistation ou du plan d'eau sans code b ({ name, lat, lon, water, nature }) dans le bloc « ad » de la feuille, à la place d'un terrain épinglé. */
 export function pinBare(b) {
   hideTips();
   releaseAd();
@@ -62,10 +70,14 @@ export function pinBare(b) {
       name: b.name
     }) || b.name,
     pos = `${MapsRender.geoLabel(b.lat, true)} ${MapsRender.geoLabel(b.lon)}`;
-  const key = `bare:${b.lat},${b.lon}`;
-  openData('ad', key, title, () => `<div class="mp-ad-bare" data-ad-bare><b>${esc(tt(TX.adHeliKind))}</b> · ${esc(pos)}</div><div data-heli-box></div>`,
+  const key = `bare:${b.lat},${b.lon}`,
+    A = S.ctx?.aerodb,
+    // the word of AeroDB opens the line, as « Hélistation »: its first letter in capital
+    kind = (k => k.charAt(0).toUpperCase() + k.slice(1))(b.water ? natureText(b.nature) || (w => w ? tt(w) : '')(A?.surfaceWord?.('water',
+      'full')) : tt(TX.adHeliKind));
+  openData('ad', key, title, () => `<div class="mp-ad-bare" data-ad-bare>${kind ? `<b>${esc(kind)}</b> · ` : ''}${esc(pos)}</div>${b.water ? '' : '<div data-heli-box></div>'}`,
     title);
-  heliBlock(b, key);
+  if (!b.water) heliBlock(b, key);
 }
 /** Le bloc « code d'une hélistation » d'AeroDB monté dans la boîte de la fiche ouverte (clé key) ; jamais deux fois sur la même boîte. Un code connu : la fiche
  *  devient celle du terrain de ce code. Une fiche fermée ou remplacée pendant l'attente : le bloc est défait à son arrivée et ne fait rien. */

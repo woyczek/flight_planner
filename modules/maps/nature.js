@@ -8,6 +8,7 @@
 //   natureText(nature) → le mot de cette nature dans la langue de l'écran, '' sans nature
 //   closedText(code) → « fermé » (le mot de natureWord('ferme')) si AeroDB dit ce terrain fermé, '' sinon
 //   withClosed(code) → le code, suivi de « fermé » pour un terrain fermé (« XXFE fermé ») : partout où le vol nomme un terrain
+//   isWater(a) → vrai pour un plan d'eau : la nature « hydro » d'AeroDB, ou une piste sur l'eau (a.water) — le signe et la case « Plan d'eau »
 import {
   S,
   tt
@@ -28,6 +29,10 @@ export function natureText(nature) {
   const w = nature ? S?.ctx?.aerodb?.natureWord?.(nature) : null;
   return w ? tt(w) : '';
 }
+/** SOG-1049 (l'ergonome ; le lac du Der, l'utilisateur, 31 déc. 2026) : un plan d'eau est la nature « hydro » d'AeroDB OU une piste sur l'eau (`water`, lu de la
+ *  surface d'une piste, shared/aero_sources.js) — une hydrosurface sans piste décrite n'a pas `water`. La même règle pour le signe (draw.js → render.js) et pour
+ *  la case de « Terrains » (layers.js adKind). */
+export const isWater = a => !!a?.water || S?.ctx?.aerodb?.natureOf?.(a) === 'hydro';
 /** « fermé » à côté du code d'un terrain qu'AeroDB dit fermé, '' sinon. */
 export const closedText = code => natureOfCode(code) === 'ferme' ? natureText('ferme') : '';
 /** Le code tel que le vol le nomme : suivi de « fermé » pour un terrain fermé, jamais une alerte ni une question (l'ergonome, 24 déc. 2026). */

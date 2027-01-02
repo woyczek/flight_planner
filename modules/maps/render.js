@@ -1650,6 +1650,8 @@
     closed = null,
     // hosp : les codes (en capitales) des hélistations d'hôpital (fire.js hospCodes) : leur signe à elles, la croix (SOG-1026) ; null : aucun
     hosp = null,
+    // water(a) : vrai pour un plan d'eau (nature.js isWater : la nature « hydro » d'AeroDB, ou une piste sur l'eau) — marqué `water`, l'ancre ; null : `water` seul
+    water = null,
     // view : { W, H } la taille de la vue quand le canevas déborde (10 % de chaque côté) : le zoom effectif est celui de
     // la vue ; null : W × H (SPEC § 5)
     view = null,
@@ -1891,12 +1893,16 @@
             ...shown,
             // un terrain de la route : son nom est la seule boîte de ce point (rang 1, toujours écrit, SPEC § 3)
             // une hélistation d'hôpital : marquée `hosp`, son signe (SOG-1026)
-            aerodromes: adName || routeAds.size || hosp?.size ? (shown.aerodromes || []).map(a => {
+            aerodromes: adName || routeAds.size || hosp?.size || water ? (shown.aerodromes || []).map(a => {
               const k = adCode(a),
                 end = !!k && routeAds.has(k),
-                h = !!k && !!hosp?.has(String(k).toUpperCase());
-              return k && (adName || end || h) ? {
+                h = !!k && !!hosp?.has(String(k).toUpperCase()),
+                w = !a.water && !!water?.(a); // SOG-1049 : une hydrosurface sans piste décrite
+              return w || k && (adName || end || h) ? {
                 ...a,
+                ...(w ? {
+                  water: true
+                } : {}),
                 ...(adName ? {
                   label: adName(a) || k
                 } : {}),

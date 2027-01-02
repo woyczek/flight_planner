@@ -129,7 +129,8 @@ import {
   layOpacity
 } from './chart_overlay.js';
 import {
-  closedText
+  closedText,
+  isWater
 } from './nature.js';
 import {
   reserveBands,
@@ -1124,6 +1125,7 @@ function draw() {
     // ... nor is one the boxes of « Terrains » hide (layers.js adHidden)
     closed: (off => a => S.ctx.aerodb?.natureOf?.(a) === 'ferme' || off(a))(adHidden()),
     hosp: hospCodes(), // une hélistation d'hôpital : la croix, son signe (SOG-1026)
+    water: isWater, // un plan d'eau : la nature « hydro » d'AeroDB ou une piste sur l'eau, l'ancre (SOG-1049)
     gc: gcScreen(mission, pick, toC),
     // un vol qui nomme une mission : la vue vol, la mission en surimpression (zones en aplat léger, points à rôle ; SOG-0193 L1)
     aside: !mission && S.missionAside && S.mission ? {

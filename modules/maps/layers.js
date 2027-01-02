@@ -14,6 +14,9 @@ import {
 import {
   ZOOM_IFR
 } from './zoom_table.js'; // les clés des seuils (ZOOM_KEYS)
+import {
+  isWater
+} from './nature.js'; // SOG-1049 : un plan d'eau, la règle du signe
 import * as PO from './lib/profile_of.js'; // SOG-1024 : le profil d'affichage d'un vol, pur (la Carte et la carte imprimée)
 import {
   svg
@@ -380,8 +383,8 @@ const AD_LG = [
 ];
 
 /** The kind of an aerodrome, the row of the legend whose box shows it: read as drawAerodrome paints it (the H, the anchor, then the pale sign of a military or
- *  private field, then a known paved runway). */
-const adKind = a => a.type === 'HP' ? 'heli' : a.water ? 'water' : a.state || !window.SiaAero.adPublic(a) ? 'milPriv' : a.hardLen > 0 ?
+ *  private field, then a known paved runway); a water field by nature.js isWater, the rule of the sign (SOG-1049). */
+const adKind = a => a.type === 'HP' ? 'heli' : isWater(a) ? 'water' : a.state || !window.SiaAero.adPublic(a) ? 'milPriv' : a.hardLen > 0 ?
   'hard' : 'noPaved';
 /** The key of the box of each row: kept with the other layers of the mode. */
 const AD_BOX = Object.freeze({
