@@ -91,6 +91,29 @@ of the 15 s windows: the start of the first, then the end of each, with the MSL 
   wins; the registration named by the report wins over the simulator's.
 - Cases K3520, K3521, K3522 (invented journals).
 
+## 1 quater. Activity (`activity.js`, SOG-1023)
+
+- **What it is**: ONE pure calculation of the « Activité » block of Mes vols (hours, flights, exercises and touches by period, by
+  aircraft, by type and by month); the screen reads it and computes nothing beside it. No screen, no storage, no network, nothing is
+  written. Inputs: the flights of Mes vols (`merge`), the touches of `landings.js` when files were read (`rows`, else `null`), the window
+  of a flight (`windowOf`, injected: the debriefing's, so that stats does not depend on flightlog), the key of a flight (`keyOf`).
+- **Not said is not zero**: a flight without a readable block (absent, negative, a day or more) adds to `unknownMinutes` (a number of
+  flights), never 0 h; a flight with no touch found is `unmeasured` (we do not know, it is not « 0 touches »); a flight without a
+  time window is `noWhen` (its touches cannot be searched); a flight without a registration, without a type or without a readable day
+  is said apart (`noAircraft`, `noType`, `undated`), never filed under a question mark and never in a month.
+- **Vocabulary** (the user, 10 Dec 2026): every landing is a « toucher », the last of a flight the « complet », the whole an
+  « exercice ». `touches` counts every touch found, `touchGo` only the touch-and-goes (an exercise's touches minus the full stop, 0
+  for a single landing) — « 3 exercices : 12 touchers » never counts the full stop. A touch counts ONCE, for the older of the flights
+  (day, then start time) whose window claims it.
+- **Groups**: `byAircraft` (F-XQ12 and FXQ12 are one aircraft, shown as first written; its most frequent type) and `byType` (every
+  type, no ceiling, with its number of aircraft), by flights, then minutes, then code; `byMonth` from the oldest month of the period
+  to its last (or to the month of `now`), a month without a flight is a true zero, 240 months at most (`LIMITS.months`, the most
+  recent); `exerciseList` (key, day, registration, type, touches, touch-and-goes), the most recent first.
+- **Periods** (`periodOf`): `month`, `lastMonth`, `3m`, `12m` (calendar months, the current one included), `year`, `all`; days
+  « YYYY-MM-DD », both ends included. A closed period keeps its own days only, a flight without a readable day is then in no total;
+  an open period counts it in the total. `fleet` is a list of registrations; a flight without one is in no fleet.
+- Cases K3795, K3796, K3797 (invented flights, hostile input, input not written).
+
 ## 2. To come
 
 - Step 1, screen: done in Maintenance › Appareils, « Proposer depuis les mesures » (modules/aircraft SPEC § 6, M27). Still to port:
