@@ -29586,6 +29586,37 @@ def k3737(c):
     c.shot(f'K3737_{c.lang}_1440_carte.png')
 
 
+# a flight WITHOUT a performance model: the model refuses the sheet (FuelModel.perfModel gives null, as when FlightPerfModel.create throws), set before fuel loads
+_NO_MODEL_JS = """Object.defineProperty(window, 'FuelModel', { configurable: true, get() { return undefined },
+  set(v) { v.perfModel = () => null; Object.defineProperty(window, 'FuelModel', { value: v, writable: true, configurable: true }) } });"""
+
+
+@case('K3837', 'SOG-1036: the constrained quote of a flight WITHOUT a performance model — the level-offs of the SID and the STAR are counted all the same, at the '
+      'climb fuel flow of the sheet (departure) and at the cruise fuel flow of the source (arrival), and the source line says so; the capture at 390', 'D',
+      tags=('fuel', 'profile'), screens=False, designs=('standard',), night=False, langs4=True,
+      rule='The relay for the ergonomist, 2 Jan 2027: « une capture à 390 du devis contraint d\'un vol SANS MODÈLE : K3737 ne montre que le vol à modèle »; '
+           'the rows say by what they are counted (model.js offRows: « climbFlow » at the departure, « source » at the arrival, never « model »); the same flight as K3737')
+def k3837(c):
+    T = 'modules/fuel/plan_points_view.js'
+    c.page.add_init_script(_NO_MODEL_JS)
+    c.page.set_viewport_size({'width': 390, 'height': 844})
+    c.open('fuel', docs=fdocs(_proc_flight()) + [list(d) for d in _PROC_DOCS], flight=False, airfields=True, wait=False)
+    c.ready('fuel')
+    c.until("() => /XX2B/.test((document.querySelector('[data-module=fuel] [data-proc=arr]') || {}).textContent || '') && "
+            "!!document.querySelector('[data-module=fuel] .f-tiles > span:last-child b')", timeout=20000, what='the STAR read and the quote made')
+    c.until("() => document.querySelectorAll('[data-module=fuel] .fu-result [data-ctxnocons]').length > 0", timeout=10000, what='the source line says the level-offs')
+    c.wait(400)
+    r = c.js("""() => ({ say: [...document.querySelectorAll('[data-module=fuel] .fu-result [data-ctxnocons]')].map(s => s.textContent),
+      noModel: window.FuelModel.perfModel() === null })""")
+    c.eq(r['noModel'], True, 'the flight has no performance model (the model refuses the sheet)', what='no model')
+    c.eq(r['say'], [tx(T, 'depClimbFlow', c.lang), tx(T, 'arrCruiseFlow', c.lang)],
+         'the two level-offs counted and said: at the climb flow of the sheet, at the cruise flow of the source', what='the sentences')
+    c.js("document.querySelector('[data-module=fuel] .fu-result').scrollIntoView({ block: 'center' })")
+    c.settle()
+    c.shot(f'K3837_{c.lang}_390_sans_modele.png')
+    c.check_errors()
+
+
 @case('K3810', 'SOG-1036: the quote of a flight whose SID caps the climb and whose STAR caps the descent counts their level-offs — the profile written in the flight '
       'gives the TOC and the TOD of the line (not the climb and descent of the quote), and the planned times of the points reach the minutes of the quote', 'D',
       tags=('fuel', 'maps', 'profile'), screens=False, designs=('standard',), night=False,
