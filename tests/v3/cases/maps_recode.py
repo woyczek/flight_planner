@@ -29627,8 +29627,15 @@ def k3790(c):
         c.page.set_viewport_size({'width': 1440, 'height': 900})
         c.js("() => { window.__mpMap.resize(); return true }")
     c.js("() => { document.querySelectorAll('#fNotes .f-note').forEach(n => n.remove()); window.__mp.S.sh?.set?.('collapsed', true); window.__mpMap.resize(); window.__mpMap.jumpTo({ center: [-0.700, 46.4075], zoom: %s }); return true }" % (13.1 if w > 1000 else 11.6))
-    c.until("() => (window.__mp.S.acSyms || []).length === 5", timeout=10000, what='the symbols drawn again after the jump')
+    # at 390 a symbol with no free place along its circuit is silent, as a label (the relay, 2 Jan 2027)
+    c.until("() => (window.__mp.S.acSyms || []).length >= 4", timeout=10000, what='the symbols drawn again after the jump')
     c.settle()
+    # no symbol on a runway number: the symbol slides along its track, the number stays against its threshold (the relay, 2 Jan 2027: « 14L » and « 14 »
+    # under the plane of A10 at 390; red before)
+    over = c.js("""() => { const S = window.__mp.S, nums = (S.rwNow || []).filter(w => w.num).map(w => [w.name, w.num]);
+      return S.acSyms.flatMap(s => nums.filter(([, b]) => s.x + s.r > b.x0 && s.x - s.r < b.x1 && s.y + s.r > b.y0 && s.y - s.r < b.y1).map(([n]) => n)) }""")
+    c.eq(over, [], 'no runway number under an aircraft symbol', what='numbers under symbols')
+    c.ok(c.js("() => (window.__mp.S.trkLab || []).some(L => String(L.tr.id).endsWith(':A10') && L.text)"), 'A10', 'the height of A10 still written (a symbol slides, a label does not)')
     c.shot(f'K3790_{c.lang}_{w}_carte.png')
     c.js("() => { window.__mp.S.sh?.set?.('expanded', true); return true }")
     c.until("() => !!document.querySelector('.mp-vfr-circ[data-circuit=vac] [data-circuit-line=doubt]')", timeout=10000, what='the sheet open')

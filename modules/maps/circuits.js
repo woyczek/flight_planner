@@ -31,6 +31,7 @@ import {
   askPlanes,
   doubtInView,
   planeSegs,
+  planeOwners,
   paintPlanes,
   doubtLines
 } from './ac_symbols.js'; // SOG-1030 (b): the aircraft symbols of a VAC page, in place of the sign posed on a circuit
@@ -1400,8 +1401,9 @@ function traceAxis(toC, icao, tr, ad) {
  *  (S.trkLab) et peintes après tous les traits (paintTraceLabels). */
 export function askTraceLabels(ctx, toC, icao, pl, ad = null) {
   const shown = mapTraces(icao),
-    // SOG-1030 (b): the aircraft symbols of the page first, their boxes reserved; a track that carries one no longer gets its sign posed astride it
-    carry = askPlanes(toC, icao, pl, shown, n => signGlyph(n, SIGN_PX), MapsRender.kit);
+    // SOG-1030 (b): a track that carries an aircraft symbol of the page no longer gets its sign posed astride it; the symbols are asked AFTER the labels (below):
+    // they slide along their track, a label does not (the relay, 2 Jan 2027: the height « 1100 ft (1000) » gone under a symbol)
+    carry = planeOwners(toC, icao, shown);
   for (const {
       tr: t0
     }
@@ -1437,6 +1439,7 @@ export function askTraceLabels(ctx, toC, icao, pl, ad = null) {
       })
     });
   }
+  askPlanes(toC, icao, pl, shown, n => signGlyph(n, SIGN_PX), MapsRender.kit);
 }
 /** Peint une étiquette à signe dans sa place : le fond de la carte, le signe à gauche (22 px de haut, droit : jamais tourné avec le tracé), puis le texte, à l'encre du tracé. */
 function paintSigned(ctx, r, text, tr, theme, spec = null) {

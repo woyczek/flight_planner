@@ -119,6 +119,8 @@ function drawable(toC, icao, shown, w = 0, h = 0) {
   }
   return out;
 }
+/** The ids of the tracks that carry a symbol of this drawing (their sign is not posed astride them). */
+export const planeOwners = (toC, icao, shown) => new Set(drawable(toC, icao, shown).map(x => x.own.id));
 /** The two diagonals of the box of each symbol of this drawing, in segments of the view: a runway number never sits on a symbol, as on a stroke (circuits.js traceStrokes,
  *  paint_aids.js numPlaces w.avoid; the dense bench of K3790 at 390: « 14L » under the plane of its circuit). r: half the side, px. */
 export const planeSegs = (toC, icao, shown, r = 11) => drawable(toC, icao, shown).flatMap(({
@@ -150,12 +152,12 @@ export const doubtInView = (toC, icao, shown, w, h) => drawable(toC, icao, shown
 export function askPlanes(toC, icao, pl, shown, g, kit) {
   const carry = new Set(),
     dark = !!S.theme?.dark;
-  for (const {
+  // asked after the labels of the tracks (circuits.js askTraceLabels): a symbol slides, a label does not
+  for (const [n, {
       p,
       own,
       at
-    }
-    of drawable(toC, icao, shown)) {
+    }] of drawable(toC, icao, shown).entries()) {
     const sg = p.az === null ? null : g(p.sign),
       r = sg ? Math.max(sg.w, sg.h) / 2 : g('ac-plane')?.h / 2 || 11;
     let rot = 0;
@@ -166,35 +168,96 @@ export function askPlanes(toC, icao, pl, shown, g, kit) {
       rot = Math.atan2(q.y - at.y, q.x - at.x) + Math.PI / 2;
     }
     carry.add(own.id);
-    const sym = {
-      x: at.x,
-      y: at.y,
-      r,
-      rot,
-      sg,
-      sign: p.sign,
-      ink: traceInk(own, dark)
-    };
+    // the relay, 2 Jan 2027 (K3790 at 390: the sign on the corner of the circuit covered « 14L » and « 14 », the numbers held against their threshold): the symbol
+    // slides along its own track to the first place the collision pass leaves free (the runway numbers, the arrows and the labels are placed before it); none
+    // free, it is silent at this zoom, as a label (the block of the sheet still says it)
+    const box = q => ({
+        x0: q.x - r,
+        y0: q.y - r,
+        x1: q.x + r,
+        y1: q.y + r,
+        cx: q.x,
+        cy: q.y
+      }),
+      req = {
+        layer: 'points',
+        rank: 'runway',
+        key: `acsym:${icao}:${n}`,
+        anchor: {
+          x: at.x,
+          y: at.y
+        }
+      },
+      got = kit.ask(pl, {
+        ...req,
+        boxes: SLIDE_PX.map(d => slideAlong(toC, own, at, d)).filter(Boolean).map(box)
+      });
+    if (!got || !Number.isFinite(got.cx)) continue;
+    const to = {
+        x: got.cx,
+        y: got.cy
+      },
+      sym = {
+        x: to.x,
+        y: to.y,
+        r,
+        rot,
+        sg,
+        sign: p.sign,
+        ink: traceInk(own, dark)
+      };
     (S.acSyms ||= []).push(sym);
     if (!sg)(S.acHits ||= []).push(sym);
-    kit.ask(pl, {
-      layer: 'points',
-      rank: 'runway',
-      key: `acsym:${icao}:${S.acSyms.length}`,
-      anchor: {
-        x: at.x,
-        y: at.y
-      },
-      boxes: [{
-        x0: at.x - r,
-        y0: at.y - r,
-        x1: at.x + r,
-        y1: at.y + r
-      }],
-      force: 'reserve'
-    });
   }
   return carry;
+}
+/** The slides tried along the track, px from the place of the page (0 first, then each side, nearer first). */
+const SLIDE_PX = [0, ...Array.from({
+  length: 20
+}, (_, k) => [8 * (k + 1), -8 * (k + 1)]).flat()]; // up to 160 px each way: round a small circuit
+/** The point of the view d px along the track `own` from its point nearest to `at` (either way, by the sign of d), or null past its ends. */
+function slideAlong(toC, own, at, d) {
+  const line = (own.segments || []).map(sg => sg.map(q => toC(q.lat, q.lon)).filter(q => q && Number.isFinite(q.x) && Number.isFinite(q
+    .y)));
+  let best = null;
+  line.forEach((pts, s) => pts.forEach((q, i) => {
+    if (!i) return;
+    const a = pts[i - 1],
+      vx = q.x - a.x,
+      vy = q.y - a.y,
+      l2 = vx * vx + vy * vy,
+      u = l2 ? Math.max(0, Math.min(1, ((at.x - a.x) * vx + (at.y - a.y) * vy) / l2)) : 0,
+      dd = Math.hypot(a.x + vx * u - at.x, a.y + vy * u - at.y);
+    if (!best || dd < best.dd) best = {
+      s,
+      i,
+      u,
+      dd
+    };
+  }));
+  if (!best) return d ? null : at;
+  if (!d) return at;
+  const pts = line[best.s];
+  let i = best.i,
+    a = pts[i - 1],
+    b = pts[i],
+    left = Math.abs(d),
+    x = a.x + (b.x - a.x) * best.u,
+    y = a.y + (b.y - a.y) * best.u;
+  const fw = d > 0;
+  for (;;) {
+    const tx = fw ? b.x : a.x,
+      ty = fw ? b.y : a.y,
+      l = Math.hypot(tx - x, ty - y);
+    if (l >= left) return {
+      x: x + (tx - x) * left / l,
+      y: y + (ty - y) * left / l
+    };
+    left -= l, x = tx, y = ty;
+    i += fw ? 1 : -1;
+    if (i < 1 || i >= pts.length) return null;
+    a = pts[i - 1], b = pts[i];
+  }
 }
 /** Peint les symboles de ce dessin, par-dessus les traits et les étiquettes : le signe tourné, sans fond (« en transparence, les symboles », 23 déc. 2026), ou le cercle en
  *  tirets, sans fond lui non plus. */
