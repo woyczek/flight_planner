@@ -22107,8 +22107,13 @@ def f465(c):
     _wx_hours_open(c)
     c.until(f"[...document.querySelectorAll('{FUEL} [data-wx] .fu-wx b')].length >= 2", timeout=25000, what='the weather of the aerodromes read (the step is drawn)')
     got = c.js(f"""(() => {{ const k = document.querySelector('{FUEL} [data-block="sigmet"]'), b = document.querySelector('{FUEL} [data-sigmet]');
-      return [!!k && k.hidden, !!k && k.getBoundingClientRect().height, b.textContent.trim(), document.querySelector('{FUEL}').textContent.includes('non lus sur cette version')] }})()""")
+      return [!!k && k.hidden, !!k && k.getBoundingClientRect().height, {_SIG_SAID}(b).trim(), document.querySelector('{FUEL}').textContent.includes('non lus sur cette version')] }})()""")
     c.eq(got, [True, 0, '', False], 'the card container is hidden (no height, no title) and says nothing: no « non lus sur cette version » anywhere', what='absent')
+
+
+# SOG-1028 (1 Jan 2027): the SIGMET card also carries, under its sentence, the link « Temps significatif prévu » and the sentence of that link ([data-sigwx], [data-sigwxsay]) when the
+# catalogue gives the address. A case that checks the SENTENCE of the SIGMET reads the card without those two — and still compares it whole, never « starts with ».
+_SIG_SAID = "(b => { if (!b) return ''; const k = b.cloneNode(true); k.querySelectorAll('[data-sigwx], [data-sigwxsay]').forEach(e => e.remove()); return k.textContent; })"
 
 
 @case('F466', 'A SIGMET read that fails says its cause of the closed list (source météo injoignable) or the plain sentence — never the text of the exception', 'F',
@@ -22119,12 +22124,12 @@ def f466(c):
     _sig_stub(c, 'down')
     _wx_hours_open(c)
     c.tap(f'{FUEL} [data-do="wx"]')  # the SIGMET are read by the button (or the brief) only
-    c.until(f"/lecture impossible/.test(document.querySelector('{FUEL} [data-sigmet]')?.textContent || '')", timeout=25000, what='the failed read said in the card')
-    txt = lambda: norm(c.js(f"document.querySelector('{FUEL} [data-sigmet]').textContent"))
+    c.until(f"/lecture impossible/.test({_SIG_SAID}(document.querySelector('{FUEL} [data-sigmet]')))", timeout=25000, what='the failed read said in the card')
+    txt = lambda: norm(c.js(f"{_SIG_SAID}(document.querySelector('{FUEL} [data-sigmet]'))"))   # the sentence of the SIGMET alone (SOG-1028: the link under it is K3784's)
     c.eq(txt(), 'SIGMET : lecture impossible (source météo injoignable).', 'a source that does not answer: the cause of the closed list', what='cause')
     c.js("window.__sigMode = 'boom'")
     c.tap(f'{FUEL} [data-do="wx"]')
-    c.until(f"document.querySelector('{FUEL} [data-sigmet]').textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ') === 'SIGMET : lecture impossible.'", timeout=25000,
+    c.until(f"{_SIG_SAID}(document.querySelector('{FUEL} [data-sigmet]')).replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() === 'SIGMET : lecture impossible.'", timeout=25000,
             what='another error: the plain sentence')
     c.ok('SECRET' not in txt(), txt(), 'the text of the exception never reaches the screen', what='no exception text')
 
@@ -22292,7 +22297,7 @@ def f489(c):
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"early\"]')", timeout=25000, what='the neutral state of a flight too far')
     c.wait(2500)
     got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]');
-      return [(window.__sigAll || []).length, window.__sigCalls, !!b.querySelector('[data-signone], .f-badge, [data-sigitem]'), b.textContent.trim()] }})()""")
+      return [(window.__sigAll || []).length, window.__sigCalls, !!b.querySelector('[data-signone], .f-badge, [data-sigitem]'), {_SIG_SAID}(b).trim()] }})()""")
     c.eq(got[:3], [0, 0, False], 'three days away: the button asks nothing (no call at all, the kept copy included), no green sentence, no SIGMET', what='far')
     c.ok('trop tôt pour ce vol' in got[3] and '12 heures' in got[3], got[3], 'the card says it, with the hours of the constant', what='far words')
     to_step(c, 3)
@@ -22352,7 +22357,7 @@ def f490(c):
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigstate=\"reading\"]')", timeout=25000, what='the card in « lecture en cours »')
     c.wait(2500)
     got = c.js(f"""(() => {{ const b = document.querySelector('{FUEL} [data-sigmet]');
-      return [window.__sigCalls, !!b.querySelector('[data-signone], .f-badge, [data-sigitem]'), b.textContent.trim(), window.__firAsked >= 1] }})()""")
+      return [window.__sigCalls, !!b.querySelector('[data-signone], .f-badge, [data-sigitem]'), {_SIG_SAID}(b).trim(), window.__firAsked >= 1] }})()""")
     c.eq(got, [0, False, 'SIGMET\u202f: lecture en cours…', True], 'the FIRs not answered yet: no request, no verdict, no green sentence', what='waiting')
     c.js('window.__firGo()')
     c.until(f"!!document.querySelector('{FUEL} [data-sigmet] [data-sigitem]')", timeout=25000, what='the FIRs known: the read ends by itself, without a second gesture')
