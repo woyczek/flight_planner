@@ -28895,19 +28895,22 @@ def k3842(c):
 
 
 # SOG-0846, lot 2: the sites of BASULM on the Map, INVENTED (the file delivered with the application, basulm_hydro.json, replaced by this one): a site of its own
-# (LF9901), one open to public air traffic (LF9902, HCOF), one 400 m from the water runway XXWA of the base and one with the code of the base's XXHY — the base
-# first: one site, one sign, those two are not drawn
+# (LF9901), one open to public air traffic (LF9902, HCOF), one 400 m from the water runway XXWA of the base, one with the code of the base's XXHY, and two near the
+# lake without code of K3842 (as the lac du Der, in the base AND in BASULM): LF9905 at 500 m, LF9906 at 1.9 km. The base first (the ergonomist, 2 Jan 2027): the
+# nearest site joins the base field — not drawn, its rows in the field's sheet; LF9906, farther from the same lake, stays drawn
 _K3843_FILE = {'schema': 'basulm-hydro', 'version': 1, 'readAt': '2026-12-31', 'exportDate': '2026-11-12', 'unknown': 0, 'sites': [
     {'code': 'LF9901', 'name': 'LAC ESSAI NORD', 'lat': 46.43, 'lon': -0.62, 'ele': 100, 'status': 'HROO'},
     {'code': 'LF9902', 'name': 'LAC ESSAI OUVERT', 'lat': 46.30, 'lon': -0.60, 'ele': 80, 'status': 'HCOF'},
     {'code': 'LF9903', 'name': 'LAC ESSAI DOUBLE', 'lat': 46.333, 'lon': -0.545, 'ele': 90, 'status': 'HPOO'},
-    {'code': 'XXHY', 'name': 'HYDROSURFACE INVENTEE', 'lat': 46.361, 'lon': -0.701, 'ele': 95, 'status': 'HOOO'}]}
+    {'code': 'XXHY', 'name': 'HYDROSURFACE INVENTEE', 'lat': 46.361, 'lon': -0.701, 'ele': 95, 'status': 'HOOO'},
+    {'code': 'LF9905', 'name': 'LAC DU TEST', 'lat': 46.392, 'lon': -0.615, 'ele': 120, 'status': 'HROO'},
+    {'code': 'LF9906', 'name': 'LAC DU TEST EST', 'lat': 46.40, 'lon': -0.598, 'ele': 118, 'status': 'HAOV'}]}
 _K3843_WORDS = {
     'fr': ('LF9901 · Restreinte, sur autorisation', 'Export BASULM du 12/11/2026.', 'Source non officielle (BASULM) : à vérifier avant le vol.',   # the spaces folded by the reading (\\s+)
            '© BASULM, Fédération française d’ULM (basulm.ffplum.fr)', '328 ft'),
-    'en': ('LF9901 · Restricted, by permission', 'BASULM export of ', 'Unofficial source (BASULM): check before the flight.',
+    'en': ('LF9901 · Restricted, prior permission required', 'BASULM export of ', 'Unofficial source (BASULM): check before the flight.',
            '© BASULM, French microlight federation (basulm.ffplum.fr)', '328 ft'),
-    'de': ('LF9901 · Eingeschränkt, mit Genehmigung', 'BASULM-Export vom ', 'Keine amtliche Quelle (BASULM): vor dem Flug prüfen.',
+    'de': ('LF9901 · Eingeschränkt, nur mit Genehmigung', 'BASULM-Export vom ', 'Keine amtliche Quelle (BASULM): vor dem Flug prüfen.',
            '© BASULM, Französischer UL-Verband (basulm.ffplum.fr)', '328 ft'),
     'es': ('LF9901 · Restringida, con autorización', 'Exportación de BASULM del ', 'Fuente no oficial (BASULM): verificar antes del vuelo.',
            '© BASULM, Federación francesa de ULM (basulm.ffplum.fr)', '328 ft')}
@@ -28916,9 +28919,11 @@ _K3843_WORDS = {
 @case('K3843', 'The sites of BASULM are drawn with the sign « Plan d\'eau » (the anchor) and obey its box of « Terrains », like the water fields of the base; the base '
       'first — a site with the code of a base field, or within 3 km of a water field of the base, is not drawn again; a tap opens its sheet: « code · statut » in '
       'our words, its position and elevation, « Export BASULM du {date}. », « Source non officielle (BASULM) : à vérifier avant le vol. » and the © mention of the '
-      'catalogue', 'D', tags=('maps', 'sheet'), designs=('standard',), night=False, screens=True, langs4=True,
+      'catalogue; a site that is the same place as a water field of the base (its code, or the nearest within 3 km) is not drawn: the field\'s sheet adds its rows',
+      'D', tags=('maps', 'sheet'), designs=('standard',), night=False, screens=True, langs4=True,
       rule='The ergonomist, 8 Dec 2026 and 2 Jan 2027 (SOG-0846, lot 2, BACKLOG under SOG-1049): one box for the water, the existing one (adfWater, K3558); the '
-           'sign « Plan d\'eau », no new sign; delivered to all, the phone too; no site contacted. Invented sites. Red before: no site of BASULM drawn')
+           'sign « Plan d\'eau », no new sign; delivered to all, the phone too; no site contacted; 2 Jan 2027, afternoon: a joined site gives its rows to the '
+           'field\'s sheet, two sites near one field: the nearest joins, the other stays drawn. Invented sites. Red before: no site of BASULM drawn, then LF9906 dropped')
 def k3843(c):
     f = flight()   # invented LFXC → LFXD, the aerodromes of K3558 and K3842
     f['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 46.45, 'lon': -0.55}],
@@ -28932,15 +28937,15 @@ def k3843(c):
     c.ready('maps', sheet=True)
     c.js(_STATE_JS)
     c.js(_K184X_IMPORT)
-    c.until("() => (window.__mp.S.hydro?.sites || []).length === 4", timeout=8000, what='the four invented sites read by AeroDB')
+    c.until("() => (window.__mp.S.hydro?.sites || []).length === 6", timeout=8000, what='the six invented sites read by AeroDB')
     read = """() => { const S = window.__mp.S; return { sites: [...new Set((S.adHits || []).map(h => h.a.id).filter(k => String(k).startsWith('basulm:')))].sort(),
       anchors: (window.__k3842n || new Set()).size } }"""
     c.js(_K3842_SIGNS)
     c.js("() => { window.__mp.S.map.jumpTo({ center: [-0.625, 46.36], zoom: 10 + Math.random() * 0.01 }); return true }")
     c.wait(1800)
-    c.eq(c.js(read), {'sites': ['basulm:LF9901', 'basulm:LF9902'], 'anchors': 5},
-         'two sites of BASULM drawn with the anchor, beside the three water fields of the base; the one at 400 m of XXWA and the one coded XXHY are not drawn again',
-         what='drawn')
+    c.eq(c.js(read), {'sites': ['basulm:LF9901', 'basulm:LF9902', 'basulm:LF9906'], 'anchors': 6},
+         'three sites of BASULM drawn with the anchor beside the three water fields of the base; the ones joined to XXWA (400 m), XXHY (its code) and the lake (the '
+         'nearest, 500 m) are not drawn again; LF9906, the farther one of the lake, stays (red before: dropped with it)', what='drawn')
     c.shot(f'K3843_carte_{c.width}.png')
     if c.lang == 'fr':
         c.tap('[data-mp="layers"]')
@@ -28970,6 +28975,32 @@ def k3843(c):
     c.js("() => { const B = window.__mp.S.dbodyEl; B.querySelector('[data-hydro-credit]')?.scrollIntoView({ block: 'end' }); return true }")   # the sheet to its last line
     c.wait(300)
     c.shot(f'K3843_fiche_{c.width}.png')
+    # the lake of the base without code, joined to its site LF9905: its sheet, the base's line, then the rows of BASULM (status, elevation, export), the reminder, ©
+    c.js(_K184X_TAP, _K3842_LAKE)
+    c.until("() => window.__mp.S.dpanel === 'ad' && !!window.__mp.S.dbodyEl?.querySelector('[data-hydro-join]')", timeout=5000, what='the lake\'s sheet with the rows of its site')
+    c.wait(300)
+    j = c.js("""() => { const S = window.__mp.S, B = S.dbodyEl, J = B.querySelector('[data-hydro-join]'), T = e => (e?.textContent || '').replace(/\\s+/g, ' ').trim();
+      return { head: T(S.dtitleEl), base: T(B.querySelector('[data-ad-bare]')), line: T(J.querySelector('[data-basulm]')), pos: T(J.querySelector('[data-hydro-pos]')),
+               warn: T(J.querySelector('[data-hydro-warn]')), credit: T(J.querySelector('[data-hydro-credit]')), date: T(J.querySelector('[data-hydro-date]')),
+               after: !!(B.querySelector('[data-ad-bare]').compareDocumentPosition(J) & Node.DOCUMENT_POSITION_FOLLOWING), text: T(S.dtitleEl) + ' ' + T(B) } }""")
+    c.eq([j['head'].upper(), j['line'], j['pos'], j['warn'], j['credit'], j['after']],
+         [_K3842_LAKE, line.replace('LF9901', 'LF9905'), '394 ft', warn, credit, True],
+         'the base\'s name and line first, then the rows of its site: « code · statut », its elevation (120 m: 394 ft; the position is the base\'s), the reminder on '
+         'these rows, the © mention', what='joined (no code)')
+    c.ok(j['base'].startswith(('Hydrobase', 'Water aerodrome', 'Wasserflugplatz', 'Base de hidroaviones', 'Hydrobase ·')) and '°' in j['base'], j['base'],
+         'the base\'s line: its kind and position', what='base line')
+    c.ok(j['date'].startswith(date), j['date'], 'the date of the export', what='joined date')
+    c.ok(not re.search(r'\bpistes?\b|revêtue|runway|Piste|pista', j['text'], re.I), j['text'][:400], 'no runway', what='joined no runway')
+    c.js("() => { const B = window.__mp.S.dbodyEl; B.querySelector('[data-hydro-credit]')?.scrollIntoView({ block: 'end' }); return true }")
+    c.wait(300)
+    c.shot(f'K3843_joint_{c.width}.png')
+    # a field of the base WITH code joined to its site (XXHY, the same code): its ordinary sheet adds the same rows
+    c.js("async () => { (await import('/modules/maps/vfr.js')).pinAd({ icao: 'XXHY', name: 'HYDROSURFACE INVENTEE', lat: 46.36, lon: -0.70 }); return true }")
+    c.until("() => /XXHY/.test(window.__mp.S.dtitleEl?.textContent || '') && !!window.__mp.S.dbodyEl?.querySelector('[data-hydro-join] [data-basulm]')", timeout=8000,
+            what='the sheet of XXHY with the rows of its site')
+    c.eq(c.js("() => window.__mp.S.dbodyEl.querySelector('[data-hydro-join] [data-basulm]').textContent.replace(/\\s+/g, ' ').trim()"), line.split(' · ')[0].replace('LF9901', 'XXHY')
+         + ' · ' + {'fr': 'Ouverte aux ULM, sur autorisation', 'en': 'Open to microlights, by permission', 'de': 'Für UL offen, mit Genehmigung',
+                    'es': 'Abierta a los ULM, con autorización'}[c.lang], 'a field with code: the same rows in its ordinary sheet', what='joined (code)')
     c.check_errors()
 
 

@@ -1272,9 +1272,9 @@ export const TX = {
   // le genre d'une hélistation sans code, en tête de sa fiche (ad_bare.js : son nom pour titre, ce mot et sa position)
   adHeliKind: ['Hélistation', 'Heliport', 'Hubschrauberlandeplatz', 'Helipuerto'],
   // SOG-0846, lot 2 (the ergonomist, 8 Dec 2026 and 2 Jan 2027): the sheet of a site of BASULM — its status in OUR words (the closed table of AeroDB, basulm.js;
-  // never BASULM's label), the date of the export, the reminder; en, de, es proposed by Features (« CAP » is the public air traffic, source cited)
+  // never BASULM's label), the date of the export, the reminder; en, de, es proposed by Features, corrected by the ergonomist on 2 Jan 2027 (« CAP » is the public air traffic)
   hydroStatus: {
-    HROO: ['Restreinte, sur autorisation', 'Restricted, by permission', 'Eingeschränkt, mit Genehmigung',
+    HROO: ['Restreinte, sur autorisation', 'Restricted, prior permission required', 'Eingeschränkt, nur mit Genehmigung',
       'Restringida, con autorización'
     ],
     HPOO: ['Privée, sur autorisation', 'Private, by permission', 'Privat, mit Genehmigung', 'Privada, con autorización'],
@@ -1286,7 +1286,8 @@ export const TX = {
       'Regulada, abierta a los ULM, uso ocasional'
     ],
     HCOF: ['Hydrobase ouverte à la CAP et aux ULM', 'Water aerodrome open to public air traffic and microlights',
-      'Wasserflugplatz, offen für den öffentlichen Luftverkehr und UL', 'Hidrobase abierta a la circulación aérea pública y a los ULM'
+      'Wasserflugplatz, offen für den öffentlichen Luftverkehr und UL',
+      'Hidrobase abierta a la circulación aérea pública y a los ultraligeros'
     ]
   },
   hydroExport: ['Export BASULM du {date}.', 'BASULM export of {date}.', 'BASULM-Export vom {date}.', 'Exportación de BASULM del {date}.'],

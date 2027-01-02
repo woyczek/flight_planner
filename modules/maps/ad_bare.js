@@ -36,8 +36,9 @@ import {
   natureText
 } from './nature.js';
 import {
-  hydroLines
-} from './hydro.js'; // a site of BASULM (SOG-0846, lot 2): its lines
+  hydroLines,
+  hydroJoin
+} from './hydro.js'; // a site of BASULM (SOG-0846, lot 2): its lines; joined to a water field of the base, its rows in that field's sheet
 
 /** L'hélistation ou le plan d'eau sans code dessiné sous (x, y), à TAP_R près (la cible d'un terrain) : { id, icao, name, lat, lon, water, nature } du plus proche ;
  *  null sinon. Une hélistation (type HP) ou un plan d'eau (isWater) seulement, avec un nom et une position : un terrain sans code d'un autre genre n'est pas une fiche. */
@@ -83,7 +84,7 @@ export function pinBare(b) {
   openData('ad', key, title, () => b.basulm ? hydroLines({
     ...b,
     pos
-  }) : `<div class="mp-ad-bare" data-ad-bare>${kind ? `<b>${esc(kind)}</b> · ` : ''}${esc(pos)}</div>${b.water ? '' : '<div data-heli-box></div>'}`, title);
+  }) : `<div class="mp-ad-bare" data-ad-bare>${kind ? `<b>${esc(kind)}</b> · ` : ''}${esc(pos)}</div>${b.water ? hydroJoin(b.id) : '<div data-heli-box></div>'}`, title);
   if (!b.water) heliBlock(b, key);
 }
 /** Le bloc « code d'une hélistation » d'AeroDB monté dans la boîte de la fiche ouverte (clé key) ; jamais deux fois sur la même boîte. Un code connu : la fiche

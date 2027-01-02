@@ -10,6 +10,9 @@ import {
   natureText
 } from './nature.js';
 import {
+  hydroJoin
+} from './hydro.js'; // SOG-0846 lot 2: the rows of a site of BASULM joined to this field
+import {
   tagBoxes,
   segHits
 } from './paint_aids.js';
@@ -646,7 +649,8 @@ function showAdCard(icao) {
   // d'attente, pas de place réservée, pas d'intertitre vide ; la feuille du téléphone ne monte pas encore (elle monte avec la section, un seul mouvement)
   if (hold) {
     // la ligne du tour de piste attend ses réponses avec le corps : peinte avant elles, elle disait « non lu » une demi-seconde puis partait (le corps remontait)
-    openData('ad', `ad:${icao}`, title, () => cardHtml(icao) + listedLine(icao) + (circuitWaiting(icao) ? '' : circuitLine(icao, v)), label);
+    openData('ad', `ad:${icao}`, title, () => cardHtml(icao) + listedLine(icao) + hydroJoin(icao) + (circuitWaiting(icao) ? '' : circuitLine(
+      icao, v)), label);
     clearTimeout(S.adHoldT);
     S.adHoldT = setTimeout(late, hold + 20);
     return;
@@ -675,7 +679,8 @@ function showAdCard(icao) {
   // manquante explique, et que la phrase de listedLine dit déjà : elle n'est pas écrite (l'ergonome, 28 déc. 2026)
   const vfrSec = S.adRecs?.get(icao)?.listed && !pts.length && !v ? '' : `<h3 class="mp-fl-h mp-vfr-h">${esc(tt(TX.vfrSub))}</h3>` + (vrpOn() || !reportPoints(icao).length ? '' :
     `<p class="f-muted" data-vrp-off>${esc(tt(TX.vfrOffMap, { l: tt(TX.layerNames.vrp), c: tt(TX.layers) }))}</p>`) + body;
-  body = cardHtml(icao) + listedLine(icao) + circ + charts + cov + vfrSec;
+  body = cardHtml(icao) + listedLine(icao) + hydroJoin(icao) + circ + charts + cov +
+    vfrSec; // a site of BASULM joined to this field: its rows (hydro.js)
   openData('ad', `ad:${icao}`, title, () => body, label);
   // sur un téléphone, la feuille monte pour montrer la section, une fois par terrain épinglé (le pilote peut la redescendre)
   if (charts && S.adChartsUp !== icao && innerWidth < 1000 && innerHeight > innerWidth && S.sh?.pos === 'default') {
