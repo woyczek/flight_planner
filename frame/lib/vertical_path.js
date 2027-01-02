@@ -214,8 +214,10 @@ export function verticalPlan(points, q, opts = {}) {
     const c = limitsOf(p).cap;
     if (c === null) continue;
     const x = +p.nm,
-      s = x > toc ? x - (peak - c) / dn : x + (first - c) / up;
-    if (s > 0 && s < D && !at.has(r1(s)) && (x > toc ? s > toc : s > x && s < tod)) at.set(r1(s), {
+      climbing = x <= toc || p.origin ===
+      'sid', // un plafond de SID tient la montée jusqu'à lui, où qu'il soit : la montée reprend après lui (SOG-1044)
+      s = climbing ? x + (first - c) / up : x - (peak - c) / dn;
+    if (s > 0 && s < D && !at.has(r1(s)) && (climbing ? s > x && s < tod : s > toc)) at.set(r1(s), {
       p: null,
       x: s
     });
@@ -234,9 +236,11 @@ export function verticalPlan(points, q, opts = {}) {
     slope = Array(n).fill(Infinity);
   for (let i = n - 1; i >= 0; i--) {
     const x = nodes[i].nm,
-      c = lim[i].cap ?? Infinity;
-    flat[i] = x <= toc + 1e-9 ? Math.min(c, i + 1 < n ? flat[i + 1] : Infinity) : Infinity;
-    slope[i] = Math.min(x > toc + 1e-9 ? c : Infinity, i + 1 < n ? slope[i + 1] + dn * (nodes[i + 1].nm - x) : Infinity);
+      c = lim[i].cap ?? Infinity,
+      sid = nodes[i].p?.origin ===
+      'sid'; // SOG-1044 : son plafond est de la montée même passé le sommet du modèle (ni descente, ni « plus de remontée »)
+    flat[i] = x <= toc + 1e-9 || sid ? Math.min(c, i + 1 < n ? flat[i + 1] : Infinity) : i + 1 < n ? flat[i + 1] : Infinity;
+    slope[i] = Math.min(x > toc + 1e-9 && !sid ? c : Infinity, i + 1 < n ? slope[i + 1] + dn * (nodes[i + 1].nm - x) : Infinity);
   }
   for (let i = 0; i < n; i++) {
     v[i] = Math.min(v[i], flat[i], slope[i]);
