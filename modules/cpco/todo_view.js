@@ -211,7 +211,7 @@ export function createTodoView(el, ctx, {
     if (!s.loaded) return `<p class="cj-msg" data-reg-wait>${esc(t(WTX.regWait))}</p>`;
     const rest = s.list.length - s.shown,
       none = s.reg?.state === 'missing' ? WTX.regNone : TX.empty;
-    if (s.list.length) return `<p class="cj-msg cj-cut" data-cut>${esc(t(TX.cut))}</p><ul class="cw-list">${s.list.slice(0, s.shown).map(rowHtml).join('')}</ul>${rest > 0 ? `<button type="button" class="cj-more" data-do="more">${esc(t(JTX.more, { n: Math.min(rest, PAGE) }))}</button>` : ''}`;
+    if (s.list.length) return `<p class="cj-msg cj-cut" data-cut>${esc(t(TX.cut))}</p><ul class="cw-list">${s.list.slice(0, s.shown).map(rowHtml).join('')}</ul>${rest > 0 ? `<button type="button" class="cj-more" data-do="more">${esc(t(RTX.more, { n: Math.min(rest, PAGE) }))}</button>` : ''}`;
     return `${s.why ? `<p class="cj-msg cj-cut" data-unread>${esc(t(s.why))}</p>` : `<p class="cj-msg" data-empty-msg>${esc(t(none))}</p>`}<a class="f-btn ct-exit" data-register href="#missions?view=registry">${esc(t(TX.register))}</a>`;
   }
 

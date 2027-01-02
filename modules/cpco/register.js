@@ -35,6 +35,9 @@ export const NOTE_BAD = {
 /** Les mots d'un index illisible, [fr, en, de, es], les mêmes partout (l'ergonome, 30/12) : la notification ; puis la même
  *  chose, qui reste à l'écran la notification fermée, dans « À affecter » et le Journal (la Semaine dit ce qu'elle ne sait plus). */
 export const TX = {
+  more: ['Voir les {n} suivantes', 'Show the next {n}', 'Die nächsten {n} zeigen',
+    'Ver las {n} siguientes'
+  ], // des missions, des actions : le féminin (l'ergonome, 24/12)
   badIndex: ['Le fichier des affectations est illisible.', 'The assignments file is unreadable.', 'Die Zuweisungsdatei ist unlesbar.',
     'El archivo de asignaciones es ilegible.'
   ],

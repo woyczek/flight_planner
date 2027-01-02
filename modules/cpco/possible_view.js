@@ -23,8 +23,8 @@ import {
   assignFormHref
 } from './todo.js';
 import {
-  TX as JTX
-} from './journal_view.js'; // « Voir les {n} suivantes »
+  TX as RTX
+} from './register.js'; // « Voir les {n} suivantes » (jamais par une vue : la Semaine importe ce fichier, la boucle casserait son chargement)
 import {
   LABELS
 } from '../../frame/lib/mission_themes.js'; // les noms des familles, dans les quatre langues
@@ -265,7 +265,7 @@ export function createPossible(el, {
     };
     return {
       n,
-      body: `${s.got.fleet ? '' : say(TX.noFleet, 'no-fleet')}${n ? `<ul class="cx-l">${r.yes.slice(0, shown).map(x => rowHtml(x, slot, r.at)).join('')}</ul>${rest > 0 ? `<button type="button" class="cx-more" data-do="possible-more">${esc(t(JTX.more, { n: Math.min(rest, STEP) }))}</button>` : ''}` : say(TX.none, 'none')}${asideHtml(r.no, cats)}`
+      body: `${s.got.fleet ? '' : say(TX.noFleet, 'no-fleet')}${n ? `<ul class="cx-l">${r.yes.slice(0, shown).map(x => rowHtml(x, slot, r.at)).join('')}</ul>${rest > 0 ? `<button type="button" class="cx-more" data-do="possible-more">${esc(t(RTX.more, { n: Math.min(rest, STEP) }))}</button>` : ''}` : say(TX.none, 'none')}${asideHtml(r.no, cats)}`
     };
   }
 

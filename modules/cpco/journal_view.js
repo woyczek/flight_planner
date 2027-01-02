@@ -66,9 +66,7 @@ export const TX = {
   // la coupe, dite en une ligne d'état : missions/affectations.json garde l'état courant de chaque ligne, pas son historique
   cut: ['Seule la dernière action de chaque affectation paraît.', 'Only the latest action of each assignment is shown.',
     'Nur die letzte Aktion jeder Zuweisung erscheint.', 'Solo aparece la última acción de cada asignación.'
-  ],
-  // des ACTIONS qui suivent : le féminin en français et en espagnol (retouche de l'ergonome, 24/12)
-  more: ['Voir les {n} suivantes', 'Show the next {n}', 'Die nächsten {n} zeigen', 'Ver las {n} siguientes']
+  ]
 };
 
 /** Le style de l'écran, porté par le module : les jetons du design, des cibles de 44 px. La liste d'un jour et sa légende sont celles de
@@ -238,7 +236,7 @@ export function createJournalView(el, ctx, {
     }
     const rest = s.list.length - shown.length;
     return groups.map(g => `<section class="cj-day" data-day="${esc(g.k)}"><h3 class="cw-h3">${esc(g.k ? dayLong(g.at) : t(TX.noDate))}</h3><ul class="cw-list">${g.rows.map(rowHtml).join('')}</ul></section>`).join('') +
-      (rest > 0 ? `<button type="button" class="cj-more" data-more data-do="more">${esc(t(TX.more, { n: Math.min(rest, J.PAGE) }))}</button>` : '');
+      (rest > 0 ? `<button type="button" class="cj-more" data-more data-do="more">${esc(t(RTX.more, { n: Math.min(rest, J.PAGE) }))}</button>` : '');
   }
 
   /** L'écran entier : le titre, la ligne de la coupe, le journal (ou sa phrase vide). */

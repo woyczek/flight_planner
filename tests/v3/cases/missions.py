@@ -25394,9 +25394,26 @@ def n469(c):
 
 
 # ---- SOG-1025: « Missions possibles sur cette plage », under an open slot of « Libres ensemble » (modules/cpco/possible*.js). Invented data.
+def _po_loops(folder):
+    """The loops between the static imports of the files of a module, « a.js > b.js > a.js »: loaded in another order, a file of the loop reads what is not defined yet."""
+    nexts = {f.name: re.findall(r"(?:\bfrom|^import)\s+'\./([\w.]+\.js)'", re.sub(r'/\*.*?\*/|^\s*//[^\n]*', '', f.read_text(encoding='utf-8'), flags=re.S | re.M), re.M) for f in folder.glob('*.js')}
+    done, found = set(), []
+
+    def walk(name, path):
+        if name in path:
+            found.append(' > '.join([*path[path.index(name):], name]))
+        elif name not in done:
+            for x in nexts.get(name, ()):
+                walk(x, [*path, name])
+            done.add(name)
+    for name in sorted(nexts):
+        walk(name, [])
+    return len(nexts), found
+
+
 @case('N466', 'Coordination bench: « Missions possibles sur cette plage » (modules/cpco/possible.js, SOG-1025) — the kind of a mission and what a pilot declared (the aliases of the V2), two hours '
       'at the start of the slot, the aircraft (no such type, under another name, out of service, already taken two hours around), no fleet, already flown, a whole day, what a mission does not say, a training '
-      'flight, hostile documents, 200 pilots and 900 missions', 'N', tags=('missions',), designs=('standard',), screens=False,
+      'flight, hostile documents, 200 pilots and 900 missions; no loop between the imports of Coordination', 'N', tags=('missions',), designs=('standard',), screens=False,
       rule='the ergonomist (2 Jan 2027): the facts only — a fact the mission does not say is no filter; the rules of « Libres », of « À affecter », of « Affecter » and of « À régler », none written twice')
 def n466(c):
     c.page.goto(f'{c.base}/modules/cpco/test/possible.html', wait_until='load')
@@ -25406,6 +25423,9 @@ def n466(c):
         raise Fail('the bench never reported done (window.__bench.done)', 'a finished bench', 'modules/cpco/test/possible.html') from None
     r = c.js('({ pass: window.__bench.pass, fail: window.__bench.fail, rows: window.__bench.rows })')
     c.ok(r['fail'] == 0 and r['pass'] >= 19, f"{r['pass']} passed, {r['fail']} failed. First failures: {(r['rows'] or [])[:3]}", 'every check of the bench passes (19 at least)')
+    from lib import ROOT
+    n, loops = _po_loops(ROOT / 'modules/cpco')
+    c.ok(n > 20 and not loops, [n, loops], 'no file of Coordination imports itself through others (the bench of N370 no longer started)')
 
 
 _PO_WEEKS = {
