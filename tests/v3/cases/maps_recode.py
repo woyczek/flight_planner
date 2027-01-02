@@ -17709,12 +17709,16 @@ def k1678(c):
     c.js("""async ([answers]) => { const S = window.__mp.S;
       S.ctx.aerodb.vfrRoutes = async () => null; S.ctx.aerodb.vacTraces = async () => ({ state: 'none' }); S.ctx.aerodb.circuitText = async icao => { const a = answers[icao]; return a?.circuit ? { ...a, circuit: { ...a.circuit, icao } } : a || { state: 'none' } };
       S.vfr = new Map(); S.traces = null; S.circuitTexts = null; S.circuitsState = 'done'; S.circuits = null; return true }""", [answers])
-    card = """async (icao) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao, name: '', lat: 44, lon: 18 }); await new Promise(r => setTimeout(r, 900));
+    # the relay, 2 Jan 2027 (red under load, « line None »): where the block must come (want: its verdict), it is WAITED for, bounded (8 s), on THIS aerodrome's sheet
+    # (the verdict differs from the previous one's); where nothing must come, a fixed delay still
+    card = """async ([icao, want]) => { const V = await import('/modules/maps/vfr.js'); V.pinAd({ icao, name: '', lat: 44, lon: 18 });
+      const come = () => window.__mp.S.vfrPin === icao && document.querySelector('.mp-vfr-ctext [data-circuit="text"]')?.dataset.circuitVerdict === want;
+      if (want) for (let i = 0; i < 80 && !come(); i++) await new Promise(r => setTimeout(r, 100)); else await new Promise(r => setTimeout(r, 900));
       const t = document.querySelector('.mp-vfr-ctext'), d = t && t.querySelector('details'), q = t ? [...t.querySelectorAll('blockquote')] : [], body = document.querySelector('.mp-data, .f-sheet-body') || document.body;
       return { line: t ? t.querySelector('[data-circuit="text"]').textContent.replace(/\\s+/g, ' ').trim() : null, verdict: t ? t.querySelector('[data-circuit="text"]').dataset.circuitVerdict : null,
         full: t ? t.textContent.replace(/\\s+/g, ' ').trim() : '', open: d ? d.open : null, keep: d ? d.dataset.keep : null, quotes: q.map(e => [e.textContent, e.lang, e.children.length]),
         wide: document.documentElement.scrollWidth > innerWidth + 1, others: [...document.querySelectorAll('.mp-vfr-circ')].map(e => e.dataset.circuit) } }"""
-    r = c.js(card, 'LQXX')
+    r = c.js(card, ['LQXX', 'text-side'])
     c.eq(r['verdict'], 'text-side', 'a side is published', what=str(r))
     for w in ('Tour de piste', 'côté nord', 'pas de virage sous 300 m ASFC', 'hauteur 1000 ft ASFC', 'autres consignes dans le texte publié'):
         c.ok(w in r['line'], r['line'], f'the line says « {w} » (the unit published, « m », kept; AGL written ASFC by the single writer)')
@@ -17732,14 +17736,14 @@ def k1678(c):
     chev = c.js("() => getComputedStyle(document.querySelector('.mp-vfr-ctext summary'), '::before').transform")
     c.ok(chev.startswith('matrix(0.70') and not chev.startswith('matrix(0.707107, -'), chev, 'the chevron is open (turned down) when the quotation is shown')
     c.shot('K1678_fiche_390_open.png')
-    r = c.js(card, 'LQXY')
+    r = c.js(card, ['LQXY', 'text-only'])
     c.eq(r['verdict'], 'text-only', 'no side, no fact', what=str(r))
     c.ok(r['line'] == 'Tour de piste : consigne à lire dans le texte publié.' and r['open'] is True, str(r), 'text only: « Tour de piste : consigne à lire dans le texte publié. » and the fold OPEN')
     c.ok('page 5' in r['full'] and 'NEW' not in r['full'], r['full'], 'a page whose amendment is not a number says « page 5 » only, never « NEW »')
     c.ok(c.js("() => { const t = document.querySelector('.mp-vfr-ctext'), h = [...document.querySelectorAll('.mp-vfr-h')]; return !!t && h.every(e => !(e.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)) }"), 'order', 'the circuit line is in the block of the aerodrome, before « Points de report VFR »')
     c.shot('K1678_fiche_390_only.png')
     for icao in ('LQXZ', 'LQXW'):
-        r = c.js(card, icao)
+        r = c.js(card, [icao, None])
         c.eq(r['line'], None, f'{icao}: silence or a bad answer writes nothing (never « no circuit »)', what=str(r))
     # the four languages exist for every new text
     t = c.js("""async () => { const T = (await import('/modules/maps/texts.js')).TX, out = [];
