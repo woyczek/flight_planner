@@ -235,8 +235,10 @@ export const VISUAL_WORD = Object.freeze({
   })
 });
 /** Le rang des quatre langues d'une carte de sorte `kind` dont la page dit `sight` ('landing', 'approach' ; autre ou absent : la page ne dit rien) ; null pour
- *  une autre sorte que VAC et VACH. */
-export const visualWords = (kind, sight) => own(own(VISUAL_WORD, sight) || VISUAL_WORD[''], kind);
+ *  une autre sorte que VAC et VACH. `older` vrai (la page n'a pas encore été relue par le lecteur qui sait dire `sight`) et rien de dit : les mots d'« Approche à vue »,
+ *  et non « Carte à vue », qui reste pour une page relue sans en-tête reconnu (l'ergonome, 2 janv. 2027). Sans `older`, rien ne change. */
+export const visualWords = (kind, sight, older) => own((sight && own(VISUAL_WORD, sight)) || VISUAL_WORD[older === true ? 'approach' : ''],
+  kind);
 
 export const uncalCause = (code, lang) => pick(own(UNCAL_LONG, code), lang);
 export const uncalWhy = (code, lang) => pick(own(UNCAL_SHORT, code), lang);
