@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fuel, calculation (SOG-1036, not yet on screen): the quote can count the level-off a departure procedure imposes under its ceiling, and the one an arrival imposes, read on the same vertical path the Map and the profile draw — at the climb speed of the aircraft sheet for the departure, at the cruise of that altitude for the arrival. Where the sheet has no performance model the departure level-off is counted at the climb fuel flow, the higher side. A flight without such a constraint keeps exactly the same fuel and time.
 - Maintenance › Charts: a chart title that does not fit its line goes on a second line; it is no longer cut with « … ».
 - Fuel, procedures card: in a folded side, « à choisir » and the aerodrome code never shrink; the name alone gives way (K3788).
 - Maintenance › Charts: a visual chart is named as on the Map (« Carte à vue (VAC) » by default, approach or landing only when the page says it), and the type filter says « Cartes à vue ».

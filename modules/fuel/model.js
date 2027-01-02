@@ -426,7 +426,7 @@ import './policy.js'; // les règles de la réserve de route et du supplément (
    *  climb, cruise, descent ({ min, nm, ff, fuel, map }), cruise.fuelLow / fuelHigh, steps ({ min, nm, fuel, levels }
    *  ou null), taxi, trip, tripLow, tripHigh (SOG-0553 : l'étape aux bornes de la fourchette de vent), contingency (contingencyRule 'pct' | 'hold', contingencyPctFuel, contingencyHoldFuel),
    *  reserve, extra, block, blockLow, blockHigh, minutes, lawUsed, lawFailed (le début de descente est descent.nm : SOG-0927, Q-0383),
-   *  landingMass, overMtow }. Sans palier, le devis est celui d'un niveau unique. */
+   *  landingMass, overMtow, levelOffs (SOG-1036) }. Sans palier, le devis est celui d'un niveau unique. */
   function quote(input) {
     const {
       sheet,
@@ -457,7 +457,10 @@ import './policy.js'; // les règles de la réserve de route et du supplément (
       legs = null,
       // perfAt(dIsa) → modèle de performances à cet écart ISA (le module le tient dans le cache borné de performance_model.js) ; absent : la
       // croisière de tous les tronçons est celle du modèle du vol, un seul écart (la courbe de décision des niveaux ne le donne pas)
-      perfAt = null
+      perfAt = null,
+      // SOG-1036 : les paliers que les contraintes des procédures imposent au chemin montré (level_offs.js les lit sur le trait de frame/lib/vertical_path.js) :
+      // { dep: [{ ft, nm }] (sous un plafond de SID, dans la montée), arr: [{ ft, nm }] (sous une contrainte de STAR, dans la descente) } ; rien sans contrainte
+      levelOffs = null
     } = input || {};
     // sans vitesse vraie de croisière lue (fiche, table, catalogue, SimBrief, estimation), pas de devis : aucun temps n'est inventé
     // (l'ergonome, 14/12 ; sheet_gaps.js dit le champ manquant)
@@ -528,6 +531,39 @@ import './policy.js'; // les règles de la réserve de route et du supplément (
       climbFF = climbPhase.ff ?? cruiseFF,
       descentFF = descentPhase.ff ?? (cruiseFF * .45);
     /** Montée modélisée jusqu'à h (ft), sous le plafond ; null sans modèle. */
+    // SOG-1036 (l'ergonome, 1 janv. 2027 : là où une valeur manque, le devis prend le côté qui consomme le plus ET le dit ; aucune valeur inventée). Un palier
+    // du départ : à la vitesse indiquée de MONTÉE de la fiche (une montée interrompue, pas une croisière ; aucune règle de 250 kt ajoutée), au débit du modèle à
+    // cette vitesse, gaz réduits pour tenir le palier (manualLaw à vario nul, régime de montée compris) ; le modèle manque, ou dit le palier non tenu à cette
+    // vitesse (vario hors de ± 50 ft/min) : le débit de MONTÉE de la fiche pendant la durée du palier — by 'climbFlow', que le devis dit. Un palier de l'arrivée :
+    // la croisière du modèle à cette altitude, sinon celle de la source — le devis le dit. Air calme, comme la montée et la descente. Entrée bornée.
+    const offRows = (list, dep) => (Array.isArray(list) ? list : []).filter(o => +o?.ft > 0 && +o?.nm > .05 && +o.nm < D).slice(0, 6).map(
+        o => {
+          const ft = +o.ft,
+            nm = +o.nm,
+            ias = +mpf.climb?.iasKt,
+            p = dep ? perf && ias > 0 ? perf.manualPoint(ft, perf.manualLaw(ias, 1e-6)) : null : perf ? perf.cruise(ft, 'normal') : null,
+            held = dep ? !!p && Math.abs(p.roc) <= 50 && p.tas > 0 && Number.isFinite(p.ff) : !!p?.ok,
+            v = held ? p.tas : dep ? phaseTas(mpf.climb, ft, DEF.climb.tasKt) : tas,
+            ff = held ? p.ff : dep ? climbFF : cruiseFF,
+            min = nm / Math.max(80, v) * 60;
+          return {
+            ft,
+            nm,
+            min,
+            tas: v,
+            ff,
+            fuel: phaseFuel(min, ff),
+            by: held ? 'model' : dep ? 'climbFlow' : 'source'
+          };
+        }),
+      offSum = rows => ({
+        nm: rows.reduce((t, r) => t + r.nm, 0),
+        min: rows.reduce((t, r) => t + r.min, 0),
+        fuel: rows.reduce((t, r) => t + r.fuel, 0),
+        rows
+      });
+    let offDep = offSum(offRows(levelOffs?.dep, true)),
+      offArr = offSum(offRows(levelOffs?.arr, false));
     const climbAt = h => perf && h > 0 ? perf.climbTo(Math.min(h, perf.ceiling)) : null;
     // changements de niveau : montée (écart de deux montées du modèle, sinon vario de la fiche) ou descente
     const trans = levels.slice(1).map((l, i) => {
@@ -556,19 +592,29 @@ import './policy.js'; // les règles de la réserve de route et du supplément (
         fuel: phaseFuel(m, descentFF)
       };
     });
+    // SOG-1036 : les paliers des contraintes prennent sur la croisière du premier niveau (départ) et du dernier (arrivée) ; s'ils n'y tiennent pas, aucun n'est
+    // compté et le devis le rend (offShort) : jamais une croisière négative ni un palier rogné en silence
+    const roomOf = i => (levels[i + 1]?.nm ?? D) - levels[i].nm - (i ? trans[i - 1].nm : climbNm) - (i === levels.length - 1 ? descentNm :
+        0),
+      offShort = offDep.nm + offArr.nm > 0 && (levels.length === 1 ? offDep.nm + offArr.nm > roomOf(0) : offDep.nm > roomOf(0) || offArr
+        .nm > roomOf(
+          levels.length - 1));
+    if (offShort) offDep = offSum([]), offArr = offSum([]);
+    const upNm = climbNm + offDep.nm, // la montée et son palier : là où la croisière commence (le TOC du trait)
+      downNm = descentNm + offArr.nm; // la descente et son palier : là où la croisière finit (le TOD du trait)
     // tronçons de croisière : longueur moins la montée (premier), le changement de niveau (suivants) et la descente
     // (dernier) ; vitesse vraie et débit du modèle à leur niveau, sinon ceux de la source
     const segs = levels.map((l, i) => {
       const end = levels[i + 1]?.nm ?? D,
         pc = perf ? perf.cruise(l.ft, 'normal') : null,
-        used = (i ? trans[i - 1].nm : climbNm) + (i === levels.length - 1 ? descentNm : 0),
+        used = (i ? trans[i - 1].nm : upNm) + (i === levels.length - 1 ? downNm : 0),
         // SOG-0281 : la portion de croisière de ce niveau sur l'axe des distances (pour la découper par tronçon)
-        nm0 = l.nm + (i ? trans[i - 1].nm : climbNm);
+        nm0 = l.nm + (i ? trans[i - 1].nm : upNm);
       return {
         ft: l.ft,
         nm: Math.max(0, end - l.nm - used),
         nm0,
-        nm1: Math.max(nm0, end - (i === levels.length - 1 ? descentNm : 0)),
+        nm1: Math.max(nm0, end - (i === levels.length - 1 ? downNm : 0)),
         tas: pc?.ok ? pc.tas : tas,
         ff: pc?.ok ? pc.ff : cruiseFF
       };
@@ -623,7 +669,8 @@ import './policy.js'; // les règles de la réserve de route et du supplément (
       }),
       holdFuel = holdRows.reduce((t, h) => t + h.fuel, 0),
       holdMin = holdRows.reduce((t, h) => t + h.count, 0),
-      trip = climbFuel + cNom + stepFuel + descentFuel + holdFuel,
+      offFuel = offDep.fuel + offArr.fuel, // SOG-1036 : les paliers des contraintes, dans l'étape (donc avant la réserve de route)
+      trip = climbFuel + cNom + stepFuel + descentFuel + holdFuel + offFuel,
       // policy.js : la réserve de route est le plus grand du pourcentage de l'étape et de contingencyMinHoldMin minutes au débit
       // d'attente (celui de la réserve finale) ; aux deux bornes de la fourchette de vent, l'étape de chaque borne
       holdFf = window.FuelPolicy.holdFlow(sheet, cruiseFF),
@@ -637,8 +684,8 @@ import './policy.js'; // les règles de la réserve de route et du supplément (
       contingency = contRule.fuel,
       extra = Math.max(0, +extraFuel || 0),
       block = taxiFuel + trip + contingency + reserve + extra,
-      tLo = climbFuel + cLo + stepFuel + descentFuel + holdFuel,
-      tHi = climbFuel + cHi + stepFuel + descentFuel + holdFuel,
+      tLo = climbFuel + cLo + stepFuel + descentFuel + holdFuel + offFuel,
+      tHi = climbFuel + cHi + stepFuel + descentFuel + holdFuel + offFuel,
       bLo = taxiFuel + tLo + contOf(tLo).fuel + reserve + extra,
       bHi = taxiFuel + tHi + contOf(tHi).fuel + reserve + extra,
       cruiseMin = byLeg ? pieces.reduce((t, p) => t + p.min, 0) : segs.reduce((t, g) => t + g.nm / Math.max(80, g.tas + (windKnown ? wc :
@@ -723,11 +770,23 @@ import './policy.js'; // les règles de la réserve de route et du supplément (
       extra, // le supplément de ce vol (0 : aucun), dans le bloc après la réserve finale
       block,
       // SOG-0553 : l'étape aux deux bornes de la même fourchette que le bloc (vent inconnu) ; égales à trip quand le vent est connu
-      tripLow: Math.min(climbFuel + cLo, climbFuel + cHi) + stepFuel + descentFuel + holdFuel,
-      tripHigh: Math.max(climbFuel + cLo, climbFuel + cHi) + stepFuel + descentFuel + holdFuel,
+      tripLow: Math.min(tLo, tHi),
+      tripHigh: Math.max(tLo, tHi),
       blockLow: Math.min(bLo, bHi),
       blockHigh: Math.max(bLo, bHi),
-      minutes: climbMin + cruiseMin + stepMin + descentMin + holdMin,
+      minutes: climbMin + cruiseMin + stepMin + descentMin + holdMin + offDep.min + offArr.min,
+      // SOG-1036 : les paliers des contraintes comptés ({ nm, min, fuel, rows [{ ft, nm, min, tas, ff, fuel, by }] } au départ et à l'arrivée ; by 'model', 'climbFlow'
+      // (débit de montée de la fiche : le devis le dit) ou 'source'), et le TOC / TOD du devis, ceux du trait ; climb et descent restent la montée et la descente
+      // SANS contrainte (la base que lit verticalPlan). null sans palier ; offShort : des paliers donnés ne tenaient pas dans la croisière, aucun compté
+      levelOffs: offDep.nm + offArr.nm > 0 ? {
+        dep: offDep,
+        arr: offArr,
+        tocNm: upNm,
+        todNm: downNm
+      } : null,
+      ...(offShort ? {
+        offShort: true
+      } : {}),
       holds: holdRows, // le temps sur zone, point par point (§ 1 bis) ; holdFuel / holdMin : leurs sommes, dans trip et minutes
       holdFuel,
       holdMin,

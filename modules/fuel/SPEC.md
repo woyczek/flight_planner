@@ -125,6 +125,25 @@ All checked by the quote and levels benches (F80) unless said.
   navlog and Atmosphère (K3728, K3729, K3737). The quote still counts the sheet's climb and descent; when a constraint moves them, a line under
   the source of the result says so: « montée comptée sans les contraintes du départ », « descente comptée sans les contraintes de l'arrivée »
   (none without a constraint). The fuel that follows the constrained path is SOG-1036.
+  **The fuel on the constrained path** (SOG-1036, the ergonomist, 1 Jan 2027: « là où une valeur manque, le devis prend le côté qui consomme le plus ET le
+  dit ; jamais une valeur inventée » ; « je ne veux pas d'un devis et d'un trait qui racontent deux vols »). The calculation is ready; the call and the
+  screen are Features' (module.js), and until then the two lines above stay. One vertical path, `verticalPlan`: under a SID ceiling it climbs gently to the
+  point of the ceiling then at the slope of the model, under a STAR constraint it leaves the cruise earlier — it draws no level-off, it moves the TOC and
+  the TOD. What it adds to the flight of the quote is therefore a LEVEL-OFF: `levelOffsOf(plan, quote, distance)` (level_offs.js, pure) reads its length on
+  the mark of the path (what the TOC, or the TOD, is moved by) and its altitude on the gentle leg (the ceiling; the constraint of the arrival), and gives
+  `{ dep: [{ ft, nm }], arr: [{ ft, nm }] }`, or null when no mark is moved. `FuelModel.quote` takes it as `levelOffs` and counts: a departure level-off at
+  the CLIMB indicated speed of the sheet (an interrupted climb, not a cruise; no 250 kt rule of ours), at the flow the performance model gives at that speed
+  with the throttle reduced to hold level, climb setting included (`by: 'model'`); without a model, without a climb indicated speed, or when the model
+  says the level is not held at that speed (more than 50 ft/min off): the climb flow of the sheet during the time of the level-off (`by: 'climbFlow'`, which
+  the quote says: « palier du départ compté au débit de montée »); an arrival level-off at the cruise of the model at that altitude, else of the source
+  (`by: 'source'`; « palier de l'arrivée compté au débit de croisière »). Still air, like the climb and the descent; no mass correction. The cruise of the
+  first level, and of the last, is shortened by as much; the level-offs are in the trip (so before the contingency), in both bounds of a wind range, and in
+  the minutes. The quote gives `levelOffs { dep, arr: { nm, min, fuel, rows }, tocNm, todNm }` — its TOC and its TOD, those of the path — and keeps `climb`
+  and `descent` as the unconstrained base, the one the path is built from (the path of the quote that counts them is the same path). Rows are bounded (an
+  altitude above 0, more than 0.05 NM, six a side); level-offs that do not fit in the cruise are not counted at all and the quote says `offShort`. Without
+  a constraint the quote is the one of before, to the byte. Not in this lot: a SID ceiling placed after the TOC, which the path treats as a descent
+  constraint (SOG-1044, the frame's); the wind and the mass in climb and descent. Cases K3803 (the guard), K3804 (no model, by hand), K3805 (the model),
+  K3806 (read on the path).
 - **No fuel flow known**: the quote says so (`hasFuel` false) instead of a misleading zero.
 
 ### 3.1 Masses (`modules/fuel/mass.js`, `mass_view.js`; cases F450 to F455; the load block: `load.js`, `load_view.js`, `load_ctl.js`, cases F456 to F459)

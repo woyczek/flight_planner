@@ -21455,6 +21455,126 @@ def k3784(c):
          'no entry in the catalogue: nothing is drawn', what='link without entry')
 
 
+# ---------------------------------------------------------------- the fuel on the constrained path (SOG-1036): K3803 to K3806
+_K3803_SETUP = """const FM = await (""" + _F450_JS + """)(), M = window.FuelModel, LO = await import('/modules/fuel/level_offs.js'), VP = await import('/frame/lib/vertical_path.js');
+      const sheet = M.normalizeSheet({ id: 'ZZJT', icao: 'ZZJT', name: 'Test jet', unit: 'kg', propulsion: 'jet',
+        cruise: { tasKt: 450, fuelFlowPerHour: 2400, refAltFt: 35000, ceilingFt: 41000, iasKt: 280 },
+        climb: { iasKt: 250, rateFpm: 2200, fuelFlowPerHour: 4500, tasKt: 300 }, descent: { rateFpm: -2000, tasKt: 300, fuelFlowPerHour: 900 },
+        taxi: { fuelFlowPerHour: 600 }, reserveFuelFlowPerHour: 1800, rpmFuelCurve: [] });
+      const source = M.cruiseSource({ sheet, altFt: 35000, entryKg: null, apd: null, simbrief: null, estimate: null }), perf = M.perfModel(sheet, source, {});
+      // a known wind of 0 kt: the cruise is counted at its true air speed, and the hand values below hold
+      const base = { sheet, source, perf: null, apd: null, distanceNm: 400, levelFt: 35000, trackDeg: 90, wind: { dirDeg: 270, speedKt: 0 }, taxiMin: 0, reserveMin: 30, contingencyPct: 5, contingencyMinHoldMin: 0, holds: [] };   // no minimum of holding: the contingency is 5 % of the trip, the hand value of the block
+      const r = (x, n = 3) => Math.round(x * 10 ** n) / 10 ** n, d = (a, b, k) => r(a[k] - b[k]);"""
+
+
+@case('K3803', 'Fuel on the constrained path, the guard: without a level-off imposed by a procedure the quote is the one of before, to the kilo and to the minute — nothing, an empty list, '
+      'unreadable entries, a level-off that does not fit', 'K', tags=('fuel',), designs=('standard',), screens=False,
+      rule='SOG-1036 (the ergonomist, 1 Jan 2027: « sans contrainte : identique au kilo et à la minute, cas de garde »): `FuelModel.quote` takes `levelOffs` { dep, arr } and counts only rows with '
+      'an altitude above 0 and more than 0.05 NM; without any, every figure of the quote is the one without the field. Level-offs that do not fit in the cruise are not counted at all and the '
+      'quote says `offShort` — never a negative cruise, never a level-off trimmed silently. `levelOffsOf` gives null for a path no constraint moved, field elevations included. Red before: no '
+      '`levelOffs` in the quote, no modules/fuel/level_offs.js')
+def k3803(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { """ + _K3803_SETUP + """
+      const plain = JSON.stringify(M.quote(base)), same = lo => JSON.stringify(M.quote({ ...base, levelOffs: lo })) === plain;
+      const bad = { dep: [{ ft: 0, nm: 10 }, { ft: 5000, nm: 0.04 }, { ft: 'x', nm: 3 }, { ft: 5000, nm: NaN }, null, { ft: -100, nm: 5 }, { ft: 5000, nm: 400 }], arr: 'no' };
+      const long = M.quote({ ...base, levelOffs: { dep: [{ ft: 5000, nm: 150 }], arr: [{ ft: 8000, nm: 120 }] } }), q0 = M.quote(base);
+      const pts = [{ nm: 0, lat: 0, lon: 0 }, { nm: 30 }, { nm: 200 }, { nm: 340 }, { nm: 400 }];
+      return { has: 'levelOffs' in q0 && q0.levelOffs === null, same: [same(null), same(undefined), same({}), same({ dep: [], arr: [] }), same(bad), same([]), same('x')],
+        long: [long.offShort === true, long.levelOffs, d(long, q0, 'trip'), d(long, q0, 'minutes'), d(long, q0, 'block'), r(long.cruise.nm - q0.cruise.nm)],
+        mass: JSON.stringify(FM.quote(M, base, {})) === plain,
+        none: [LO.levelOffsOf(VP.verticalPlan(pts, q0, { distanceNm: 400 }), q0, 400), LO.levelOffsOf(VP.verticalPlan(pts, q0, { distanceNm: 400, depFt: 1500, arrFt: 800 }), q0, 400),
+          LO.levelOffsOf(null, q0, 400), LO.levelOffsOf({ path: [], marks: [] }, q0, 400), LO.levelOffsOf(VP.verticalPlan(pts, q0, { distanceNm: 400 }), null, 400)] } }""")
+    c.ok(got['has'], got['has'], 'a quote without level-off says `levelOffs: null`')
+    c.eq(got['same'], [True] * 7, 'nothing, undefined, an empty object, two empty lists, seven unreadable rows, a list, a text: the quote is the same, byte for byte', what='no level-off')
+    c.eq(got['long'], [True, None, 0, 0, 0, 0], 'two level-offs longer than the cruise: none counted, `offShort` said, trip, minutes, block and cruise unchanged', what='does not fit')
+    c.ok(got['mass'], got['mass'], 'the quote around the mass (mass.js) without a mass: the same quote')
+    c.eq(got['none'], [None] * 5, 'the path of a flight without constraint, at sea level or between fields at 1 500 and 800 ft, and no path, no quote: no level-off', what='levelOffsOf')
+
+
+@case('K3804', 'Fuel on the constrained path, a sheet without a performance model: the level-off under a SID ceiling is counted at the CLIMB fuel flow of the sheet and the quote says so; the '
+      'one of the arrival at the cruise flow; the cruise is shortened by as much', 'K', tags=('fuel',), designs=('standard',), screens=False,
+      rule='SOG-1036, the ergonomist (B and C): « là où une valeur manque, le devis prend le côté qui consomme le plus ET le dit ; jamais une valeur inventée ». Hand values, sheet: cruise 450 kt, '
+      '2 400 kg/h; climb 300 kt, 4 500 kg/h; wind known, 0 kt. Departure, 12 NM at 5 000 ft: 12 / 300 h = 2.4 min at 4 500 kg/h = 180 kg (`by: climbFlow`); the cruise loses 12 NM: 1.6 min, '
+      '64 kg; the trip gains 116 kg and 0.8 min. Arrival, 30 NM at 8 000 ft: 30 / 450 h = 4 min at 2 400 kg/h = 160 kg (`by: source`), exactly what the cruise loses: the trip does not change. '
+      'Climb 35 000 ft at 2 200 ft/min = 15.909 min, 79.545 NM; descent at 2 000 ft/min = 17.5 min, 87.5 NM: the TOC of the quote is 91.545 NM, its TOD 117.5 NM before the arrival; `climb` '
+      'and `descent` stay the base the path is built from. The contingency follows the trip (5 %): the block gains 121.8 kg. Red before: no level-off counted')
+def k3804(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { """ + _K3803_SETUP + """
+      const q0 = M.quote(base), dep = M.quote({ ...base, levelOffs: { dep: [{ ft: 5000, nm: 12 }] } }), arr = M.quote({ ...base, levelOffs: { arr: [{ ft: 8000, nm: 30 }] } }),
+        both = M.quote({ ...base, levelOffs: { dep: [{ ft: 5000, nm: 12 }], arr: [{ ft: 8000, nm: 30 }] } }), row = x => [x.ft, x.nm, r(x.min), r(x.tas), r(x.ff), r(x.fuel), x.by];
+      return { base: [r(q0.climb.min), r(q0.climb.nm), r(q0.descent.min), r(q0.descent.nm), r(q0.cruise.nm)],
+        dep: [row(dep.levelOffs.dep.rows[0]), d(dep, q0, 'trip'), d(dep, q0, 'minutes'), d(dep, q0, 'block'), r(dep.cruise.nm - q0.cruise.nm), r(dep.levelOffs.tocNm), r(dep.levelOffs.todNm)],
+        arr: [row(arr.levelOffs.arr.rows[0]), d(arr, q0, 'trip'), d(arr, q0, 'minutes'), r(arr.cruise.nm - q0.cruise.nm), r(arr.levelOffs.tocNm), r(arr.levelOffs.todNm)],
+        both: [d(both, q0, 'trip'), d(both, q0, 'minutes'), r(both.cruise.nm - q0.cruise.nm), r(both.levelOffs.dep.fuel), r(both.levelOffs.arr.fuel), r(both.levelOffs.dep.min + both.levelOffs.arr.min)],
+        kept: [dep, arr, both].map(x => JSON.stringify([x.climb, x.descent]) === JSON.stringify([q0.climb, q0.descent])),
+        range: (() => { const o = { ...base, wind: null }, a = M.quote(o), b = M.quote({ ...o, levelOffs: { dep: [{ ft: 5000, nm: 12 }] } });
+          return [b.tripLow <= b.trip && b.trip <= b.tripHigh, r(b.tripLow - a.tripLow) > 100, r(b.tripHigh - a.tripHigh) > 100] })() } }""")
+    c.eq(got['base'], [15.909, 79.545, 17.5, 87.5, 232.955], 'the base: climb 15.909 min and 79.545 NM, descent 17.5 min and 87.5 NM, cruise 232.955 NM', what='base', )
+    c.eq(got['dep'], [[5000, 12, 2.4, 300, 4500, 180, 'climbFlow'], 116, 0.8, 121.8, -12, 91.545, 87.5],
+         'departure level-off, 12 NM at 5 000 ft: 2.4 min at 300 kt, 180 kg at the climb flow of the sheet, said `climbFlow`; trip +116 kg, +0.8 min, block +121.8 kg; cruise −12 NM; TOC 91.545 NM', what='departure')
+    c.eq(got['arr'], [[8000, 30, 4, 450, 2400, 160, 'source'], 0, 0, -30, 79.545, 117.5],
+         'arrival level-off, 30 NM at 8 000 ft: 4 min at 450 kt, 160 kg at the cruise flow of the source, what the cruise loses: trip and time unchanged; TOD 117.5 NM before the arrival', what='arrival')
+    c.eq(got['both'], [116, 0.8, -42, 180, 160, 6.4], 'the two together: the sums', what='both')
+    c.eq(got['kept'], [True, True, True], '`climb` and `descent` of the quote stay the base (what the vertical path is built from)', what='base kept')
+    c.eq(got['range'], [True, True, True], 'a wind not known: the level-off is in both bounds of the trip', what='range')
+
+
+@case('K3805', 'Fuel on the constrained path, with the performance model: the departure level-off is flown at the climb indicated speed of the sheet, at the flow the model gives there; the '
+      'arrival one at the model\'s cruise at that altitude; no climb speed on the sheet: the climb flow, said', 'K', tags=('fuel',), designs=('standard',), screens=False,
+      rule='SOG-1036, the ergonomist (A and C): « palier sous un plafond de SID à la vitesse indiquée de montée de la fiche, débit du modèle à cette vitesse. Pas de 250 kt ajoutés par nous. Non '
+      'tenable à cette vitesse, ou pas de modèle : B ». The true air speed at 5 000 ft of 250 kt indicated is 250 / √σ, σ = 0.8617 in the standard atmosphere: 269 kt (by hand, ± 2 kt: '
+      'compressibility). The figures of the model are its own: the case holds the identities — fuel = minutes × flow, the trip gains the level-off and loses the cruise it replaces, the '
+      'cruise loses its length. Red before: no level-off counted')
+def k3805(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { """ + _K3803_SETUP + """
+      const b = { ...base, perf }, q0 = M.quote(b), q = M.quote({ ...b, levelOffs: { dep: [{ ft: 5000, nm: 12 }], arr: [{ ft: 8000, nm: 30 }] } }), dp = q.levelOffs.dep.rows[0], ar = q.levelOffs.arr.rows[0];
+      const pc = perf.cruise(8000, 'normal'), noIas = M.normalizeSheet({ ...sheet, climb: { rateFpm: 2200, fuelFlowPerHour: 4500, tasKt: 300 } }),
+        q2 = M.quote({ ...b, sheet: noIas, levelOffs: { dep: [{ ft: 5000, nm: 12 }] } });
+      return { model: !!q0.modelled, dep: [dp.by, Math.round(dp.tas), dp.ff > 0, r(dp.fuel - dp.min / 60 * dp.ff), r(dp.min - 12 / dp.tas * 60)],
+        arr: [ar.by, r(ar.tas - pc.tas), r(ar.ff - pc.ff), r(ar.fuel - ar.min / 60 * ar.ff)],
+        sums: [r(q.trip - q0.trip - (q.levelOffs.dep.fuel + q.levelOffs.arr.fuel - (q0.cruise.fuel - q.cruise.fuel))), r(q.minutes - q0.minutes - (dp.min + ar.min - (q0.cruise.min - q.cruise.min))),
+          r(q.cruise.nm - q0.cruise.nm), r(q.levelOffs.tocNm - q0.climb.nm), r(q.levelOffs.todNm - q0.descent.nm), q.trip > q0.trip],
+        kept: JSON.stringify([q.climb, q.descent]) === JSON.stringify([q0.climb, q0.descent]), noIas: [q2.levelOffs.dep.rows[0].by, q2.levelOffs.dep.rows[0].ff] } }""")
+    c.ok(got['model'], got['model'], 'the quote of this sheet is made by the performance model')
+    c.ok(got['dep'][0] == 'model' and abs(got['dep'][1] - 269) <= 2 and got['dep'][2] and got['dep'][3:] == [0, 0], got['dep'],
+         'departure level-off: by the model, at 269 kt true (250 kt indicated at 5 000 ft, ± 2), fuel = minutes × flow, minutes = 12 NM at that speed')
+    c.eq(got['arr'], ['model', 0, 0, 0], 'arrival level-off: the cruise of the model at 8 000 ft, its speed and its flow', what='arrival')
+    c.eq(got['sums'], [0, 0, -42, 12, 30, True], 'the trip and the time gain the level-offs and lose the cruise they replace; the cruise loses 42 NM; TOC +12 NM, TOD +30 NM; the trip is higher', what='sums')
+    c.ok(got['kept'], got['kept'], '`climb` and `descent` stay the base')
+    c.eq(got['noIas'], ['climbFlow', 4500], 'a sheet without a climb indicated speed: the climb flow of the sheet, said `climbFlow` — no speed invented', what='no climb speed')
+
+
+@case('K3806', 'Fuel on the constrained path: the level-offs are read on THE vertical path of the screens, and the quote that counts them has the TOC and the TOD of that path', 'K',
+      tags=('fuel',), designs=('standard',), screens=False,
+      rule='SOG-1036, the ergonomist (D): « un seul chemin vertical, celui de frame/lib/vertical_path.js, lu par le devis ; pas une seconde fonction ». Under a SID ceiling the path climbs '
+      'gently to the point of the ceiling, then at the slope of the model; under a STAR constraint it leaves the cruise earlier. `levelOffsOf(plan, quote, distance)` reads the length of each '
+      'level-off on the MARK of the path (what the TOC or the TOD is moved by) and its altitude on the gentle leg. By hand, climb 120 NM to FL350, descent 110 NM, 400 NM: a ceiling of 5 000 ft '
+      'at 30 NM — the model is at 5 000 ft after 120 × 5/35 = 17.1 NM, so 12.9 NM of level-off and the TOC at 132.9 NM; a constraint of 8 000 ft at 340 NM, 60 NM before the arrival — the '
+      'model needs 110 × 8/35 = 25.1 NM from there, so 34.9 NM of level-off and the TOD at 255.1 NM. The quote that counts them gives back that TOC and that TOD, and the path built from it is '
+      'the same path. Red before: no modules/fuel/level_offs.js')
+def k3806(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { """ + _K3803_SETUP + """
+      const q = { levelFt: 35000, endFt: 35000, climb: { nm: 120, min: 22 }, descent: { nm: 110, min: 23 }, steps: null };
+      const pts = (a, b) => [{ nm: 0, lat: 0, lon: 0 }, { nm: 30, ...(a ? { alt: { type: 'max', ft: a } } : {}) }, { nm: 200 }, { nm: 340, ...(b ? { alt: { type: 'max', ft: b } } : {}) }, { nm: 400 }];
+      const of = (a, b, o = {}) => { const x = LO.levelOffsOf(VP.verticalPlan(pts(a, b), q, { distanceNm: 400, ...o }), q, 400); return x && [x.dep.map(y => [y.ft, r(y.nm, 1)]), x.arr.map(y => [y.ft, r(y.nm, 1)])] };
+      // the chain on a real quote: the base, its path, the level-offs, the quote that counts them, the path again
+      const b = { ...base, perf }, q0 = M.quote(b), P = pts(5000, 8000), plan = VP.verticalPlan(P, q0, { distanceNm: 400 }), lo = LO.levelOffsOf(plan, q0, 400), q1 = M.quote({ ...b, levelOffs: lo }),
+        mark = k => plan.marks.find(m => m.kind === k);
+      return { read: [of(0, 0), of(5000, 0), of(0, 8000), of(5000, 8000), of(5000, 8000, { depFt: 1500, arrFt: 800 })],
+        chain: [mark('toc').moved === true, mark('tod').moved === true, r(q1.levelOffs.tocNm - mark('toc').nm, 1), r(400 - q1.levelOffs.todNm - mark('tod').nm, 1),
+          JSON.stringify(VP.verticalPlan(P, q1, { distanceNm: 400 })) === JSON.stringify(plan), q1.trip > q0.trip, q1.offShort === undefined] } }""")
+    c.eq(got['read'][:4], [None, [[[5000, 12.9]], []], [[], [[8000, 34.9]]], [[[5000, 12.9]], [[8000, 34.9]]]],
+         'no constraint: nothing; a ceiling of 5 000 ft at 30 NM: 12.9 NM at 5 000 ft; 8 000 ft at 340 NM: 34.9 NM at 8 000 ft; the two together', what='read on the path')
+    c.ok(got['read'][4] is not None and [x[0][0] for x in got['read'][4]] == [5000, 8000], got['read'][4], 'between fields at 1 500 and 800 ft: the same two level-offs, at the altitudes of the constraints')
+    c.eq(got['chain'], [True, True, 0, 0, True, True, True],
+         'on a real quote: the two marks are moved; the TOC and the TOD of the quote that counts the level-offs are those of the path (to 0.1 NM); the path built from that quote is the same '
+         'path; the trip is higher; everything fits', what='the chain')
+
+
 # ---------------------------------------------------------------- the SIGMET of the flight (modules/fuel/sigmet_route.js, SPEC 11 bis, F463-F466)
 @case('F463', 'SIGMET of the flight (pure bench): crossed at level and hour = on, 3,000 ft above = near, ended 3 h before = ignored, no area = undrawn, a 400 NM leg is cut',
       'F', tags=('fuel', 'weather'), designs=('standard',), screens=False,
