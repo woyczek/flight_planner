@@ -211,6 +211,33 @@ export const sheetPieces = (sheet, numbered, t) => [
 const own = (table, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key) ? table[key] : null;
 /** Le rang, ou le texte d'une langue de LANGS quand `lang` en est une. */
 const pick = (row, lang) => !row ? null : LANGS.includes(lang) ? row[LANGS.indexOf(lang)] : [...row];
+/** Le nom d'une carte à vue (VAC, VACH) quand sa page ne donne pas de titre, le même sur la Carte et sur Cartes (SOG-1030, SOG-1043) : « Carte à vue » ('') ;
+ *  « Approche à vue » ou « Atterrissage à vue » seulement quand la page le dit (`sight`, servi par AeroDB). Rangs gelés. */
+export const VISUAL_WORD = Object.freeze({
+  '': deepFreeze({
+    VAC: ['Carte à vue (VAC)', 'Visual chart (VAC)', 'Sichtflugkarte (VAC)', 'Carta visual (VAC)'],
+    // SOG-0843 (14 déc.) : la carte d'hélistation de l'atlas VFR
+    VACH: ['Carte à vue hélicoptères (VACH)', 'Helicopter visual chart (VACH)', 'Sichtflugkarte Hubschrauber (VACH)',
+      'Carta visual helicópteros (VACH)'
+    ]
+  }),
+  approach: deepFreeze({
+    VAC: ['Approche à vue (VAC)', 'Visual approach (VAC)', 'Sichtanflug (VAC)', 'Aproximación visual (VAC)'],
+    VACH: ['Approche à vue hélicoptères (VACH)', 'Helicopter visual approach (VACH)', 'Sichtanflug Hubschrauber (VACH)',
+      'Aproximación visual helicópteros (VACH)'
+    ]
+  }),
+  landing: deepFreeze({
+    VAC: ['Atterrissage à vue (VAC)', 'Visual landing (VAC)', 'Sichtlandung (VAC)', 'Aterrizaje visual (VAC)'],
+    VACH: ['Atterrissage à vue hélicoptères (VACH)', 'Helicopter visual landing (VACH)', 'Sichtlandung Hubschrauber (VACH)',
+      'Aterrizaje visual helicópteros (VACH)'
+    ]
+  })
+});
+/** Le rang des quatre langues d'une carte de sorte `kind` dont la page dit `sight` ('landing', 'approach' ; autre ou absent : la page ne dit rien) ; null pour
+ *  une autre sorte que VAC et VACH. */
+export const visualWords = (kind, sight) => own(own(VISUAL_WORD, sight) || VISUAL_WORD[''], kind);
+
 export const uncalCause = (code, lang) => pick(own(UNCAL_LONG, code), lang);
 export const uncalWhy = (code, lang) => pick(own(UNCAL_SHORT, code), lang);
 

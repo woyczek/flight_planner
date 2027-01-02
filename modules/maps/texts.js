@@ -1,6 +1,9 @@
 // Carte V3 — textes de l'interface, quatre langues [fr, en, de, es] (modules/maps/SPEC.md § 4 : tout texte passe par
 // ctx.t ; les libellés de données — codes, noms, niveaux — ne se traduisent pas). Lignes lues par clé dans tous les
 // fichiers du module ; aucune n'est composée ailleurs.
+import {
+  VISUAL_WORD
+} from '../../frame/lib/kept_charts.js';
 export const TX = {
   title: ['Carte', 'Map', 'Karte', 'Mapa'],
   edit: ['Modifier la route', 'Edit the route', 'Route bearbeiten', 'Editar la ruta'],
@@ -1491,32 +1494,18 @@ export const TX = {
   // titres quand l'index des pages n'en donne pas : la sorte, ou la procédure choisie par son nom ({r} : « RWY 21  » ou rien)
   flCharts: ['Cartes du vol', 'Flight charts', 'Karten des Flugs', 'Cartas del vuelo'],
   flFoldAltn: ['Dégagement', 'Alternate', 'Ausweichflugplatz', 'Alternativo'],
-  // SOG-1030 (l'ergonome, 01/01/2027) : une page de VAC (VACH) dont l'en-tête n'est pas reconnu est une « Carte à vue » ; « Approche à vue »
-  // seulement quand AeroDB la marque sight: 'approach' (flChartApproach)
+  // les mots d'une VAC (VACH) sont ceux de frame/lib/kept_charts.js (VISUAL_WORD, SOG-1043), lus aussi par Maintenance › Cartes : « Carte à vue », et
+  // « Approche à vue » ou « Atterrissage à vue » seulement quand AeroDB marque la page (`sight`, SOG-1030)
   flChartKind: {
-    VAC: ['Carte à vue (VAC)', 'Visual chart (VAC)', 'Sichtflugkarte (VAC)', 'Carta visual (VAC)'],
-    // SOG-0843 (14 déc.) : la carte d'hélistation de l'atlas VFR, quand la page ne donne pas de titre publié
-    VACH: ['Carte à vue hélicoptères (VACH)', 'Helicopter visual chart (VACH)', 'Sichtflugkarte Hubschrauber (VACH)',
-      'Carta visual helicópteros (VACH)'
-    ],
+    VAC: VISUAL_WORD[''].VAC,
+    VACH: VISUAL_WORD[''].VACH,
     ADC: ['Carte d’aérodrome (ADC)', 'Aerodrome chart (ADC)', 'Flugplatzkarte (ADC)', 'Plano de aeródromo (ADC)'],
     GMC: ['Mouvements au sol (GMC)', 'Ground movement (GMC)', 'Rollverkehr (GMC)', 'Movimiento en tierra (GMC)'],
     APDC: ['Stationnement (APDC)', 'Parking (APDC)', 'Abstellflächen (APDC)', 'Estacionamiento (APDC)']
   },
-  // SOG-1030 : une page que AeroDB marque `sight: 'approach'` (« approche à vue ») ; lu par sheetParts seul (chart_overlay.js)
-  flChartApproach: {
-    VAC: ['Approche à vue (VAC)', 'Visual approach (VAC)', 'Sichtanflug (VAC)', 'Aproximación visual (VAC)'],
-    VACH: ['Approche à vue hélicoptères (VACH)', 'Helicopter visual approach (VACH)', 'Sichtanflug Hubschrauber (VACH)',
-      'Aproximación visual helicópteros (VACH)'
-    ]
-  },
-  // a page that AeroDB marks `sight: 'landing'` (« atterrissage à vue ») has its own name; read by sheetParts only (chart_overlay.js)
-  flChartLanding: {
-    VAC: ['Atterrissage à vue (VAC)', 'Visual landing (VAC)', 'Sichtlandung (VAC)', 'Aterrizaje visual (VAC)'],
-    VACH: ['Atterrissage à vue hélicoptères (VACH)', 'Helicopter visual landing (VACH)', 'Sichtlandung Hubschrauber (VACH)',
-      'Aterrizaje visual helicópteros (VACH)'
-    ]
-  },
+  // lus par sheetParts seul (chart_overlay.js) : une page marquée « approche à vue » ou « atterrissage à vue »
+  flChartApproach: VISUAL_WORD.approach,
+  flChartLanding: VISUAL_WORD.landing,
   flChartSid: ['SID {r}— {n}', 'SID {r}— {n}', 'SID {r}— {n}', 'SID {r}— {n}'],
   flChartStar: ['STAR — {n}', 'STAR — {n}', 'STAR — {n}', 'STAR — {n}'],
   // SOG-0843 « périmé » : une carte d'un cycle ancien, montrée et marquée ({w} : le mot procStale, {c} : la date du cycle) ; le sens dans l'infobulle

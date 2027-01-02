@@ -273,7 +273,7 @@ def l1400(c):
     if not wide:
         c.eq(got['low'], [], 'targets of 44 px in a narrow window')
     if c.lang == 'fr':
-        c.eq(got['rows'], ['Approche ILS RWY 27', 'Approche à vue', 'Approche à vue', 'Approche RNAV RWY 09', 'Départ PELE 2B · RWY 14'], 'one line per chart, its title')
+        c.eq(got['rows'], ['Approche ILS RWY 27', 'Carte à vue (VAC)', 'Carte à vue (VAC)', 'Approche RNAV RWY 09', 'Départ PELE 2B · RWY 14'], 'one line per chart, its title')
         c.eq(got['words'], ['éditeur', 'grille', 'grille', 'grille', 'éditeur'], 'the short word of the method')
         c.eq(got['folds'], ['2 pages sans grille'], 'one folded line for the pages without a grid')
     c.eq(c.js("() => { const [a, b] = [...document.querySelector('[data-planches] [data-nogrid]').children].map(e => e.getBoundingClientRect()); return b.top < a.bottom && a.top < b.bottom }"), True,
@@ -710,7 +710,7 @@ def l1406(c):
         c.eq(got['rows'], [['LFXA · Approche RNAV RWY 09', 'calage bon'],
                            ['LFXB · Approche ILS RWY 27', 'calage bon, remplace le verdict livré (calage faux)'],
                            ['LFXC · Départ PELE 2B · RWY 14', 'page écartée'],
-                           ['LFXD · Approche à vue', 'retrait du verdict (page écartée)']], 'airfield, title and action (no number of page: each document has one page, K2383); a replacement is on ONE line and names the verdict it replaces (the entry is joined to its card by the key, `deliveredBehind`); a withdrawal names the verdict withdrawn')
+                           ['LFXD · Carte à vue (VAC)', 'retrait du verdict (page écartée)']], 'airfield, title and action (no number of page: each document has one page, K2383); a replacement is on ONE line and names the verdict it replaces (the entry is joined to its card by the key, `deliveredBehind`); a withdrawal names the verdict withdrawn')
         c.eq(got['write'], 'Enregistrer l’export (4)', 'the button that writes, with its count')
         c.eq(got['note'], 'L’export est enregistré sur ce poste. Il entre dans la suite après relecture ; rien ne part d’ici.', 'where it is saved, nothing leaves from here')
     c.ok(got['cancel'] and c.js("window.__pl.delivered || 0") == 0, str(got['cancel']), 'nothing is written before the button')
@@ -896,7 +896,7 @@ def l1409(c):
     c.eq(c.count('[data-planches] [data-withdraw-why]'), 0, 'the consequence is not repeated')
     c.tap('[data-planches] [data-ship-open]')
     if fr:
-        c.eq(c.js(_SHIP)['rows'][-1], ['LFXD · Approche à vue', 'retrait du verdict (calage à la main)'], 'in the list, the verdict withdrawn is named')
+        c.eq(c.js(_SHIP)['rows'][-1], ['LFXD · Carte à vue (VAC)', 'retrait du verdict (calage à la main)'], 'in the list, the verdict withdrawn is named')
     c.tap('[data-planches] [data-ship-cancel]')
     c.js("() => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === '✕').forEach(b => b.click())")
     c.settle()
@@ -1632,8 +1632,8 @@ def l1455(c):
     _open(c, cards=mine)
     c.tap('[data-planches] [data-chip=pending]')
     rows = c.js("[...document.querySelectorAll('[data-planches] [data-key] .pl-t')].map(e => e.textContent)")
-    kind = {'fr': ('Approche', 'Départ', 'Arrivée', 'Approche à vue', 'titre non lu'), 'en': ('Approach', 'Departure', 'Arrival', 'Visual approach', 'title not read'),
-            'de': ('Anflug', 'Abflug', 'Ankunft', 'Sichtanflug', 'Titel nicht gelesen'), 'es': ('Aproximación', 'Salida', 'Llegada', 'Aproximación visual', 'título no leído')}[c.lang]
+    kind = {'fr': ('Approche', 'Départ', 'Arrivée', 'Carte à vue (VAC)', 'titre non lu'), 'en': ('Approach', 'Departure', 'Arrival', 'Visual chart (VAC)', 'title not read'),
+            'de': ('Anflug', 'Abflug', 'Ankunft', 'Sichtflugkarte (VAC)', 'Titel nicht gelesen'), 'es': ('Aproximación', 'Salida', 'Llegada', 'Carta visual (VAC)', 'título no leído')}[c.lang]
     app, dep, arr, vis, unread = kind
     want = sorted([f'{app} ILS Z LOC · RWY 14R', 'IAC RNAV Z · RWY 09', 'IAC ILS RWY 27', f'{app} · RWY 32L', f'{dep} · RWY 14', f'{arr} · {unread}', f'{app} · {unread}', vis])
     c.eq(sorted(rows), want, 'one ladder: the title of the file made with its kind and the runway apart, a page title with the runway it does not say, no doubled runway, « titre non lu » for a procedure chart with neither, a VAC keeps its kind')
@@ -3596,7 +3596,7 @@ def l1469(c):
              'de': ['noch nicht gelesen', 'Lesen fehlgeschlagen, Grund unbekannt', 'noch nicht gelesen', 'wird gelesen'], 'es': ['aún sin leer', 'lectura fallida, motivo desconocido', 'aún sin leer', 'se está leyendo']}[c.lang]
     c.ok(all(wd in x['text'] for x, wd in zip(got, words)), str([x['text'] for x in got]), 'every line says its state, the one that is being read too')
     if c.lang == 'fr':
-        c.eq([x['text'] for x in got], ['LFMI · Approche à vue\u202f: pas encore lue.', 'LFLX · Approche\u202f: lecture échouée, raison inconnue.', 'LFXA · Départ\u202f: pas encore lue.', 'LFXB · Approche à vue\u202f: lecture en cours.'],
+        c.eq([x['text'] for x in got], ['LFMI · Carte à vue (VAC)\u202f: pas encore lue.', 'LFLX · Approche\u202f: lecture échouée, raison inconnue.', 'LFXA · Départ\u202f: pas encore lue.', 'LFXB · Approche à vue\u202f: lecture en cours.'],
              'the words of the four states, with the thin space before the colon')
     c.eq(c.count('[data-planches] [data-kept-lib]'), 1, 'the state of the launcher (the PDF reading) is said ONCE above the list, not on every line')
     c.ok(w['pdf'][c.lang] in c.text('[data-planches] [data-kept-lib]'), c.text('[data-planches] [data-kept-lib]'), 'with the sentence of pdf_cause.js (the cause that pdfReady gives)')
@@ -3767,7 +3767,7 @@ console.log(JSON.stringify(out));
     short = {'fr': ['pas de piste pour la caler', 'extrémités de piste introuvables'], 'en': ['no runway to calibrate it on', 'runway ends not found'], 'de': ['keine Piste zum Kalibrieren', 'Pistenenden nicht gefunden'],
              'es': ['sin pista para calibrarla', 'extremos de pista no encontrados']}
     plan_words = {'fr': 'plan du terrain', 'en': 'aerodrome plan', 'de': 'Flugplatzplan', 'es': 'plano del aeródromo'}
-    natures = {'fr': 'Approche à vue (hélistation)', 'en': 'Visual approach (heliport)', 'de': 'Sichtanflug (Heliport)', 'es': 'Aproximación visual (helipuerto)'}
+    natures = {'fr': 'Carte à vue hélicoptères (VACH)', 'en': 'Helicopter visual chart (VACH)', 'de': 'Sichtflugkarte Hubschrauber (VACH)', 'es': 'Carta visual helicópteros (VACH)'}
     for i, lang in enumerate(LANGS):
         heli, runway, page = got['longs'][lang]
         c.eq((said[lang][0] in heli, said[lang][1] in heli, said[lang][1] in runway, said[lang][0] in runway, said[lang][1] in page), (True, False, True, False, True),
@@ -5294,3 +5294,47 @@ def k2384(c):
     c.until("!!document.querySelector('[data-planches] [data-head] h2')", timeout=15000, what='the open chart has its title')
     c.eq(c.text('[data-planches] [data-head] h2'), f'LFXC · Approche à vue inventée · {page} 2', 'the open chart carries the same name as its line')
     c.check_errors()
+
+
+@case('K3793', 'A visual chart (VAC, VACH) with no title of its own carries the SAME name on the Map and in Maintenance › Cartes, from one table of words: « Carte à vue » when its page says nothing, « Approche à vue » or '
+      '« Atterrissage à vue » when the page says it (`sight`), four languages', 'K', tags=('data', 'planches', 'maps'), static=True,
+      rule='SOG-1043, the ergonomist, 2 Jan 2027: ONE rule read at the same place by the two screens, not two lists')
+def k3793(c):
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    if not node:
+        c.skip('node is not here')
+    script = r"""
+const base = process.argv[1], at = f => new URL(f, base).href;
+const [S, M, X, P, D] = await Promise.all(['modules/maps/state.js', 'modules/maps/chart_overlay.js', 'modules/maps/texts.js', 'modules/data/planches_model.js', 'modules/data/planches_texts.js']
+  .map(f => import(at(f))));
+const cases = ['VAC', 'VACH'].flatMap(kind => ['', 'approach', 'landing', 'constructor'].map(sight => [kind, sight]));
+const out = { maintenance: [], map: [], filter: [], kept: [], one: ['VAC', 'VACH'].map(k => D.TXP.kinds[k] === X.TX.flChartKind[k]) };
+for (let i = 0; i < 4; i++) {
+  const t = (row, v) => v ? row[i].replace('{n}', v.n) : row[i];
+  S.setS({ ctx: { t } });
+  out.maintenance.push(cases.map(([kind, sight]) => P.titleOf({ kind, sight, page: 1 }, t, D.TXP)));
+  out.map.push(cases.map(([kind, sight]) => M.sheetTitle(t(X.TX.flChartKind[kind]), { page: 1, sheets: 1, name: '', drawing: '', file: '', kind, sight }, true, kind)));
+  out.filter.push(t(D.TXP.types.vac));
+  out.kept.push(['VAC', 'VACH'].map(k => t(D.TXP.kinds[k])));
+}
+console.log(JSON.stringify(out));
+"""
+    r = subprocess.run([node, '--input-type=module', '-e', script, c.root.as_uri() + '/'], capture_output=True, text=True, encoding='utf-8', timeout=60, cwd=str(c.root))
+    c.ok(r.returncode == 0, r.stderr[-600:], 'the modules of the two screens load under node', what='node')
+    got = json.loads(r.stdout.strip().splitlines()[-1])
+    # for each language: nothing said, « approche à vue », « atterrissage à vue » — the VAC then the VACH
+    words = [(('Carte à vue (VAC)', 'Approche à vue (VAC)', 'Atterrissage à vue (VAC)'), ('Carte à vue hélicoptères (VACH)', 'Approche à vue hélicoptères (VACH)', 'Atterrissage à vue hélicoptères (VACH)')),
+             (('Visual chart (VAC)', 'Visual approach (VAC)', 'Visual landing (VAC)'), ('Helicopter visual chart (VACH)', 'Helicopter visual approach (VACH)', 'Helicopter visual landing (VACH)')),
+             (('Sichtflugkarte (VAC)', 'Sichtanflug (VAC)', 'Sichtlandung (VAC)'), ('Sichtflugkarte Hubschrauber (VACH)', 'Sichtanflug Hubschrauber (VACH)', 'Sichtlandung Hubschrauber (VACH)')),
+             (('Carta visual (VAC)', 'Aproximación visual (VAC)', 'Aterrizaje visual (VAC)'), ('Carta visual helicópteros (VACH)', 'Aproximación visual helicópteros (VACH)', 'Aterrizaje visual helicópteros (VACH)'))]
+    LANGS = ["fr", "en", "de", "es"]
+    for i, (vac, vach) in enumerate(words):
+        want = [x for nothing, approach, landing in (vac, vach) for x in (nothing, approach, landing, nothing)]
+        c.eq(got['maintenance'][i], want, f'{LANGS[i]}: Maintenance: the words of what the page says, the default for nothing or an unknown value', what=f'maintenance {i}')
+        c.eq(got['map'][i], want, f'{LANGS[i]}: the Map writes the same names', what=f'map {i}')
+        c.eq(got['kept'][i], [vac[0], vach[0]], f'{LANGS[i]}: a chart kept and not read yet has the default name', what=f'kept {i}')
+    c.eq(got['filter'], ['Cartes à vue', 'Visual charts', 'Sichtflugkarten', 'Cartas visuales'], 'the type filter says the same words', what='filter')
+    c.eq(got['one'], [True, True], 'one table: the two screens read the very same rows', what='one')

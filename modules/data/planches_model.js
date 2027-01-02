@@ -6,7 +6,8 @@ import {
 } from '../../frame/lib/plural.js';
 import {
   isInsetSheet,
-  sheetPieces
+  sheetPieces,
+  visualWords
 } from '../../frame/lib/kept_charts.js';
 
 /** Les puces de la file, dans l'ordre de l'écran. */
@@ -192,12 +193,13 @@ export function severalOf(cards, sha, unknown = false) {
  *  traduit) ; un nom fait du nom de fichier publié (`titleFrom` 'file', mots d'une liste fermée, sans la piste) précédé de la sorte (« Approche ILS Z LOC ») ;
  *  sinon la sorte seule. La piste se montre TOUJOURS quand elle est connue (« · RWY 14R »), sauf à côté d'un titre qui la dit déjà ; sans titre ni piste,
  *  une carte de procédure dit « titre non lu » (jamais « Approche » seul : vingt lignes pareilles ne se distinguent pas). Puis la feuille (sheetPieces : « page n »
- *  seulement quand le document a plusieurs pages, `several`, puis « plan du terrain »). `t` traduit un texte [fr, en, de, es], `T` = TXP. */
+ *  seulement quand le document a plusieurs pages, `several`, puis « plan du terrain »). La sorte d'une carte à vue vient de la règle commune avec la Carte
+ *  (visualWords, SOG-1043) : ce que dit sa page (`sight`) quand la file le porte. `t` traduit un texte [fr, en, de, es], `T` = TXP. */
 export function titleOf(c, t, T, several = false) {
   const rwy = c.runway ? fill(t(T.runway), {
       r: c.runway
     }) : '',
-    kind = t(T.kinds[c.kind] || T.kinds.OTHER),
+    kind = t(visualWords(c.kind, c.sight) || T.kinds[c.kind] || T.kinds.OTHER),
     base = !c.name ? kind : c.titleFrom === 'file' ? `${kind} ${c.name}` : c.name,
     // une carte de procédure sans titre ni piste : rien ne la distingue de ses sœurs, la phrase le dit
     unread = !c.name && !rwy && ['IAC', 'SID', 'STAR'].includes(c.kind) ? t(T.titleUnread) : '',

@@ -1,8 +1,9 @@
 // V3 data — textes de Maintenance › Cartes, volet « Planches » : [fr, en, de, es] (CLAUDE.md : quatre langues, à l'écriture).
 // {clé} est remplacée par planches_model.fill ; les accords sont écrits en deux textes (un / plusieurs).
 import {
-  UNCAL
-} from '../../frame/lib/kept_charts.js'; // les causes d'une carte lue sans calage : une seule table, lue aussi par la Carte
+  UNCAL,
+  VISUAL_WORD
+} from '../../frame/lib/kept_charts.js'; // les causes d'une carte lue sans calage et les mots d'une carte à vue : une seule table, lue aussi par la Carte
 export const TXP = {
   title: ['Cartes', 'Charts', 'Karten', 'Cartas'],
   // la file
@@ -40,7 +41,7 @@ export const TXP = {
   nextTrack: ['Suivante à juger', 'Next to judge', 'Nächste zu beurteilen', 'Siguiente por juzgar'],
   types: {
     all: ['Tous les types', 'All types', 'Alle Typen', 'Todos los tipos'],
-    vac: ['Approches à vue', 'Visual approaches', 'Sichtanflüge', 'Aproximaciones visuales'],
+    vac: ['Cartes à vue', 'Visual charts', 'Sichtflugkarten', 'Cartas visuales'],
     iac: ['Approches aux instruments', 'Instrument approaches', 'Instrumentenanflüge', 'Aproximaciones por instrumentos'],
     sid: ['Départs', 'Departures', 'Abflüge', 'Salidas'],
     star: ['Arrivées', 'Arrivals', 'Ankünfte', 'Llegadas'],
@@ -56,8 +57,8 @@ export const TXP = {
   noGridN: ['{n} pages sans grille', '{n} pages without a grid', '{n} Seiten ohne Gitter', '{n} páginas sin cuadrícula'],
   // le titre d'une carte : la sorte, le nom, la piste, la page
   kinds: {
-    VAC: ['Approche à vue', 'Visual approach', 'Sichtanflug', 'Aproximación visual'],
-    VACH: ['Approche à vue (hélistation)', 'Visual approach (heliport)', 'Sichtanflug (Heliport)', 'Aproximación visual (helipuerto)'],
+    VAC: VISUAL_WORD[''].VAC, // la page ne dit rien ; ce qu'elle dit (`sight`) passe par visualWords (planches_model.titleOf)
+    VACH: VISUAL_WORD[''].VACH,
     IAC: ['Approche', 'Approach', 'Anflug', 'Aproximación'],
     SID: ['Départ', 'Departure', 'Abflug', 'Salida'],
     STAR: ['Arrivée', 'Arrival', 'Ankunft', 'Llegada'],
