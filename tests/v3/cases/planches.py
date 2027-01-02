@@ -4905,7 +4905,7 @@ def k2254(c):
     c.check_errors()
 
 @case('K2380', 'Cartes: a LINE of the list of a page with NO calibration, whatever the cause (no automatic calibration, no frame, no points, graduations too few on a SID), carries the LINK « Caler à la main » after its sentence INSIDE the line — '
-      'no height more than a line of a calibrated page, two targets that do not overlap (the link opens the hand calibration of THAT chart, the rest of the line opens the chart), the gesture wins on a narrow window (the cause word leaves the line, never a wrap); a calibrated page has no link',
+      'the link adds no height to its line, two targets that do not overlap (the link opens the hand calibration of THAT chart, the rest of the line opens the chart), the gesture wins on a narrow window (the cause word leaves the line, never a wrap); a calibrated page has no link',
       'K', tags=('data', 'planches'), langs4=True, designs=('standard',), screens=True, night=False,
       rule='the ergonomist, 22 and 23 Dec 2026 (α7): ONE rule, a page with no calibration offers the gesture « Caler à la main » in its line whatever the cause (a SID or a STAR whose automatic calibration failed too); in the list, in the line, same height, a link not a button')
 def k2380(c):
@@ -4931,10 +4931,12 @@ def k2380(c):
     c.ok(zone['zone'][0] >= 44 and zone['zone'][1] >= 44, zone, 'the target of the link measures 44 x 44 at least')
     c.ok(abs(zone['column'][0] - zone['column'][1]) <= 2 and zone['column'][0] >= 44, zone, 'the column of the link is as high as the WHOLE line (it never needs to go beyond)')
     c.ok(zone['gap'] >= -1, zone, 'the two targets do not overlap: the link starts where the button of the line ends')
-    c.ok(zone['titleGap'] >= 0, zone, 'the title is cut before the column of the link, never under it')
+    c.ok(zone['titleGap'] >= 0, zone, 'the title stops before the column of the link, never under it')
     c.ok(zone['textBottom'] <= 4, zone, 'the link is on the second text line of the line, at the foot of the line like the cause')
-    h = lambda sha: c.js(f"Math.round((e => e.parentElement.classList.contains('pl-rowwrap') ? e.parentElement : e)(document.querySelector('{row(sha)}')).getBoundingClientRect().height)")
-    c.eq([h('ils'), h('rnav'), h('sid')], [h('vac')] * 3, 'the lines with the link are all as high, whatever the cause')
+    # what a line adds to its title (the second line and the margins): the same whatever the cause; a title that does not fit takes a second line, never « … » (SOG-1043)
+    h = lambda sha: c.js(f"(e => Math.round(e.closest('.pl-rowwrap').getBoundingClientRect().height - e.querySelector('.pl-t').getBoundingClientRect().height))(document.querySelector('{row(sha)}'))")
+    c.eq([h('ils'), h('rnav'), h('sid')], [h('vac')] * 3, 'the link adds no height to its line, whatever the cause')
+    c.eq(c.js("[...document.querySelectorAll('[data-planches] [data-groups] .pl-rowwrap .pl-t')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)"), [], 'no title is cut')
     wrap = c.js(f"(() => {{ const w = document.querySelector('{row('vac')} .pl-w'); return [w.scrollWidth <= w.clientWidth + 1, w.getBoundingClientRect().height < 24, w.dataset.tight || ''] }})()")
     c.ok((wrap[0] or wrap[2] == '1') and wrap[1], wrap, 'the second line is never wrapped: the sentence fits in its place, or leaves it (a hidden word), and the link stays on ONE line')
     if c.width <= 760 and c.lang == 'de':
