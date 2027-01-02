@@ -31551,3 +31551,57 @@ def k3807(c):
     # a STAR keeps today's rule, a flight without a constraint is the same
     c.eq(o['star']['path'], [[0, 0], [30, 20000], [205, 20000], [240, 8330], [250, 5000], [300, 0]], 'a STAR ceiling: the path of today (the descent of the model up to 5 000 ft at 250 NM)', what='star')
     c.eq(o['free']['path'], [[0, 0], [30, 20000], [240, 20000], [300, 0]], 'no constraint: the path of the model (TOC 30, TOD 240)', what='free')
+
+
+@case('K3813', 'The path under a ceiling is the highest one the bounds allow: the climb at the slope of the model up to a SID ceiling, then a level stretch to its point (10 000 ft at 20 NM: 0:0 15:10000 20:10000, then the climb goes on); after a STAR ceiling a level stretch, then the descent at the slope of the model; the TOC and the TOD do not move, and a flight without a constraint has the path it had (SOG-1044)', 'K',
+      langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('frame', 'profile'),
+      rule='the ergonomist through the relay, 2 Jan 2027 (SOG-1044, second piece): under a SID ceiling the line climbed in a gentle slope from the ground to the point (0:0 20:10000) while the slope of the model reaches 10 000 ft at 15 NM; the cut judges the terrain and the airspaces it crosses on this line, and the aircraft was too low on it; the same on the arrival under a STAR ceiling. The comment of verticalPlan promised it (« tient le chemin à plat jusqu\'à elle »): a node was missing where the slope reaches the ceiling. Pre-flight reads the TOC and the TOD (modules/fuel/level_offs.js: K3803 to K3806): they do not move')
+def k3813(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    c.ok(bool(node), 'no node', 'node is here (this case needs it)')
+    script = """
+      import(process.argv[2]).then(V => {
+        const P = (id, nm, extra = {}) => ({ id, lat: 0, lon: nm / 60, nm, ...extra });
+        const q = { levelFt: 20000, climb: { nm: 30 }, descent: { nm: 60 } };
+        const sid = (nm, ft) => P('S' + nm, nm, { origin: 'sid', alt: { type: 'max', ft } });
+        const star = (nm, type, ft) => P('T' + nm, nm, { origin: 'star', alt: { type, ft } });
+        const run = (pts, xs) => { const v = V.verticalPlan(pts, q, { distanceNm: pts.at(-1).nm }), m = k => v.marks.find(x => x.kind === k);
+          return { path: v.path.map(p => [p.nm, p.ft]), toc: m('toc').nm, tod: m('tod').nm, at: xs.map(x => Math.round(V.verticalAt(v.path, x))) }; };
+        const D = 300;
+        console.log(JSON.stringify({
+          at20: run([P('A', 0), sid(20, 10000), P('D', D)], [10, 15, 17, 20, 30]),
+          at40: run([P('A', 0), sid(40, 10000), P('D', D)], [10, 15, 30, 40, 47.5, 55]),
+          at32: run([P('A', 0), sid(32, 19000), P('D', D)], [20, 28.5, 30, 32, 33.5]),
+          two: run([P('A', 0), sid(40, 10000), sid(60, 15000), P('D', D)], [15, 40, 44, 47.5, 55, 60, 67.5]),
+          star: run([P('A', 0), star(250, 'max', 5000), P('D', D)], [220, 240, 250, 270, 285, 292.5, 300]),
+          starAt: run([P('A', 0), star(200, 'at', 6000), P('D', D)], [158, 190, 200, 240, 282, 291, 300]),
+          free: run([P('A', 0), P('D', D)], [10, 30, 100, 240, 270])
+        }));
+      }).catch(e => { console.log(JSON.stringify({ error: String(e) })) });
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / 'k3813.mjs').write_text(script, encoding='utf-8')
+        r = subprocess.run([node, str(Path(tmp) / 'k3813.mjs'), (ROOT / 'frame/lib/vertical_path.js').as_uri()], capture_output=True, text=True, timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-300:], 'the module is readable')
+    o = json.loads(r.stdout.strip().splitlines()[-1])
+    c.ok('error' not in o, o, 'vertical_path.js runs')
+    near = lambda got, want, tol=20: len(got) == len(want) and all(abs(g - w) <= tol for g, w in zip(got, want))
+    # the climb at the slope of the model (20 000 ft in 30 NM: 667 ft/NM) up to a SID ceiling, then level to its point
+    a = o['at20']
+    c.ok(near(a['at'], [6670, 10000, 10000, 10000, 16670]) and [15, 10000] in a['path'], [a['at'], a['path']], 'ceiling 10 000 ft at 20 NM: 6 670 ft at 10 NM (the slope of the model), 10 000 ft at 15 NM, level to 20 NM, then the climb goes on (16 670 ft at 30 NM)', what='sid 20')
+    b = o['at40']
+    c.ok(near(b['at'], [6670, 10000, 10000, 10000, 15000, 20000]) and [15, 10000] in b['path'], [b['at'], b['path']], 'ceiling 10 000 ft at 40 NM: 10 000 ft from 15 NM to 40 NM, then the climb to the level at 55 NM', what='sid 40')
+    s = o['at32']
+    c.ok(near(s['at'], [13330, 19000, 19000, 19000, 20000]) and [28.5, 19000] in s['path'], [s['at'], s['path']], 'ceiling 19 000 ft at 32 NM: the slope reaches it at 28.5 NM, level to 32 NM, the level at 33.5 NM', what='sid 32')
+    t = o['two']
+    c.ok(near(t['at'], [10000, 10000, 12670, 15000, 15000, 15000, 20000]) and [47.5, 15000] in t['path'], [t['at'], t['path']], 'two ceilings in a row: level at 10 000 ft from 15 to 40 NM, the climb to 15 000 ft at 47.5 NM, level to 60 NM, the level at 67.5 NM', what='two')
+    # the arrival: the descent at the slope of the model down to the ceiling, then level, then the descent at the slope of the model to the ground
+    r1 = o['star']
+    c.ok(near(r1['at'], [15000, 8330, 5000, 5000, 5000, 2500, 0]) and [285, 5000] in r1['path'], [r1['at'], r1['path']], 'STAR ceiling 5 000 ft at 250 NM: reached at the slope of the model (333 ft/NM), level to 285 NM, then the descent at the same slope to the ground at 300 NM', what='star')
+    r2 = o['starAt']
+    c.ok(near(r2['at'], [20000, 9330, 6000, 6000, 6000, 3000, 0]) and [282, 6000] in r2['path'], [r2['at'], r2['path']], 'STAR « at » 6 000 ft at 200 NM: the descent starts at 158 NM, level from 200 to 282 NM, the ground at 300 NM', what='star at')
+    # the TOC and the TOD of the model of today do not move, and nothing changes without a constraint
+    c.eq([a['toc'], b['toc'], s['toc'], t['toc'], r1['toc'], r1['tod'], r2['tod'], o['free']['toc'], o['free']['tod']], [35, 55, 33.5, 67.5, 30, 205, 158, 30, 240], 'the TOC and the TOD are where the path reaches and leaves the level (they do not move with the level stretches)', what='marks')
+    c.eq(o['free']['path'], [[0, 0], [30, 20000], [240, 20000], [300, 0]], 'no constraint: the path of the model', what='free')
