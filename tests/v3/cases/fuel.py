@@ -6880,6 +6880,30 @@ _SLOW_PROCS = """(() => { const prev = Object.getOwnPropertyDescriptor(window, '
     set: v => prev && prev.set ? prev.set(slow(v)) : (real = slow(v)) }) })()"""
 
 
+def _xcp_aero(long=False):
+    """The invented LFXC and LFXD of the published base; `long`: names long enough to pass the header of a side at 360 px (K3788)."""
+    n = ('TERRAIN INVENTÉ DE LA GRANDE PLAINE DU MARAIS ET DE SES ENVIRONS', 'AÉRODROME INVENTÉ DES HAUTS PLATEAUX DU NORD-EST ET DU LAC') if long else (
+        'TERRAIN INVENTÉ C', 'TERRAIN INVENTÉ D')
+    return {'aerodromes': [{'icao': 'LFXC', 'name': n[0], 'lat': 46.40, 'lon': -0.70, 'elev': 120, 'hardLen': 1800, 'public': True},
+                           {'icao': 'LFXD', 'name': n[1], 'lat': 47.40, 'lon': 1.70, 'elev': 300, 'hardLen': 2200, 'public': True}],
+            'cells': {'46': [[-1, 1]], '47': [[1, 1]]}}
+
+
+def _xcp_docs():
+    """LFXC → LFXD, both invented, with procedures (not the bench's _xc_docs of the masses) (SOG-1041, the relay, 2 Jan 2027: no real aerodrome in a new case): two published SIDs at LFXC (the departure has its rows),
+    nothing at LFXD. Nothing from an AIP."""
+    from fixtures.procedures import rec as _prec, file as _pfile, pt as _ppt
+    docs = flight_docs()
+    for d in docs:
+        if d[0].endswith('current_flight.json'):
+            d[1]['route'] = {'text': 'LFXC LFXD', 'dep': 'LFXC', 'arr': 'LFXD', 'manual': True,
+                             'points': [{'id': 'LFXC', 'lat': 46.40, 'lon': -0.70}, {'id': 'LFXD', 'lat': 47.40, 'lon': 1.70}]}
+    # the cycle of the published base seeded with them (aero_docs): the card reads the procedures of that cycle
+    sids = [_prec('LFXC', 'SID', name, [rw], [_ppt(1, 'RW' + rw, 46.40, -0.70), _ppt(2, pid, lat, lon, {'type': 'min', 'ft': 3000})], src_cycle=AERO_CYCLE)
+            for name, rw, pid, lat, lon in (('XCA1A', '10', 'XCAAA', 46.5, -0.4), ('XCB1B', '28', 'XCBBB', 46.6, -0.9))]
+    return docs + [[f'proc/{AERO_CYCLE}/LFXC.json', _pfile('LFXC', sids, [{'id': '10', 'lat': 46.40, 'lon': -0.71, 'elev': 120, 'qfu': 100}, {'id': '28', 'lat': 46.40, 'lon': -0.69, 'elev': 120, 'qfu': 280}], cy=AERO_CYCLE), 'reference']]
+
+
 def _uk_docs():
     """EGLL → KJFK, with an invented EGLL: a published approach (the card has data) and, read by hand earlier from the UK package, two SIDs
     read IN PART (one point: the exit, its level, its position; cycle unknown, written 1970-01-01). Nothing from an AIP."""
@@ -26240,9 +26264,8 @@ def k3738(c):
            'red before: the fallback rgba(0,0,0,…) of the day; captures in the dark tone at 1280 and 390 for the ergonomist')
 def k3787(c):
     D = f'{FUEL} [data-proc="dep"]'
-    c.page.add_init_script(_UK_STUB)
     _route_launcher(c, ['route/compute'])
-    c.open('fuel', docs=_uk_docs())
+    c.open('fuel', docs=_xcp_docs(), aero_extra=_xcp_aero())
     c.eq(c.js("document.documentElement.dataset.tone || ''"), 'night', 'the page is in the night tone', what='tone')
     to_step(c, 1)
     c.until(f"!document.querySelector('{D}[data-procwait]') && !!document.querySelector('{D} [data-procfoot]')", timeout=15000, what='the departure drawn')
