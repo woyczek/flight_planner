@@ -12,6 +12,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ### V3
 - Shared numbered HTML AWY reading: add a visible-history/combined-course variant and an unregistered Mauritius declaration, with raw-source identities, own-distance guards and unchanged earlier layout facts.
 - Fuel, « Auto » (SOG-1048): when « Auto » keeps a level other than the « least fuel » one of the curve, the curve says why — the other level saves less than 2%, and « Auto » prefers the lower one. The button's tooltip and the help say the rule.
+- Fuel, « Auto » (SOG-1048 b): winds READ that replace prolonged winds give « Auto » one more verified pose, one only (K3820).
 - Fuel, a started flight: changing a procedure in flight no longer changes the fuel, the time or the block; the level-offs of the departure quote are kept with the quote and read back, only the legs and the vertical path follow the new procedure (F16, SOG-1036).
 - Fuel, procedures card: on a phone the folded line of a side never writes one text over another; once the aerodrome name has given way entirely, the summary goes whole to a second line, the state mark and the map button staying on the first (F72, K3836).
 - Fuel, « Auto » (SOG-1045): when the level is left to « Auto », the forecast is read up to the limit of the aircraft, so the level is chosen on winds that were read — above FL387 they were those of FL387.

@@ -6237,7 +6237,7 @@ function levelAuto(C) {
   const over = f.level?.auto && C.D && !cands.length ? AL.overCeilWhy(lim, TFL.floorFt(), tt) : null; // SOG-0653 : dit, jamais tu
   if (over) return lvlLines(line, '', over), false;
   // SOG-0529, SOG-0908 : le moteur de route vérifie (route/levels, une demande par clé du vol) ; le choix se fait ici
-  const J = cands.length ? autoJudge(cands, blind, +f.route?.trackDeg || 0) : null,
+  const J = cands.length ? autoJudge(cands, blind, +f.route?.trackDeg || 0, WD.seriesExt(C.D, f)) : null,
     L = S.autoLv;
   // SOG-0659 (l'utilisateur, 14/12 : « on peut cliquer plusieurs fois dessus ») : pendant son calcul, « Auto » est éteint, sa cause dans
   // son titre et son nom ; la ligne sous la rangée dit déjà le niveau vérifié (« Vérification de la route à FL380… ») ; un second toucher
@@ -6354,7 +6354,8 @@ const AUTO_CUT_BAND = 15;
  *  la demande d'avant (`old`), une recherche. Le résultat (les niveaux jugés des recherches, dans leur ordre) posé dans S.autoLv ; un
  *  vol changé, « Auto » retiré ou un démontage l'oublient (la clé, gone). */
 async function autoRun(s, key, launcher, ctrl, pool, old) {
-  const live = () => !gone(s) && s.autoLv?.key === key ? s.autoLv : null,
+  const live = () => !gone(s) && s.autoLv?.key === key && s.autoLv.ctrl === ctrl ? s.autoLv :
+    null, // la recherche refaite a la même clé : son contrôleur la distingue
     flOf = c => Math.round(c.h / 100),
     ca = routeArgs('compute'),
     search = async list => {
@@ -6449,7 +6450,7 @@ async function autoRun(s, key, launcher, ctrl, pool, old) {
  *  sa parité, dans le même ordre. Rend { busy, fl } pendant l'appel (fl : le niveau en cours) ; { none }
  *  (la phrase) quand aucun n'est valide ; sinon { pick, engine, say(fl, t) } — pick : le premier valide que le moteur ne dit pas hors règle
  *  (sinon le premier valide, dit) ; sans lanceur ou sur un échec, `blind`, « route non vérifiée (cause) ». */
-function autoJudge(cands, blind, trackDeg) {
+function autoJudge(cands, blind, trackDeg, ext) {
   const launcher = S.ctx.launcher,
     flOf = c => Math.round(c.h / 100),
     unchecked = cause => ({
@@ -6484,11 +6485,17 @@ function autoJudge(cands, blind, trackDeg) {
   if (S.autoHeld === key && !S.autoLv) return {
     held: true
   };
-  if (S.autoLv?.key !== key) {
+  // SOG-1048 (b) : des vents lus à la place de vents prolongés refont la recherche UNE fois (WD.autoReread) ; elle ne repose pas `blind` (blindSet) :
+  // le niveau ne change qu'une fois de plus, au niveau vérifié, dit par la ligne qu'« Auto » a déjà
+  const again = WD.autoReread(S.autoLv, key, ext);
+  if (S.autoLv?.key !== key || again) {
     autoStop();
     const ctrl = new AbortController();
     S.autoLv = {
       key,
+      ext,
+      reread: again,
+      blindSet: again,
       busy: true,
       ctrl,
       fls: [flOf(blind)],

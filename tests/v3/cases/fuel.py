@@ -21869,6 +21869,67 @@ def k3818(c):
     c.ok('METAR' not in src and 'ARPEGE' in src, src, 'the wind of the flight is still the forecast aloft')
 
 
+@case('K3820', 'Fuel, « Auto » checked and verified by the route engine on PROLONGED winds: the reading that brings the winds of the high levels (read, no longer prolonged) gives '
+      '« Auto » ONE more search and pose, one only — a further reading gives none; the rule is pure (winds.js autoReread)', 'K', tags=('fuel', 'weather'), designs=('standard',),
+      screens=False,
+      rule='SOG-1048 (b), the ergonomist (2 Jan 2027): « des vents LUS qui remplacent des vents prolongés valent UNE pose de plus d\'« Auto », une seule, dite par la ligne qu\'« Auto » a '
+           'déjà » — it completes SOG-0908 (after the verified pose, nothing changes by itself) without undoing it. The bench of K3818 (invented jet ZZJ7, the kept forecast holds 150 and '
+           '100 hPa, the first reading stops at 200 hPa) with a fake route engine that finds every level valid (no real launcher); `blind` is not posed again by the new search. Red '
+           'before: no second route/levels request after the reading (the key of the search ignores the winds)')
+def k3820(c):
+    # the pure rule: a search made on prolonged winds (L.ext), the winds now read, the same key, not already the search made again for that
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    got = c.js("""async () => { const W = await import('/modules/fuel/winds.js'), L = (ext, reread, key = 'k') => ({ key, ext, reread });
+      return [W.autoReread(L(true, false), 'k', false), W.autoReread(L(true, false), 'k', true), W.autoReread(L(false, false), 'k', false), W.autoReread(L(true, true), 'k', false),
+        W.autoReread(L(true, false, 'other'), 'k', false), W.autoReread(null, 'k', false)] }""")
+    c.eq(got, [True, False, False, False, False, False], 'once on prolonged winds now read; never while they stay prolonged, for winds read from the start, twice, for another key, or without a search',
+         what='autoReread')
+    st = _route_launcher(c, ['route/compute', 'route/levels'])
+    st['levels_rule'] = lambda lv: {'ok': True, 'levels': [_lv(x, True) for x in lv], 'first_valid': lv[0] if lv else None, 'stopped': 'end', 'asked': len(lv)}
+    searches = lambda: len([p for p in st['posts'] if 'levels' in (p.get('args') or {})])
+    _sig_stub(c, 'ok')
+    route_metar(c, {'LFXC': (270, 10), 'LFXD': (300, 12)})
+    docs = _xc_docs({'type': 'ZZJ7', 'sheetId': 'ZZJ7', 'registration': 'F-XZZJ'})
+    c.open('fuel', docs=docs + [['aircraft/sheets/ZZJ7.json', _K3782_SHEET, 'document'], ['AircraftDB/aircraft_db.json', {'ZZJ7': {'description': 'L2J', 'model': 'Inventé ZZJ7'}}, 'document']],
+           forecast=True, aero_extra=_XC_AERO)
+    wait_quote(c)
+    c.eq(c.js(_K3818_HIGH), [True, 6], 'the kept files of the forecast gain the six variables of 150 and 100 hPa', what='the kept forecast')
+    c.page.reload(wait_until='load')
+    c.ready('fuel', sheet=True)
+    wait_quote(c)
+    k8_type(c, 'fl', '350')
+    c.settle()
+    to_step(c, 2)
+    c.tap(f'{FUEL} [data-k="wxreal"]')
+    c.until(f"() => !!document.querySelector('{FUEL} [data-aloft]') && document.querySelectorAll('{FUEL} [data-dec] [data-seriestop]').length > 0", timeout=25000,
+            what='the forecast aloft applied, prolonged above FL387 (the sentence under the curve)')
+    to_step(c, 0)
+    c.tap(f'{FUEL} [data-do="levelauto"]')
+    for _ in range(75):
+        if searches() >= 1 and c.js(f"() => /auto/.test(document.querySelector('{FUEL} [data-lvlauto]')?.textContent || '')"):
+            break
+        c.wait(200)
+    c.wait(800)
+    n1 = searches()
+    c.ok(n1 >= 1, n1, '« Auto » checked: the route engine verifies the level on the prolonged winds', what='first search')
+    to_step(c, 2)
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"() => !!document.querySelector('{FUEL} [data-aloft]') && document.querySelectorAll('{FUEL} [data-dec] [data-seriestop]').length === 0", timeout=25000,
+            what='the reading brings 150 and 100 hPa: the winds are read, no longer prolonged')
+    for _ in range(50):
+        if searches() > n1:
+            break
+        c.wait(200)
+    c.wait(1500)
+    n2 = searches()
+    c.eq(n2 - n1, 1, 'ONE more search of « Auto » on the winds now read (red before: none)', what='one more')
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.wait(3000)
+    c.eq(searches() - n2, 0, 'a further reading gives none (SOG-0908 holds: no change by itself)', what='one only')
+    c.ok(c.js(f"() => /^auto/.test((document.querySelector('{FUEL} [data-lvlauto]')?.textContent || '').trim())"), None, 'the line « auto · … » of « Auto » stays, nothing new is written')
+    c.check_errors()
+
+
 _K3782_SHEET = {'id': 'ZZJ7', 'name': 'Inventé ZZJ7', 'icao': 'ZZJ7', 'unit': 'kg', 'usableFuel': 20000, 'propulsion': 'jet',
                 'cruise': {'tasKt': 450, 'fuelFlowPerHour': 2400, 'refAltFt': 35000, 'ceilingFt': 41000, 'iasKt': 280},
                 'climb': {'iasKt': 250, 'rateFpm': 2200, 'fuelFlowPerHour': 4500, 'tasKt': 300}, 'descent': {'rateFpm': -2000, 'tasKt': 300, 'fuelFlowPerHour': 900}}

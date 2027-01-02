@@ -229,10 +229,8 @@ export const SERIES_TX = ['Au-dessus du {l} : vent lu au {l}.', 'Above {l}: wind
  *  montre un niveau au-dessus du plus haut niveau reçu, comparés à la centaine de pieds comme l'écran les écrit ; '' sinon (elle disparaît dès que les niveaux
  *  hauts sont reçus). */
 export function seriesSaid(D, f, tt, flTxt) {
-  const top = topFt(f?.windSource),
-    hi = Math.max(0, ...(D?.all || []).map(r => +r?.h || 0));
-  return f?.windSource?.kind === 'aloft' && Math.round(hi / 100) > Math.round(top / 100) ? tt(SERIES_TX, {
-    l: flTxt(top)
+  return seriesExt(D, f) ? tt(SERIES_TX, {
+    l: flTxt(topFt(f?.windSource))
   }) : '';
 }
 /** SOG-1048 (a) (l'ergonome, 2 janv. 2027 : « une règle voulue doit se dire ») : « Auto » garde le niveau le plus bas à 2 % près du moins gourmand (autoLevel de
@@ -266,6 +264,16 @@ export const underCurve = (D, f, h) => [
   ['data-autokeeps', autoKeepsSaid(D, f, h)],
   ['data-seriestop', seriesSaid(D, f, h.tt, h.flTxt)]
 ].map(([k, t]) => t ? `<p class="f-muted" ${k}>${h.esc(t)}</p>` : '').join('');
+/** La courbe `D` du vol `f` compare-t-elle des niveaux sur un vent PROLONGÉ (au-dessus du plus haut niveau reçu de la prévision en altitude) : la condition de
+ *  seriesSaid, pure. */
+export function seriesExt(D, f) {
+  const hi = Math.max(0, ...(D?.all || []).map(r => +r?.h || 0));
+  return f?.windSource?.kind === 'aloft' && Math.round(hi / 100) > Math.round(topFt(f?.windSource) / 100);
+}
+/** SOG-1048 (b) (l'ergonome, 2 janv. 2027 : « des vents LUS qui remplacent des vents prolongés valent UNE pose de plus d'« Auto », une seule ») : la recherche
+ *  d'« Auto » `L` (S.autoLv de module.js) a été faite sur des vents prolongés (L.ext), ceux de la courbe sont maintenant lus (`ext` faux), pour la même clé, et
+ *  elle n'est pas déjà la recherche refaite pour cela : elle se refait UNE fois (SOG-0908 reste : sinon, plus aucun changement de lui-même). Pur. */
+export const autoReread = (L, key, ext) => !!L && L.key === key && !!L.ext && !ext && !L.reread;
 /** Ce que Carburant demande à la couche météo pour le vol `f` (ctx.weather.aloft) : les options `o` de l'appelant, plus `topFt`, le plus haut niveau où le
  *  devis lira le vent (highestFt). La couche n'ajoute 150 et 100 hPa que s'il dépasse 200 hPa : un vol plus bas garde exactement la demande d'avant. La série
  *  des niveaux comparés (jusqu'au plafond de l'aéronef) n'y entre pas — sauf sous « Auto », qui choisit dessus (autoTopFt) : ses points au-dessus de 200 hPa gardent la valeur de 200 hPa comme avant, et un niveau
