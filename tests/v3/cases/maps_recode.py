@@ -12210,12 +12210,14 @@ def k3834(c):
     r = c.js("""async () => { const M = window.__me, m = M.marksOn(M.route, M.marks, M.distanceNm);
       return { marks: m.map(x => [x.name, +x.lat.toFixed(2), +x.lon.toFixed(2)]), none: M.marksOn(M.route, [{ kind: 'toc', nm: 500 }], 86).length,
         bad: M.marksOn(M.route, [{ kind: 'toc', nm: 'x' }, { kind: 'step', nm: 3 }, null], 86).length,
+        end: M.marksOn(M.route, [{ kind: 'tod', nm: 86 * (1 + 1e-9) }], 86).map(x => [+x.lat.toFixed(3), +x.lon.toFixed(3)]),
         nice: [37, 100, 0.7, 4, 0].map(M.niceNm) } }""")
     c.eq(r['nice'], [20, 100, 0.5, 2, 0], 'the round length of the bar', what='nice')
     c.eq([x[0] for x in r['marks']], ['TOC', 'TOD'], 'TOC then TOD', what='marks')
     c.ok(46.8 < r['marks'][0][1] < 46.9 and -1.0 < r['marks'][0][2] < -0.75, r['marks'], 'TOC on the first leg (10 NM of 86)', what='toc')
     c.ok(46.1 < r['marks'][1][1] < 46.5 and -0.6 < r['marks'][1][2] < 0.05, r['marks'], 'TOD on the third leg (66 NM of 86)', what='tod')
     c.eq([r['none'], r['bad']], [0, 0], 'a mark beyond the route or unreadable is not set', what='guards')
+    c.eq(r['end'], [[46.1, 0.4]], 'a mark at the end of the route within a rounding is set at the end (Sécurisation: not on the first leg)', what='end')
 
 
 @case('D268', 'The vertical profile of the Map outside the Map (lib/profile_embed.js): the relief under a route drawn in a canvas, with the tiles the caller loads; no relief offline, said; fewer than two points gives null; a later drawing replaces an earlier one', 'D',

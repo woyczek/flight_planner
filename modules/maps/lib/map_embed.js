@@ -110,8 +110,10 @@ export function marksOn(route, marks, distanceNm) {
     out = [];
   for (const m of Array.isArray(marks) ? marks : []) {
     if (!m || (m.kind !== 'toc' && m.kind !== 'tod') || !num(m.nm) || total <= 0) continue;
-    const d = m.nm * k;
-    if (d < 0 || d > total + 1e-6) continue;
+    const d0 = m.nm * k;
+    if (d0 < 0 || d0 > total + 1e-6) continue;
+    // au bout de la route à un arrondi près : sur la dernière branche, jamais sur la première (Sécurisation, 2 janv. 2027)
+    const d = Math.min(d0, total);
     const i = Math.max(1, cum.findIndex(c => c >= d)),
       a = pts[i - 1],
       b = pts[i],
