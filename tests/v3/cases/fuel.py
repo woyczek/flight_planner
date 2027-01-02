@@ -21740,6 +21740,61 @@ def k3808(c):
     c.eq(got['auto'], [{'id': 'aloft', 'kind': 'high'}], '« Auto » checked after the read: the automatic reading asks them, once in the hour', what='aloftNeed')
 
 
+
+# The kept forecast of the bench flight gains 150 and 100 hPa (invented values: 280 kt from 305°, −56 °C), written in the documents of the weather layer BEFORE the page reads
+# them (the layer keeps what it read in memory: the case reloads the page after this).
+_K3818_HIGH = r"""async () => {
+  const W = await import('/frame/lib/weather_store.js'), high = W.aloftVars(45000).filter(v => /_(150|100)hPa$/.test(v));
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('sogFrame'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) });
+  const all = await new Promise((res, rej) => { const q = db.transaction('docs').objectStore('docs').getAll(); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error) });
+  const files = all.filter(d => String(d.path).startsWith(W.PREFIX) && /\d{4}-\d\d-\d\d\.json$/.test(d.path));
+  const val = v => { const m = /^(.*)_(\d+)hPa$/.exec(v); return { temperature: -56, wind_speed: 280, wind_direction: 305 }[m[1]] ?? 0 };
+  const tx = db.transaction('docs', 'readwrite'), st = tx.objectStore('docs');
+  for (const d of files) { const body = JSON.parse(d.text); for (const v of high) body.vars[v] = body.times.map(() => val(v)); d.text = JSON.stringify(body); st.put(d) }
+  await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error) });
+  return [files.length > 0, high.length];
+}"""
+
+
+@case('K3818', 'Fuel, « Auto » checked AFTER the forecast was read: the flight at FL350 keeps its forecast and the sentence under the curve; the next reading of the weather brings 150 and '
+      '100 hPa for it — the curve then compares winds that were read, and the sentence leaves', 'K', tags=('fuel', 'weather'), designs=('standard',), screens=False,
+      rule='SOG-1045 on the screen (the ergonomist, 2 Jan 2027). An invented jet ZZJ7 (ceiling FL410), LFXC → LFXD, planned at FL350: the forecast read stops at 200 hPa although the kept '
+      'files hold 150 and 100 hPa — a flight at FL350 does not ask them — and the curve says « Au-dessus du FL387 : vent lu au FL387. ». « Auto » checked: the limit of the aircraft enters '
+      'the top asked; nothing is lost meanwhile (the forecast and the sentence stay); the reading of the weather that follows (here the gesture « Lire la météo »; the automatic one does the '
+      'same once in the hour, K3808 has its rule) serves the two levels from what is kept, without network, and the sentence leaves. NOT proved here: that « Auto » takes another level '
+      'afterwards — on this flight it keeps FL350 before and after. Red before 33fb317981: the sentence stays after the reading')
+def k3818(c):
+    _sig_stub(c, 'ok')
+    route_metar(c, {'LFXC': (270, 10), 'LFXD': (300, 12)})
+    docs = _xc_docs({'type': 'ZZJ7', 'sheetId': 'ZZJ7', 'registration': 'F-XZZJ'})
+    c.open('fuel', docs=docs + [['aircraft/sheets/ZZJ7.json', _K3782_SHEET, 'document'], ['AircraftDB/aircraft_db.json', {'ZZJ7': {'description': 'L2J', 'model': 'Inventé ZZJ7'}}, 'document']],
+           forecast=True, aero_extra=_XC_AERO)
+    wait_quote(c)
+    c.eq(c.js(_K3818_HIGH), [True, 6], 'the kept files of the forecast gain the six variables of 150 and 100 hPa', what='the kept forecast')
+    c.page.reload(wait_until='load')
+    c.ready('fuel', sheet=True)
+    wait_quote(c)
+    seen = f"() => [...document.querySelectorAll('{FUEL} [data-dec] [data-seriestop]')].map(e => e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim())"
+    k8_type(c, 'fl', '350')
+    c.settle()
+    to_step(c, 2)
+    c.tap(f'{FUEL} [data-k="wxreal"]')
+    c.until(f"() => !!document.querySelector('{FUEL} [data-aloft]') && document.querySelectorAll('{FUEL} [data-dec] [data-seriestop]').length > 0", timeout=25000,
+            what='the forecast aloft applied and the sentence under the level curve')
+    c.eq([norm(x) for x in c.js(seen)], [norm(_K3782_SAID['fr'])], 'FL350, not on « Auto »: the two levels are kept but not asked, the sentence says it', what='before « Auto »')
+    to_step(c, 0)
+    c.tap(f'{FUEL} [data-do="levelauto"]')
+    c.until(f"() => document.querySelector('{FUEL} [data-do=\"levelauto\"]').getAttribute('aria-pressed') === 'true'", timeout=10000, what='« Auto » checked')
+    c.settle()
+    c.ok(c.js(f"() => !!document.querySelector('{FUEL} [data-aloft]')"), None, '« Auto » checked: the forecast read is kept, nothing falls back to the ground wind')
+    to_step(c, 2)
+    c.tap(f'{FUEL} [data-do="wx"]')
+    c.until(f"() => !!document.querySelector('{FUEL} [data-aloft]') && document.querySelectorAll('{FUEL} [data-dec] [data-seriestop]').length === 0", timeout=25000,
+            what='the reading that follows brings 150 and 100 hPa: the sentence under the curve leaves')
+    src = norm(c.js(f"() => [...document.querySelectorAll('{FUEL} [data-lines-box=meteo] [data-windsrc]')].map(e => e.textContent).join(' ')"))
+    c.ok('METAR' not in src and 'ARPEGE' in src, src, 'the wind of the flight is still the forecast aloft')
+
+
 _K3782_SHEET = {'id': 'ZZJ7', 'name': 'Inventé ZZJ7', 'icao': 'ZZJ7', 'unit': 'kg', 'usableFuel': 20000, 'propulsion': 'jet',
                 'cruise': {'tasKt': 450, 'fuelFlowPerHour': 2400, 'refAltFt': 35000, 'ceilingFt': 41000, 'iasKt': 280},
                 'climb': {'iasKt': 250, 'rateFpm': 2200, 'fuelFlowPerHour': 4500, 'tasKt': 300}, 'descent': {'rateFpm': -2000, 'tasKt': 300, 'fuelFlowPerHour': 900}}
