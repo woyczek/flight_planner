@@ -31497,3 +31497,57 @@ def k3780(c):
     body = re.sub(r"/\*.*?\*/|//[^\n]*", '', src, flags=re.S)
     block = body[body.index('export const levelsFor'):body.index('export function profilesAt')] if 'export const levelsFor' in body else ''
     c.ok('paFt(' in block and not re.search(r'\b[3-6]\d[ _,]?\d{3}\b', block), block[:300], 'the threshold comes from paFt and LEVELS: no number of feet is written in the request')
+
+
+@case('K3807', 'A ceiling of a SID holds the path down to it wherever it stands — also past the climb of the model — and the climb then goes on: the TOC is where the line reaches the cruise level, the path never stays under it for good; a SID ceiling just after the model\'s TOC and two ceilings in a row are the same rule; a ceiling at the TOC or before keeps today\'s path, a STAR or an approach keeps today\'s rule, and a flight without a constraint is the same (SOG-1044)', 'K',
+      langs4=False, designs=('standard',), screens=False, night=False, static=True, tags=('frame', 'profile'),
+      rule='the ergonomist through the relay, 2 Jan 2027 (SOG-1044, measured on an invented flight of 300 NM, cruise 20 000 ft, climb 30 NM, descent 60 NM, one point of origin « sid » capped at 10 000 ft): with the ceiling at 20 NM the TOC is 35 and right; with it at 40 NM the TOC was 30 and the path stayed at 10 000 ft until the descent (flat and slope shared `x <= toc`: the ceiling passed for a descent, then « no climb again »); V3 Frame: a ceiling of a SID is of the climb, the STAR and the approach keep the rule')
+def k3807(c):
+    import shutil
+    import subprocess
+    node = shutil.which('node')
+    c.ok(bool(node), 'no node', 'node is here (this case needs it)')
+    script = """
+      import(process.argv[2]).then(V => {
+        const P = (id, nm, extra = {}) => ({ id, lat: 0, lon: nm / 60, nm, ...extra });
+        const q = { levelFt: 20000, climb: { nm: 30 }, descent: { nm: 60 } };
+        const sid = (nm, ft) => P('S' + nm, nm, { origin: 'sid', alt: { type: 'max', ft } });
+        const run = pts => { const v = V.verticalPlan(pts, q, { distanceNm: pts.at(-1).nm }), at = nm => V.verticalAt(v.path, nm), m = k => v.marks.find(x => x.kind === k);
+          const reach = v.path.find(p => p.ft >= 19999);
+          let rises = true; for (let i = 1; i < v.path.length && v.path[i - 1].nm < (reach ? reach.nm : 0); i++) if (v.path[i].ft < v.path[i - 1].ft - 1) rises = false;
+          return { path: v.path.map(p => [p.nm, p.ft]), toc: m('toc').nm, tod: m('tod').nm, reach: reach ? reach.nm : null, rises, at: [0, 20, 30, 32, 40, 45, 55, 60, 67.5, 100, 240, 300].map(at) }; };
+        const D = 300;
+        console.log(JSON.stringify({
+          at20: run([P('A', 0), sid(20, 10000), P('D', D)]),
+          at40: run([P('A', 0), sid(40, 10000), P('D', D)]),
+          at32: run([P('A', 0), sid(32, 19000), P('D', D)]),
+          two: run([P('A', 0), sid(40, 10000), sid(60, 15000), P('D', D)]),
+          star: run([P('A', 0), P('S', 250, { origin: 'star', alt: { type: 'max', ft: 5000 } }), P('D', D)]),
+          free: run([P('A', 0), P('D', D)])
+        }));
+      }).catch(e => { console.log(JSON.stringify({ error: String(e) })) });
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / 'k3807.mjs').write_text(script, encoding='utf-8')
+        r = subprocess.run([node, str(Path(tmp) / 'k3807.mjs'), (ROOT / 'frame/lib/vertical_path.js').as_uri()], capture_output=True, text=True, timeout=60)
+    c.ok(r.returncode == 0, r.stderr[-300:], 'the module is readable')
+    o = json.loads(r.stdout.strip().splitlines()[-1])
+    c.ok('error' not in o, o, 'vertical_path.js runs')
+    # the ceiling at 20 NM (before the TOC of the model, 30): right before, right after
+    a = o['at20']
+    c.eq([a['at'][1], a['toc'], a['at'][11]], [10000, 35, 0], 'a ceiling before the model\'s TOC: 10 000 ft at 20 NM, TOC 35, the ground at the end (as before)', what='at 20')
+    # the ceiling at 40 NM, after the TOC of the model: the path holds to it, then climbs to the level, the TOC is where it gets there
+    b = o['at40']
+    c.ok(b['at'][4] == 10000 and all(ft <= 10000 for nm, ft in b['path'] if nm <= 40), [b['at'][4], b['path']], 'the path is at 10 000 ft at 40 NM and never above it before', what='ceiling 40')
+    c.eq([b['at'][6], b['reach'], b['toc']], [20000, 55, 55], 'the climb goes on after the ceiling: the cruise level at 55 NM (40 + 10 000 ft at the model\'s 667 ft/NM), the TOC is that point', what='climb after 40')
+    c.ok(b['rises'] and b['tod'] == 240, [b['rises'], b['tod']], 'the path does not go down before the level is reached, the TOD is the one of the model (240)', what='no descent')
+    # a ceiling just after the TOC of the model
+    s = o['at32']
+    c.eq([s['at'][3], s['toc']], [19000, 33.5], 'a ceiling of 19 000 ft at 32 NM, just after the model\'s TOC: held to it, the level reached 1.5 NM later (1 000 ft at 667 ft/NM): TOC 33.5', what='ceiling 32')
+    # two ceilings in a row
+    t = o['two']
+    c.eq([t['at'][4], t['at'][8], t['toc']], [10000, 20000, 67.5], 'two SID ceilings in a row (10 000 ft at 40 NM, 15 000 ft at 60 NM): 10 000 ft at 40, the level at 67.5 NM (60 + 5 000 ft at 667 ft/NM), TOC 67.5', what='two ceilings')
+    c.ok(t['at'][7] == 15000 and t['rises'] and all(ft <= 10000 for nm, ft in t['path'] if nm <= 40) and all(ft <= 15000 for nm, ft in t['path'] if nm <= 60), t['path'], 'held to the first, then to the second, never above a ceiling before it, never going down on the way', what='two ceilings held')
+    # a STAR keeps today's rule, a flight without a constraint is the same
+    c.eq(o['star']['path'], [[0, 0], [30, 20000], [205, 20000], [240, 8330], [250, 5000], [300, 0]], 'a STAR ceiling: the path of today (the descent of the model up to 5 000 ft at 250 NM)', what='star')
+    c.eq(o['free']['path'], [[0, 0], [30, 20000], [240, 20000], [300, 0]], 'no constraint: the path of the model (TOC 30, TOD 240)', what='free')
