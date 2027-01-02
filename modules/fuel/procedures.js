@@ -123,8 +123,9 @@ export const PROC_STYLE = `
 /* l'en-tête d'un côté : repli, « Départ LFRS Nantes Atlantique », « Choisir sur la carte » (un seul geste) */
 [data-module="fuel"] .fu-proctitle{display:flex;align-items:center;column-gap:.4em;min-height:var(--sog-touch,44px);font-size:1.05em;cursor:pointer}
 /* SOG-0906 (l'ergonome, 10/12) : le NOM du terrain cède le premier (rétrécit mille fois plus vite que la phrase), « Départ » et le
-   code restent entiers (la taille mini de l'en-tête du côté) */
-[data-module="fuel"] .fu-procad{flex:0 1000 auto;display:flex;align-items:baseline;column-gap:.3em;white-space:nowrap}
+   code restent entiers (la taille mini de l'en-tête du côté) ; min-width:0 (SOG-1041, K3788) : sans lui, la boîte ne cédait pas sous son contenu,
+   le nom long et le bouton de la carte sortaient du cadre */
+[data-module="fuel"] .fu-procad{flex:0 1000 auto;min-width:0;display:flex;align-items:baseline;column-gap:.3em;white-space:nowrap}
 [data-module="fuel"] .fu-procad>.fu-prochead,[data-module="fuel"] .fu-procicao{flex:none}
 [data-module="fuel"] .fu-procname{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 [data-module="fuel"] .fu-procicao{font-weight:600}

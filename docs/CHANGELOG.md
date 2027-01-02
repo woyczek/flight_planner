@@ -10,6 +10,7 @@ Dépôt : <https://framagit.org/asr/flight_planner> — demandes de fusion : `!n
 ## [Unreleased]
 
 ### V3
+- Fuel, procedures card: a long aerodrome name no longer pushes the header of a side, nor the button of the map, out of the frame; it is cut with « … » (K3788).
 - Fuel: the figures of a computed route (distance, time, fuel) appear once, with the legs of its points; no first figure replaced a moment later (3 407 then 3 406 kg) (K3792).
 - Help bundle: the handover notes of the readers' author (`docs/technique/EAIP_*`, `VAC_*`, `VACH_*`: about ninety files and growing) are left out by a rule on the prefix, instead of a list of three names; they stay in the repository. No document kept in the Help links to one of them (case I4).
 - AeroDB: the aircraft symbols of a VAC page are served beside its tracks (`aircraft: [{ at, azimuth | null, state: 'read' | 'doubt' }]` in `found()`; `read` = nose, tail and an independent direction observation, `doubt` = the form alone with no direction; at most 16 per page; kept in the page record of the tracks file, schema unchanged); the direction signs of the tracks are now served in the frame of their segments (they were mirrored). K3683. Held with the direction signs for the grouped reread.

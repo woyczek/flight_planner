@@ -26315,3 +26315,33 @@ def k3792(c):
     c.ok(len(by) == 3 and all(by.values()), str(seen), 'the three routes show their figures')
     c.eq({i: len(v) for i, v in by.items()}, {i: 1 for i in by}, 'each route\'s figures written once, never changed after (red before: two for the second)', what='changes')
     c.check_errors()
+
+
+@case('K3788', 'SOG-1041: the header of a side of the procedures card never goes out of its frame: a long aerodrome name gives way (cut with « … », « Départ » and the code '
+      'whole, the SOG-0906 rule), the button of the map stays inside, at 390 and 360, in the four languages', 'F', tags=('fuel',), designs=('standard',), screens=False,
+      langs4=True, night=False,
+      rule='The relay, 2 Jan 2027, on the capture of K3787 at 390: « Arrivée KJFK John F. Kennedy International Airport » passed the edge of the frame, and the button of the '
+           'map beside « Départ EGLL London Heathrow Airport » too; .fu-procad lacked min-width:0 (a flex box does not give way under its content); invented long names; '
+           'red before: both past the frame')
+def k3788(c):
+    _route_launcher(c, ['route/compute'])
+    c.open('fuel', docs=_xcp_docs(), aero_extra=_xcp_aero(long=True))
+    to_step(c, 1)
+    D = f'{FUEL} [data-proc="dep"]'
+    c.until(f"!document.querySelector('{D}[data-procwait]') && !!document.querySelector('{D} [data-procfoot]')", timeout=15000, what='the departure drawn')
+    c.until(f"document.querySelectorAll('{FUEL} .fu-proc .fu-proctitle .fu-procname').length === 2", timeout=15000, what='the two sides named')
+    # the fold ▸ is left out: its 44 px target hangs 12 px into the padding of the card on purpose (margin -12px, SOG-0308), its sign inside
+    for w in (390, 360):
+        c.page.set_viewport_size({'width': w, 'height': 800})
+        c.settle()
+        r = c.js(f"""(() => [...document.querySelectorAll('{FUEL} .fu-proc')].map(s => {{ const t = s.querySelector('.fu-proctitle'), R = s.getBoundingClientRect(),
+          n = t.querySelector('.fu-procname'), h = t.querySelector('.fu-prochead'), out = [...t.querySelectorAll('.fu-prochead, .fu-procicao, .fu-procname, .fu-onmap')]
+            .filter(e => {{ const b = e.getBoundingClientRect(); return b.width && (b.right > R.right + 0.5 || b.left < R.left - 0.5) }}).map(e => e.className);
+          return {{ out, cut: n.scrollWidth > n.clientWidth + 1, head: h.scrollWidth <= h.clientWidth + 1 }} }}))()""")
+        c.eq([x['out'] for x in r], [[], []], f'{w} px: nothing of either header past its frame (red before: the name, the button of the map)', what=f'out {w}')
+        c.eq([(x['cut'], x['head']) for x in r], [(True, True), (True, True)], f'{w} px: the long name cut with « … », « Départ » / « Arrivée » whole', what=f'cut {w}')
+        if c.lang == 'fr':
+            c.js(f"document.querySelector('{D}').scrollIntoView({{ block: 'start' }})")
+            c.settle()
+            c.shot(f'K3788_fr_{w}.png')
+    c.check_errors()
