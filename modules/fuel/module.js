@@ -8552,7 +8552,7 @@ function refresh(now = false) {
       <span><span class="f-dot fu-sq" style="background:var(--sog-chart-4)"></span>${esc(tt(TX.fastest, { fl: flTxt(D.fast.h), t: hmm(D.fast.minutes) }))}</span>` : ''}
       ${D.plan ? `<span title="${esc(tt(TX.planPtHint))}"><span class="fu-dia"></span>${esc(tt(TX.planPt, { fl: flTxt(D.plan.h), f: fuelTxt(D.plan.fuel, unit), t: hmm(D.plan.minutes) }))}</span>` : ''}
     </div>
-    ${D.gap ? `<p class="f-warn">${esc(tt(TX.gap, { fl: flTxt(D.gap.from), r: tt(TX.reasons[D.gap.reason] || TX.reasons.thrust) }))}</p>` : ''}${WD.underCurve(D, S.flight, { tt, flTxt, esc, fuelTxt: v => fuelTxt(v, unit), lang: S.ctx.lang() })}
+    ${D.gap ? `<p class="f-warn">${esc(tt(TX.gap, { fl: flTxt(D.gap.from), r: tt(TX.reasons[D.gap.reason] || TX.reasons.thrust) }))}</p>` : ''}${WD.underCurve(D, S.flight, { tt, flTxt, esc, fuelTxt: v => fuelTxt(v, unit), lang: S.ctx.lang(), judged: S.autoLv })}
     <div class="f-row">${[...new Set([D.best?.h, D.fast?.h])].filter(h => h && h !== +S.flight.level?.ft).map(h => `<button type="button" data-do="level" data-ft="${h}">${esc(tt(TX.use, { fl: flTxt(h) }))}</button>`).join('')}<span class="f-muted">${esc(tt(TX.decisionHint))}</span></div>`;
   const past = pastDateText(); // date du vol passée : la ligne de l'étape Vol et celle du résultat (le plan), jamais bloquantes
   setLine('pastdate', said('reserve', past));

@@ -21756,10 +21756,10 @@ _K3819_SAID = {'fr': 'Auto garde {p} : {b} brûle {d} de moins, soit moins de 2 
       'before: nothing under the legend, the title without the 2 %')
 def k3819(c):
     c.page.goto(c.base + '/frame/manifest.webmanifest')
-    rule = c.js("""async () => { const W = await import('/modules/fuel/winds.js');
+    rule = c.js("""async () => { const W = await import('/modules/fuel/winds.js'); await import('/modules/fuel/levels.js?v=0');   // the parity is the one of levels.js (semiTrue)
       const h = lang => ({ tt: (a, v) => a[['fr', 'en', 'de', 'es'].indexOf(lang)].replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), flTxt: ft => 'FL' + String(Math.round(ft / 100)).padStart(3, '0'),
         esc: x => String(x).replace(/</g, '&lt;'), fuelTxt: v => Math.round(v).toLocaleString(lang) + ' kg', lang });
-      const D = (p, b, ph = 35000, bh = 39000) => ({ plan: { h: ph, fuel: p }, best: { h: bh, fuel: b }, all: [{ h: 41000 }] }), on = { level: { auto: true } };
+      const D = (p, b, ph = 35000, bh = 39000) => ({ plan: { h: ph, fuel: p }, best: { h: bh, fuel: b }, all: [{ h: 41000 }] }), on = { level: { auto: true }, route: { trackDeg: 125 } };   // track 125°: odd thousands, FL350 and FL390 both in the rule
       return { said: ['fr', 'en', 'de', 'es'].map(l => W.autoKeepsSaid(D(2402.4, 2370.6), on, h(l))),
         none: [W.autoKeepsSaid(D(2402, 2371), { level: { auto: false } }, h('fr')), W.autoKeepsSaid(D(2402, 2371), {}, h('fr')), W.autoKeepsSaid(D(2449.6, 2400), on, h('fr')),
           W.autoKeepsSaid(D(2402, 2371, 39000, 35000), on, h('fr')), W.autoKeepsSaid(D(2371, 2371, 35000, 35000), on, h('fr')), W.autoKeepsSaid({ plan: { h: 35000, fuel: 2402 } }, on, h('fr')),
@@ -21813,6 +21813,72 @@ def k3819(c):
     if c.lang == 'fr':
         c.js(f"() => document.querySelector('{FUEL} [data-dec] [data-autokeeps]').scrollIntoView({{ block: 'center' }})")
         c.shot(f'K3819_auto_garde_{c.width}_fr.png')   # for the ergonomist: the two grey sentences under the legend, the buttons under them
+
+
+
+_K3821_SAID = {'fr': 'Auto garde {p} : {b} est hors de la règle semi-circulaire sur cette route.', 'en': 'Auto keeps {p}: {b} is outside the semicircular rule on this route.',
+               'de': 'Auto behält {p}: {b} liegt auf dieser Route außerhalb der Halbkreisregel.', 'es': 'Auto mantiene {p}: {b} queda fuera de la regla semicircular en esta ruta.'}
+
+
+@case('K3821', 'Fuel, « Auto » and a « least fuel » level of the other parity: the curve says « … est hors de la règle semi-circulaire sur cette route. » ONLY when the route engine judged '
+      'that level so; without its verdict the screen writes nothing — neither a fact it does not know, nor the 2 % that would not be the reason', 'K', tags=('fuel',), designs=('standard',),
+      screens=False, langs4=True,
+      rule='SOG-1048 (a). The ergonomist on a remark of Features (2 Jan 2027): the legend takes the best of ALL the levels, « Auto » only those of the parity of the route; when the '
+      '« Moins de carburant » level is of the other parity, THAT reason is written, « quel que soit l’écart et qu’il soit plus haut ou plus bas que le plan ». The relay, same day: « est hors '
+      'de la règle semi-circulaire » is a fact, « l’écran ne doit le dire que s’il le sait » — SOG-0529, SOG-0908: only the route engine judges the parity (magnetic track, table of the '
+      'State); `semiTrue` of levels.js says `near` for every level above FL195. So: the sentence when the answer of the search of « Auto » holds that level with `semicircular: "warning"`; '
+      'a level the engine judged in the rule gets the sentence of the 2 % (within 2 %, higher, less fuel); without a verdict (no launcher, search running or failed, level not searched) '
+      'the screen falls back on the parity « Auto » then applies itself (`semiTrue`, true track) and writes NOTHING when the plan or the least-fuel level is not of it. An invented jet ZZJ7 '
+      'with a ceiling of FL380, invented LFXC → LFXD (track 125°), no route engine on the bench. Red before: « … brûle N kg de moins, soit moins de 2 %. » for FL380')
+def k3821(c):
+    c.page.goto(c.base + '/frame/manifest.webmanifest')
+    rule = c.js("""async () => { const W = await import('/modules/fuel/winds.js'); await import('/modules/fuel/levels.js?v=0');
+      const h = (lang, judged) => ({ tt: (a, v) => a[['fr', 'en', 'de', 'es'].indexOf(lang)].replace(/\\{(\\w+)\\}/g, (_, k) => v[k]), flTxt: ft => 'FL' + String(Math.round(ft / 100)).padStart(3, '0'),
+        esc: x => String(x), fuelTxt: v => Math.round(v).toLocaleString(lang) + ' kg', lang, judged });
+      const D = (ph, p, bh, b) => ({ plan: { h: ph, fuel: p }, best: { h: bh, fuel: b } }), f = (trackDeg, auto = true) => ({ level: { auto }, route: { trackDeg } });
+      const J = (levels, o = {}) => ({ res: { ok: true, levels }, ...o }), warn = fl => ({ fl, valid: true, semicircular: 'warning' }), fine = fl => ({ fl, valid: true, semicircular: 'ok' });
+      const S = (d, fl, j) => W.autoKeepsSaid(d, fl, h('fr', j));
+      return { said: ['fr', 'en', 'de', 'es'].map(l => W.autoKeepsSaid(D(35000, 2402, 38000, 2390), f(125), h(l, J([warn(380), fine(350)])))),
+        any: [S(D(35000, 3400, 38000, 2400), f(125), J([warn(380)])), S(D(35000, 2402, 34000, 2390), f(125), J([warn(340)])), S(D(36000, 2402, 39000, 2390), f(125), J([warn(390)]))],
+        unknown: [S(D(35000, 2402, 38000, 2390), f(125), undefined), S(D(35000, 2402, 38000, 2390), f(125), J([warn(380)], { busy: true })),
+          S(D(35000, 2402, 38000, 2390), f(125), { res: { ok: false, reason: 'failed', levels: [warn(380)] } }), S(D(35000, 2402, 38000, 2390), f(125), J([warn(370)])),
+          S(D(35000, 2402, 38000, 2390), f(125), J('x')), S(D(36000, 2402, 39000, 2371), f(125), null)],
+        two: [S(D(35000, 2402, 39000, 2371), f(125), undefined), S(D(35000, 2402, 38000, 2371), f(125), J([fine(380)])), S(D(36000, 2402, 38000, 2371), f(125), J([fine(380)]))],
+        off: [S(D(35000, 2402, 38000, 2390), f(125, false), J([warn(380)])), S(D(35000, 2402, 35000, 2402), f(125), J([warn(350)])), S(D(35000, 3400, 38000, 2400), f(125), J([fine(380)]))] } }""")
+    c.eq(rule['said'], [_K3821_SAID[lg].format(p='FL350', b='FL380') for lg in ('fr', 'en', 'de', 'es')],
+         'the engine judged FL380 out of the semicircular rule: the sentence, in the four languages', what='the verdict of the engine')
+    c.eq(rule['any'], [_K3821_SAID['fr'].format(p='FL350', b='FL380'), _K3821_SAID['fr'].format(p='FL350', b='FL340'), _K3821_SAID['fr'].format(p='FL360', b='FL390')],
+         'whatever the gap (40 %), higher or lower than the plan, and whatever the screen would have thought of the parity (FL390 on 125°)', what='whatever the gap')
+    c.eq(rule['unknown'], [''] * 6, 'NOTHING without a verdict for that level when the screen parity rules it or the plan out: no answer of the engine, a search still running, a failed '
+         'search, a level it did not search, an unreadable answer', what='the screen does not know')
+    c.eq(rule['two'], ['Auto garde FL350 : FL390 brûle 31 kg de moins, soit moins de 2 %.', 'Auto garde FL350 : FL380 brûle 31 kg de moins, soit moins de 2 %.',
+                       'Auto garde FL360 : FL380 brûle 31 kg de moins, soit moins de 2 %.'],
+         'the sentence of the 2 %: without a verdict, two levels of the parity of the screen; with a verdict « in the rule », whatever the screen thought', what='the 2 %')
+    c.eq(rule['off'], ['', '', ''], 'nothing: « Auto » unchecked; the same level; a level in the rule more than 2 % apart', what='not said')
+    # the screen, no route engine: the jet with a ceiling of FL380 — the legend gives FL380, « Auto » keeps an odd level, and nothing is said about a rule the screen cannot judge
+    route_metar(c, {'LFXC': (270, 10), 'LFXD': (300, 12)})
+    docs = _xc_docs({'type': 'ZZJ7', 'sheetId': 'ZZJ7', 'registration': 'F-XZZJ'})
+    sheet = {**_K3782_SHEET, 'cruise': {**_K3782_SHEET['cruise'], 'ceilingFt': 38000}}   # the curve stops at FL380, an EVEN thousand, on a track of 125° (odd thousands for the screen)
+    c.open('fuel', docs=docs + [['aircraft/sheets/ZZJ7.json', sheet, 'document'], ['AircraftDB/aircraft_db.json', {'ZZJ7': {'description': 'L2J', 'model': 'Inventé ZZJ7'}}, 'document']],
+           aero_extra=_XC_AERO)
+    wait_quote(c)
+    k8_type(c, 'fl', '350')
+    c.settle()
+    c.tap(f'{FUEL} [data-do="levelauto"]')
+    c.until(f"() => document.querySelector('{FUEL} [data-do=\"levelauto\"]').getAttribute('aria-pressed') === 'true'", timeout=10000, what='« Auto » checked')
+    to_step(c, 3)
+    c.settle()
+    c.wait(1500)
+    got = c.js(f"""() => {{ const M = document.querySelector('{FUEL}'), n = e => e ? e.textContent.replace(/[\\s\\u00a0\\u202f]+/g, ' ').trim() : '', d = M.querySelector('[data-dec]'),
+      L = [...d.querySelectorAll('.fu-legend > span')].map(n), fl = t => (/FL\\d+/.exec(t || '') || [null])[0];
+      return {{ best: fl(L[0]), plan: fl(L[L.length - 1]), said: [...d.querySelectorAll('[data-autokeeps]')].map(n), auto: M.querySelector('[data-do="levelauto"]').getAttribute('aria-pressed') }} }}""")
+    c.ok(got['auto'] == 'true' and got['best'] == 'FL380' and got['plan'] and int(got['plan'][2:]) % 20 == 10, got,
+         'the legend gives FL380, an even thousand, for the least fuel; « Auto » keeps an odd level')
+    c.eq(got['said'], [], 'no route engine judged FL380: nothing is written under the legend — not « hors de la règle », not « moins de 2 % »', what='the screen does not know')
+    if c.lang == 'fr':
+        c.js(f"() => document.querySelector('{FUEL} [data-dec] .fu-legend').scrollIntoView({{ block: 'center' }})")
+        c.shot(f'K3821_sans_moteur_{c.width}_fr.png')   # for the ergonomist: FL380 even, no engine — nothing under the legend
+
 
 
 # The kept forecast of the bench flight gains 150 and 100 hPa (invented values: 280 kt from 305°, −56 °C), written in the documents of the weather layer BEFORE the page reads

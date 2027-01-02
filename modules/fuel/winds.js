@@ -240,15 +240,42 @@ export const AUTO_KEEPS_TX = ['Auto garde {p} : {b} brûle {d} de moins, soit mo
   'Auto keeps {p}: {b} burns {d} less, under 2%.',
   'Auto behält {p}: {b} verbraucht {d} weniger, unter 2 %.', 'Auto mantiene {p}: {b} consume {d} menos, menos del 2 %.'
 ];
+/** « Auto garde FL350 : FL380 est hors de la règle semi-circulaire sur cette route. » (l'ergonome, 2 janv. 2027, sur une remarque de Features : la légende prend le
+ *  meilleur de TOUS les niveaux, « Auto » seulement ceux de la parité de la route — une fois sur deux le meilleur est de l'autre parité, et c'est alors CETTE
+ *  raison qui l'écarte, pas les 2 %). */
+export const AUTO_PARITY_TX = ['Auto garde {p} : {b} est hors de la règle semi-circulaire sur cette route.',
+  'Auto keeps {p}: {b} is outside the semicircular rule on this route.',
+  'Auto behält {p}: {b} liegt auf dieser Route außerhalb der Halbkreisregel.',
+  'Auto mantiene {p}: {b} queda fuera de la regla semicircular en esta ruta.'
+];
 /** La phrase d'« Auto » sous la courbe `D` (D.plan, le niveau du plan ; D.best, celui de « Moins de carburant » ; carburant dans l'unité de la fiche) du vol
- *  `f`, ou '' : seulement quand « Auto » est coché, que le niveau de « Moins de carburant » est PLUS HAUT que celui du plan et brûle moins, de 2 % au plus
- *  (la borne d'autoLevel, sur les valeurs non arrondies). Un écart plus grand vient d'ailleurs (parité, relief, plafond, moteur de route) : rien n'est écrit
- *  ici, cette raison a sa place sous la rangée du niveau. Le chiffre est celui de la LÉGENDE : la différence des deux quantités telles qu'elle les écrit
- *  (h.fuelTxt : arrondies, dans l'unité du vol), pas l'arrondi de la différence ; une différence nulle à l'affichage ne dit rien. */
+ *  `f`, ou '' : seulement quand « Auto » est coché et que les deux niveaux diffèrent. « Hors de la règle semi-circulaire » est un FAIT : l'écran ne le dit que
+ *  s'il le sait (le relais, 2 janv. 2027 ; SOG-0529, SOG-0908 : seul le moteur de route juge la parité — route magnétique, tableau de l'État ; semiTrue de
+ *  levels.js rend `near` pour tout niveau au-dessus du FL195 : « l'écran ne sait pas »).
+ *   - le moteur de route a jugé le niveau de « Moins de carburant » (h.judged : la réponse de la recherche d'« Auto », S.autoLv de module.js — finie, ok, avec
+ *     ce niveau) : `semicircular: 'warning'` → AUTO_PARITY_TX, quel que soit l'écart, plus haut ou plus bas ; sinon la phrase des 2 % ci-dessous ;
+ *   - le moteur ne l'a pas jugé (pas de lanceur, recherche en cours, niveau non cherché) : la parité est celle qu'« Auto » applique alors lui-même, semiTrue
+ *     sur le cap vrai (la seule fonction de l'écran ; h.semi, window.FuelLevels.semiTrue par défaut). Si le niveau du plan ou celui de « Moins de carburant »
+ *     n'en est pas, RIEN n'est écrit : ni un fait que l'écran ne sait pas, ni les 2 %, qui ne seraient pas la raison ; sinon la phrase des 2 % ;
+ *   - la phrase des 2 % (AUTO_KEEPS_TX) : seulement si ce niveau est PLUS HAUT que le plan et brûle moins, de 2 % au plus (la borne d'autoLevel, sur les
+ *     valeurs non arrondies) ; un écart plus grand vient d'ailleurs (relief, plafond, moteur de route). Son chiffre est celui de la LÉGENDE : la différence
+ *     des deux quantités telles qu'elle les écrit (h.fuelTxt : arrondies, dans l'unité du vol) ; une différence nulle à l'affichage ne dit rien. */
 export function autoKeepsSaid(D, f, h) {
   const p = D?.plan,
     b = D?.best;
-  if (!f?.level?.auto || !p || !b || !(b.h > p.h) || !(b.fuel < p.fuel) || !(p.fuel <= b.fuel * 1.02)) return '';
+  if (!f?.level?.auto || !(p?.h > 0) || !(b?.h > 0) || b.h === p.h) return '';
+  const L = h.judged,
+    x = L && !L.busy && L.res?.ok && Array.isArray(L.res.levels) ? L.res.levels.find(v => v && v.fl === Math.round(b.h / 100)) : null;
+  if (x?.semicircular === 'warning') return h.tt(AUTO_PARITY_TX, {
+    p: h.flTxt(p.h),
+    b: h.flTxt(b.h)
+  });
+  if (!x) {
+    const semi = h.semi || globalThis.FuelLevels?.semiTrue,
+      ok = v => !!semi && v % 1000 === 0 && !!semi(v, +f.route?.trackDeg || 0).ok;
+    if (!ok(p.h) || !ok(b.h)) return '';
+  }
+  if (!(b.h > p.h) || !(b.fuel < p.fuel) || !(p.fuel <= b.fuel * 1.02)) return '';
   const tp = h.fuelTxt(p.fuel),
     num = t => +String(t).replace(/\D/g, ''),
     d = num(tp) - num(h.fuelTxt(b.fuel));
