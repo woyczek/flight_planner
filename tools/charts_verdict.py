@@ -318,6 +318,12 @@ def overlay_pages(got, data):
     judged = ctx['tracks']      # the verdict of the tracks found on a page (SOG-0960): apart from the calage, a mark on the row
     bare = lambda e: {k: x for k, x in e.items() if k not in ('why', 'confirmed', 'facts')}
     served = lambda e: {k: x for k, x in e.items() if k not in ('facts', 'scale', 'gap', 'apart')}      # the page reads neither: its entry has a closed list of keys, and a key more refuses the aerodrome's WHOLE answer (SOG-0948)
+    seen = set()      # (sha256, page) that a reader of TODAY read: the word `sightRead`, the same fact as on the card of the queue (SOG-1051), for the Map to tell « read, no header » from « not read again yet »
+    if any(e['genres'][0] in ('VAC', 'VACH') for e in got['pages']):
+        try:
+            Q.geometry_of(data, seen)
+        except OSError:
+            seen.clear()      # the readers' print could not be computed: nothing is said read
     rows = []
     for e in got['pages']:
         t = {'tracks': judged[(e['sha256'], e['page'])]} if (e['sha256'], e['page']) in judged else {}
@@ -331,7 +337,7 @@ def overlay_pages(got, data):
             continue
         cause = None if e['georef'] is not None else Q.cause_of(e, e['genres'][0])
         rows.append(served(e | ({'cause': cause} if cause else {}) | t))
-    return {**got, 'pages': rows}
+    return {**got, 'pages': [r | {'sightRead': True} if (r['sha256'], r['page']) in seen and r['genres'][0] in ('VAC', 'VACH') else r for r in rows]}      # true only, never false (as on the card)
 
 
 def _body(entries):

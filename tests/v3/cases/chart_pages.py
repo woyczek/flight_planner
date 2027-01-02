@@ -10704,9 +10704,9 @@ def k2122(c):
     page_src = (ROOT / 'frame' / 'aerodb' / 'chart_pages.js').read_text(encoding='utf-8')
     k = re.search(r"optional = \[([^\]]*?)\.\.\.", page_src, re.S)
     listed = set(re.findall(r"'([A-Za-z]+)'", k.group(1))) | set(got['extras'])
-    served = {'cause', 'tracks'}      # added by the index when it SERVES a page (the cause of a page without a calage, the verdict of the tracks): not written by the builder
+    served = {'cause', 'tracks', 'sightRead'}      # added by the index when it SERVES a page (the cause of a page without a calage, the verdict of the tracks, « read by a reader of today »): not written by the builder
     unserved = {'gap', 'apart'}      # written (SOG-1039: how far our calage is from the publisher's), NEVER served: the page does not read them (its queue card says `gapPt` / `apart`), and one key more refuses the whole aerodrome; proved below
-    c.eq(sorted(listed), sorted((writer - unserved) | served), 'the optional fields of the page are those of check_entry (less the two that are written and never served, plus the two that the index adds when it serves): a field that one side adds without the other fails here', what='lists')
+    c.eq(sorted(listed), sorted((writer - unserved) | served), 'the optional fields of the page are those of check_entry (less the two that are written and never served, plus the three that the index adds when it serves): a field that one side adds without the other fails here', what='lists')
     import charts_verdict as CV
     served_src = inspect.getsource(CV.overlay_pages)
     exits = re.findall(r'rows\.append\((.*)\)\s*$', served_src, re.M)
@@ -15116,3 +15116,48 @@ def k3844(c):
     body = ("const ok=cards=>({ok:true,present:true,built:'2026-12-15T10:00:00Z',cards,stale:0,truncated:0,verdictsDropped:0,delivered:{entries:0,dropped:0,far:0,refused:null}});const all=" + json.dumps(cards) +
             ";return Object.fromEntries(Object.entries(all).map(([k,x])=>{const r=CP.acceptQueue(ok([x]));return [k,r.cards?r.cards.length:0];}));")
     c.eq(_cp_run(c, body), {'true': 1, 'false': 0, 'word': 0, 'one': 0, 'null': 0, 'iac': 0, 'vach': 1, 'plain': 1}, 'the page takes `sightRead: true` on a VAC or VACH and nothing else (`false`, a word, a number, `null`, or another kind: the card is refused)', what='reader')
+
+
+@case('K3849', "SOG-1051 (2), `sightRead: true` on the PAGE that the Map reads (`AeroDB.chartPages`, `overlay_pages` of the answer of `base/charts { action: 'page' }`): the same fact as on the card of the queue — a reader of TODAY read this VAC or VACH page without failure — "
+      "so that the sheet can tell « read, no header found » (« Carte à vue ») from « not read again yet » (the old words stay); true only, never false, VAC and VACH only, absent for a page read by older readers, a page with no record, or a damaged file of local sources; "
+      "the reader of the page (`entry`) keeps `true` on a VAC or VACH and refuses `false`, a word, or the key on another kind, and the key never changes the print of a page",
+      'K', tags=('chart-pages',), static=True,
+      rule="the relay (2 Jan 2027, the ergonomist: a page that today's reader has not read again keeps « Approche à vue »; « Carte à vue » only for a page READ with no header recognised): the Map has the fact as Maintenance has it, by the same word and the same rule (`charts_queue.geometry_of`), and nothing of the tool files is touched "
+           "(no reading again). The file of local sources is read once per answer, and only when the answer holds a VAC or a VACH. Invented pages (LFXA), nothing of the user's station")
+def k3849(c):
+    A = _mod()
+    import charts_verdict as CV
+    import aero_chart_local as L
+    d = Data()
+    try:
+        e = lambda s, page, kind='VAC', **kw: entry(A, **{'sha256': sha(s), 'page': page, 'aerodrome': 'LFXA', 'genres': [kind], 'title': kind + ' LFXA', 'titleFrom': 'page', 'genreFrom': 'review', 'georef': None, **kw})
+        pages = [e('now', 1), e('now', 2), e('now', 3, 'VACH'), e('old', 1), e('none', 1), e('iac', 1, 'IAC')]
+        pages.sort(key=A.key_of)
+        with open(d.path(*A.FOLDER, A.NAME), 'wb') as f:
+            f.write(raw(A, document(A, pages)))
+        geom = {'media': [0.0, 0.0, 595.0, 842.0], 'crop': [0.0, 0.0, 595.0, 842.0], 'rotate': 0}
+        rec = lambda *ok, **kw: {'pages': 3, 'boxes': {str(n): geom for n in (1, 2, 3)}, 'native': {}, 'auto': [{'page': n, 'size': [595.0, 842.0], 'cal': None} for n in ok], **kw}      # noqa: E731
+        files = {f'eaip/2026-11-26/{n}.pdf': {'sha256': sha(n), 'size': 1000, 'mtime': 1} for n in ('now', 'old', 'none', 'iac')}
+        read = {sha('now'): rec(1, 3), sha('old'): rec(1, tool='b' * 64), sha('none'): {'pages': 1, 'boxes': {'1': geom}, 'native': {}}, sha('iac'): rec(1)}
+        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': files, 'read': read})
+        served = lambda: CV.overlay_pages(A.pages(d.root, 'LFXA'), d.root)['pages']
+        key = lambda rows: {(next(x for x in ('now', 'old', 'none', 'iac') if sha(x) == r['sha256']), r['page']): r.get('sightRead') for r in rows}
+        c.eq(key(served()), {('now', 1): True, ('now', 2): None, ('now', 3): True, ('old', 1): None, ('none', 1): None, ('iac', 1): None},
+             'a VAC or VACH page that a reader of today passed carries it; the page of the same PDF with no record, the older reader, the PDF with no page record and an IAC do not', what='served')
+        c.eq([r['sightRead'] for r in served() if 'sightRead' in r], [True, True], 'true only, never false', what='true')
+        c.eq([V for V in (CV.print_of(r) for r in served())] == [CV.print_of(r) for r in A.pages(d.root, 'LFXA')['pages']], True, 'the key does not change the print of a page: no verdict, calage or delivery depends on it', what='print')
+        L.write_manifest(d.root, {'schema': 1, 'tool': L.tool_print(), 'files': files, 'read': {**read, sha('now'): rec(1, 3, tool='c' * 64)}})
+        c.eq(['sightRead' in r for r in served()], [False] * len(pages), 'the same PDF read by readers that are not today\'s: no page carries it', what='older')
+        with open(d.path(*L.MANIFEST), 'wb') as f:
+            f.write(b'{"schema": 1, "tool": "", "files": {}, "read": {"x": 1}}')
+        c.eq(['sightRead' in r for r in served()], [False] * len(pages), 'a damaged file of local sources: nothing is said read', what='damaged')
+    finally:
+        d.tmp.cleanup()
+    base = {'sha256': 'a' * 64, 'page': 1, 'aerodrome': 'LFPG', 'genres': ['VAC'], 'title': 'VAC', 'titleFrom': 'file', 'genreFrom': 'published', 'state': 'current', 'georef': None}
+    body = ("const base=" + json.dumps(base) + ";const one=e=>CP.accept({ok:true,present:true,built:'2026-12-08T10:00:00Z',pages:[e]},'LFPG');"
+            "const bad=[false,'yes',1,null,0,[true]];"
+            "return {vac:one({...base,sightRead:true}).pages,vach:one({...base,genres:['VACH'],sightRead:true}).pages,plain:one(base).pages,"
+            "bad:bad.map(v=>one({...base,sightRead:v}).state+one({...base,sightRead:v}).skipped),iac:one({...base,genres:['IAC'],sightRead:true}).skipped};")
+    r = _cp_run(c, body)
+    c.eq((r['vac'][0].get('sightRead'), r['vach'][0].get('sightRead'), 'sightRead' in r['plain'][0], r['bad'], r['iac']), (True, True, False, ['ok1'] * 6, 1),
+         'the page keeps `true` on a VAC or VACH, a page without it stays valid, a value other than `true`, or the key on another kind, is a refused entry', what='page entry')
