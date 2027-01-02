@@ -1,14 +1,14 @@
 /* V3 design — « Carnet de vol » (flightlog) : la matière d'un second design d'ordinateur, sur le modèle d'Aqua
    (frame/design/SPEC.md § 3). Ses couleurs, sa police et ses rayons sont ceux de Cabinet (tokens.css) : en V2, le Carnet
    de vol en était la déclinaison aéronautique. Ici, seulement : les jetons d'habillage (--sog-btn-*, --sog-card-*,
-   --sog-head-*, --sog-nav-* : plaques d'aluminium brossé, feuilles du carnet, filets laiton) et les textures, posées sur des
+   --sog-head-*, --sog-nav-* : plaques claires, feuilles du carnet, filets laiton) et les textures, posées sur des
    éléments qu'aucun autre design ne dessine (pseudo-éléments de l'en-tête et du rail, fond de la page). Tout est derrière
    html.f-desk : hors ordinateur, le cadre pose standard (frame/app.js, applyDesign), aucune image n'est demandée. Écran
    seulement. Pas d'url() dans un jeton d'habillage : --fl-panel est déclaré et lu dans cette feuille. */
 @media screen {
   /* ---- jour */
   html.f-desk[data-design="flightlog"] {
-    /* boutons : plaques d'aluminium brossé (V2 : plaques de titre), encre marine ; le principal : marine, filet laiton */
+    /* boutons : plaques claires (un dégradé, sans texture), encre marine ; le principal : marine, filet laiton */
     --sog-btn-bg: linear-gradient(#f2f3f1, #d9dcd8 50%, #cdd0cc 51%, #e4e6e2);
     --sog-btn-ink: #18212e;
     --sog-btn-border: 1px solid #4a4d4a;
@@ -30,11 +30,12 @@
     --sog-card-shadow: inset 0 0 0 3px #ffffff59, 0 2px 6px #281e0a4d;
     --sog-bar-bg: linear-gradient(180deg, #fbf5e6fa, #f1e7cdf5);
     --sog-bar-radius: 0;
-    /* en-tête et rail : aluminium brossé (texture sur leur pseudo-élément), filet laiton */
-    --sog-head-bg: #c9ccc9;
+    /* en-tête et rail : cuir marine, comme en V2 (texture sur leur pseudo-élément), filet laiton ; plus d'aluminium brossé dans
+       ce design (l'utilisateur, 02/01/2027) */
+    --sog-head-bg: #0f2140;
     --sog-head-border: 2px solid #c9a24a;
-    --sog-head-shadow: inset 0 1px 0 #fff, 0 3px 6px #28190a4d;
-    --sog-head-text-shadow: 0 1px 0 #ffffffb3;
+    --sog-head-shadow: inset 0 1px 0 #a0bef02e, 0 3px 6px #28190a4d;
+    --sog-head-text-shadow: 0 2px 0 #06101f;
     --sog-nav-bg: transparent;
     --sog-nav-border: 2px solid #c9a24a;
     /* habillage (SPEC.md § 3, 01/01/2027) : plaque qui s'éclaire au survol et s'enfonce à l'appui ; rail des onglets en laiton ;
@@ -70,7 +71,7 @@
     --sog-card-border: 1px solid #7a6440;
     --sog-card-shadow: 0 6px 18px #00000080, inset 0 1px 0 #ffffff0f;
     --sog-bar-bg: linear-gradient(180deg, #1c2230fa, #171c28f5);
-    --sog-head-bg: #2a303a;
+    --sog-head-bg: #0a1428;
     --sog-head-border: 2px solid #8a6526;
     --sog-head-shadow: inset 0 1px 0 #ffffff1a, 0 3px 8px #00000080;
     --sog-head-text-shadow: 0 -1px 0 #00000099;
@@ -93,14 +94,36 @@
     box-shadow: var(--sog-btn-shadow)
   }
 
-  /* ---- textures : aluminium brossé de l'en-tête et du rail (leur pseudo-élément, sous leurs boutons) ; page en parchemin */
+  /* ---- textures : cuir marine de l'en-tête et du rail (leur pseudo-élément, sous leurs boutons) ; page en parchemin. L'en-tête
+     de la V2 : le cuir assombri, encre crème, piqûre de laiton à 5 px du bord, boutons marine cerclés de laiton */
   html.f-desk[data-design="flightlog"] :is(.f-head, .f-nav)::before {
     content: "";
     position: absolute;
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background: linear-gradient(#ffffff59, #ffffff00 50%, #0000001f), url("flightlog/brushed.webp") center/256px, var(--sog-head-bg)
+    background: linear-gradient(#0f2140a6, #0f2140a6), url("flightlog/leather-navy.webp") center/cover no-repeat, var(--sog-head-bg)
+  }
+  html.f-desk[data-design="flightlog"] .f-head {
+    color: #efe6cf;
+    --sog-accent: #f3de98;
+    --sog-btn-bg: linear-gradient(#27446f, #122746);
+    --sog-btn-ink: #f3de98;
+    --sog-btn-border: 1px solid #c9a24a;
+    --sog-btn-shadow: inset 0 1px 0 #a0bef02e, 0 1px 2px #00000080;
+    --sog-btn-text-shadow: none;
+    --sog-muted: #cdbf9c;
+    --sog-ok: #8fcf8f;
+    --sog-warn: #e8b85a;
+    --sog-focus: #c9a24a
+  }
+  html.f-desk[data-design="flightlog"] .f-head::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    z-index: -1;
+    pointer-events: none;
+    border: 1px dashed #d6ba788c
   }
   /* le cuir du rail : une seule peau étirée sur toute la hauteur (cover, sans répétition : en tuile de 256 px, ses halos clairs
      se répétaient et le raccord se lisait, l'ergonome, 01/01/2027), sous un voile marine qui les éteint */
@@ -154,8 +177,7 @@
     mask-image: linear-gradient(90deg, #0000 0, #00000040 40%, #000 85%)
   }
   html.f-desk[data-design="flightlog"][data-tone="night"] .f-head::before {
-    background: linear-gradient(#ffffff14, #ffffff00 50%, #00000033), url("flightlog/brushed.webp") center/256px, #2a303a;
-    background-blend-mode: normal, multiply, normal
+    background: linear-gradient(#0a1428b3, #0a1428b3), url("flightlog/leather-navy.webp") center/cover no-repeat, var(--sog-head-bg)
   }
   html.f-desk[data-design="flightlog"][data-tone="night"] .f-nav::before {
     background: linear-gradient(#00000066, #00000066), url("flightlog/leather-navy.webp") center top / cover no-repeat, #0a1428
@@ -244,7 +266,7 @@
   }
 
   /* ---- le cadre (l'ergonome, 01/01/2027, palier 4 : « interface de jeu ») : le rail en cuir marine (ci-dessus), les cartes
-     serties d'acier riveté (une seule image, border-image, comme la V2), la plaque de titre d'aluminium brossé gravée (le titre
+     serties d'acier riveté (une seule image, border-image, comme la V2), la plaque de titre de laiton gravée (le titre
      reste du texte, capitales par CSS ; avion en décor à droite), le cadre de bois autour du contenu dès 1 200 px de large.
      Mêmes éléments, mêmes gestes ; 12 px au plus par côté. Images : CREDITS.md */
   html.f-desk[data-design="flightlog"] .f-nav {
@@ -266,13 +288,13 @@
     width: fit-content;
     max-width: 100%;
     padding: 5px 52px 5px 14px;
-    color: #1d2733;
-    text-shadow: 0 1px 0 #ffffffb3;
+    color: #231507;
+    text-shadow: 0 1px 0 #fff0c88c;
     text-transform: uppercase;
     letter-spacing: .06em;
-    background: url("flightlog/plane-plaque.webp") right 10px center / 34px auto no-repeat, linear-gradient(#ffffff59, #0000001f),
-      url("flightlog/brushed.webp") center/256px, #c9ccc9;
-    box-shadow: 0 0 0 1px #4a4d4a, inset 0 1px 0 #fff, inset 0 -2px 0 #00000040, 0 2px 4px #00000059
+    background: url("flightlog/plane-plaque.webp") right 10px center / 34px auto no-repeat, linear-gradient(#fff0c866, #fff0c81a),
+      url("flightlog/brass.webp") center/256px, #c9a24a;
+    box-shadow: 0 0 0 1px #4a3410, inset 0 1px 0 #fff3c4, inset 0 -2px 0 #3c280a59, 0 2px 4px #00000059
   }
   @media (min-width: 1200px) {
     html.f-desk[data-design="flightlog"] .f-view {
@@ -305,7 +327,7 @@
     --sog-card-border: 1px solid #7a6440;
     --sog-card-shadow: 0 6px 18px #00000080, inset 0 1px 0 #ffffff0f;
     --sog-bar-bg: linear-gradient(180deg, #1c2230fa, #171c28f5);
-    --sog-head-bg: #2a303a;
+    --sog-head-bg: #0a1428;
     --sog-head-border: 2px solid #8a6526;
     --sog-head-shadow: inset 0 1px 0 #ffffff1a, 0 3px 8px #00000080;
     --sog-head-text-shadow: 0 -1px 0 #00000099;
@@ -321,8 +343,7 @@
     --sog-title-rule-pad: 6px
   }
   html.f-desk[data-design="flightlog"]:not([data-tone="day"]) .f-head::before {
-    background: linear-gradient(#ffffff14, #ffffff00 50%, #00000033), url("flightlog/brushed.webp") center/256px, #2a303a;
-    background-blend-mode: normal, multiply, normal
+    background: linear-gradient(#0a1428b3, #0a1428b3), url("flightlog/leather-navy.webp") center/cover no-repeat, var(--sog-head-bg)
   }
   html.f-desk[data-design="flightlog"]:not([data-tone="day"]) .f-nav::before {
     background: linear-gradient(#00000066, #00000066), url("flightlog/leather-navy.webp") center top / cover no-repeat, #0a1428

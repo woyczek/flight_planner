@@ -123,8 +123,8 @@ what depends on the device stays in `@media`: the bottom tab bar (the rail on a 
     a skeuomorphic design; the dual view shows the main module's panel only.
 - **`flightlog`** (« Carnet de vol », **asked by the user** on 23 Dec 2026: « tu me remets le thème flightlog, à l'image
   de aqua »; **computers only**, the same rule as Aqua): V2's aeronautical variant of Cabinet. Cabinet's colours, font and
-  square angles (tokens.css); its matter in `flightlog.css`: brushed aluminium header and rail with a brass rule, buttons
-  as aluminium plates (navy ink), the primary button navy with a brass rim, cards as notebook sheets with a brass rule, the
+  square angles (tokens.css); its matter in `flightlog.css`: navy leather header and rail with a brass rule (the header
+  stitched, its buttons navy rimmed with brass, as in the V2), buttons as light plates (navy ink), the primary button navy with a brass rim, cards as notebook sheets with a brass rule, the
   page in parchment (dark parchment at night). **One panel per module**, V2's « Carnet de vol » panels (light set by day,
   navy set at night), the same module → theme map as Aqua, at 30 % by day, 55 % at night; the day parchment under a 72 %
   veil of the page colour (bare, its grain gave 4.1 : 1 under the fuel title). Same guards as Aqua: `html.f-desk` only, left out of `designs()` elsewhere, the saved choice kept, not one
@@ -214,7 +214,7 @@ what depends on the device stays in `@media`: the bottom tab bar (the rail on a 
   - `flightlog`:
     - the rail is navy leather, with light ink; the current entry is a brass plate; focus is brass `#c9a24a`;
     - the top-level cards of the view are set in riveted steel, one `border-image`, 12 px;
-    - their title is an engraved brushed-aluminium plate, with the plane on the right. The text stays text, in capitals by CSS;
+    - their title is an engraved brass plate, with the plane on the right (no brushed aluminium in this design: the user, 2 Jan 2027). The text stays text, in capitals by CSS;
     - from 1200 px wide, the content sits in a wood frame of 12 px.
   - `aqua`: from 1200 px wide, a brushed-aluminium frame of 12 px (the texture already loaded), dimmed metal at night.
     Aqua's V2 cards were glass, not riveted: nothing more here.

@@ -576,3 +576,15 @@ The user, Metro: « les icônes actives non centrées. peut-être même les inac
   designs to be `['black']` and turns red with Frame's lines until it says `tactique`. `tools/regen/signalement.py` lists
   neither; it must list `tactique` (a stored report naming `black` is its owner's call).
 
+## 2 January 2027 — Flight log: no brushed aluminium (lot A1)
+
+- **The user**: « Bien pour les deux nouveaux skeuomorphes, sauf l'alu brossé en titre pour flightlog. », then « L'ancien flightlog
+  n'avait pas d'alu brossé ».
+- **What the V2 had** (`shared/designs_skeuo.css` on develop). Header: navy leather darkened by the theme's band, cream ink, brass
+  stitch, navy buttons rimmed with brass. Rail: navy leather. But the **title plate of a block** was brushed aluminium
+  (`--sk-plate-bg`, since 26 Sep 2026), and so was the segmented choice. Cabinet, its base design, had brass plates.
+- **Done.** The header is the V2's leather. The title plates are brass, Cabinet's: « en titre » may mean the band or the plates, and his
+  second sentence excludes the material altogether. `brushed.webp` leaves this design (Aqua keeps its own); `brass.webp` is an existing
+  LFS object.
+- **Kept.** The riveted frame of the cards: it is cast steel, not brushed, and it is the V2's image.
+- **Checks**: H7 (leather in the header, brass plate, no `brushed` request), H14 (plate contrast and weight).
