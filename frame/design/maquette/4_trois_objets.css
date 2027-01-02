@@ -64,6 +64,12 @@ html.f-desk[data-design="flightlog"] .f-tabs > button[aria-pressed="true"] {
   background: linear-gradient(#c9a24a 0 5px, #0000 5px), var(--tab-on);
   font-weight: 700
 }
+html.f-desk[data-design="flightlog"] .f-pill[aria-pressed="true"] {
+  border-color: #8a6526;
+  background: var(--tab-on);
+  box-shadow: inset 0 3px 0 #c9a24a;
+  font-weight: 700
+}
 html.f-desk[data-design="flightlog"] .f-nav a[aria-current="page"] {
   margin-right: -8px;
   padding-right: 30px;
