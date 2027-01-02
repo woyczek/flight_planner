@@ -1,5 +1,17 @@
 # Shared reader reuse inventory
 
+## Numbered Annex visible-history reuse
+
+| Reader | Recognized form | Declaration settings | Not read or not established |
+| --- | --- | --- | --- |
+| detached_package / history-numbered | Numbered nine-physical-column alternating point/leg HTML, with own course+NM cell and visible three-column edition history | Fixed table/cover/route styles, member names, authority assertion, WGS84 source, coarse capture bounds. Users derive from declarations. | Arbitrary spans/headers, unresolved own distances, magnetic tracks as true courses, operational permissions, or procedures from AWY. |
+
+[Measured Mauritius replay and intake gates](EAIP_MAURITIUS_REUSE.md).
+No country, host or filename branch in the shared code; a second compatible
+country needs its declaration and its own invented cases. Existing declarations
+retain their shapes. The FIMP AD sample fails guarded procedure capture; this
+is not an SID/STAR/APP gain and does not justify increasing a generic span bound.
+
 ## Shared IndSub checkpoint and Polish coding counterproof
 
 | Reader | Recognized form | Declaration settings | Not read or not established |

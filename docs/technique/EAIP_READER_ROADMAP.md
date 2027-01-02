@@ -1,5 +1,21 @@
 # eAIP reader roadmap and session handoff
 
+## Current extension: Mauritius shared numbered AWY tables
+
+| Source scope | AWY / points | SID | STAR | APP | Watch / next |
+| --- | --- | --- | --- | --- | --- |
+| Mauritius, retained 23 Jul 2026 | 1-I: 111 legs / 35 joined labels / 194 points; every retained direction and band read | 0 gained | 0 gained | 0 gained | Two lengths fail geometry; 37 unread events include 35 preserved footer rows. Not a currentness/permission certificate. Cases allocation, review and helper packaging pending. |
+
+[Original replay, invented cases and per-AD status](EAIP_MAURITIUS_REUSE.md).
+Existing detached/numbered kernels, shared visible-history and combined-course
+variant; sole reading 7. 248 invented tests / 17 isolated modules, 22 new.
+Twenty old-layout comparisons identical. FIMP procedure capture refuses its
+unsupported span; no bound raised. Raw originals reused locally; no copied
+country reader, active profile, install, noreg/browser or push. VAC panel not
+replayed; LFSB stays technical debt. E:/DEFA-new remains read-only. Rebase on
+origin/v3 before delivery; read its SPEC before each further writing iteration.
+
+
 ## Current extension: explicit RNAV suffixes / Rwanda 2026
 
 | Source scope | AWY / points | SID | STAR | APP | Watch / next |

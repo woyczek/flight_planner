@@ -22,7 +22,7 @@ from aip.common import MAX_NM, Refusal, lines_of
 from aip.html_tables import Tables, PointRegistry, cells, point_of, is_id, nm, cover_edition, text_of
 
 FAMILY = 'detached_package'
-READING = 6
+READING = 7
 MAX_PAGES = 64
 MAX_MEMBER_CHARS = 8000000
 _ROUTE = re.compile(r'^([A-Z]{1,2}[0-9]{1,4}[A-Z]?)$')
@@ -38,6 +38,9 @@ from aip.html_tables import BlockTables
 
 def identify(members, profile):
     style = (profile.get('layout') or {}).get('coverStyle', 'full-year')
+    if style == 'history-table':
+        from aip.history_annex import identify as historical
+        return historical(members,profile)
     if style == 'indexed-short-year':
         from aip.numbered_annex import identify as indexed
         return indexed(members, profile)
@@ -51,11 +54,12 @@ def identify(members, profile):
 
 def _layout(profile):
     box = profile.get('layout') or {}
-    numbered=box.get('tableStyle','classified')=='numbered-alternating'
-    if box.get('tableStyle','classified') not in ('classified','numbered-alternating'):
+    numbered=box.get('tableStyle','classified') in ('numbered-alternating','history-numbered')
+    if box.get('tableStyle','classified') not in ('classified','numbered-alternating','history-numbered'):
         raise Refusal('bad-values','closed detached table style required')
-    if numbered and (box.get('coverStyle')!='indexed-short-year' or box.get('legColumns',8)!=8 or box.get('directionColumns')!=[4,5] or box.get('distanceColumn')!=2 or box.get('bandColumn')!=3 or box.get('blockSeparators',False) or 'sectionColumns' in box or 'sectionDirections' in box):
+    if numbered and (box.get('coverStyle')!=('history-table' if box.get('tableStyle')=='history-numbered' else 'indexed-short-year') or box.get('legColumns',8)!=8 or box.get('directionColumns')!=[4,5] or box.get('distanceColumn')!=2 or box.get('bandColumn')!=3 or box.get('blockSeparators',False) or 'sectionColumns' in box or 'sectionDirections' in box):
         raise Refusal('bad-values','numbered physical declaration mismatch')
+    if (box.get('tableStyle')=='history-numbered') != (box.get('routeLayout')=='history-numbered'):raise Refusal('bad-values','history layout pair required')
     bounds = box.get('bounds')
     cols = box.get('directionColumns')
     count = box.get('legColumns', 8)
@@ -113,10 +117,13 @@ def _shape(row, leg=False):
 
 def read(members, profile):
     box = _layout(profile)
-    numbered=box.get('tableStyle')=='numbered-alternating'
+    history=box.get('tableStyle')=='history-numbered'
+    numbered=history or box.get('tableStyle')=='numbered-alternating'
     if numbered:
-        from aip import numbered_annex as N
+        if history:from aip import history_annex as N
+        else:from aip import numbered_annex as N
         identify(members,profile)
+        if history:origins=N.provenance(members)
     elif (box.get('coverStyle') == 'paired-short-year' or box.get('datumRef') is not None
             or 'sectionColumns' in box or box.get('legColumns', 8) != 8
             or box.get('blockSeparators', False) or box.get('bandReference', 'AMSL') != 'AMSL'):
@@ -139,16 +146,19 @@ def read(members, profile):
     capture=(lambda page,points=False:N.tables(page,points)) if numbered else (lambda page,points=False:tables(page,classes=('ENR-table',)).tables)
     retained=0
     unread = 0
-    for table in capture(members['points'],True):
-        for row in table['rows']:
+    for point_table,table in enumerate(capture(members['points'],True)):
+        for point_row,row in enumerate(table['rows'],1 if history else 2 if numbered else 0):
             v = getcells(row)
             if row['deleted']:continue
+            if history and row.get('unqualified'):
+                unread+=1;continue
             if len(v)<2 or not is_id(v[0]):
                 if numbered:unread+=1
                 continue
             pt = point_reader(v[0] + ' ' + v[1], box['bounds']) if _shape(row) and (not numbered or N.shape(row,[1]*4)) else None
             if pt:
                 pt['remarks'] = '; '.join(v[3:])
+                if history:pt['htmlSource']={'sha256':origins['points']['sha256'],'tableIndex':point_table,'rowIndex':point_row,'rawCells':v}
                 registry.remember(pt)
             else:
                 unread += 1
@@ -171,8 +181,10 @@ def read(members, profile):
                     route, prev, pending = (heading[1] if heading else None), None, None
                     if route:
                         names.add(route)
+                        if history:route_title=v[0]
                 elif kind == '2' and route:
                     pt = (point_reader(v[0],box['bounds']) if numbered and len(v)==8 and not any(v[1:7]) else point_of(v[1]+' '+v[2],box['bounds']) if not numbered and len(v)>=3 and _shape(row) else None)
+                    if history and pt:pt['htmlSource']={'sha256':(origins['routes'] if isinstance(origins['routes'],list) else [origins['routes']])[member_index]['sha256'],'tableIndex':table_index,'rowIndex':row_index,'rawCells':v}
                     registry.remember(pt)
                     if pt and prev and pending:
                         if prev['id'] != pt['id'] and abs(nm(prev, pt) - pending['nm']) <= max(.25, pending['nm'] * .02):
@@ -196,7 +208,10 @@ def read(members, profile):
                         prev = None
                     pending = None
                     distance = _DISTANCE.fullmatch(v[box['distanceColumn']]) if len(v) == count and _shape(row, leg=True) else None
-                    if numbered and not v[box['distanceColumn']].endswith(' NM'):distance=None
+                    if history:
+                        own=N.distance(v) if len(v)==count and _shape(row,leg=True) else None
+                        distance=re.fullmatch(r'([0-9.]+)',str(own)) if own is not None else None
+                    elif numbered and not v[box['distanceColumn']].endswith(' NM'):distance=None
                     if not prev or not distance or not 0 < float(distance[1]) <= MAX_NM:
                         unread += 1
                         continue
@@ -216,6 +231,7 @@ def read(members, profile):
                     if numbered:
                         pending['numberedSource']={'memberIndex':member_index,'tableIndex':table_index,'legRowIndex':row_index,'rawCells':v,'verticalReference':'unread','lowerState':'read' if lower is not None else 'unread','upperState':'unlimited' if v[3].startswith('UNL ') else 'read' if upper is not None else 'unread'}
                         pending['incomplete'].append('other-published-constraints')
+                        if history:pending['numberedSource']['routeTitle']=route_title
                 elif route:
                     if numbered:route=None
                     prev = pending = None
@@ -229,5 +245,15 @@ def read(members, profile):
                            conflicting_points=len(registry.conflicts), direction_unknown=sum(s.get('dir') not in ('F', 'B', 'FB') for s in kept),
                            track_unread=len(kept), availability_unread=len(kept)))
 
+    if history:
+        route_origins=origins['routes'] if isinstance(origins['routes'],list) else [origins['routes']]
+        if len(route_origins)!=len(pages):raise Refusal('bad-values','route provenance count differs')
+        for segment in kept:
+            segment['htmlSource']=dict(segment['numberedSource'],memberRole='routes',sha256=route_origins[segment['numberedSource']['memberIndex']]['sha256'])
+        for point in points:
+            point.pop('precision',None)
+        for segment in kept:
+            segment['a'].pop('precision',None);segment['b'].pop('precision',None)
+        result['extra']=result['extra']+('htmlSource',)
     if numbered and len(json.dumps(result,ensure_ascii=False,allow_nan=False,separators=(',',':')))>N.MAX_JSON:raise Refusal('too-many-objects','numbered full JSON bound')
     return result

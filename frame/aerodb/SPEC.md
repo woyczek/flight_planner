@@ -6549,3 +6549,69 @@ Invented cases cover both position/flow senses, both suffix spellings, exact
 class/title/accuracy concordance, unknown-title ownership, no implicit type,
 amended cells and unchanged conventional use. A matching declaration does not
 activate a country or prove currentness/operational validity.
+
+
+### Shared visible-history numbered Annex tables
+
+The detached_package family accepts the closed paired settings
+routeLayout=history-numbered, tableStyle=history-numbered and coverStyle=history-table.
+No country, publisher host, input filename or executable pattern selects code.
+The declaration supplies source members, a bounded publishing-authority assertion,
+WGS84/GEN 2.1 qualification, capture bounds and the fixed physical column settings.
+Capture bounds are a coarse validation window, never a State/FIR boundary.
+
+Inputs are supplied original cover, edition history, GEN 0.1, GEN 2.1, menu,
+ENR 4.4 and one to 63 ENR 3.2 member texts, with raw-byte origins from package
+capture. The visible cover must name the country/publisher and exactly one
+AIP AMDT number/short-year and DD-MM-YYYY publication date. The supplied visible
+history must name the same owner and have the exact three-column publication /
+effective / description header. Each complete Non-AIRAC record has real dates,
+publication no later than effect and a matching amendment year. The cover's
+amendment selects exactly one record and its publication date must agree.
+The effective date is read from that record, never substituted from publication,
+a URL, filename or clock. Two date cells explicitly spanning two rows may be
+paired only with the immediately following single descriptor cell; all other
+spans, incomplete records and ambiguity refuse. At most 64 edition records.
+
+Each original has the declared visible section heading; ENR space/hyphen are
+closed spelling variants. GEN 0.1 must print the declared authority assertion;
+GEN 2.1 must contain the complete unconditional geographical-coordinate WGS84
+assertion. Contrary or unqualified named datums refuse. All declared data
+members must be linked under exactly one common prefix in the supplied menu.
+CSS-collapsed menu groups still contribute links; explicit hidden/deleted links
+do not. Link membership supplies no visible data fact, operational permission
+or guarantee that mutable upstream URLs still denote the retained edition.
+
+The exact seven logical/nine physical route header, numbering and spans own
+all cell meanings. The four-column point header has no numbering row. Route
+titles may contain RNAV/RNP, an optional positive one/two-digit accuracy, and
+an optional explicit from/to identifier scope. The complete raw title survives;
+its scope or accuracy is not turned into eligibility. Unknown rows terminate
+context and are counted. A partially hidden/deleted cell cannot be skipped to
+join later points. An explicitly joined designator+DMS pair is split only by
+the fixed closed grammar and valid positions, never by a guessed coordinate.
+
+A leg requires its own one/two printed magnetic courses plus explicit NM length
+in its combined course cell, with the separate distance cell empty, and two
+valid same-route endpoints agreeing within 2 percent or 0.25 NM. Course values
+stay raw and track remains incomplete. Compact FT/ft unit spelling is accepted;
+unsigned unitless values and reversed bands remain unknown. Published odd/even
+arrows alone establish direction, without inferred bearing parity. All raw
+cells, original row positions, title and constraints remain evidence; availability,
+aircraft eligibility, navigation requirements and vertical reference remain
+explicitly incomplete. No departure, arrival or approach is read by this declaration.
+
+Output is exactly points/segments/extra/integer stats. Internal coordinate
+precision is used for conflict settlement, then removed from this variant's
+public points and endpoints. Common conversion retains
+sha256 identities for every supplied original and source evidence for points
+and legs; HTML has no fabricated page. The common readerStamp uses the sole
+owning detached_package.READING version and source-read issue. Any change in
+this grammar must bump that owner. The 8-million-byte member, 64-million-byte
+aggregate, 4096-character cell, 1900-fragment cell, 16000-character table-context
+and 16-million-character retained/full JSON bounds apply before a successful
+result. Identity notices additionally obey visible_notice's stricter bounds.
+Exact/excess member, record, cell and output cases, both direction senses and
+positions, no-IO/disk independence and old-variant preservation are mandatory.
+No active source, procedure registry, packaging entry or installed base follows
+from a candidate declaration; these remain reviewed integration steps.

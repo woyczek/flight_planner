@@ -1,0 +1,58 @@
+{
+  "id": "mauritius_html",
+  "zone": "mu",
+  "country": "Republic of Mauritius",
+  "publisher": "Department of Civil Aviation",
+  "reader": "detached_package",
+  "kind": "enr",
+  "rank": "primary",
+  "cadence": "editions",
+  "licence": "personal",
+  "contents": [
+    "points",
+    "airways"
+  ],
+  "intake": [
+    "deposit-package"
+  ],
+  "file": "mauritius_html_{amendment}_{deposit}.geojson",
+  "cases": [],
+  "members": {
+    "cover": "cover-en-GB.html",
+    "edition": "history-en-GB.html",
+    "gen": "eAIP/GEN-0.1-en-GB.html",
+    "datum": "eAIP/GEN-2.1-en-GB.html",
+    "points": "eAIP/ENR-4.4-en-GB.html",
+    "routes": [
+      "eAIP/ENR-3.2-en-GB.html"
+    ],
+    "menu": "eAIP/menu-en-GB.html"
+  },
+  "layout": {
+    "parts": [
+      "3.2"
+    ],
+    "bounds": [
+      -50,
+      10,
+      40,
+      100
+    ],
+    "tableStyle": "history-numbered",
+    "coverStyle": "history-table",
+    "legColumns": 8,
+    "directionColumns": [
+      4,
+      5
+    ],
+    "distanceColumn": 2,
+    "bandColumn": 3,
+    "datum": "WGS84",
+    "datumRef": "GEN 2.1",
+    "routeLayout": "history-numbered",
+    "authorityStatement": [
+      "This Aeronautical Information Publication (AIP) is published by the",
+      "Department of Civil Aviation of the Republic of Mauritius."
+    ]
+  }
+}

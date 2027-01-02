@@ -133,3 +133,4 @@ documentation | tools/report-vfr/vac_cartographic_symbols.py | changed | Interme
 documentation | tools/aip/indexed_inline.py | changed | Shared reference-track headers, numbered visible cover descriptors and separate GEN proofs; Dutch Caribbean and historical Rwanda candidates, source gaps and intake/audit gates, no operational coverage claim.
 
 documentation | tools/aip/indexed_inline.py | changed | Explicit RNAV class/title/accuracy concordance, Rwanda 2026 alternative, combined-source conflicts and non-additive historical scope; no operational or intake claim.
+documentation | docs/technique/EAIP_MAURITIUS_REUSE.md | changed | Explain shared visible-history AWY intake, source identities, unread constraints and procedure/packaging gates. | SOG-0754

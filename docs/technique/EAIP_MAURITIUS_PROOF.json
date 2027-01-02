@@ -1,0 +1,112 @@
+{
+  "convertedSha256": "efecf66f71cb411b5065f3074ea17c6cb196c2aa41ce67c27c802c158eb5b118",
+  "directions": {
+    "F": 78,
+    "FB": 33
+  },
+  "installed": false,
+  "issue": {
+    "amdt": "1/2026",
+    "date": "2026-07-23"
+  },
+  "joinedRoutes": 35,
+  "points": 194,
+  "readLower": 111,
+  "readUpper": 111,
+  "reader": {
+    "name": "detached_package",
+    "version": 7
+  },
+  "repeatIdentical": true,
+  "schema": 1,
+  "segments": 111,
+  "sourceBytesUnchanged": true,
+  "state": "author-readable-candidate-not-installed",
+  "stats": {
+    "availability_unread": 111,
+    "conflicting_points": 0,
+    "direction_unknown": 0,
+    "routes": 35,
+    "track_unread": 111,
+    "unjoined": 37,
+    "unread": 37
+  },
+  "sources": [
+    {
+      "role": "cover",
+      "url": "https://civil-aviation.govmu.org/eAIP/eAIPMauritius/final/2026-07-23/html/cover-en-GB.html",
+      "sha256": "74b06065f5b1af7fa41025ff7030379837e218982f66487f240d287dc73b01b2",
+      "bytes": 8390
+    },
+    {
+      "role": "edition",
+      "url": "https://civil-aviation.govmu.org/eAIP/eAIPMauritius/history-en-GB.html",
+      "sha256": "156a6a9bb188b435058f6c7a1719bfb38d63647f9f221ccc5d460b8e0d30c543",
+      "bytes": 6333
+    },
+    {
+      "role": "gen",
+      "url": "https://civil-aviation.govmu.org/eAIP/eAIPMauritius/final/2026-07-23-Extended/html/eAIP/GEN-0.1-en-GB.html",
+      "sha256": "d9389f3ed75660b295b810b52ccb1fce11830edee9df200845ec774b8c97c9e0",
+      "bytes": 10539
+    },
+    {
+      "role": "datum",
+      "url": "https://civil-aviation.govmu.org/eAIP/eAIPMauritius/final/2026-07-23-Extended/html/eAIP/GEN-2.1-en-GB.html",
+      "sha256": "6ac7ef2df75775a89fe8efd4cb208ecb66fcea0ff88db7567c1db1b70d34e22d",
+      "bytes": 15743
+    },
+    {
+      "role": "points",
+      "url": "https://civil-aviation.govmu.org/eAIP/eAIPMauritius/final/2026-07-23-Extended/html/eAIP/ENR-4.4-en-GB.html",
+      "sha256": "9ef4f8f3f5060b57339895984778795ac51bd42d01e918b8609424d406acc0df",
+      "bytes": 68768
+    },
+    {
+      "role": "routes",
+      "url": "https://civil-aviation.govmu.org/eAIP/eAIPMauritius/final/2026-07-23-Extended/html/eAIP/ENR-3.2-en-GB.html",
+      "sha256": "7337927cb64d79e0f1c85a46cc984fac66bb93791f9896501284492efccbe607",
+      "bytes": 247852
+    },
+    {
+      "role": "menu",
+      "url": "https://civil-aviation.govmu.org/eAIP/eAIPMauritius/final/2026-07-23/html/eAIP/menu-en-GB.html",
+      "sha256": "435777865bad21f4b0423d3947d70062a0acb756589aba5502b7e40863918103",
+      "bytes": 84974
+    }
+  ],
+  "limits": [
+    "two-own-distances-unjoined",
+    "magnetic-track-unread",
+    "availability-unread",
+    "navigation-and-eligibility-incomplete",
+    "currentness-not-certified",
+    "unregistered-candidate",
+    "procedure-span-bound"
+  ],
+  "verification": {
+    "inventedTests": 248,
+    "modules": 17,
+    "newTests": 22,
+    "oldLayoutComparisons": 20,
+    "oldNationalOriginalsReplayed": false,
+    "vacPanelReplayed": false
+  },
+  "authorAudit": {
+    "held": 8,
+    "human": 5,
+    "broken": [
+      {
+        "point": "E1",
+        "code": "shape-read",
+        "baselineSame": true,
+        "detail": "existing fixture points expose internal precision"
+      },
+      {
+        "point": "E4",
+        "code": "existing-module"
+      }
+    ]
+  },
+  "rebasedOn": "52d034312ef5092797fcd8d2231b3c4558ffb204"
+}
