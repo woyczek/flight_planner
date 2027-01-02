@@ -577,7 +577,9 @@ ${JSON.stringify(init?.headers || {})}`,
       const gs = await missingGroups(model, cells, dayList, vars, curRun, files);
       // la réserve seule : il manque quelque chose de la base (refusée : null) ; il ne manque QUE 150 et 100 hPa (une addition d'un vol haut) : la réserve est servie, sans eux, et rien n'est demandé
       if (cacheOnly) return gs.some(g => g.vars.some(v => !HIGH_VARS.has(v))) ? null : [];
-      const started = gs.map(g => fetchGroup(g));
+      // un groupe qui ne porte QUE 150 et 100 hPa est une addition d'un vol haut : son échec, quelle qu'en soit la raison (réseau refusé, 5xx, délai, quota, pause), ne fait pas perdre la
+      // prévision gardée — la réserve est servie sans eux, rien n'est noté refusé (la lecture suivante réessaie) ; un groupe qui porte une variable de base échoue comme avant
+      const started = gs.map(g => g.vars.every(v => HIGH_VARS.has(v)) ? fetchGroup(g).catch(() => {}) : fetchGroup(g));
       started.forEach((j, k) => {
         j.catch(() => {});
         for (const c of gs[k].cells)
