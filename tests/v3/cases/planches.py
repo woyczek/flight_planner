@@ -5433,10 +5433,11 @@ def k3845(c):
     if c.width > 760 or c.lang != 'fr':
         return
     chart = card('vac', 'LFXC', 'VAC', 'nogrid', sight='landing', sightRead=True)
-    texts = [card('park', 'LFXC', 'VAC', 'uncalibrated', sightRead=True) for _ in (2, 3)]
+    texts = [card('vac', 'LFXC', 'VAC', 'uncalibrated', sightRead=True) for _ in (2, 3)]      # pages 2 and 3 of the SAME file as the chart
     for n, x in zip((2, 3), texts):
         x['page'] = n
-    _open(c, cards=[chart] + texts, pdf=pdf('LFXC ATTERRISSAGE A VUE'))
+    doc = base64.b64encode(_pdf_pages(4, 'LFXC INVENTE')).decode()
+    _open(c, cards=[chart] + texts, pdf=doc)
     got = c.js(_LIST)
     c.eq(got['chips'][:2], ['pending:0', 'uncalibrated:1*'], 'the chart is the one counted; the screen opens on it', what='chips')
     c.eq(got['rows'], ['Atterrissage à vue (VAC) · page 1'], 'one line, its name', what='row')
@@ -5447,14 +5448,16 @@ def k3845(c):
     c.eq(c.js(_LIST)['folds'], ['2 pages sans titre de carte'], 'the fold says only what was read', what='fold')
     c.tap('[data-planches] [data-nogrid]')
     _shot(c, 'K3845_pli')
-    c.tap('[data-planches] .pl-rowwrap .pl-t, [data-planches] .pl-row.pl-nogrid')
+    c.tap(f'[data-planches] [data-key="{SHA["vac"]}:2:LFXC"]')
+    _plate_shown(c)
     c.until("/Titre de carte non reconnu/.test(document.querySelector('[data-planches]').textContent)", timeout=20000, what='the opened page says its title is not recognised')
     c.ok('Sans grille' not in c.text('[data-planches] .pl-detail'), c.text('[data-planches] .pl-detail')[:300], 'never « Sans grille » for a page that nobody read so', what='never')
     c.settle()
     _shot(c, 'K3845_page')
-    bare = card('rnav', 'LFXC', 'VAC', 'nogrid')
+    c.eq(c.count('[data-planches] [data-gesture=byHand]:not([disabled])'), 1, '« Caler à la main » stays offered on a folded page')
+    bare = card('vac', 'LFXC', 'VAC', 'nogrid')
     bare['page'] = 4
-    _open(c, cards=[chart, bare] + texts, pdf=pdf('LFXC ATTERRISSAGE A VUE'), launcher=False)
+    _open(c, cards=[chart, bare] + texts, pdf=doc, launcher=False)
     c.tap('[data-planches] [data-chip=pending]')
     c.eq(c.js(_LIST)['folds'], ['1 page sans grille · 2 sans titre de carte'], 'two numbers when both are in the fold', what='mixed')
     _shot(c, 'K3845_pli_deux_nombres')
